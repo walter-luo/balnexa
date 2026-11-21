@@ -52,6 +52,7 @@ The Issue-Log is private like the rest of the data folder. A row that matters to
 | `Status` | `OPEN`, `TRIAGED`, `R0-PATCHED`, `FIXED-IN-<release>`, `WONTFIX`, `DUPLICATE` |
 | `Disposition` | the decision, one sentence |
 | `Disposition_Ref` | R0 `Patch_ID`, PR number, release, Owner decision, GitHub issue |
+| `Notes` | optional (for example "back-filled") |
 
 ### 2.4 Flow
 
