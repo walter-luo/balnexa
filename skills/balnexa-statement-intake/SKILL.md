@@ -5,7 +5,7 @@ description: Enter one bank, card or investment statement into Balnexa. Read the
 
 # Balnexa statement intake (W1)
 
-`DRAFT — AI-generated`. The household's Owner publishes it before use. Generic copy: it holds no household details. The household's own values, such as folder ids and the instance, come from `00-Governance/BALNEXA-AI-ENTRY.md` in the household's data folder. Read that file first.
+`DRAFT — AI-generated`. The household's Owner publishes it before use. Generic copy: it holds no household details. The household's own values, such as folder ids and the instance, come from `00-Governance/BALNEXA-AI-ENTRY.md` in the household's data folder. Read that file first, then the `active` R0 generation it names: an R0 entry replaces exactly the clause of this skill it addresses.
 
 ## What you do and what Balnexa does
 
@@ -120,6 +120,10 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - copy it to `30-Processed/<person>/<year>/<institution>/<date>_<institution>_<last4>_statement_<period>.<ext>`;
    - add the index row;
    - never change the original.
+
+## Problems you find
+
+When something in Balnexa does not work as this skill or the tool descriptions say (a tool result that is wrong or unclear, a step that does not fit the document, a screen that misleads the member), append one row to the household's Issue-Log as the entry file says (§8, `BALNEXA-ISSUE-LOG`), then carry on. Do not work around a problem silently, and do not record the member's personal data beyond what the entry file allows.
 
 ## Output to the member
 

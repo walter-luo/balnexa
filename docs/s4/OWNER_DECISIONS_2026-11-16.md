@@ -83,3 +83,12 @@ Fourth live run on V1.0-R08 in a new conversation with the skills saved. With th
 | ID | Decision |
 |---|---|
 | OD-LIVE-4 | (1) `fin.draft.get_for_confirmation` states `approved_at`, `posted`, the posting's ledger version and time, `superseded_by`, `awaiting_approval` and a plain `state_meaning`; (2) an approval link (text fallback and card) only for a version that waits for approval; (3) in the app, Approve becomes a state banner that follows the plan until it is posted, and a draft that no longer waits shows that banner instead of a disabled button; (4) skill `balnexa-statement-intake` 0.3.3 reports states as the tool states them. One PR, migration 9048, release V1.0-R09 |
+
+## 2026-11-21 16:37–16:56 (America/Toronto)
+
+V1.0-R09 deployed (backup branch `br-snowy-poetry-bdtxmax1`). The Owner asked, with reference to the design of the z/OS Agent MPBSDP project, for a project control file R0 as an interim project patch and for an issue-log recording problems found in use (16:37). The plan (`docs/s4/R0_and_Issue_Log_Design.md`) was confirmed with "确认" at 16:56, with the three recommended choices.
+
+| ID | Decision |
+|---|---|
+| OD-GOV-1 | (1) The Issue-Log is a private, append-only Google Sheet `BALNEXA-ISSUE-LOG` in the household's `00-Governance`, written by the runtime AI, the reviewer AI, the development session and members; GitHub Issues stay the public record, to which rows are promoted without household data; (2) R0 (`governance/R0-BALNEXA-INTERIM-AMENDMENT.md`, runtime copy in `00-Governance/R0/<generation>/`) carries Owner-approved interim overrides of text that an AI follows, for the runtime and the development session alike, never for code, the database or permissions; (3) append only: a status change is a new row. Past findings F-LIVE-1..10 and F-SIN-2 are back-filled; both skills 0.4.0 report problems to the Issue-Log; the entry file gets a new version for the Owner to confirm |
+

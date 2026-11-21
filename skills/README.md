@@ -50,5 +50,6 @@ AI output stays `DRAFT` until a person confirms it: a skill is never published b
 
 1. Read `00-Governance/BALNEXA-AI-ENTRY.md`.
 2. Read the skill index in `10-Index` and find the `active` row of the skill.
-3. Load the file by its id, compute the SHA-256 of its bytes and compare it with the row. On a mismatch, stop and tell the member. If the host cannot compute a SHA-256, tell the member that the skill is unverified before using it.
-4. Follow the skill.
+3. Load the `active` R0 generation (`balnexa-r0` row; `governance/R0-BALNEXA-INTERIM-AMENDMENT.md` in this repository) and check it the same way. Its `ACTIVE` entries replace exactly the clauses they name (`docs/s4/R0_and_Issue_Log_Design.md`).
+4. Load the file by its id, compute the SHA-256 of its bytes and compare it with the row. On a mismatch, stop and tell the member. If the host cannot compute a SHA-256, tell the member that the skill is unverified before using it.
+5. Follow the skill as amended by R0. Problems found while using it go to the household's Issue-Log.
