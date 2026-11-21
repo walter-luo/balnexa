@@ -184,7 +184,17 @@ test('AT-NOAI-04 item 4 + AT-CONF-01…03: member draft, sealed confirmation lin
   assert.match(await o.textContent('main'), /exact version the link was created for/);
   await o.click('button:has-text("Approve this exact version")');
   await o.waitForFunction(() => /Approved/.test(document.querySelector('#status').textContent));
+  // AT-APPROVE-UI-01 (9048, OD-LIVE-4): the button becomes a state banner, which follows the plan until it is posted
+  assert.equal(await o.locator('#cf-approve').count(), 0, 'no Approve button after approval');
+  assert.match(await o.textContent('#cf-banner'), /posting/);
+  assert.match(await o.getAttribute('#cf-banner', 'class'), /sb-posting/);
   for (let i = 0; i < 4; i++) await S.tick();
+  await o.waitForFunction(() => /posted \(ledger version \d+\)/.test(document.querySelector('#cf-banner')?.textContent || ''), null, { timeout: 20000 });
+  assert.equal(await o.textContent('#cf-state'), 'activated');
+  await open(o, `confirm/${planId}?h=${draft.plan_hash}&s=${draft.scope_digest}`);
+  await o.waitForSelector('#cf-banner.sb-posted');
+  assert.deepEqual([await o.locator('#cf-approve').count(), await o.locator('button:has-text("Withdraw")').count()], [0, 0]);
+  assert.doesNotMatch(await o.textContent('main'), /exact version the link was created for/);
   const rows = (await S.q(owner, 'f2_transactions', { date_from: `${MONTH}-01`, date_to: `${MONTH}-28` })).rows;
   assert.ok(rows.some((r) => r.description === 'Member quick entry'), 'posted after approval');
   // AT-CONF-03: approval needs the session channel; a bearer (AI host) credential can never reach approve_plan from the page

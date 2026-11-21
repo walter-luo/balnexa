@@ -76,3 +76,10 @@ Third live run (synthetic card statement, December 2026) on V1.0-R07 with the sk
 |---|---|
 | OD-LIVE-3 | (1) Add `fin.draft.check_statement` (checks, stores nothing) and fix F-SIN-2 in one database PR; the skill says "check first, then submit once"; (2) functional tests: the development session acts as the AI host through its own Balnexa connection; the Owner only approves in the app. Fresh-conversation tests of skill behaviour come with a ready prompt |
 
+## 2026-11-21 08:10–14:53 (America/Toronto)
+
+Fourth live run on V1.0-R08 in a new conversation with the skills saved. With the December statement uploaded by mistake, Claude found it already entered and submitted nothing, but called the posted plan (state `activated`) "not yet approved" and offered the approval link again (F-LIVE-10): `fin.draft.get_for_confirmation` returned the state without its meaning, and the Worker added "Not posted. Review and approve …" to every result of that tool. The January statement then posted with one draft and no trial drafts (card −104.29, chequing 2774.22, ledger version 19). The Owner noted that after Approve the button only turns grey and asked for a clear change of state, as on GitHub after a merge. Owner word at 14:53: "确认" (to: the state meaning in the tool, no approval link for a draft that no longer waits, the approval banner in the app, skill 0.3.3).
+
+| ID | Decision |
+|---|---|
+| OD-LIVE-4 | (1) `fin.draft.get_for_confirmation` states `approved_at`, `posted`, the posting's ledger version and time, `superseded_by`, `awaiting_approval` and a plain `state_meaning`; (2) an approval link (text fallback and card) only for a version that waits for approval; (3) in the app, Approve becomes a state banner that follows the plan until it is posted, and a draft that no longer waits shows that banner instead of a disabled button; (4) skill `balnexa-statement-intake` 0.3.3 reports states as the tool states them. One PR, migration 9048, release V1.0-R09 |

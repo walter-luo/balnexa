@@ -17,10 +17,10 @@ const SCRIPT = String.raw`
   const L = {
     en: { draft: 'Draft — not posted', status: 'Balnexa', kind: 'Kind', state: 'State', items: 'Items', held: 'On hold', confirm: 'Review and approve in Balnexa',
       open: 'Open in Balnexa', rule: 'Nothing is posted until you approve this exact version in the Balnexa app.', none: 'No result to show.', error: 'Refused',
-      instance: 'Instance' },
+      instance: 'Instance', posted: 'Posted', approved: 'Approved — posting pending', closed: 'Not posted — no approval needed' },
     zh: { draft: '草稿——尚未记账', status: 'Balnexa', kind: '类型', state: '状态', items: '明细', held: '暂缓', confirm: '在 Balnexa 中审核并批准',
       open: '在 Balnexa 中打开', rule: '在你于 Balnexa 应用中批准这一确切版本之前，不会记账。', none: '没有可显示的结果。', error: '已拒绝',
-      instance: '实例' },
+      instance: '实例', posted: '已记账', approved: '已批准——等待记账', closed: '未记账——无需批准' },
   };
   let lang = (navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   const t = (k) => L[lang][k] || L.en[k];
@@ -52,13 +52,19 @@ const SCRIPT = String.raw`
       const dl = el('dl', {}, el('dt', {}, t('kind')), el('dd', {}, sc.kind || ''), el('dt', {}, t('state')), el('dd', {}, sc.state || ''));
       const items = (sc.items || []).map((it) => el('li', {}, [(it.payload && it.payload.transaction_date) || '', (it.payload && it.payload.description) || '',
         it.economic_type || '', lines(it)].filter(Boolean).join(' · ')));
-      root.append(el('h1', {}, t('draft')), dl,
+      // F-LIVE-10 (9048): only a version waiting for approval offers Confirm; others show what their state means
+      const waiting = !sc.state || sc.state === 'frozen' || sc.state === 'draft';
+      const head = waiting ? t('draft') : sc.posted ? t('posted') : ['approved', 'executing', 'sealed'].includes(sc.state) ? t('approved') : t('closed');
+      root.append(el('h1', {}, head), dl,
         ...(items.length ? [el('h2', {}, t('items')), el('ul', {}, items)] : []),
-        (sc.hold_reasons || []).length ? el('p', { class: 'held' }, t('held') + ': ' + sc.hold_reasons.join(', ')) : '',
-        el('p', {}, t('rule')));
-      const btn = el('button', { type: 'button', id: 'bnx-confirm' }, t('confirm'));
-      btn.addEventListener('click', () => open(url));
-      root.append(btn, el('p', {}, el('a', { id: 'bnx-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, t('open'))),
+        waiting && (sc.hold_reasons || []).length ? el('p', { class: 'held' }, t('held') + ': ' + sc.hold_reasons.join(', ')) : '',
+        el('p', {}, waiting ? t('rule') : String(sc.state_meaning || '')));
+      if (waiting) {
+        const btn = el('button', { type: 'button', id: 'bnx-confirm' }, t('confirm'));
+        btn.addEventListener('click', () => open(url));
+        root.append(btn);
+      }
+      root.append(el('p', {}, el('a', { id: 'bnx-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, t('open'))),
         el('p', { class: 'meta' }, t('instance') + ': ' + INSTANCE.replace(/^https?:\/\//, '')));
       post({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: document.documentElement.scrollHeight } });
       return;

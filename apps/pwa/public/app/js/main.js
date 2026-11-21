@@ -430,7 +430,7 @@ async function confirm(planId, params) {
     h('dt', {}, t('confirm.account')), h('dd', { id: 'cf-account' }, `${d.account_label || '?'}${d.account_reference_display ? ` · ${d.account_reference_display}` : ''} · ${d.account_currency || ''}`),
     ...(st ? [h('dt', {}, t('confirm.statement')), h('dd', { id: 'cf-statement' }, t('confirm.statement_line', { from: st.period_from, to: st.period_to,
       opening: st.printed_opening, closing: st.printed_closing, lines: st.line_count }))] : []),
-    h('dt', {}, 'kind'), h('dd', {}, d.kind), h('dt', {}, 'state'), h('dd', {}, h('span', { class: `st st-${d.state}` }, d.state)),
+    h('dt', {}, 'kind'), h('dd', {}, d.kind), h('dt', {}, 'state'), h('dd', {}, h('span', { id: 'cf-state', class: `st st-${d.state}` }, d.state)),
     h('dt', {}, 'plan_hash'), h('dd', { class: 'mono' }, d.plan_hash)),
   h('h2', {}, t('confirm.items')), renderTable(items, { caption: t('confirm.items'), name: `draft-${planId}` })];
   if ((d.hold_reasons || []).length) {
@@ -446,25 +446,61 @@ async function confirm(planId, params) {
       i18n.has(`hold.${c}`) ? t(`hold.${c}`) : c, where(c) ? h('span', { class: 'mono' }, ` (${where(c)})`) : ''))));
   }
   if (d.reviewable_by_me && st && entry('bnx.cmd_review_statement_items')) kids.push(await reviewLines(d));
-  if (sealed === true) kids.push(h('p', { class: 'status ok' }, t('confirm.sealed_ok')));
+  const waiting = d.state === 'frozen';                                  // 9048: only this version may still be approved
+  if (sealed === true && waiting) kids.push(h('p', { class: 'status ok' }, t('confirm.sealed_ok')));
   let ack = sealed !== false;
-  if (sealed === false) {
+  if (sealed === false && waiting) {
     const cb = h('input', { type: 'checkbox', id: 'ack', onchange: (e) => { ack = e.target.checked; btn.disabled = !ack || !d.approvable_by_me; } });
     kids.push(h('p', { class: 'status error', role: 'alert' }, t('confirm.sealed_changed')), h('p', {}, cb, ' ', h('label', { for: 'ack' }, t('confirm.review_current'))));
   }
+  // 9048 (OD-LIVE-4): a version that no longer waits for approval shows its state as a banner, never a dead button;
+  // after Approve the button becomes the banner (approved, posting) and the screen follows the plan until it is posted
+  const banner = h('p', { id: 'cf-banner', class: 'state-banner', role: 'status', 'aria-live': 'polite', hidden: true });
+  const showState = (x) => {
+    const posting = ['approved', 'executing', 'sealed'].includes(x.state);
+    const k = x.posted ? 'posted' : posting ? 'posting' : ['superseded', 'stale', 'suspended', 'void'].includes(x.state) ? x.state : null;
+    banner.className = `state-banner sb-${x.posted ? 'posted' : posting ? 'posting' : 'closed'}`;
+    banner.textContent = k ? t(`confirm.state.${k}`, { at: String(x.approved_at || '').slice(0, 16).replace('T', ' '),
+      v: x.posted_ledger_version ?? '' }) : (x.state_meaning || x.state);
+    banner.hidden = false;
+    const sp = document.getElementById('cf-state');
+    if (sp) { sp.className = `st st-${x.state}`; sp.textContent = x.state; }
+  };
+  const follow = async (tries) => {
+    for (let i = 0; i < tries; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (!banner.isConnected) return;                                   // the member left the screen
+      let x; try { x = await api.query('draft_get_for_confirmation', { plan_id: planId }); } catch { continue; }
+      showState(x);
+      if (!['approved', 'executing', 'sealed'].includes(x.state)) return;
+    }
+  };
+  kids.push(banner);
   let key = api.newKey();
-  const btn = h('button', { type: 'button', class: 'primary', disabled: !d.approvable_by_me || !ack, onclick: async () => {
+  let wd = null;
+  const btn = h('button', { type: 'button', id: 'cf-approve', class: 'primary', disabled: !d.approvable_by_me || !ack, onclick: async () => {
+    btn.disabled = true;
     try {
       await api.command('approve_plan', { plan_id: d.plan_id, plan_hash: d.plan_hash, scope_digest: d.scope_digest }, key);
-      key = api.newKey(); btn.disabled = true; status(t('confirm.approved'), 'ok');
-    } catch (e) { fail(e); }
+      key = api.newKey();
+      btn.remove(); if (wd) wd.remove();
+      status(t('confirm.approved'), 'ok');
+      showState({ ...d, state: 'approved', posted: false, approved_at: new Date().toISOString() });
+      follow(30);
+    } catch (e) { btn.disabled = !d.approvable_by_me || !ack; fail(e); }
   } }, t('confirm.approve'));
-  if (entry('bnx.cmd_approve_plan')) kids.push(btn);
-  if (!d.approvable_by_me) kids.push(h('p', { class: 'hint' }, t('confirm.not_yours')));
-  if (entry('bnx.cmd_draft_withdraw') && d.created_by === S.me.member_id) {
-    kids.push(h('button', { type: 'button', onclick: async () => {
+  if (waiting) {
+    if (entry('bnx.cmd_approve_plan')) kids.push(btn);
+    if (!d.approvable_by_me) kids.push(h('p', { class: 'hint' }, t('confirm.not_yours')));
+  } else {
+    showState(d);
+    if (['approved', 'executing', 'sealed'].includes(d.state)) follow(30);
+  }
+  if (entry('bnx.cmd_draft_withdraw') && d.created_by === S.me.member_id && ['frozen', 'stale', 'suspended'].includes(d.state)) {
+    wd = h('button', { type: 'button', onclick: async () => {
       try { await api.command('draft_withdraw', { plan_id: d.plan_id }); status(t('task.done'), 'ok'); } catch (e) { fail(e); }
-    } }, t('confirm.withdraw')));
+    } }, t('confirm.withdraw'));
+    kids.push(wd);
   }
   screen('confirm.title', ...kids);
 }

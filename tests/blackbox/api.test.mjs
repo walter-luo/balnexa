@@ -782,6 +782,13 @@ test('AT-CONF-04 AIH-4 card: one display-only MCP App resource; draft tools name
   assert.equal(g.content.length, 2);
   const nb = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_balances_as_of', arguments: { as_of: '2026-12-31' } })).json.result;
   assert.deepEqual([nb.content.length, nb.structuredContent], [1, bal0], 'not posted; read tools carry no link');
+  // F-LIVE-10 (9048): a version that no longer waits for approval carries no approval link, only what its state means
+  const w = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_withdraw', arguments: { plan_id: sc.plan_id, idempotency_key: 'bb-card-draft-one-wd' } })).json.result;
+  assert.ok(!w.isError, JSON.stringify(w));
+  const gv = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_get_for_confirmation', arguments: { plan_id: sc.plan_id } })).json.result;
+  assert.deepEqual([gv.structuredContent.state, gv.structuredContent.awaiting_approval, gv.structuredContent.posted], ['void', false, false]);
+  assert.equal(gv.content[1].text, `State void: ${gv.structuredContent.state_meaning}`);
+  assert.doesNotMatch(gv.content.map((c) => c.text).join(' '), /#\/confirm\//);
 });
 
 test('RV-AIH-01…12 review remediation: consent only through /oauth/authorize; keys required and well-formed on both surfaces; malformed input is a protocol error', async () => {

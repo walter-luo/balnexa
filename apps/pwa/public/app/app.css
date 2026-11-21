@@ -102,3 +102,11 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 tr.flagged td { background: color-mix(in srgb, var(--err) 12%, transparent); }
 tr.flagged .flag { color: var(--err); font-size: 13px; font-weight: 600; }
 tr.flagged .flag::before { content: "⚠ "; }
+/* 9048 (OD-LIVE-4): the state of a draft that no longer waits for approval, in place of the Approve button */
+.state-banner { display: block; margin: 12px 0; padding: 12px 14px; border-radius: 8px; font-weight: 700; border: 2px solid; }
+.state-banner.sb-posting { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.state-banner.sb-posting::before { content: "✓ "; }
+.state-banner.sb-posted { color: var(--accent-fg); background: var(--ok); border-color: var(--ok); }
+.state-banner.sb-posted::before { content: "✓ "; }
+.state-banner.sb-closed { color: var(--muted); border-color: var(--line); }
+.st-approved::before, .st-executing::before, .st-sealed::before { content: "✓ "; color: var(--accent); }
