@@ -608,7 +608,7 @@
    }
   },
   "q_draft_get_for_confirmation": {
-   "description": "The current version of a draft as the Owner will see it, with the link where the Owner confirms it.",
+   "description": "The current version of a draft as the Owner sees it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app.",
    "input": {
     "type": "object",
     "required": [
@@ -633,7 +633,10 @@
      "hold_reasons",
      "validation_result",
      "items",
-     "approvable_by_me"
+     "approvable_by_me",
+     "posted",
+     "awaiting_approval",
+     "state_meaning"
     ],
     "properties": {
      "plan_id": {
@@ -645,7 +648,7 @@
      },
      "state": {
       "type": "string",
-      "description": "Draft state, e.g. frozen; only the Balnexa app approves and posts"
+      "description": "Draft state; read state_meaning. frozen = not posted, waiting for approval (or on hold); approved, executing, sealed = approved, posting pending; activated = posted; superseded, stale, suspended, void = will not be posted as this version"
      },
      "plan_hash": {
       "type": "string",
@@ -729,6 +732,47 @@
        "null"
       ],
       "description": "pwa or mcp"
+     },
+     "approved_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "When a member approved this version in the Balnexa app; null if not approved"
+     },
+     "posted": {
+      "type": "boolean",
+      "description": "true when this version is posted and visible in balances (state activated)"
+     },
+     "posted_ledger_version": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Ledger version at which it was posted (its posting batch); null if not posted"
+     },
+     "posted_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "When it was posted; null if not posted"
+     },
+     "superseded_by": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The newer version that replaced this one, if any"
+     },
+     "awaiting_approval": {
+      "type": "boolean",
+      "description": "true only when this version is not posted and is waiting for a member's approval in the app (it may still be on hold)"
+     },
+     "state_meaning": {
+      "type": "string",
+      "description": "One plain sentence: what the state means for the member. Report it as given"
      }
     }
    }

@@ -6,6 +6,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 
 ## Unreleased
 
+- **Draft state says what it means (9048, F-LIVE-10).** `fin.draft.get_for_confirmation` returns `approved_at`, `posted`, `posted_ledger_version`, `posted_at`, `superseded_by`, `awaiting_approval` and `state_meaning`. The MCP text fallback and the card offer the approval link only for a version that waits for approval; otherwise they state its meaning (for example "Approved and posted"). Skill `balnexa-statement-intake` 0.3.3: report states as the tool states them; a period already entered is not submitted again.
+- **Approval banner (OD-LIVE-4).** After Approve, the button becomes a banner ("Approved … — posting…") that follows the plan until it reads "Approved and posted (ledger version N)"; a draft that no longer waits for approval shows its banner instead of a disabled button, and Withdraw is offered only while the draft can still be withdrawn. Release string V1.0-R09 (proposed).
 - **Statement check that stores nothing (9047, F-LIVE-9).** New MCP tool `fin.draft.check_statement`: the checks of `fin.draft.create_statement` with the same arguments, without a draft, audit entry or idempotency record. Skill `balnexa-statement-intake` 0.3.2: check first, then submit once; ask which account paid instead of picking one.
 - **Merge of account proposals no longer refused at random (9047, F-SIN-2).** The merge target is audited as `merge_into_id`, so the SIN guard does not read its UUID as free text.
 - Release string V1.0-R08 (proposed).
@@ -25,7 +27,7 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Skills: index, entry template and life cycle** (AI-first design §5). `skills/README.md` describes the three copies of a skill (this repository, the household's data folder, the member's AI account) and the life cycle candidate → active → retired. `skills/INDEX.csv` records version, status, size and SHA-256 per skill; `tools/s4/skill_index.py --check` (in CI) refuses a stale row, a malformed skill or an instance detail in a generic skill. `skills/BALNEXA-AI-ENTRY.template.md` is the template of the entry file an AI reads first in the data folder. Skills `balnexa-statement-intake` and `balnexa-history` 0.1.0 (candidates).
 - Data folder convention: `40-Reports/<year>/<month>/` for AI reports (OD-IO-4), `50-Skills` and the entry file (§7). Input and output design OD-IO-1..5 recorded in `docs/s4/OWNER_DECISIONS_2026-11-16.md`.
 - Runbook: the installer's secrets file nests the Worker connection strings under `runtime`; extract that object before `wrangler secret bulk`.
-- Migrations: 9044–9047. Release string V1.0-R08 (proposed; the Owner decides). V1.0-R04 to R07 are deployed on the test instance but not published.
+- Migrations: 9044–9048. Release string V1.0-R09 (proposed; the Owner decides). V1.0-R04 to R08 are deployed on the test instance but not published.
 - **Operator action:** deploy the Worker first, then migrate (one migration per step, no gap).
 
 ## V1.0-R03 — 2026-11-17

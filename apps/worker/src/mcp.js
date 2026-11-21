@@ -162,8 +162,13 @@ export async function handle(req, env, ctx) {
   }
   const content = [{ type: 'text', text }];
   // a draft's text fallback (hosts that draw no card): the sealed link; structuredContent stays the REST body (AT-AIH-01)
+  // F-LIVE-10 (9048): the approval link only for a version that still waits for approval; any other state is reported as
+  // the database states it, so a host never asks a member to approve a draft that is already approved or posted
   if (e.ui_profile === 'draft_confirm' && structured.plan_id && structured.plan_hash && structured.scope_digest) {
-    content.push({ type: 'text', text: `Not posted. Review and approve this exact version in Balnexa: ${sealedLink(env, structured)}` });
+    const st = structured.state;
+    content.push({ type: 'text', text: st === undefined || st === 'frozen' || st === 'draft'
+      ? `Not posted. Review and approve this exact version in Balnexa: ${sealedLink(env, structured)}`
+      : `State ${st}: ${structured.state_meaning || 'see state in the result'}` });
   }
   return rpcReply(id, { content, structuredContent: structured });
 }
