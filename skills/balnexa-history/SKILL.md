@@ -5,7 +5,7 @@ description: Enter and verify a household's past statements in Balnexa, account 
 
 # Balnexa history entry and verification (W6)
 
-`DRAFT — AI-generated`. The household's Owner publishes it before use. Generic copy: it holds no household details. The household's own values come from `00-Governance/BALNEXA-AI-ENTRY.md` in the household's data folder. Read that file first.
+`DRAFT — AI-generated`. The household's Owner publishes it before use. Generic copy: it holds no household details. The household's own values come from `00-Governance/BALNEXA-AI-ENTRY.md` in the household's data folder. Read that file first, then the `active` R0 generation it names: an R0 entry replaces exactly the clause of this skill it addresses.
 
 History entry is `balnexa-statement-intake` (W1) run over a whole history, oldest first. Every rule of that skill applies here, above all:
 - last 4 digits only;
@@ -80,3 +80,7 @@ If you stop before an account is finished, say:
 - what the member needs to do next.
 
 The next session continues from `fin.statements.chain`, not from your memory.
+
+## Problems you find
+
+When something in Balnexa does not work as this skill or the tool descriptions say (a tool result that is wrong or unclear, a step that does not fit the document, a screen that misleads the member), append one row to the household's Issue-Log as the entry file says (§8, `BALNEXA-ISSUE-LOG`), then carry on. Do not work around a problem silently, and do not record the member's personal data beyond what the entry file allows.
