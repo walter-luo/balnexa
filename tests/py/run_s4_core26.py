@@ -29,7 +29,7 @@ def txn(H, B, d, amt="-12.00", ac=None):
 
 @test("AT-COVER-01", "ISS-018; 9050 V-14 (a transaction or transfer draft inside the period of a live statement of an account it "
                      "touches is held HOLD:COVERED; outside the period, or once the statement draft is withdrawn, V-14 is ok; "
-                     "statement drafts keep V-05 and show V-14 n/a)")
+                     "statement drafts keep V-05 and show V-14 ok when no line moves another account (9051))")
 def t_cover_drafts(server, ev):
     H = C20.household(server, "bnx_c26cov")
     cad, card = H.cad["account_currency_id"], H.card["account_currency_id"]
@@ -57,7 +57,7 @@ def t_cover_drafts(server, ev):
     H.close()
     out["approve inside"] = appr
     json.dump(out, open(os.path.join(ev, "AT-COVER-01.json"), "w"), indent=1, default=str)
-    check(out["statement V-14"] == "n/a", f"statement {out['statement V-14']}")
+    check(out["statement V-14"] == "ok", f"statement {out['statement V-14']}")
     check(out["inside"][0] == "HOLD:COVERED (seq 1 2026-03-10 in statement 2026-03-01..2026-03-31)" and out["inside"][1] == ["COVERED"],
           f"inside {out['inside']}")
     check(out["after"] == ("ok", []), f"after {out['after']}")
