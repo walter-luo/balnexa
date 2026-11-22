@@ -1,5 +1,5 @@
 name,version,status,path,size_bytes,sha256
-balnexa-history,0.4.0,active,skills/balnexa-history/SKILL.md,6361,0d90ed886e81ffa8973c7e47087e9fcf0648f7c6e95d4ccf00fd1463a650e5fe
-balnexa-statement-intake,0.5.0,active,skills/balnexa-statement-intake/SKILL.md,14308,214f04cada528aefd1648ec4347f5b7bdd5da67a37137f7c1d73a9068e1f008f
 balnexa-entry,0.1.0,active,skills/balnexa-entry/SKILL.md,10607,0fa57754b7f1e54dae8010ff3efddcbe30d40cd976976a213f0e8fc080fdfa62
+balnexa-history,0.4.0,active,skills/balnexa-history/SKILL.md,6361,0d90ed886e81ffa8973c7e47087e9fcf0648f7c6e95d4ccf00fd1463a650e5fe
 balnexa-reports,0.1.0,candidate,skills/balnexa-reports/SKILL.md,8812,ec352f75536822dd99c313ce30686a85d8f67b41c124ad41f8a1a06e2b201af7
+balnexa-statement-intake,0.5.0,active,skills/balnexa-statement-intake/SKILL.md,14308,214f04cada528aefd1648ec4347f5b7bdd5da67a37137f7c1d73a9068e1f008f
