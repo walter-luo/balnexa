@@ -44,4 +44,5 @@
 ## Limits
 
 - G2 (Drive file identity and hash) is still deferred: the evidence object says only that an original exists somewhere.
+- A member's R1 statement import (`create_import_plan` with a statement scope) carries no printed values: its statement keeps the ledger-sign opening and closing, the plan's date range and `asset_positive` (found by AT-PLAN-05).
 - `source_txn.bank_ref` stays empty for AI statements (the plan item does not keep it); the fingerprint does include it.

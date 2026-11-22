@@ -68,12 +68,15 @@ begin
   insert into bnx.evidence_object(id, r2_key, storage_kind, size_bytes, integrity_state) values (ev, null, 'pending', 0, 'unverified');
   insert into bnx.document(id, evidence_object_id, seq, doc_type, issue_date)
   values (doc, ev, 1, case acc.kind when 'credit_card' then 'card_statement' when 'investment' then 'investment_statement'
-                             else 'bank_statement' end, (st->>'period_to')::date);
+                             else 'bank_statement' end, coalesce((st->>'period_to')::date, (pl.scope->>'date_to')::date));
   -- printed values as printed (class E); the ledger-sign values stay in the plan scope
   insert into bnx.statement(id, document_id, account_currency_id, currency, period_start, period_end, opening_balance,
                             closing_balance, sign_convention, version_group)
-  values (s, doc, acid, ac.currency, (st->>'period_from')::date, (st->>'period_to')::date, (st->>'printed_opening')::numeric,
-          (st->>'printed_closing')::numeric, st->>'sign_convention', s);
+  -- a member's statement import (R1 import plan) may carry only the ledger-sign opening and closing and the plan's range
+  values (s, doc, acid, ac.currency, coalesce((st->>'period_from')::date, (pl.scope->>'date_from')::date),
+          coalesce((st->>'period_to')::date, (pl.scope->>'date_to')::date),
+          coalesce((st->>'printed_opening')::numeric, (st->>'opening')::numeric),
+          coalesce((st->>'printed_closing')::numeric, (st->>'closing')::numeric), coalesce(st->>'sign_convention', 'asset_positive'), s);
   insert into bnx.statement_event(statement_id, seq, event, payload, recorded_version, actor)
   values (s, 1, 'confirmed', jsonb_strip_nulls(jsonb_build_object('plan_id', p_plan, 'plan_kind', pl.kind,
             'source_file_id', st->>'source_file_id', 'institution', st->>'institution', 'account_last4', st->>'account_last4',
