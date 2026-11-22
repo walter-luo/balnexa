@@ -163,6 +163,35 @@ def t_grant(server, ev):
     return "cash wallet added (cad already there); AI sees it; invisible, AI caller and revoked refused"
 
 
+@test("AT-ACP-SIN-01", "F-SIN-3; 9049 (an account proposal whose UUID holds a Luhn-valid 9-digit run is approved: the keys of "
+                       "the account and opening commands it runs carry no digits of the proposal id)")
+def t_proposal_sin(server, ev):
+    H = C4.household(server, "bnx_c25acp")
+    i1 = H.inst("Synthetic Bank")["institution_id"]
+    s1 = C4.signal(H, institution_id=i1, masked_reference="****4321", period_start="2026-01-01", period_end="2026-01-31",
+                   closing_balance="500.00")
+    s2 = C4.signal(H, institution_id=i1, masked_reference="****4321", period_start="2026-02-01", period_end="2026-02-28",
+                   opening_balance="500.00")
+    pid = H.cmd(H.member, "propose_account", signal_ids=[s1, s2])["proposals"][0]["proposal_id"]
+    # a UUID whose digits the SIN guard would read as a candidate if they reached an audited free-text value
+    bad = C4.one(H, "select u::text from (select gen_random_uuid() u from generate_series(1, 50000)) s "
+                    "where bnx.sin_json_has(jsonb_build_object('idempotency_key', 'acct-proposal-' || u)) limit 1")[0]
+    # the opening of the first statement, as fin.account.propose_from_statement records it (9045)
+    C4.sql(H, "update bnx_intake.account_proposal set id = %s, opening = %s::jsonb where id = %s",
+           (bad, json.dumps({"anchor_date": "2026-01-01", "amount": "400.00"}), pid))
+    old_key = C4.one(H, "select bnx.sin_json_has(jsonb_build_object('idempotency_key', 'acct-proposal-' || %s::text))", (bad,))[0]
+    r = H.cmd(H.owner, "resolve_account_proposal", proposal_id=bad, action="approve", kind="bank_deposit", label="Synthetic chequing")
+    keys = [k for (k,) in C4.sql(H, "select idem_key from bnx.idempotency where idem_key like 'acct-proposal-%%' order by 1")]
+    st = C4.one(H, "select state from bnx_intake.account_proposal where id = %s", (bad,))[0]
+    H.close()
+    out = {"proposal_id": bad, "old_key_is_candidate": old_key, "result": r, "keys": keys, "state": st}
+    json.dump(out, open(os.path.join(ev, "AT-ACP-SIN-01.json"), "w"), indent=1, default=str)
+    check(old_key is True, f"the crafted id is not a candidate under the old key: {bad}")
+    check(st == "APPROVED" and r.get("account_id") and r.get("opening_set") is True, f"approval {st} {r}")
+    check(len(keys) == 2 and not any(ch.isdigit() for k in keys for ch in k), f"keys {keys}")
+    return f"proposal {bad} (a SIN candidate under the old key) approved with its opening; both command keys digit-free"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)

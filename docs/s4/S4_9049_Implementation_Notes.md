@@ -6,9 +6,9 @@
 |---|---|
 | Migration | `db/migrations/9049_s4_statement_records_matching_grants.sql` |
 | Authority | Owner "确认" 2026-11-21 22:27 (America/Toronto) to the 9049 plan; Owner choice 2026-11-21 21:4x "先限范围，再补关联" for one-off entries (OD-ENT-1) |
-| Issues | Issue-Log ISS-20261122-014, -015, -016 |
+| Issues | Issue-Log ISS-20261122-014, -015, -016, -017 (F-SIN-3) |
 | Release | V1.0-R10 (Worker range 9048–9049) |
-| Tests | `tests/py/run_s4_core25.py` (AT-STREC-01, AT-MATCH-01, AT-MATCH-02, AT-GRANT-01); PWA AT-AIH-10 (AT-GRANT-UI-01) |
+| Tests | `tests/py/run_s4_core25.py` (AT-STREC-01, AT-MATCH-01, AT-MATCH-02, AT-GRANT-01, AT-ACP-SIN-01); PWA AT-AIH-10 (AT-GRANT-UI-01) |
 
 ## Findings
 
@@ -17,6 +17,7 @@
 | ISS-016 (HIGH) | Approving a statement plan wrote only its journals. `statement`, `statement_event`, `source_txn` and `journal_source` stayed empty after six posted statements, so F6 showed no latest statement and summed every repayment ever made (765.53), and F7, R31 and the line duplicate check against imported rows had nothing to read. The AI-first design (G1) required these rows; 9043 did not write them |
 | ISS-014 | A purchase entered by hand and later read from the statement was posted twice: no statement line could stand for an existing entry |
 | ISS-015 | A member could not add an account to an existing AI connection; the statement-intake skill sent members to a screen action that did not exist |
+| ISS-017 (F-SIN-3) | CI of this PR (AT-ACP-01-08 on PostgreSQL 17): approving an account proposal runs the account and opening commands with idempotency keys `acct-proposal-<uuid>` and `acct-proposal-opening-<uuid>`. The key is not an identifier key for the SIN guard, so a Luhn-valid 9-digit run in the UUID refused the approval with `SIN_CANDIDATE`: 35 in 20,000 UUIDs per key (`bnx.sin_json_has`), about 0.2% of approvals. The key is fixed per proposal, so that proposal could never be approved. Present since 9010; not caused by 9049. Fixed in 9049 (MODIFY `cmd_resolve_account_proposal`, 9047 body): the keys keep their prefixes and are derived from the proposal id as letters only (the `digitless_id` mapping of 9024) |
 
 ## What changes
 
@@ -40,6 +41,7 @@
 | D-9049-2 `DELEGATED_DECISION` | A match must be on the same account, the same movement and within 7 days | Card postings lag purchases by a few days; a wider window invites wrong matches |
 | D-9049-3 `DELEGATED_DECISION` | AI connection accounts can only be added; removal stays "revoke and connect again" | The consent subset table is append-only (9009); removal would need a new event model |
 | D-9049-4 `DELEGATED_DECISION` | `statement_record` runs inside activation and fails it closed on error | A statement without its records would repeat ISS-016 |
+| D-9049-5 `DELEGATED_DECISION` | F-SIN-3 is fixed in 9049 (Owner choice 2026-11-21 23:5x "在 9049 里一起修"), in the one command, by digit-free keys; the detector is unchanged | Same narrow approach as F-SIN-2 (D-9047-3); a proposal hit by the defect must be approvable in R10 |
 
 ## Limits
 
