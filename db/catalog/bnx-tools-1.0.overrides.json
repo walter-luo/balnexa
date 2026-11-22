@@ -6396,6 +6396,11 @@
         "needs_review": {
          "type": "boolean",
          "description": "True when you are unsure of the classification; the member decides"
+        },
+        "matches_journal_id": {
+         "format": "uuid",
+         "type": "string",
+         "description": "A posted hand entry (fin.reports.f2) that is this line: same account, same amount, within 7 days. The line then posts nothing; give no category or lines"
         }
        }
       }
@@ -6689,6 +6694,11 @@
         "needs_review": {
          "type": "boolean",
          "description": "True when you are unsure of the classification; the member decides"
+        },
+        "matches_journal_id": {
+         "format": "uuid",
+         "type": "string",
+         "description": "A posted hand entry (fin.reports.f2) that is this line: same account, same amount, within 7 days. The line then posts nothing; give no category or lines"
         }
        }
       }

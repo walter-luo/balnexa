@@ -181,7 +181,8 @@
     "bnx.cmd_doc_declare_redacted",
     "bnx.cmd_doc_tag_sin_bearing",
     "bnx.q_ai_connections",
-    "bnx.cmd_revoke_ai_connection"
+    "bnx.cmd_revoke_ai_connection",
+    "bnx.cmd_grant_ai_connection_accounts"
    ]
   }
  ]
