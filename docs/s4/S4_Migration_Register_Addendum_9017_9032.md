@@ -57,6 +57,7 @@
 | 9048 | `9048_s4_draft_state_meaning.sql` | MODIFY `q_draft_get_for_confirmation` (9046: `approved_at`, `posted`, `posted_ledger_version`, `posted_at`, `superseded_by`, `awaiting_approval`, `state_meaning`); catalog delta (1) | — | — | OD-LIVE-4 | F-LIVE-10 a posted draft read as pending. PR from `s4/approval-state` |
 | 9049 | `9049_s4_statement_records_matching_grants.sql` | NEW `statement_record`, `statement_match_problem`, `cmd_grant_ai_connection_accounts`; MODIFY `plan_create` (9040), `cmd_draft_statement` (9043), `intake_validate` (9046, V-13), `wrk_post_plan_chunk` (9008), `wrk_activate_plan` (9010), `cmd_resolve_account_proposal` (9047: digit-free idempotency keys); back-fill of activated statement plans; catalog delta (3) | — | — | Owner 2026-11-21 22:27 | ISS-20261122-014 to -017. PR from `s4/statement-records` |
 | 9050 | `9050_s4_covered_period_cashflow_opening.sql` | NEW `statement_covering`; MODIFY `intake_validate` (9049, V-14 HOLD:COVERED), `cmd_post_transaction` (9040, COVERED_BY_STATEMENT), `q_cashflow_statement` (9013, R09 opening of accounts opening later); no catalog change | — | — | Owner 2026-11-22 10:04 | ISS-20261122-018, -019. PR from `s4/covered-period` |
+| 9051 | `9051_s4_transfer_second_side_correction_links.sql` | NEW `relink_corrected_source_rows`; MODIFY `statement_match_problem` (9049: same-account holder; plan-posted entries count), `intake_validate` (9050: V-14 for transfer lines of statement drafts), `cmd_correct_transaction` (9030: links follow, replacement type); back-fill of links | — | — | Owner 2026-11-22 12:13 | ISS-20261122-020 to -023. PR from `s4/transfer-second-side` |
 
 ## 3. Proposed disposition rows
 
@@ -80,6 +81,7 @@
 | 9048 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as draft state meaning and approval banner | none |
 | 9049 | **Accept** as statement records, matched hand entries and AI connection accounts | D-9049-1..5 confirmed by the Owner 2026-11-22 07:45 |
 | 9050 | **Accept** as covered statement periods and the R09 opening | D-9050-1/2 confirmed by the Owner 2026-11-22 10:04; confirm D-9050-3..5 |
+| 9051 | **Accept** as the second side of transfers and links across corrections | confirm D-9051-1..4 |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row

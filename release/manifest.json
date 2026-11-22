@@ -373,9 +373,15 @@
    "min_worker_release": "V1.0-R11",
    "sha256": "ca752a2710dff2a771a1b0c08f244f0d2c04751398593d8b0990d3cc3da79312",
    "version": "9050"
+  },
+  {
+   "file": "9051_s4_transfer_second_side_correction_links.sql",
+   "min_worker_release": "V1.0-R12",
+   "sha256": "69da05150e352ca73ddfd14334017bacb87757ac6736e3d862fdbe073a1ab492",
+   "version": "9051"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R11",
+ "pwa_shell": "bnx-shell-V1.0-R12",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -566,11 +572,11 @@
     "0109"
    ],
    "extension": [
-    "9049",
-    "9050"
+    "9050",
+    "9051"
    ]
   },
-  "version": "V1.0-R11",
+  "version": "V1.0-R12",
   "work_kinds": [
    "plan.execute",
    "staging.promote"
