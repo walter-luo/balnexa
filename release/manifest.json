@@ -367,9 +367,15 @@
    "min_worker_release": "V1.0-R10",
    "sha256": "e5e4c8d542315367aeeea47bb6a556109fcb21aeaab729d748db43a105315bb3",
    "version": "9049"
+  },
+  {
+   "file": "9050_s4_covered_period_cashflow_opening.sql",
+   "min_worker_release": "V1.0-R11",
+   "sha256": "575106dc27571a406e243ebcaf09623f3e5a8c1e3f3036c72347c51dc8c8eeb9",
+   "version": "9050"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R10",
+ "pwa_shell": "bnx-shell-V1.0-R11",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -560,11 +566,11 @@
     "0109"
    ],
    "extension": [
-    "9048",
-    "9049"
+    "9049",
+    "9050"
    ]
   },
-  "version": "V1.0-R10",
+  "version": "V1.0-R11",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

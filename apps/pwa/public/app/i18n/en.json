@@ -84,6 +84,7 @@
  "consent.surface_mcp": "It will use Balnexa's tools through its chat (MCP).",
  "consent.title": "Connect an AI assistant",
  "consent.who": "Verified host: {host}. The app calls itself “{client}” — that name is not verified.",
+ "error.COVERED_BY_STATEMENT": "A statement already covers this date, so the transaction is in it. Nothing was saved.",
  "error.FORBIDDEN_CHANNEL": "Not allowed from this channel.",
  "error.FORBIDDEN_ROLE": "Your role does not allow this.",
  "error.IDEMPOTENCY_KEY_REUSED": "This request was already sent with different content.",
