@@ -1,6 +1,6 @@
 # S4 9048 — draft state meaning and approval banner: implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`AI-generated` (Claude). Confirmed by the Owner 2026-11-21 21:01 (America/Toronto), OD-DEL-1: its (D-9048-1..3) `DELEGATED_DECISION` rows are Owner decisions.
 
 | Field | Value |
 |---|---|

@@ -1,6 +1,6 @@
 # R0 interim amendment and Issue-Log: design
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it. Owner request 2026-11-21 16:37 (America/Toronto): "项目参考 'z/OS Agent MPBSDP' 的设计，增加项目控制文件 R0 作为临时项目补丁，设计 issue-log，用于使用过程中发现项目的问题"; plan confirmed 16:56 ("确认", OD-GOV-1).
+`AI-generated` (Claude). Confirmed by the Owner 2026-11-21 21:01 (America/Toronto), OD-DEL-1: its (D-GOV-1..3) `DELEGATED_DECISION` rows are Owner decisions. Owner request 2026-11-21 16:37 (America/Toronto): "项目参考 'z/OS Agent MPBSDP' 的设计，增加项目控制文件 R0 作为临时项目补丁，设计 issue-log，用于使用过程中发现项目的问题"; plan confirmed 16:56 ("确认", OD-GOV-1).
 
 Reference: the R0 file and the Issue-Log of the Owner's z/OS Agent MPBSDP project (V7.0, R0 generation V70-R10; `MPBSDP-ISSUE-LOG-V7.0`), read only. Balnexa takes over the idea (an exactly scoped clause override between releases; one append-only log for every problem any AI finds) and simplifies it to Balnexa's size: no lock protocol, no writer contract, no payload hash per row.
 

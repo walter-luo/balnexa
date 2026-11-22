@@ -59,3 +59,4 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-11-21 20:19 | `cbbe1be` | `s4/approval-state` (pg16-only) | 277 | 0 | 0 | [2026-11-21_cbbe1be_pg16-only](2026-11-21_cbbe1be_pg16-only/INDEX.md) |
 | 2026-11-21 22:20 | `4cfa39f` | `s4/r0-issue-log` (pg16-only) | 277 | 0 | 0 | [2026-11-21_4cfa39f_pg16-only](2026-11-21_4cfa39f_pg16-only/INDEX.md) |
 | 2026-11-22 01:21 | `532fd81` | `s4/publish-skills-0.4.0` (pg16-only) | 277 | 0 | 0 | [2026-11-22_532fd81_pg16-only](2026-11-22_532fd81_pg16-only/INDEX.md) |
+| 2026-11-22 02:21 | `98a1a9d` | `s4/confirm-delegated-decisions` (pg16-only) | 277 | 0 | 0 | [2026-11-22_98a1a9d_pg16-only](2026-11-22_98a1a9d_pg16-only/INDEX.md) |

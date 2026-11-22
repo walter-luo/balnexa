@@ -1,6 +1,6 @@
 # S4 9047 — statement check without storing, merge audit fix: implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`AI-generated` (Claude). Confirmed by the Owner 2026-11-21 21:01 (America/Toronto), OD-DEL-1: its (D-9047-1..3) `DELEGATED_DECISION` rows are Owner decisions.
 
 | Field | Value |
 |---|---|

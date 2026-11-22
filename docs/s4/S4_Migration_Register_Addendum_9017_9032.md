@@ -72,10 +72,10 @@
 | 9042 | **Accept** as the OD-PAN-1 change | none beyond confirming the row |
 | 9043 | **Accept** as the database part of the AI-first statement intake | none beyond confirming the row |
 | 9044 | **Accept** as the Claude connection fix | none beyond confirming the row |
-| 9045 | **Accept** as default categories and accounts from statements | confirm the default category list |
-| 9046 | **Accept** as hold texts and line review | confirm D-9046-1..6 |
-| 9047 | **Accept** as statement check and merge audit fix | confirm D-9047-1..3 |
-| 9048 | **Accept** as draft state meaning and approval banner | confirm D-9048-1..3 |
+| 9045 | **Accept** as default categories and accounts from statements; D-9045-1..5 confirmed by the Owner 2026-11-21 (OD-DEL-1) | confirm the default category list |
+| 9046 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as hold texts and line review | none |
+| 9047 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as statement check and merge audit fix | none |
+| 9048 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as draft state meaning and approval banner | none |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
