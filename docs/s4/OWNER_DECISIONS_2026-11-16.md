@@ -92,3 +92,7 @@ V1.0-R09 deployed (backup branch `br-snowy-poetry-bdtxmax1`). The Owner asked, w
 |---|---|
 | OD-GOV-1 | (1) The Issue-Log is a private, append-only Google Sheet `BALNEXA-ISSUE-LOG` in the household's `00-Governance`, written by the runtime AI, the reviewer AI, the development session and members; GitHub Issues stay the public record, to which rows are promoted without household data; (2) R0 (`governance/R0-BALNEXA-INTERIM-AMENDMENT.md`, runtime copy in `00-Governance/R0/<generation>/`) carries Owner-approved interim overrides of text that an AI follows, for the runtime and the development session alike, never for code, the database or permissions; (3) append only: a status change is a new row. Past findings F-LIVE-1..10 and F-SIN-2 are back-filled; both skills 0.4.0 report problems to the Issue-Log; the entry file gets a new version for the Owner to confirm |
 
+## 2026-11-21 17:56–20:03 (America/Toronto)
+
+The Owner confirmed the household entry file version 3 ("确认入口", 17:56; uploaded as `00-Governance/BALNEXA-AI-ENTRY.md`), said "发布" at 18:06, and set the skill-index rows himself (20:03, "已填"): R0 generation R0-G01 and skills `balnexa-statement-intake` 0.4.0 and `balnexa-history` 0.4.0 are `active`, published by the Owner at 2026-11-21 18:06. The AI copied the same bytes to `50-Skills/Active/<skill>/0.4.0/` (readback SHA-256 verified); the Owner, not the AI, recorded the publication. Repository `skills/INDEX.csv` follows.
+
