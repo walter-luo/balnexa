@@ -2,9 +2,10 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- 9050_s4_covered_period_cashflow_opening.sql -- Issue-Log ISS-20261122-018 and -019 (skill work of 2026-11-22; Owner
 -- confirmation 2026-11-22 10:04 America/Toronto "确认 9050"; docs/s4/S4_9050_Implementation_Notes.md).
---   NEW bnx.statement_covering: the period of a live statement of an account-currency that contains a date, or null.
---       Live: a statement Balnexa keeps (confirmed, complete, not withdrawn), or a statement draft that is not void,
---       superseded, stale or suspended (waiting for approval, approved, posting or posted).
+--   NEW bnx.statement_covering: the period of a live statement draft of an account-currency that contains a date, or null.
+--       Only statement drafts count (their lines post the journals of the period); the plan is live while it is not
+--       void, superseded, stale or suspended. A document statement reconciled against journals entered apart (R15/R1
+--       reconciliation) does not cover its period: there, entering the journals of the period is the normal path.
 --   MODIFY bnx.intake_validate (9049): V-14 (ISS-018). A transaction or transfer draft (AI or member) whose entry falls
 --       inside the period of a live statement of an account it touches is held (HOLD:COVERED): that statement already holds
 --       every transaction of its period, so the entry would be counted twice. Statement drafts keep V-05.
@@ -19,16 +20,12 @@ set role bnx_definer;
 -- ---------- NEW bnx.statement_covering ----------
 create function bnx.statement_covering(p_acid uuid, p_date date) returns text
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-  select min(z.f::text || '..' || z.t::text)
-    from (select sp.period_start f, sp.period_end t from bnx.statement_period sp
-           where sp.account_currency_id = p_acid and sp.final and p_date between sp.period_start and sp.period_end
-          union all
-          select (o.scope->'statement'->>'period_from')::date, (o.scope->'statement'->>'period_to')::date
-            from bnx.posting_plan o
-           where o.scope ? 'statement' and (o.scope->>'account_currency_id')::uuid = p_acid
-             and o.state not in ('void', 'superseded', 'stale', 'suspended')
-             and p_date between (o.scope->'statement'->>'period_from')::date and (o.scope->'statement'->>'period_to')::date) z
+  select min((o.scope->'statement'->>'period_from') || '..' || (o.scope->'statement'->>'period_to'))
+    from bnx.posting_plan o
    where p_acid is not null and p_date is not null
+     and o.scope ? 'statement' and (o.scope->>'account_currency_id')::uuid = p_acid
+     and o.state not in ('void', 'superseded', 'stale', 'suspended')
+     and p_date between (o.scope->'statement'->>'period_from')::date and (o.scope->'statement'->>'period_to')::date
 $$;
 
 -- ---------- MODIFY bnx.intake_validate (9049) ----------
