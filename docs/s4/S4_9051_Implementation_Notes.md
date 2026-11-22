@@ -8,7 +8,7 @@
 | Release | V1.0-R12 (Worker range 9050–9051) |
 | Authority | Owner "确认 9051" 2026-11-22 12:13 (America/Toronto), to the plan of 12:0x (A: the other side of a transfer, B: links follow corrections, C: tests and release, D: data model check first) |
 | Issues | Issue-Log ISS-20261122-020, -021, -022, -023 |
-| Tests | `tests/py/run_s4_core27.py` (AT-XFER-02, AT-XFER-03, AT-CORR-02); AT-COVER-01 (core26) now expects V-14 `ok` on a statement draft without transfer lines |
+| Tests | `tests/py/run_s4_core27.py` (AT-XFER-02, AT-XFER-03, AT-CORR-02); AT-COVER-01 (core26) now expects V-14 `ok` on a statement draft without transfer lines; AT-STM-01 (core20) moves its card statement to the skipped April of the chequing account, since its payment on 2026-02-01 contradicted the entered February chequing statement and is now held (V-14) |
 
 ## Data model check (plan item D)
 

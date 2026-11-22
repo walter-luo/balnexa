@@ -92,10 +92,11 @@ def t_statement(server, ev):
     # May after a skipped April with matching balances: a gap is a finding, not a hold
     may = stmt(H, B, "2026-05-01", "2026-05-31", "2780.00", "2770.00", [ln(H, "2026-05-06", "-10.00")])
     out["may"] = (may["hold_reasons"], may["validation_result"]["V-11"], may["continuity"]["gap_from"], may["continuity"]["gap_to"])
-    # a card statement as printed (owed positive): purchase +, payment -, turned to the ledger sign
-    card = stmt(H, B, "2026-01-16", "2026-02-15", "0.00", "50.00", [
-        ln(H, "2026-01-20", "80.00", "Synthetic card grocery"),
-        {"date": "2026-02-01", "amount": "-30.00", "description": "Synthetic payment", "economic_type": "card_repayment",
+    # a card statement as printed (owed positive): purchase +, payment -, turned to the ledger sign. The payment falls in the
+    # skipped April of the chequing account: a chequing statement covering it would already hold it (9051 V-14)
+    card = stmt(H, B, "2026-03-16", "2026-04-15", "0.00", "50.00", [
+        ln(H, "2026-03-20", "80.00", "Synthetic card grocery"),
+        {"date": "2026-04-01", "amount": "-30.00", "description": "Synthetic payment", "economic_type": "card_repayment",
          "lines": [{"ledger_account_id": H.card["ledger_account_id"], "currency": "CAD", "amount": "30.00"},
                    {"ledger_account_id": H.cad["ledger_account_id"], "currency": "CAD", "amount": "-30.00"}]}],
         ac=H.card, sign="owed_positive", account_last4="9876")
