@@ -423,7 +423,9 @@ async function confirm(planId, params) {
   const sealed = sealH || sealS ? sealH === d.plan_hash && sealS === d.scope_digest : null;
   const zh = i18n.current() === 'zh';
   const lname = (l) => (zh ? l.ledger_account_name_zh : l.ledger_account_name) || l.ledger_account_name || '';
-  const items = d.items.map((it) => ({ seq: it.seq, date: it.payload.transaction_date, type: it.economic_type, description: it.payload.description,
+  // 9049 (ISS-014): a line standing for a posted hand entry says so; it posts nothing itself
+  const items = d.items.map((it) => ({ seq: it.seq, date: it.payload.transaction_date, type: it.economic_type,
+    description: it.payload.matches_journal_id ? `${it.payload.description} — ${t('confirm.matched')}` : it.payload.description,
     lines: it.lines.map((l) => `${lname(l)} ${l.amount} ${l.currency}`.trim()).join(' / ') }));
   const st = d.statement;
   const kids = [h('dl', { class: 'detail' },
@@ -521,7 +523,7 @@ async function reviewLines(d) {
   const rows = d.items.map((it) => {
     const p = it.payload || {};
     const orig = p.counter_ledger_account_id || ((it.lines || []).find((l) => l.ledger_account_id !== own) || {}).ledger_account_id || '';
-    const sel = h('select', { 'data-seq': it.seq, 'data-orig': orig, 'aria-label': t('review_lines.choice_for', { seq: it.seq }) },
+    const sel = p.matches_journal_id ? h('span', { class: 'hint', 'data-seq': it.seq, 'data-orig': '' }, t('confirm.matched')) : h('select', { 'data-seq': it.seq, 'data-orig': orig, 'aria-label': t('review_lines.choice_for', { seq: it.seq }) },
       h('option', { value: '' }, '—'), choices.map((c) => h('option', { value: c.id, selected: c.id === orig }, c.label)));
     const cb = p.needs_review ? h('input', { type: 'checkbox', 'data-seq': it.seq, 'aria-label': t('review_lines.reviewed_for', { seq: it.seq }) }) : null;
     // F-LIVE-8: a line the AI marked stands out, and its type shows (a card payment posted as an expense "refund" is visible)
@@ -900,6 +902,25 @@ async function documents() {
 }
 
 // ------------------------------------------------------------------------------------------------- AI connections (OR-M-05)
+// 9049 (ISS-015): a member adds accounts they can see to one of their AI connections; removal is revoke and connect again
+function addAccounts(c, L) {
+  const missing = L.accounts.filter((a) => !c.account_currency_ids.includes(a.account_currency_id));
+  if (c.state !== 'active' || !missing.length || !entry('bnx.cmd_grant_ai_connection_accounts')) return '';
+  const boxes = missing.map((a) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: a.account_currency_id }),
+    ` ${a.label} · ${a.currency}`));
+  const key = api.newKey();
+  return h('details', { class: 'add-accounts', 'data-connection': c.connection_id }, h('summary', {}, t('connections.add_accounts')),
+    h('p', { class: 'hint' }, t('connections.add_hint')), ...boxes,
+    h('button', { type: 'button', class: 'primary', onclick: async (e) => {
+      const ids = [...e.target.parentElement.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
+      if (!ids.length) return status(t('connections.add_none'), 'error');
+      try {
+        await api.command('grant_ai_connection_accounts', { connection_id: c.connection_id, account_currency_ids: ids }, key);
+        status(t('connections.added_ok', { client: c.client_name, n: ids.length }), 'ok'); connections();
+      } catch (err) { fail(err); }
+    } }, t('connections.add_button')));
+}
+
 async function connections() {
   let r, L;
   try { r = await api.query('ai_connections'); L = await ledger(); } catch (e) { return fail(e); }
@@ -914,7 +935,7 @@ async function connections() {
     h('td', {}, c.state === 'active' && entry('bnx.cmd_revoke_ai_connection') ? h('button', { type: 'button', 'data-connection': c.connection_id, onclick: async (e) => {
       try { await api.command('revoke_ai_connection', { connection_id: c.connection_id }); status(t('connections.revoked_ok', { client: c.client_name }), 'ok'); connections(); }
       catch (err) { fail(err); }
-    } }, t('connections.revoke')) : '')));
+    } }, t('connections.revoke')) : '', addAccounts(c, L))));
   screen('connections.title', h('p', { class: 'hint' }, t('connections.explain')),
     rows.length ? h('div', { class: 'table' }, h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': t('connections.title') },
       h('table', { class: 'cards' }, h('caption', {}, t('connections.title')), h('thead', {}, h('tr', {},

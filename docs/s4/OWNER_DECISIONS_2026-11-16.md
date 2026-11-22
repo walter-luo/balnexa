@@ -104,3 +104,12 @@ Asked to confirm the AI's delegated decisions still marked DRAFT (D-9045..D-9048
 |---|---|
 | OD-DEL-1 | D-9045-1..5, D-9046-1..6, D-9047-1..3, D-9048-1..3 and D-GOV-1..3 are confirmed as Owner decisions; their notes (`S4_9045`..`S4_9048_Implementation_Notes.md`, `R0_and_Issue_Log_Design.md`) are authoritative, and register rows 9046–9048 are accepted. Still open: the default category list of 9045 and the register rows 9042–9044 |
 
+## 2026-11-21 21:40–22:27 (America/Toronto)
+
+While preparing the skills `balnexa-entry` and `balnexa-reports` (confirmed 21:40), the AI found ISS-20261122-014 (a hand entry is counted again when the statement arrives), ISS-015 (no way to add an account to an AI connection) and ISS-016 (approved statements leave no statement records). Asked how to handle one-off entries, the Owner chose "先限范围，再补关联（推荐）"; at 22:27 he confirmed ("确认") doing one database release first.
+
+| ID | Decision |
+|---|---|
+| OD-ENT-1 | `balnexa-entry` first covers money no statement will show (cash, accounts without statements); once statement lines can stand for hand entries (9049) it covers card and bank accounts too |
+| OD-REL-10 | Migration 9049 / V1.0-R10 before further skills: statement records with back-fill (ISS-016), statement lines matched to hand entries (ISS-014), members add accounts to an AI connection (ISS-015); then `balnexa-entry` and `balnexa-reports` with live tests |
+

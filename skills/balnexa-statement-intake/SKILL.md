@@ -36,6 +36,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 
 | Tool | Use |
 |---|---|
+| `fin.reports.f2` | The posted entries of the account in the statement period, to find entries a member already made by hand (step 5) |
 | `fin.balances.as_of` | Check that another household account a line touches already exists in Balnexa on that date (status `BEFORE_OPENING` means it does not) |
 | `fin.ledger.accounts` | Find the account-currency of the statement (match institution, currency and the last 4 digits in `reference_display`) and the categories for classification (`parent_id` links a subcategory to its category) |
 | `fin.statements.chain` | See the statements already entered for the account, their periods, balances and continuity |
@@ -63,7 +64,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    **No match: propose the account (step one of two).**
    - Find the institution with `reg.institutions.search`. If it is not in the registry, tell the member; only a member can add an institution.
    - Call `fin.account.propose_from_statement` with the institution id, the account type (`bank_deposit`, `credit_card`, `investment`, `loan_payable`, …), the last 4 digits, the currency, the holder names as printed, and, from the **earliest** statement you will enter for this account, `period_from`, `opening_balance` as printed and `sign_convention`.
-   - `ACCOUNT_EXISTS` means the household already has this account but this connection may not see it: ask the member to let you see it (Settings → AI connections), do not propose it again.
+   - `ACCOUNT_EXISTS` means the household already has this account but this connection may not see it: ask the member to add it to this connection in the Balnexa app (Settings → AI connections → **Add accounts**), do not propose it again.
    - Tell the member to approve the new account on **Review** in the Balnexa app. Approving creates the account, sets its opening balance from the statement, and lets you see it. Stop here until `fin.account.proposals` shows the proposal `APPROVED` and `fin.ledger.accounts` lists the account; then continue with step 4 (step two: the statement).
 4. **Check the history.** Call `fin.statements.chain` for the account. If the same period is already there, the statement is already entered or pending: read that draft with `fin.draft.get_for_confirmation` and tell the member its state in the words of `state_meaning` (for example, `activated` means approved and posted, so nothing is left to do); do not submit it again. If this statement is older than the first one entered, or there is a gap before it, say so. History is handled by `balnexa-history`.
 5. **Classify each line.**
@@ -71,6 +72,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - **The other account of a transfer must already exist on the line's date.** Call `fin.balances.as_of` for that account on the line's date. If its status is `BEFORE_OPENING` (or the account is not visible to you), do not guess: ask the member which account paid, and tell them it opens later in Balnexa. They can enter that account's earlier statement first, or move its opening date earlier in the app (menu **2. Accounts, currencies and balances** → **Set starting balance**).
    - **Ask, do not pick.** If the household has more than one account that could have paid, or you are not told which one, ask the member before you submit, even when one account seems likely.
    - **A card payment or transfer whose other account you do not know is not a category.** Never put it under an expense or income category (for example "Other Expense") to get the draft through: Balnexa would post it as a refund or income. Ask the member which account paid **before** you submit, then use typed `lines` with that account. Only if the member cannot say now, submit the line with `needs_review: true` and tell them plainly that, in the app, they must pick the paying account for that line (not just tick Reviewed).
+   - **Entries already made by hand.** Call `fin.reports.f2` for the account and the statement period. A posted entry with the same amount on this account (same sign) within 7 days of a line may be the same purchase entered by hand (entries made from a statement come from that statement and do not count; `fin.draft.check_statement` tells you through V-13). If you are sure it is the same, give that line `matches_journal_id` (the entry's journal id) and no category or `lines`: the line then posts nothing and the hand entry is counted once. If you are not sure, ask the member. Never match two lines to one entry.
    - Mark a line `needs_review: true` when you are not sure. The member then decides, line by line, in the app; lines marked for review stand out there with their type.
 6. **Submit.** Call `fin.draft.create_statement` with:
    - `account_currency_id`, `period_from`, `period_to`;
@@ -101,6 +103,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    | V-11 `FINDING:GAP` | Dates missing between statements, balances match | Usually no activity. Tell the member |
    | V-12 `HOLD:BEFORE_OPENING (seq N date before opening D)` | Line N is dated before the opening date D of an account it touches: this account (older statement: use `balnexa-history`) or the other account of a transfer | Tell the member which line and date. For the other account: enter its earlier statement first, or the member moves its opening date earlier in the app (menu **2. Accounts, currencies and balances** → **Set starting balance**); then resubmit |
    | V-09 `HOLD:REVIEW_QUEUE (seq …)` | Lines marked for review | List them for the member. The member reviews them in the app (**Review the lines** on the draft screen); you need not resubmit |
+   | V-13 `HOLD:MATCH (seq … why)` | A line's `matches_journal_id` does not hold: different amount, more than 7 days apart, already a statement line's, named twice, or corrected | Re-check with `fin.reports.f2`; remove the match (give a category) or name the right entry, then resubmit |
    | V-07 `HOLD:ECONOMIC_TYPE (seq …)` | A line's type does not fit its accounts | Check the category or the transfer lines of that line |
 8. **Hand over.** Tell the member the draft is ready to approve in the Balnexa app, with the period, the number of lines, the opening and closing balances as printed, and any finding. Use `fin.draft.get_for_confirmation` if they want the exact content.
 

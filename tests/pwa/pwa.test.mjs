@@ -544,6 +544,15 @@ test('AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes an
   await p.waitForSelector('button[data-connection]');
   assert.match(await p.textContent('main table'), /Claude[\s\S]*finance\.read, offline_access, reports\.read[\s\S]*Joint chequing · CAD/);
   assert.deepEqual(await a11y(), []);
+  // AT-GRANT-UI-01 (9049, ISS-015): add one more account the member can see; the host then sees it too
+  await p.click('details.add-accounts summary');
+  const extra = await p.getAttribute('details.add-accounts input[type=checkbox] >> nth=0', 'value');
+  await p.check('details.add-accounts input[type=checkbox] >> nth=0');
+  await p.click('details.add-accounts button');
+  await p.waitForFunction(() => /may now use 1 more account/.test(document.querySelector('#status').textContent));
+  const bal2 = (await (await mcp('tools/call', { name: 'fin_balances_as_of', arguments: { as_of: '2026-12-31' } })).json()).result.structuredContent;
+  assert.deepEqual(bal2.balances.map((x) => x.account_currency_id).sort(), [ac.account_currency_id, extra].sort(), 'the added account too');
+  await p.waitForSelector('button[data-connection]');
   await p.click('button[data-connection]');
   await p.waitForFunction(() => document.querySelector('#status').textContent.includes('can no longer use'));
   await p.waitForSelector('main .st-revoked');

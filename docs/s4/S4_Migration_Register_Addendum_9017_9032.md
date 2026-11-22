@@ -55,6 +55,7 @@
 | 9046 | `9046_s4_hold_details_statement_review.sql` | MODIFY `intake_validate` (9043: V-04, V-09, V-12 texts), `q_draft_get_for_confirmation` (9045: `reviewable_by_me`); NEW `cmd_review_statement_items`; catalog delta (3: the new command; `cmd_set_opening` amount and `cmd_post_transaction` original_amount through the generator's `bnx.dec` keys) | — | — | OD-LIVE-1 | Live-run findings F-LIVE-1, 2, 5: hold texts, PWA line review of statement drafts (G3), opening amount. PR from `s4/live-findings` |
 | 9047 | `9047_s4_check_statement_merge_audit.sql` | NEW `cmd_check_statement` (fin.draft.check_statement); MODIFY `cmd_resolve_account_proposal` (9045: audit payload `merge_into_id`); `function_scope` row; catalog delta (1) | — | — | OD-LIVE-3 | F-LIVE-9 statement check without storing; F-SIN-2 random merge refusal. PR from `s4/dry-run-sin` |
 | 9048 | `9048_s4_draft_state_meaning.sql` | MODIFY `q_draft_get_for_confirmation` (9046: `approved_at`, `posted`, `posted_ledger_version`, `posted_at`, `superseded_by`, `awaiting_approval`, `state_meaning`); catalog delta (1) | — | — | OD-LIVE-4 | F-LIVE-10 a posted draft read as pending. PR from `s4/approval-state` |
+| 9049 | `9049_s4_statement_records_matching_grants.sql` | NEW `statement_record`, `statement_match_problem`, `cmd_grant_ai_connection_accounts`; MODIFY `plan_create` (9040), `cmd_draft_statement` (9043), `intake_validate` (9046, V-13), `wrk_post_plan_chunk` (9008), `wrk_activate_plan` (9010); back-fill of activated statement plans; catalog delta (3) | — | — | Owner 2026-11-21 22:27 | ISS-20261122-014/015/016. PR from `s4/statement-records` |
 
 ## 3. Proposed disposition rows
 
@@ -76,6 +77,7 @@
 | 9046 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as hold texts and line review | none |
 | 9047 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as statement check and merge audit fix | none |
 | 9048 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as draft state meaning and approval banner | none |
+| 9049 | **Accept** as statement records, matched hand entries and AI connection accounts | confirm D-9049-1..4 |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
