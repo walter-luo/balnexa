@@ -1,6 +1,6 @@
 # S4 9049 — statement records, matched hand entries, AI connection accounts: implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`CONFIRMED` — Owner 2026-11-22 07:45 (America/Toronto) "确认 D-9049". AI-generated (Claude).
 
 | Field | Value |
 |---|---|
@@ -37,11 +37,11 @@
 
 | ID | Decision | Reason |
 |---|---|---|
-| D-9049-1 `DELEGATED_DECISION` | The statement's evidence is a `pending` evidence object of size 0 until G2 registers the Drive file | `statement.document_id` and `document.evidence_object_id` are NOT NULL; `pending` exists since 9004 for originals not yet stored |
-| D-9049-2 `DELEGATED_DECISION` | A match must be on the same account, the same movement and within 7 days | Card postings lag purchases by a few days; a wider window invites wrong matches |
-| D-9049-3 `DELEGATED_DECISION` | AI connection accounts can only be added; removal stays "revoke and connect again" | The consent subset table is append-only (9009); removal would need a new event model |
-| D-9049-4 `DELEGATED_DECISION` | `statement_record` runs inside activation and fails it closed on error | A statement without its records would repeat ISS-016 |
-| D-9049-5 `DELEGATED_DECISION` | F-SIN-3 is fixed in 9049 (Owner choice 2026-11-21 23:5x "在 9049 里一起修"), in the one command, by digit-free keys; the detector is unchanged | Same narrow approach as F-SIN-2 (D-9047-3); a proposal hit by the defect must be approvable in R10 |
+| D-9049-1 `CONFIRMED` (Owner 2026-11-22 07:45 "确认 D-9049") | The statement's evidence is a `pending` evidence object of size 0 until G2 registers the Drive file | `statement.document_id` and `document.evidence_object_id` are NOT NULL; `pending` exists since 9004 for originals not yet stored |
+| D-9049-2 `CONFIRMED` (Owner 2026-11-22 07:45 "确认 D-9049") | A match must be on the same account, the same movement and within 7 days | Card postings lag purchases by a few days; a wider window invites wrong matches |
+| D-9049-3 `CONFIRMED` (Owner 2026-11-22 07:45 "确认 D-9049") | AI connection accounts can only be added; removal stays "revoke and connect again" | The consent subset table is append-only (9009); removal would need a new event model |
+| D-9049-4 `CONFIRMED` (Owner 2026-11-22 07:45 "确认 D-9049") | `statement_record` runs inside activation and fails it closed on error | A statement without its records would repeat ISS-016 |
+| D-9049-5 `CONFIRMED` (Owner 2026-11-22 07:45 "确认 D-9049") | F-SIN-3 is fixed in 9049 (Owner choice 2026-11-21 23:5x "在 9049 里一起修"), in the one command, by digit-free keys; the detector is unchanged | Same narrow approach as F-SIN-2 (D-9047-3); a proposal hit by the defect must be approvable in R10 |
 
 ## Limits
 

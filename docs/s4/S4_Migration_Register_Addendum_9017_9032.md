@@ -77,7 +77,7 @@
 | 9046 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as hold texts and line review | none |
 | 9047 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as statement check and merge audit fix | none |
 | 9048 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as draft state meaning and approval banner | none |
-| 9049 | **Accept** as statement records, matched hand entries and AI connection accounts | confirm D-9049-1..5 |
+| 9049 | **Accept** as statement records, matched hand entries and AI connection accounts | D-9049-1..5 confirmed by the Owner 2026-11-22 07:45 |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
