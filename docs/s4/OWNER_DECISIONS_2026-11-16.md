@@ -96,3 +96,11 @@ V1.0-R09 deployed (backup branch `br-snowy-poetry-bdtxmax1`). The Owner asked, w
 
 The Owner confirmed the household entry file version 3 ("确认入口", 17:56; uploaded as `00-Governance/BALNEXA-AI-ENTRY.md`), said "发布" at 18:06, and set the skill-index rows himself (20:03, "已填"): R0 generation R0-G01 and skills `balnexa-statement-intake` 0.4.0 and `balnexa-history` 0.4.0 are `active`, published by the Owner at 2026-11-21 18:06. The AI copied the same bytes to `50-Skills/Active/<skill>/0.4.0/` (readback SHA-256 verified); the Owner, not the AI, recorded the publication. Repository `skills/INDEX.csv` follows.
 
+## 2026-11-21 21:01 (America/Toronto)
+
+Asked to confirm the AI's delegated decisions still marked DRAFT (D-9045..D-9048 and D-GOV-1..3), the Owner answered "确认" and "继续".
+
+| ID | Decision |
+|---|---|
+| OD-DEL-1 | D-9045-1..5, D-9046-1..6, D-9047-1..3, D-9048-1..3 and D-GOV-1..3 are confirmed as Owner decisions; their notes (`S4_9045`..`S4_9048_Implementation_Notes.md`, `R0_and_Issue_Log_Design.md`) are authoritative, and register rows 9046–9048 are accepted. Still open: the default category list of 9045 and the register rows 9042–9044 |
+

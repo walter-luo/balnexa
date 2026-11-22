@@ -1,6 +1,6 @@
 # S4 9045 — default categories and accounts proposed from statements: implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`AI-generated` (Claude). Confirmed by the Owner 2026-11-21 21:01 (America/Toronto), OD-DEL-1: its (D-9045-1..5) `DELEGATED_DECISION` rows are Owner decisions.
 
 | Field | Value |
 |---|---|
