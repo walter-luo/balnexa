@@ -372,7 +372,10 @@ def t_output_rows_2(server, ev):
 
     for who, cred in (("owner/pwa", H.owner), ("ai/mcp", B)):
         run(who, cred, "q_cashflow_statement", date_from="2026-01-02", date_to="2026-01-31")
-        run(who, cred, "q_cashflow_statement", date_from="2025-11-01", date_to="2026-01-31")   # opening before any balance
+    # 9050: an account opening after the date counts as 0 in R09; only an account without any opening leaves it unavailable
+    H.cmd(H.owner, "create_account", kind="cash", label="Synthetic wallet without opening", currencies=["CAD"])
+    for who, cred in (("owner/pwa", H.owner), ("ai/mcp", B)):
+        run(who, cred, "q_cashflow_statement", date_from="2025-11-01", date_to="2026-01-31")   # an account without an opening
         run(who, cred, "q_r30_review_queue")
         run(who, cred, "q_evidence_trace", source_txn_id=src)
     H.close()
@@ -392,7 +395,7 @@ def t_output_rows_2(server, ev):
               indent=1, default=str)
     check(bad == [] and sorted({fn for _, fn, _ in calls}) == sorted(fams), f"{bad}")
     check(all(entries[fn]["output_schema"] == ovr["schemas"][fn]["output"] for fn in fams), "catalog output schemas differ from the overrides")
-    check("True" in seen["r09 reconciles"] and seen["r09 not available"] == ["None"] and "OPERATING" in seen["r09 flow classes"]
+    check("True" in seen["r09 reconciles"] and "None" in seen["r09 not available"] and "OPERATING" in seen["r09 flow classes"]
           and {"reconciliation_exception", "open_clearing_item", "match_decision_pending", "unmatched_source_row"} <= set(seen["r30 kinds"])
           and seen["r31 statements"] > 0 and seen["r31 corrections"] == [True] and seen["r31 snapshots"] > 0, f"{seen}")
     return (f"{len(calls)} calls of R09, R30 and R31 by the Owner and an AI connection: every result conforms to its field-level row "

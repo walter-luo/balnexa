@@ -629,6 +629,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.cmd_check_statement",
     # 9049 statement records, matched hand entries, AI connection accounts (ISS-20261122-014/015/016; register row 9049)
     "bnx.statement_match_problem", "bnx.statement_record", "bnx.cmd_grant_ai_connection_accounts",
+    "bnx.statement_covering",  # 9050 (ISS-018)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

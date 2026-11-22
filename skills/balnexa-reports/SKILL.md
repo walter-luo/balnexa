@@ -47,8 +47,8 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 
 | `scope_warnings` value | Say |
 |---|---|
-| `BALANCE_BEFORE_OPENING` | One or more accounts open later in Balnexa than the date; they are not in the total |
-| `BALANCE_NOT_AVAILABLE` | A balance could not be given (in R09: an account of that currency opens after the start of the period, so the opening and closing are `null` and `reconciles` is `null`) |
+| `BALANCE_BEFORE_OPENING` | One or more accounts open later in Balnexa than the date: F1 and F5 leave them out of the totals; R09 counts them as 0 at its opening or closing |
+| `BALANCE_NOT_AVAILABLE` | A balance could not be given (an account has no opening at all); in R09 the opening, closing and `reconciles` of that currency are then `null` |
 | `DUE_DATE_NOT_MODELLED` | Card due dates are not known to Balnexa |
 | any other | Quote it and say you do not know what it means; append an Issue-Log row (see below) |
 
