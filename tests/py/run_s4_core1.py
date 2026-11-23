@@ -631,6 +631,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.statement_match_problem", "bnx.statement_record", "bnx.cmd_grant_ai_connection_accounts",
     "bnx.statement_covering",  # 9050 (ISS-018)
     "bnx.relink_corrected_source_rows",  # 9051 (ISS-020)
+    "bnx.journal_leg_counts_at",  # 9052 (ISS-024)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

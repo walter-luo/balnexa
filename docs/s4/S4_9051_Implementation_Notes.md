@@ -34,6 +34,8 @@
 | D-9051-3 `DELEGATED_DECISION`, beyond the confirmed plan | `replacement.economic_type` on Correct or reverse transaction | Without it a wrong type (ISS-022) cannot be fixed at all: a replacement always inherited the original's type |
 | D-9051-4 `DELEGATED_DECISION` | ISS-023 fixed here | Found by AT-XFER-02; matching a transfer journal or a W2 entry is the purpose of this release |
 
+D-9051-1..4 confirmed by the Owner 2026-11-22 13:50 (America/Toronto), "确认 D-9051-1 到 4". Deployed as V1.0-R12 on 2026-11-22 (backup branch `br-red-fog-bd5vjzz8`); verified live: the card row a18150bd followed both corrections (to f35b6171 by the back-fill, to a85661cb by the Owner's correction at ledger version 27), typed `card_repayment` (ISS-020, ISS-022 fixed).
+
 ## Skills
 
 `balnexa-statement-intake` 0.6.0 (step 5: entries already in Balnexa include the other side of a transfer; transfer lines checked against the other account's statements; V-14 row) and `balnexa-reconcile` 0.1.0 (new, W3; live-tested on V1.0-R11 data before this release).
