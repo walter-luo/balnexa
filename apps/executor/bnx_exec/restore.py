@@ -96,6 +96,22 @@ def load_dump(target, dump_path, restore_major):
             "list_entries": len([l for l in lst.stdout.splitlines() if l and not l.startswith(";")]), "truncated": len(pre["truncate"])}
 
 
+def load_copy(target, dump_path):
+    """9053: load a copy/1 data file (bnx_exec.copydump) through the same generated preamble and split as a pg_restore output"""
+    from . import copydump
+    try:
+        copydump.check(dump_path)
+    except ValueError as e:
+        raise RestoreError(str(e)) from None
+    pre = preamble(target)
+    with open(dump_path, encoding="utf-8") as f:
+        main, auth = split_sql(f.read(), pre)
+    _psql(target.dsn("bnx_migrator"), "begin;\n" + pre["sql"] + "\n".join(main) + "\ncommit;\n")
+    if auth:
+        _psql(target.dsn("bnx_auth"), "\n".join(auth) + "\n", single=True)
+    return {"pg_restore": copydump.FORMAT, "list_entries": None, "truncated": len(pre["truncate"])}
+
+
 def header_facts(dsn_backup, snapshot=None):
     with psycopg.connect(dsn_backup) as cx:
         cx.execute("begin isolation level repeatable read read only")

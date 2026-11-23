@@ -6,7 +6,9 @@ Status: **PARTIAL (local only).** The package `bnx_exec` now has the job loop an
 (`store.py`, local directory only), `age` and PostgreSQL tool wrappers. 9011a/9011c library code (`sin_detector.py`,
 `doc_validator.py`) is unchanged. Exercised by `tests/py/run_s4_core15.py` and `tests/blackbox/api.test.mjs` (BB-EXEC-02).
 Run: `python -m bnx_exec run --kind KIND [--item ID ...]` with the `BNX_*` environment listed in `runner.Config`.
-Nothing here was run on Cloud Run, GCS, R2 or Neon.
+Nothing here was run on Cloud Run, GCS or R2. 9053 (OD-BKP-B) adds the AI-run path: `airun.py` (lease and completion as
+`bnx_worker`, job identity `ai-runtime`; vault handed off to Drive by the AI) and the backup format copy/1 (`copydump.py`), run by
+`tools/s4/ai_backup.py` against the Neon instance.
 
 | Item | Owning milestone | Objective acceptance tests (must run before any claim) |
 |---|---|---|
