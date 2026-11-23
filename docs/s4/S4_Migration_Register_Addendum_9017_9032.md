@@ -58,6 +58,7 @@
 | 9049 | `9049_s4_statement_records_matching_grants.sql` | NEW `statement_record`, `statement_match_problem`, `cmd_grant_ai_connection_accounts`; MODIFY `plan_create` (9040), `cmd_draft_statement` (9043), `intake_validate` (9046, V-13), `wrk_post_plan_chunk` (9008), `wrk_activate_plan` (9010), `cmd_resolve_account_proposal` (9047: digit-free idempotency keys); back-fill of activated statement plans; catalog delta (3) | — | — | Owner 2026-11-21 22:27 | ISS-20261122-014 to -017. PR from `s4/statement-records` |
 | 9050 | `9050_s4_covered_period_cashflow_opening.sql` | NEW `statement_covering`; MODIFY `intake_validate` (9049, V-14 HOLD:COVERED), `cmd_post_transaction` (9040, COVERED_BY_STATEMENT), `q_cashflow_statement` (9013, R09 opening of accounts opening later); no catalog change | — | — | Owner 2026-11-22 10:04 | ISS-20261122-018, -019. PR from `s4/covered-period` |
 | 9051 | `9051_s4_transfer_second_side_correction_links.sql` | NEW `relink_corrected_source_rows`; MODIFY `statement_match_problem` (9049: same-account holder; plan-posted entries count), `intake_validate` (9050: V-14 for transfer lines of statement drafts), `cmd_correct_transaction` (9030: links follow, replacement type); back-fill of links | — | — | Owner 2026-11-22 12:13 | ISS-20261122-020 to -023. PR from `s4/transfer-second-side` |
+| 9052 | `9052_s4_recon_correction_pairs.sql` | NEW `journal_leg_counts_at`; MODIFY `recon_evaluate_statement`, `match_leg_candidates` (9012: a correction's reversal is left out with the corrected journal); no catalog change | — | — | Owner 2026-11-23 07:33 | ISS-20261122-024. PR from `s4/recon-correction-pairs` |
 
 ## 3. Proposed disposition rows
 
@@ -81,7 +82,8 @@
 | 9048 | **Accepted** by the Owner 2026-11-21 (OD-DEL-1) as draft state meaning and approval banner | none |
 | 9049 | **Accept** as statement records, matched hand entries and AI connection accounts | D-9049-1..5 confirmed by the Owner 2026-11-22 07:45 |
 | 9050 | **Accept** as covered statement periods and the R09 opening | D-9050-1/2 confirmed by the Owner 2026-11-22 10:04; confirm D-9050-3..5 |
-| 9051 | **Accept** as the second side of transfers and links across corrections | confirm D-9051-1..4 |
+| 9051 | **Accept** as the second side of transfers and links across corrections | D-9051-1..4 confirmed by the Owner 2026-11-22 13:50 |
+| 9052 | **Accept** as reconciliation after a correction inside a statement period | confirm D-9052-1..3 |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
