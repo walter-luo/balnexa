@@ -63,19 +63,31 @@ export const nameOk = (n) => typeof n === 'string' && n.length >= 1 && n.length 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const found = (location) => new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
 
+// R15 (ISS-025): ChatGPT's document lists the token-endpoint methods it can use in token_endpoint_auth_methods_supported and
+// keeps the legacy singular token_endpoint_auth_method as a preference (for example private_key_jwt). Balnexa accepts public
+// clients only, so a document is accepted when 'none' is among the methods the client can use; the client then uses 'none'
+// (the intersection with this server's token_endpoint_auth_methods_supported).
+export function cimdAuthOk(m) {
+  const list = Array.isArray(m.token_endpoint_auth_methods_supported) ? m.token_endpoint_auth_methods_supported
+    : m.token_endpoint_auth_method !== undefined ? [m.token_endpoint_auth_method] : ['none'];
+  return list.includes('none');
+}
+// returns { m } (the document) or { why } (a fixed reason code, never text taken from the response)
 async function fetchCimd(env, clientId) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5000);
   try {
     const r = await (env.CIMD_FETCH || fetch)(clientId, { redirect: 'manual', signal: ac.signal, headers: { accept: 'application/json' } });
-    if (r.status !== 200) return null;
+    if (r.status !== 200) return { why: `cimd_http_${String(r.status).replace(/[^0-9]/g, '').slice(0, 3)}` };
     const text = await r.text();
-    if (text.length > 10000) return null;
-    const m = JSON.parse(text);
-    if (!m || m.client_id !== clientId || !Array.isArray(m.redirect_uris) || !m.redirect_uris.every((x) => typeof x === 'string')) return null;
-    if (m.token_endpoint_auth_method !== undefined && m.token_endpoint_auth_method !== 'none') return null;
-    return m;
-  } catch { return null; } finally { clearTimeout(timer); }
+    if (text.length > 10000) return { why: 'cimd_too_large' };
+    let m;
+    try { m = JSON.parse(text); } catch { return { why: 'cimd_not_json' }; }
+    if (!m || m.client_id !== clientId) return { why: 'cimd_client_id_mismatch' };
+    if (!Array.isArray(m.redirect_uris) || !m.redirect_uris.every((x) => typeof x === 'string')) return { why: 'cimd_redirect_uris' };
+    if (!cimdAuthOk(m)) return { why: 'cimd_auth_method' };
+    return { m };
+  } catch { return { why: 'cimd_fetch_failed' }; } finally { clearTimeout(timer); }
 }
 
 // the Core's view of a client and a redirect URI; an unknown CIMD-eligible client id is fetched and registered first
@@ -83,12 +95,12 @@ export async function client(env, clientId, redirectUri, { cimd = false } = {}) 
   const look = () => env.db.one('bnx_authn', 'select bnx.authn_oauth_client($1::jsonb) r', [JSON.stringify({ client_id: clientId, redirect_uri: redirectUri })]);
   let c = await look();
   if (cimd && !c.known && c.cimd_allowed) {
-    const m = await fetchCimd(env, clientId);
-    if (!m) return c;
+    const { m, why } = await fetchCimd(env, clientId);
+    if (!m) return { ...c, why };
     try {
       await env.db.one('bnx_authn', 'select bnx.authn_register_client($1::jsonb) r', [JSON.stringify({ registration_kind: 'CIMD', client_id: clientId,
         redirect_uris: m.redirect_uris, ...(nameOk(m.client_name) ? { client_name: m.client_name } : {}) })]);
-    } catch (e) { if (String(e.code || '').startsWith('P0')) return c; throw e; }
+    } catch (e) { if (String(e.code || '').startsWith('P0')) return { ...c, why: 'cimd_registration_refused' }; throw e; }
     c = await look();
   }
   return c;
@@ -99,7 +111,11 @@ export async function authorizeGet(url, env) {
   const cid = q.get('client_id'), ru = q.get('redirect_uri'), state = q.get('state');
   if (!cid || !ru) return page(400, 'Invalid request: client_id and redirect_uri are required.');
   const c = await client(env, cid, ru, { cimd: true });
-  if (!c.known || !c.redirect_ok) return page(400, 'Unknown client or unregistered redirect URI. Nothing was sent back to the application.');
+  // R15: a fixed reason code (never client input) so that a refused host can be diagnosed from the page the member sees
+  if (!c.known || !c.redirect_ok) {
+    const why = !c.known ? (c.why || (c.cimd_allowed ? 'client_unknown' : 'client_not_registered')) : 'redirect_uri_not_registered';
+    return page(400, `Unknown client or unregistered redirect URI. Nothing was sent back to the application. (reason: ${why})`);
+  }
   if (state && state.length > 500) return page(400, 'Invalid request: state is too long.');
   const err = (e) => found(back(ru, { error: e, state }));
   if (q.get('response_type') !== 'code') return err('unsupported_response_type');

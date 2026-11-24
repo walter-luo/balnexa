@@ -1,6 +1,6 @@
 # S4 9053 — AI-run backup and restore drill (copy/1 format): implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`DRAFT — AI-generated` (Claude). D-9053-1..6 confirmed by the Owner (2026-11-23); the rest is authoritative once the Owner confirms it.
 
 | Field | Value |
 |---|---|
@@ -38,9 +38,20 @@ When to run: before every deployment, after each approval session that posts sta
 | D-9053-1 (Owner, 17:27) | Option B: AI-run backups to Drive `40-Exports`; option A (Google Cloud) is deferred | No cloud account and cost; proves backup and restore now |
 | D-9053-2 (Owner, 17:3x) | The installer's secrets file is kept by the Owner (`Documents\balnexa-deploy\`), staged by the AI only for a backup or a deployment, local copies deleted after use; `bnx_backup` gets a password | Backups without a Cloudflare token; deployments no longer change the database passwords |
 | D-9053-3 (Owner, 17:3x) | The AI makes the Gateway's lease and completion calls as `bnx_worker`, recorded as job identity `ai-runtime`; the promoters stay the validators | No Google-signed job identity without Google Cloud |
-| D-9053-4 `DELEGATED_DECISION` | Data read with `COPY` in the backup snapshot (format `copy/1`) instead of `pg_dump`; opt-in (`BNX_BACKUP_FORMAT=copy`) | `pg_dump` 16 cannot dump the PostgreSQL 17 server; the COPY path of AT-BAK-04 (D-9016-14) already proves the same snapshot and preamble |
-| D-9053-5 `DELEGATED_DECISION` | The drill target is a new database on the AI session's PostgreSQL (16), bootstrapped and migrated to the recorded versions, then dropped | The header facts exclude server version and settings; a restore onto another major is a stronger test. A Neon drill branch needs the API key review of D-9016-7 |
-| D-9053-6 `DELEGATED_DECISION` | Drive object name = the 9016 object name (`bnx-vault-backups/<UTC yyyy/mm>/<run_id>.age`) under `40-Exports`; generation = Drive upload time in microseconds | The name is derived by the database; the Worker's result schema needs a digit generation |
+| D-9053-4 (confirmed by the Owner 2026-11-23 21:20) | Data read with `COPY` in the backup snapshot (format `copy/1`) instead of `pg_dump`; opt-in (`BNX_BACKUP_FORMAT=copy`) | `pg_dump` 16 cannot dump the PostgreSQL 17 server; the COPY path of AT-BAK-04 (D-9016-14) already proves the same snapshot and preamble |
+| D-9053-5 (confirmed by the Owner 2026-11-23 21:20) | The drill target is a new database on the AI session's PostgreSQL (16), bootstrapped and migrated to the recorded versions, then dropped | The header facts exclude server version and settings; a restore onto another major is a stronger test. A Neon drill branch needs the API key review of D-9016-7 |
+| D-9053-6 (confirmed by the Owner 2026-11-23 21:20) | Drive object name = the 9016 object name (`bnx-vault-backups/<UTC yyyy/mm>/<run_id>.age`) under `40-Exports`; generation = Drive upload time in microseconds | The name is derived by the database; the Worker's result schema needs a digit generation |
+
+## Live run on V1.0-R14 (2026-11-23)
+
+| Step | Result |
+|---|---|
+| Deployment | R14 deployed to `synthetic-test-01` (schema 9053); health ok |
+| Backup `c9719502` | VERIFIED; ledger version 29, 1587 rows, anchor MATCH; object in Drive `40-Exports/bnx-vault-backups/2026/11` (file id `1DXgUufOnHmUJX1JwEBGTQ_o_0Gb0Bekl`) |
+| Drill `21044aab` | PASS; restored from the PostgreSQL 17 backup into a new PostgreSQL 16 database, header facts equal (D-9053-5) |
+| Drill report | Google Doc `1pJijNzGDhI7QdzPhzrB22HmOlMtbsJwLamTnQvEgGK4` in `40-Reports/2026/11` |
+| Keys | Owner key `owner-2026a` and drill key `drill-2026a` registered by the Owner in the PWA (audit seq 95, 96) |
+| Entry file | v7 (`BALNEXA-AI-ENTRY`, §2 "V1.0-R14, schema 9053"), confirmed by the Owner 2026-11-23 21:20 |
 
 ## Limits
 
