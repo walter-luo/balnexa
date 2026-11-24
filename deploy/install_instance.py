@@ -114,7 +114,7 @@ def validate(a):
 
 def plan(a):
     steps = ["1. B001/B002 as the installer (skipped when applied)", "2. passwords for bnx_migrator, bnx_app, bnx_authn, bnx_worker, bnx_backup",
-             "3. migrations as bnx_migrator (B003 on request)", f"4. install_household_v2 for project {a.project_id} (data_class synthetic), "
+             "3. migrations as bnx_migrator (B003 on request)", f"4. install_household_v2 for project {a.project_id} (data_class {a.data_class}), "
              "install_activate_config, default categories (only missing ones)", f"5. render apps/worker/wrangler.toml for {a.worker_name} at {a.app_origin}; runtime secrets to "
              f"{a.secrets_dir} (0600)"]
     why, files = release_status(a)
@@ -136,6 +136,8 @@ def main():
     ap.add_argument("--kv-id", required=True)
     ap.add_argument("--google-client-id", required=True)
     ap.add_argument("--install-probe", default="1", choices=["0", "1"])
+    ap.add_argument("--data-class", default="synthetic", choices=["synthetic", "real"],
+                    help="data class written at install (O-8): synthetic for a test instance, real for the household's production instance")
     ap.add_argument("--secrets-dir", default=os.path.expanduser("~/.balnexa"))
     ap.add_argument("--bind-owner-sub")
     ap.add_argument("--plan", action="store_true", help="validate the inputs and print the steps; touch nothing (INS-2)")
@@ -218,10 +220,10 @@ def main():
             owner = cx.execute("select bnx.install_household_v2(%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)",
                                (a.owner_name, ISS, PLACEHOLDER_SUB, a.project_id, uid, json.dumps(mods),
                                 json.dumps({"reporting_currency": "CAD", "declared_by": "installer"}))).fetchone()[0]
-            # data class of this instance: synthetic (O-8 closed); written once by the installer
-            cx.execute("insert into bnx.household_setting(key, value, set_by) values ('data_class', '\"synthetic\"'::jsonb, %s) "
-                       "on conflict (key) do update set value = excluded.value", (owner,))
-            print("ok install_household_v2 (data_class synthetic)")
+            # data class of this instance (O-8): synthetic for a test instance, real for production; written once by the installer
+            cx.execute("insert into bnx.household_setting(key, value, set_by) values ('data_class', %s::jsonb, %s) "
+                       "on conflict (key) do update set value = excluded.value", (json.dumps(a.data_class), owner))
+            print(f"ok install_household_v2 (data_class {a.data_class})")
         pend = cx.execute("select config_version from bnx.config_version_anchor where state = 'PENDING_DEPLOY' order by config_version").fetchall()
         cx.commit()
         for (cv,) in pend:
