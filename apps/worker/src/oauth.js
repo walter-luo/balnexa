@@ -20,7 +20,9 @@ export const SCOPES = ['finance.read', 'finance.draft', 'documents.read', 'docum
 export const CONSENTABLE = ['finance.read', 'finance.draft', 'reports.read', 'handoff.read', 'handoff.prepare', 'offline_access', 'review.write'];  // review.write: 9055
 // D-AIH-16 (9044): the hint names finance.draft too. Claude requests exactly the hinted scopes, so without it the consent screen
 // could never offer drafting; the screen still starts with draft scopes unticked (D-AIH-11), so the member decides.
-export const HINT_SCOPE = 'finance.read finance.draft reports.read offline_access';
+// R18 (ISS-20261124-027): ChatGPT also requests exactly the hinted scopes, so the hint names handoff.read and review.write (9055)
+// too; the screen starts review.write unticked and refuses it together with finance.draft.
+export const HINT_SCOPE = 'finance.read finance.draft reports.read handoff.read review.write offline_access';
 
 export const instanceUrl = (env) => String(env.BNX_PUBLIC_URL || env.APP_ORIGIN || '').replace(/\/+$/, '');
 export const resources = (env) => ({ mcp: `${instanceUrl(env)}/mcp`, api: `${instanceUrl(env)}/api` });

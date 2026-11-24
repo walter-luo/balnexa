@@ -221,7 +221,7 @@ test('BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope', as
   assert.deepEqual([rest.status, rest.json.error], [403, 'FORBIDDEN_CHANNEL']);
   const noBearer = await call('/mcp', { body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, cookie: S.owner });
   assert.equal(noBearer.status, 401);
-  assert.equal(noBearer.headers.get('www-authenticate'), `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read offline_access"`);
+  assert.equal(noBearer.headers.get('www-authenticate'), `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read handoff.read review.write offline_access"`);
 });
 
 test('BB-PLAN-01 import plan approved via REST is activated by the scheduled dispatcher (KV hint path) ', async () => {
