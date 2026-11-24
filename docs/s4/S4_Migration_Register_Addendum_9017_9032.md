@@ -60,6 +60,8 @@
 | 9051 | `9051_s4_transfer_second_side_correction_links.sql` | NEW `relink_corrected_source_rows`; MODIFY `statement_match_problem` (9049: same-account holder; plan-posted entries count), `intake_validate` (9050: V-14 for transfer lines of statement drafts), `cmd_correct_transaction` (9030: links follow, replacement type); back-fill of links | — | — | Owner 2026-11-22 12:13 | ISS-20261122-020 to -023. PR from `s4/transfer-second-side` |
 | 9052 | `9052_s4_recon_correction_pairs.sql` | NEW `journal_leg_counts_at`; MODIFY `recon_evaluate_statement`, `match_leg_candidates` (9012: a correction's reversal is left out with the corrected journal); no catalog change | — | — | Owner 2026-11-23 07:33 | ISS-20261122-024. PR from `s4/recon-correction-pairs` |
 | 9053 | `9053_s4_backup_copy_format.sql` | MODIFY `wrk_backup_recorded` (9040: backup format copy/1 — COPY in the backup snapshot instead of pg_dump; `verify.copy_check_ok`); Executor `copydump`, `airun`; `tools/s4/ai_backup.py`; installer password for `bnx_backup`; no catalog change | — | — | Owner 2026-11-23 17:27 "按 B 做" | Roadmap #8 (OD-BKP-B). PR from `s4/backup-copy-format` |
+| 9054 | `9054_s4_reviewer_reads_drafts.sql` | MODIFY `q_draft_get_for_confirmation` (9048: tier 0; an AI connection reads every draft of its consented accounts); `function_scope` row to `finance.read`; catalog delta (RC-READ) | — | — | Owner 2026-11-24 06:06 "A" | Roadmap #7, ISS-20261124-026. PR from `s4/r16-reviewer-drafts` |
+| 9055 | `9055_s4_review_verdicts_batch_approval.sql` | NEW scope `review.write` (constraint, MODIFY `cmd_approve_ai_connection` 9009); NEW `plan_review` (append-only), `plan_review_current`, `cmd_review_record` (fin.review.record), `q_account_drafts` (fin.draft.list); catalog delta | — | — | Owner 2026-11-24 07:02 G5 | Batch approval (G5), roadmap #7. PR from `s4/r17-batch-approval` |
 
 ## 3. Proposed disposition rows
 
@@ -86,6 +88,8 @@
 | 9051 | **Accept** as the second side of transfers and links across corrections | D-9051-1..4 confirmed by the Owner 2026-11-22 13:50 |
 | 9052 | **Accept** as reconciliation after a correction inside a statement period | D-9052-1..3 confirmed by the Owner 2026-11-23 16:34 |
 | 9053 | **Accept** as the AI-run backup and restore drill (copy/1) | D-9053-1..3 the Owner's; D-9053-4..6 confirmed by the Owner 2026-11-23 21:20 |
+| 9054 | **Accept** as the reviewer AI's draft read | D-9054-1 the Owner's; D-9054-2 confirmed 2026-11-24 07:02 (G4) |
+| 9055 | **Accept** as reviewer verdicts and batch approval | confirm D-9055-1..4 |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row

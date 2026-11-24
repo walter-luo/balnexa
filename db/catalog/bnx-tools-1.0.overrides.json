@@ -30,7 +30,9 @@
   "cmd_create_account": "Create an account with its account-currencies",
   "q_onboarding_jobs": "Onboarding jobs the caller may see, newest first: kind, title, start policy and state (PWA only)",
   "cmd_set_mail_route": "Owner: file a mailbox's verified statement mail into a folder, by institution or as the coverage-home catch-all, from a date (append-only)",
-  "q_mail_routes": "Owner: the mail folder routes of every mailbox, newest first (no address)"
+  "q_mail_routes": "Owner: the mail folder routes of every mailbox, newest first (no address)",
+  "cmd_review_record": "Record the reviewer AI's verdict on the current version of a draft waiting for approval: verdict PASS, PASS_WITH_FINDINGS, FAIL or NOT_REVIEWABLE, the counts of findings by severity (high, medium, low, info) and note_ref, the https link of the review note. Only a reviewer connection (without finance.draft) that did not prepare the draft. Approves nothing.",
+  "q_account_drafts": "The drafts of one account-currency that wait for a member's approval, oldest period first: kind, statement period and printed balances, line count, holds, plan_hash, and the latest reviewer verdict with whether it is for the current version. Read-only."
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -608,7 +610,7 @@
    }
   },
   "q_draft_get_for_confirmation": {
-   "description": "The current version of a draft as the Owner sees it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app.",
+   "description": "A draft of one of this connection's accounts as the Owner sees it, whoever prepared it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Read-only. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app.",
    "input": {
     "type": "object",
     "required": [

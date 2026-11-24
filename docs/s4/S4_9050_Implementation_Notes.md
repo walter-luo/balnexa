@@ -23,9 +23,9 @@
 |---|---|---|
 | D-9050-1 `CONFIRMED` (Owner 2026-11-22 10:04) | A draft inside a covered period is held, not only flagged | B2: a wrong entry cannot get in. A missing statement line is corrected on the statement, not by a separate entry |
 | D-9050-2 `CONFIRMED` (Owner 2026-11-22 10:04) | A direct posting inside a covered period is refused | The PWA "Add" path posts directly for members who may post; without this the double count stays open there |
-| D-9050-3 `DELEGATED_DECISION` | Only statement drafts cover a period, while not void, superseded, stale or suspended; the date compared is the item's `transaction_date` | Their lines are the journals of the period; a document statement is reconciled against separate journals. The same date the statement lines and V-12 use; a pending statement already claims its period |
-| D-9050-4 `DELEGATED_DECISION` | Import plans (`create_import_plan`) are held the same way | They are not statements; their rows would double a statement's lines |
-| D-9050-5 `DELEGATED_DECISION` | The PWA message does not name the period | The Worker exposes only the error code of a database refusal, never its detail |
+| D-9050-3 (confirmed by the Owner 2026-11-24 07:02, G4) | Only statement drafts cover a period, while not void, superseded, stale or suspended; the date compared is the item's `transaction_date` | Their lines are the journals of the period; a document statement is reconciled against separate journals. The same date the statement lines and V-12 use; a pending statement already claims its period |
+| D-9050-4 (confirmed by the Owner 2026-11-24 07:02, G4) | Import plans (`create_import_plan`) are held the same way | They are not statements; their rows would double a statement's lines |
+| D-9050-5 (confirmed by the Owner 2026-11-24 07:02, G4) | The PWA message does not name the period | The Worker exposes only the error code of a database refusal, never its detail |
 
 ## Skills
 

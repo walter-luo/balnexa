@@ -1,6 +1,6 @@
 # S4 V1.0-R15 — ChatGPT client registration (CIMD): implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`DRAFT — AI-generated` (Claude). D-R15-1 and D-R15-2 confirmed by the Owner (2026-11-23 22:49). Deployed 2026-11-24 03:36 UTC; ChatGPT registered by CIMD at 03:43 UTC (ISS-20261123-025 fixed).
 
 | Field | Value |
 |---|---|
@@ -47,8 +47,8 @@ Unchanged:
 
 | Id | Decision | Reason |
 |---|---|---|
-| D-R15-1 `DELEGATED_DECISION` | Accept a CIMD document when `none` is among its methods, whatever its preferred method | OpenAI's rule: the method comes from the intersection; Balnexa stays a public-client server (RFC 7591 §2, token_endpoint_auth_method `none`) |
-| D-R15-2 `DELEGATED_DECISION` | Show a fixed reason code on the refusal page | The Worker keeps no request log; without the code the next refusal cannot be diagnosed. The code says only which check failed |
+| D-R15-1 (confirmed by the Owner 2026-11-23 22:49) | Accept a CIMD document when `none` is among its methods, whatever its preferred method | OpenAI's rule: the method comes from the intersection; Balnexa stays a public-client server (RFC 7591 §2, token_endpoint_auth_method `none`) |
+| D-R15-2 (confirmed by the Owner 2026-11-23 22:49) | Show a fixed reason code on the refusal page | The Worker keeps no request log; without the code the next refusal cannot be diagnosed. The code says only which check failed |
 
 ## Limits
 

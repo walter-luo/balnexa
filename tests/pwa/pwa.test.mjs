@@ -785,12 +785,12 @@ test('AT-ACC-UI-01 accounts from statements (9045, OD-ACC-1): the AI proposes, t
 });
 
 // an AI host connected through the Claude callback, as in AT-ACC-UI-01; returns a tools/call helper
-async function aiConnect(acIds) {
+async function aiConnect(acIds, scopes = ['finance.read', 'finance.draft'], name = 'Claude') {
   const CB = 'https://claude.ai/api/mcp/auth_callback';
-  const cid = (await S.call('/oauth/register', { body: { client_name: 'Claude', redirect_uris: [CB] } })).json.client_id;
+  const cid = (await S.call('/oauth/register', { body: { client_name: name, redirect_uris: [CB] } })).json.client_id;
   const verifier = crypto.randomBytes(40).toString('base64url');
   const az = await S.call('/oauth/authorize', { cookie: owner, body: { client_id: cid, redirect_uri: CB, code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'),
-    code_challenge_method: 'S256', scopes: ['finance.read', 'finance.draft'], account_currency_ids: acIds, resource: `${S.base}/mcp` } });
+    code_challenge_method: 'S256', scopes, account_currency_ids: acIds, resource: `${S.base}/mcp` } });
   assert.equal(az.status, 200, az.text);
   const tok = await (await fetch(`${S.base}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({
     grant_type: 'authorization_code', code: new URL(az.json.redirect).searchParams.get('code'), client_id: cid, redirect_uri: CB, code_verifier: verifier }) })).json();
@@ -826,6 +826,40 @@ test('AT-REV-UI-01 statement line review (9046, F-LIVE-1, F-LIVE-2, F-LIVE-8): h
     st.structuredContent.plan_hash);
   assert.equal(await o.locator('#cf-holds').count(), 0, 'no hold after the review');
   assert.ok(await o.locator('main button.primary', { hasText: 'Approve' }).isEnabled(), 'approvable after the review');
+});
+
+test('AT-BATCH-UI-01 batch approval (G5, 9055): an account drafts oldest first with the reviewer verdict; only a current PASS is ticked; one click approves it through approve_plan; the others stay', async () => {
+  const mcp = await aiConnect([ac.account_currency_id]);
+  const rv = await aiConnect([ac.account_currency_id], ['finance.read', 'review.write'], 'Reviewer');
+  const mk = async (pf, pt, op, cl, amt, key) => {
+    const r = await mcp('fin_draft_create_statement', { account_currency_id: ac.account_currency_id, period_from: pf, period_to: pt,
+      opening_balance: op, closing_balance: cl, sign_convention: 'asset_positive', idempotency_key: key,
+      lines: [{ date: pt, amount: amt, description: 'SYNTHETIC SHOP', counter_ledger_account_id: groceries }] });
+    assert.ok(!r.isError && r.structuredContent.hold_reasons.length === 0, JSON.stringify(r.structuredContent));
+    return r.structuredContent;
+  };
+  const jul = await mk('2026-07-01', '2026-07-31', '488.00', '478.00', '-10.00', 'pwa-batch-jul');
+  const aug = await mk('2026-08-01', '2026-08-31', '478.00', '470.00', '-8.00', 'pwa-batch-aug');
+  const note = 'https://docs.google.com/document/d/SyntheticBatchNote/edit';
+  const ok = await rv('fin_review_record', { plan_id: jul.plan_id, plan_hash: jul.plan_hash, verdict: 'PASS', findings: { info: 0 }, note_ref: note });
+  assert.ok(!ok.isError, JSON.stringify(ok));
+  const pwf = await rv('fin_review_record', { plan_id: aug.plan_id, plan_hash: aug.plan_hash, verdict: 'PASS_WITH_FINDINGS', findings: { low: 1 }, note_ref: note });
+  assert.ok(!pwf.isError, JSON.stringify(pwf));
+  const o = await page(owner);
+  await open(o, `batch?ac=${ac.account_currency_id}`);
+  await o.waitForSelector('#bt-table');
+  const box = (id) => o.locator(`#bt-table input[value="${id}"]`);
+  assert.ok(await box(jul.plan_id).isChecked() && await box(jul.plan_id).isEnabled(), 'July: PASS, ticked');
+  assert.ok(!(await box(aug.plan_id).isChecked()) && await box(aug.plan_id).isDisabled(), 'August: PASS_WITH_FINDINGS, not tickable');
+  const rows = await o.locator('#bt-table tbody tr').allTextContents();
+  assert.ok(rows.findIndex((x) => x.includes('2026-07-01')) < rows.findIndex((x) => x.includes('2026-08-01')), 'oldest first');
+  assert.match(await o.textContent('#bt-approve'), /1/);
+  await o.click('#bt-approve');
+  await o.waitForFunction(() => /1 approved, 0 not approved/.test(document.querySelector('#status')?.textContent || ''));
+  const st = (await mcp('fin_draft_get_for_confirmation', { plan_id: jul.plan_id })).structuredContent;
+  assert.ok(['approved', 'executing', 'sealed', 'activated'].includes(st.state), st.state);
+  const st2 = (await mcp('fin_draft_get_for_confirmation', { plan_id: aug.plan_id })).structuredContent;
+  assert.equal(st2.state, 'frozen');
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
