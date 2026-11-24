@@ -24,7 +24,7 @@
 | Id | Decision | Reason |
 |---|---|---|
 | D-9054-1 (Owner, 2026-11-24 06:06) | Reading a draft is a read: scope `finance.read` | The reviewer must see a draft before a member approves it. Afterwards, an error costs a correction |
-| D-9054-2 `DELEGATED_DECISION` | An AI connection reads every draft of its consented accounts, whoever prepared it | Needed for the reviewer, which never prepares a draft. It also lets the runtime AI read a version a member made in the app, as `balnexa-statement-intake` step 8 already assumes. The data is of the same accounts the connection already reads after posting |
+| D-9054-2 (confirmed by the Owner 2026-11-24 07:02, G4) | An AI connection reads every draft of its consented accounts, whoever prepared it | Needed for the reviewer, which never prepares a draft. It also lets the runtime AI read a version a member made in the app, as `balnexa-statement-intake` step 8 already assumes. The data is of the same accounts the connection already reads after posting |
 
 ## Limits
 

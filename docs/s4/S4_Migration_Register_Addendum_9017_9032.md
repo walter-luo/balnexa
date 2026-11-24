@@ -87,7 +87,7 @@
 | 9051 | **Accept** as the second side of transfers and links across corrections | D-9051-1..4 confirmed by the Owner 2026-11-22 13:50 |
 | 9052 | **Accept** as reconciliation after a correction inside a statement period | D-9052-1..3 confirmed by the Owner 2026-11-23 16:34 |
 | 9053 | **Accept** as the AI-run backup and restore drill (copy/1) | D-9053-1..3 the Owner's; D-9053-4..6 confirmed by the Owner 2026-11-23 21:20 |
-| 9054 | **Accept** as the reviewer AI's draft read | confirm D-9054-2 (D-9054-1 is the Owner's) |
+| 9054 | **Accept** as the reviewer AI's draft read | D-9054-1 the Owner's; D-9054-2 confirmed 2026-11-24 07:02 (G4) |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
