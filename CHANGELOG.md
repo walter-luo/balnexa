@@ -6,6 +6,9 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 
 ## Unreleased
 
+- **The reviewer AI reads drafts (V1.0-R16 proposed, migration 9054).** `fin.draft.get_for_confirmation` becomes a read (`finance.read`, `RC-READ`): a read-only reviewer connection reads a draft before a member approves it, and an AI connection reads every draft of its consented accounts, whoever prepared it (ISS-20261124-026; Owner "A" 2026-11-24). `docs/s4/S4_9054_Implementation_Notes.md`.
+- **Skill `balnexa-review` 0.1.0 (candidate).** Read-only review by a second AI (ChatGPT): statements, saved reports, reconciliation explanations and skills; findings by severity, a verdict, review notes as Google Docs in `90-Review-exchange`, problems to the Issue-Log.
+- **D-R15-1, D-R15-2 confirmed** (2026-11-23 22:49); R15 live, ChatGPT connected read-only.
 - **ChatGPT can register as a client (V1.0-R15 proposed, Worker only).** A client metadata document (CIMD) is accepted when `none` is among the token-endpoint methods it lists, as ChatGPT's document does (it prefers `private_key_jwt`); before, ChatGPT was refused with "Unknown client or unregistered redirect URI" (ISS-20261123-025). The refusal page now names the failed check (`reason: …`). `docs/s4/S4_R15_Implementation_Notes.md`.
 - **Records for V1.0-R14.** Owner confirmed D-9053-4..6 and entry file v7; R14 deployed, first AI-run backup VERIFIED and drill PASS (PostgreSQL 17 → 16), recorded in `docs/s4/S4_9053_Implementation_Notes.md`.
 - **AI-run backup and restore drill (9053, V1.0-R14 proposed).** Backups in the format copy/1 (COPY inside the backup snapshot), encrypted to the K2 keys and kept in Drive `40-Exports`; lease and completion as `bnx_worker` (job identity `ai-runtime`); drills restore into an isolated database and compare the header facts. `tools/s4/ai_backup.py`; the installer gives `bnx_backup` a password (roadmap #8, OD-BKP-B).

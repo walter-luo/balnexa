@@ -608,7 +608,7 @@
    }
   },
   "q_draft_get_for_confirmation": {
-   "description": "The current version of a draft as the Owner sees it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app.",
+   "description": "A draft of one of this connection's accounts as the Owner sees it, whoever prepared it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Read-only. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app.",
    "input": {
     "type": "object",
     "required": [
