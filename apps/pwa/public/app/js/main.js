@@ -34,7 +34,7 @@ function screen(titleKey, ...kids) {
 // tasks with a dedicated screen; every other task uses the generic renderers
 const DEDICATED = { 'bnx.q_handoff_status': 'handoff', 'bnx.cmd_handoff_prepare': 'handoff/prepare', 'bnx.cmd_handoff_import': 'handoff/import',
   'bnx.q_ai_connections': 'connections', 'bnx.q_doc_redaction_queue': 'documents',
-  'bnx.cmd_register_evidence': 'upload', 'bnx.q_onboarding_jobs': 'onboarding' };
+  'bnx.cmd_register_evidence': 'upload', 'bnx.q_onboarding_jobs': 'onboarding', 'bnx.q_account_drafts': 'batch' };
 const visible = (e) => !!e && e.channels.includes('pwa') && (e.tier === null || e.tier <= S.tier);
 const entry = (fn) => { const e = S.cat.get(fn); return visible(e) ? e : null; };
 
@@ -375,7 +375,67 @@ async function review() {
   screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []),
     plans.length ? renderTable(plans, { caption: t('review.title'), name: 'review', onRow: (p) => go(`confirm/${p.plan_id}`) })
     : (props.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
-    entry('bnx.q_r30_review_queue') ? h('p', {}, h('a', { href: '#/task/bnx.q_r30_review_queue' }, t('task.bnx.q_r30_review_queue'))) : '');
+    entry('bnx.q_r30_review_queue') ? h('p', {}, h('a', { href: '#/task/bnx.q_r30_review_queue' }, t('task.bnx.q_r30_review_queue'))) : '',
+    entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('p', {}, h('a', { href: '#/batch', id: 'rv-batch' }, t('batch.title'))) : '');
+}
+
+// G5 (9055): batch approval of one account's drafts. The list shows each draft waiting for approval with its statement period,
+// printed balances, holds and the reviewer AI's verdict on its current version. Ticked by default and approvable together are
+// only drafts the database marks batch_eligible (no hold, validated, the member can post, a current reviewer verdict PASS).
+// Approving calls approve_plan once per draft, oldest period first, with the plan hash and scope digest the list showed: the
+// database checks every draft exactly as on the single Confirm screen (C-04: the member approves, in the app).
+async function batch(params) {
+  let L;
+  try { L = await ledger(); } catch (e) { return fail(e); }
+  const accs = L.accounts.filter((a) => a.state === 'active');
+  const acid = params.get('ac') || '';
+  const pick = h('select', { id: 'bt-account', onchange: (e) => go(`batch?ac=${e.target.value}`) },
+    h('option', { value: '' }, t('batch.choose')),
+    accs.map((a) => h('option', { value: a.account_currency_id, selected: a.account_currency_id === acid }, `${a.label} · ${a.currency}`)));
+  const head = [h('p', { class: 'hint' }, t('batch.explain')), h('div', { class: 'field' }, h('label', { for: 'bt-account' }, t('batch.account')), pick)];
+  if (!acid) return screen('batch.title', ...head);
+  let r;
+  try { r = await api.query('account_drafts', { account_currency_id: acid }); } catch (e) { return fail(e); }
+  if (!r.drafts.length) return screen('batch.title', ...head, h('p', { class: 'empty' }, t('batch.none')));
+  const verdict = (d) => !d.review ? t('batch.not_reviewed') : `${d.review.verdict}${d.review.current ? '' : ` (${t('batch.old_version')})`}`;
+  const rows = r.drafts.map((d) => {
+    const cb = h('input', { type: 'checkbox', name: 'plan', value: d.plan_id, checked: d.batch_eligible, disabled: !d.batch_eligible,
+      'aria-label': d.statement ? `${d.statement.period_from}..${d.statement.period_to}` : d.plan_id });
+    const res = h('span', { class: 'bt-result', 'data-plan': d.plan_id });
+    return { d, cb, res, tr: h('tr', {},
+      h('td', {}, cb),
+      h('td', { 'data-label': t('batch.period') }, d.statement ? `${d.statement.period_from} .. ${d.statement.period_to}` : d.kind),
+      h('td', { 'data-label': t('batch.lines') }, String(d.line_count)),
+      h('td', { 'data-label': t('batch.balances') }, d.statement ? `${d.statement.printed_opening} → ${d.statement.printed_closing}` : ''),
+      h('td', { 'data-label': t('batch.holds') }, (d.hold_reasons || []).join(', ') || (d.validated ? '' : t('batch.not_validated'))),
+      h('td', { 'data-label': t('batch.review') }, d.review && d.review.note_ref
+        ? h('a', { href: d.review.note_ref, target: '_blank', rel: 'noopener noreferrer' }, verdict(d)) : verdict(d)),
+      h('td', { 'data-label': t('batch.open') }, h('a', { href: `#/confirm/${d.plan_id}` }, t('batch.open')), ' ', res)) };
+  });
+  const count = () => rows.filter((x) => x.cb.checked).length;
+  const btn = h('button', { type: 'button', id: 'bt-approve', class: 'primary' }, t('batch.approve', { n: count() }));
+  rows.forEach((x) => x.cb.addEventListener('change', () => { btn.textContent = t('batch.approve', { n: count() }); btn.disabled = !count(); }));
+  btn.disabled = !count();
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    let ok = 0, bad = 0;
+    for (const x of rows.filter((y) => y.cb.checked)) {                  // oldest period first, as listed
+      try {
+        await api.command('approve_plan', { plan_id: x.d.plan_id, plan_hash: x.d.plan_hash, scope_digest: x.d.scope_digest }, api.newKey());
+        x.res.textContent = t('batch.done'); x.res.className = 'bt-result st st-approved'; x.cb.checked = false; x.cb.disabled = true; ok++;
+      } catch (e) {
+        x.res.textContent = e.code || String(e.message || e); x.res.className = 'bt-result st st-void'; bad++;
+      }
+    }
+    status(t('batch.result', { ok, bad }), bad ? 'error' : 'ok');
+  });
+  screen('batch.title', ...head,
+    h('p', {}, `${r.account_label || ''}${r.account_reference_display ? ` · ${r.account_reference_display}` : ''} · ${r.account_currency || ''}`),
+    h('div', { class: 'table' }, h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': t('batch.title') },
+      h('table', { class: 'cards', id: 'bt-table' }, h('caption', {}, t('batch.title')), h('thead', {}, h('tr', {},
+        ['batch.pick', 'batch.period', 'batch.lines', 'batch.balances', 'batch.holds', 'batch.review', 'batch.open'].map((k) => h('th', { scope: 'col' }, t(k))))),
+        h('tbody', {}, rows.map((x) => x.tr))))),
+    h('p', { class: 'hint' }, t('batch.only_pass')), h('p', { class: 'toolbar' }, btn));
 }
 
 // An account the AI read from a statement (OD-ACC-1, two-step approval): approving creates the account, sets the opening balance
@@ -785,7 +845,8 @@ async function consentScreen(params) {
     const scopes = [...f.querySelectorAll('input[name=scope]:checked')].map((x) => x.value);
     const acs = [...f.querySelectorAll('input[name=ac]:checked')].map((x) => x.value);
     if (!scopes.some((x) => x !== 'offline_access')) return status(t('consent.need_scope'), 'error');
-    if (scopes.some((x) => ['finance.read', 'finance.draft', 'reports.read'].includes(x)) && !acs.length) return status(t('consent.need_account'), 'error');
+    if (scopes.includes('review.write') && scopes.includes('finance.draft')) return status(t('consent.review_draft'), 'error');  // 9055
+    if (scopes.some((x) => ['finance.read', 'finance.draft', 'reports.read', 'review.write'].includes(x)) && !acs.length) return status(t('consent.need_account'), 'error');
     try {
       const r = await api.oauth({ ...base, code_challenge: p.code_challenge, code_challenge_method: p.code_challenge_method, resource: p.resource,
         state: p.state, scopes, account_currency_ids: acs });
@@ -997,6 +1058,7 @@ async function render() {
     if (r === 'handoff') return await handoff();
     if (r === 'consent') return await consentScreen(params);
     if (r === 'connections') return await connections();
+    if (r === 'batch') return await batch(params);
     return await home();
   } catch (e) { fail(e); }
 }

@@ -397,9 +397,15 @@
    "min_worker_release": "V1.0-R16",
    "sha256": "e6ff87a77dc6d5ca9eabfc851db717b1b0d390d7655c3dd1518f610139fb1cda",
    "version": "9054"
+  },
+  {
+   "file": "9055_s4_review_verdicts_batch_approval.sql",
+   "min_worker_release": "V1.0-R17",
+   "sha256": "b859a3e8b570bf529c1d8ae38dec7790a2cd69661eb6e10b8a0f493e11a8d63c",
+   "version": "9055"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R16",
+ "pwa_shell": "bnx-shell-V1.0-R17",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -590,11 +596,11 @@
     "0109"
    ],
    "extension": [
-    "9053",
-    "9054"
+    "9054",
+    "9055"
    ]
   },
-  "version": "V1.0-R16",
+  "version": "V1.0-R17",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

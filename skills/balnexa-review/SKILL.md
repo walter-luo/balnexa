@@ -16,8 +16,9 @@ description: Review, as an independent read-only AI, the work done in a househol
 - **Independent.** Use what Balnexa returns to you now and the original documents.
   - The runtime AI's summary, conversation or report is the subject of the review, never its evidence.
   - Re-read every figure you rely on yourself.
-- **Read-only.** Your connection has read scopes only. You write only two things:
+- **Read-only on the ledger.** Your connection reads, and may record a verdict (`review.write`); it never drafts. You write only three things:
   - review notes in the review folder (`90-Review-exchange`);
+  - your verdict on a draft, in Balnexa (`fin.review.record`);
   - rows appended to the Issue-Log (entry file §8).
 
 ## Never
@@ -31,7 +32,7 @@ description: Review, as an independent read-only AI, the work done in a househol
 ## Before you start
 
 1. Read the entry file and the active R0 generation. Check this skill's SHA-256 against its index row (entry file §5). If you cannot compute a SHA-256 in this host, write "skill unverified (no SHA-256 in this host)" at the top of the review note.
-2. Call `sys_whoami`. Note the instance, the connection id and the scopes. The scopes must not include `finance.draft` or `handoff.prepare`. If they do, stop and tell the member.
+2. Call `sys_whoami`. Note the instance, the connection id and the scopes. The scopes must not include `finance.draft` or `handoff.prepare`. If they do, stop and tell the member. Without `review.write` you can still review, but you cannot record a verdict: say so in the note.
 3. Agree the **subject** with the member: what to review (account and last 4 digits, period, plan id, report file, skill name and version), and why if they say. If the subject is unclear, ask; do not pick one.
 4. Note the `ledger_version` of your first read. If a later read returns a higher version, the ledger changed during the review: say so in the note, and re-read what the change can affect.
 
@@ -51,7 +52,9 @@ The connector lists each tool under its catalog name with `.` replaced by `_`. C
 | `fin.balances.as_of` | Ledger balance on a date, to compare with a printed closing |
 | `fin.reports.f1` … `f6`, `fin.reports.r09` | The household reports, to re-run what a saved report cites |
 | `fin.reports.create_snapshot`, `fin.reports.replay_snapshot`, `reports.snapshot.*` | Replay a snapshot a saved report names; a replay must give the same figures |
-| `fin.draft.get_for_confirmation` | Only if your tool list has it: a draft as the member sees it. Read-only connections may not have it. Then you review the draft through `fin.reports.r30` and, after posting, through F2 and R31, and you write "draft not readable by the reviewer" under *Not checked* |
+| `fin.draft.list` | The drafts of one account waiting for approval, oldest period first, with `plan_hash` and the latest reviewer verdict |
+| `fin.draft.get_for_confirmation` | A draft as the member sees it: state, checks (`validation_result`, `hold_reasons`), items with their lines. If your tool list does not have it, review through `fin.reports.r30` and, after posting, F2 and R31, and write "draft not readable by the reviewer" under *Not checked* |
+| `fin.review.record` | Record your verdict on the current version of one draft (step *Record the verdict*). It approves nothing |
 
 ## What to check
 
@@ -145,6 +148,21 @@ Write one Google Doc in the review folder (`90-Review-exchange`, from the entry 
   8. **Appendix.** Every tool call with its name, arguments and `ledger_version`, and every document you read (file name and id).
 
 Never put a full card or account number, a SIN, a password or a token in the note.
+
+## Record the verdict (drafts only)
+
+After the review note is saved, record your verdict in Balnexa for **each draft** you reviewed, so that the member sees it next to the draft and can approve drafts with a PASS together in the app.
+
+1. Call `fin.draft.get_for_confirmation` (or `fin.draft.list`) again. If the draft is no longer waiting for approval, or its `plan_hash` differs from the version you reviewed, do not record: review the new version.
+2. Call `fin.review.record` with:
+   - `plan_id` and the `plan_hash` you reviewed;
+   - `verdict`: `PASS`, `PASS_WITH_FINDINGS`, `FAIL` or `NOT_REVIEWABLE`, as in the note;
+   - `findings`: the counts by severity, for example `{"high": 0, "medium": 1, "low": 2, "info": 0}`;
+   - `note_ref`: the https link of the review note.
+3. Balnexa refuses a `PASS` with any finding above `INFO`, a `FAIL` without a `HIGH` finding, an old version, and a draft your connection prepared. A refusal means your verdict or your reading is wrong: check, never adjust the counts to get it accepted.
+4. Give each recorded verdict's `review_id` in the note's appendix. A verdict is never an approval: say so if the member asks.
+
+A report, a reconciliation explanation or a skill has no verdict in Balnexa: the note is the record.
 
 ## Problems in Balnexa
 

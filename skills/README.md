@@ -19,7 +19,7 @@ Balnexa runs on an AI platform (OD-AI-1, OD-AI-4). The household's AI does the w
 | `balnexa-reports` | W4, OD-IO-4/5: fixed and real-time reports from read tools | — | planned |
 | `balnexa-entry` | W2: single transactions and receipts as drafts | — | planned |
 | `balnexa-reconcile` | W3: explaining reconciliation exceptions | — | planned |
-| `balnexa-review` | Reviewer AI: read-only review of drafts, reports, reconciliation and skills; review notes as Google Docs in `90-Review-exchange` | 0.1.0 | candidate |
+| `balnexa-review` | Reviewer AI: read-only review of drafts, reports, reconciliation and skills; review notes as Google Docs in `90-Review-exchange`; verdicts on drafts in Balnexa (9055) | 0.2.0 | candidate |
 | `balnexa-filing` | W5: `30-Processed` copies and the document index | — | planned |
 
 ## Generic copies only
