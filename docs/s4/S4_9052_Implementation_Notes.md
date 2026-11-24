@@ -1,6 +1,6 @@
 # S4 9052 — reconciliation after a correction inside a statement period: implementation notes
 
-`DRAFT — AI-generated` (Claude). Authoritative once the Owner confirms it.
+`DRAFT — AI-generated` (Claude). D-9052-1..3 confirmed by the Owner 2026-11-23 16:34 (America/Toronto), "确认 D-9052-1 到 3".
 
 | Field | Value |
 |---|---|
@@ -39,3 +39,9 @@ Unchanged: `journal_counts_at` itself (reports and balances use it as they did),
 ## Skills
 
 `balnexa-reconcile` 0.1.1: patterns for findings of an earlier run superseded by a new one, a coverage gap from an opening date earlier than the first statement, and a payment that is on one account's statement only.
+
+## Deployment and live verification
+
+Deployed as V1.0-R13 on 2026-11-23 (~21:40 UTC): backup branch `br-soft-cake-bd86hiwj` (`backup-pre-upgrade-9051-to-9052`), Worker version 7db34aec, installer "OK migrations=64 head=9052 privilege_violations=0", health `schema_head` 9052. The Owner ran reconciliation of the chequing statement 2026-11-01..15 again: run f577d20d at ledger version 29, difference 193.99, two findings — RC-03 on the replacement a85661cb (+193.99; C4 ok, deterministic sum 193.99) and RC-11 (no statement for 2026-10-02..10-31). The reversal is no longer named; R30 shows the latest run only. Issue-Log ISS-20261122-024 FIXED-IN-V1.0-R13.
+
+Skills published by the Owner 2026-11-23 16:58: `balnexa-statement-intake` 0.6.0 and `balnexa-reconcile` 0.1.1 (household skill index rows 20 and 22).
