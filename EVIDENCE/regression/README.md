@@ -71,3 +71,4 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-11-24 03:08 | `31fca95` | `s4/r15-chatgpt-cimd` (pg16-only) | 292 | 0 | 0 | [2026-11-24_31fca95_pg16-only](2026-11-24_31fca95_pg16-only/INDEX.md) |
 | 2026-11-24 13:03 | `afbfce3` | `s4/r17-batch-approval` (pg16-only) | 295 | 0 | 0 | [2026-11-24_afbfce3_pg16-only](2026-11-24_afbfce3_pg16-only/INDEX.md) |
 | 2026-11-24 16:53 | `81fb7d8` | `s4/r18-scope-hint` (pg16-only) | 295 | 0 | 0 | [2026-11-24_81fb7d8_pg16-only](2026-11-24_81fb7d8_pg16-only/INDEX.md) |
+| 2026-11-24 23:31 | `58ffad3` | `s4/r19-production-install` (pg16-only) | 295 | 0 | 0 | [2026-11-24_58ffad3_pg16-only](2026-11-24_58ffad3_pg16-only/INDEX.md) |
