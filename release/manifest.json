@@ -385,9 +385,15 @@
    "min_worker_release": "V1.0-R13",
    "sha256": "821a4c254a88c2513b3f33833f25ab929d322067daeb11d5235bce2637f5de84",
    "version": "9052"
+  },
+  {
+   "file": "9053_s4_backup_copy_format.sql",
+   "min_worker_release": "V1.0-R14",
+   "sha256": "70665066d41533dc41faed29324348cea4b6c16a6c9261a494d4015ad6313137",
+   "version": "9053"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R13",
+ "pwa_shell": "bnx-shell-V1.0-R14",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -578,11 +584,11 @@
     "0109"
    ],
    "extension": [
-    "9051",
-    "9052"
+    "9052",
+    "9053"
    ]
   },
-  "version": "V1.0-R13",
+  "version": "V1.0-R14",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

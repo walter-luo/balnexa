@@ -6,7 +6,8 @@
 Runs as the installer identity: a NON-superuser role with CREATEROLE and CREATEDB that owns the database (the Neon project
 owner, or a local stand-in). Synthetic data only. Steps (each re-runnable):
   1. B001 and B002 (psql; PGOPTIONS createrole_self_grant=set,inherit so the installer may create bnx_definer objects);
-  2. random passwords for the LOGIN roles the deployment uses (bnx_migrator, bnx_app, bnx_authn, bnx_worker);
+  2. random passwords for the LOGIN roles the deployment uses (bnx_migrator, bnx_app, bnx_authn, bnx_worker, and bnx_backup for
+     the AI-run backup of 9053, OD-BKP-B); passwords are kept across re-runs when the secrets file is present;
   3. db/tools/run_migrations.py as bnx_migrator (B003 as the installer when the runner asks for it);
   4. install_household_v2 (Owner placeholder identity until the probe, runbook step 6), install_activate_config and the
      default categories (9045, OD-CAT-1; only missing ones are added);
@@ -28,7 +29,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-ROLES = ["bnx_migrator", "bnx_app", "bnx_authn", "bnx_worker"]
+ROLES = ["bnx_migrator", "bnx_app", "bnx_authn", "bnx_worker", "bnx_backup"]   # bnx_backup: 9053 (OD-BKP-B)
 ISS = "https://accounts.google.com"
 PLACEHOLDER_SUB = "pending-owner-probe"
 sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
@@ -112,7 +113,7 @@ def validate(a):
 
 
 def plan(a):
-    steps = ["1. B001/B002 as the installer (skipped when applied)", "2. passwords for bnx_migrator, bnx_app, bnx_authn, bnx_worker",
+    steps = ["1. B001/B002 as the installer (skipped when applied)", "2. passwords for bnx_migrator, bnx_app, bnx_authn, bnx_worker, bnx_backup",
              "3. migrations as bnx_migrator (B003 on request)", f"4. install_household_v2 for project {a.project_id} (data_class synthetic), "
              "install_activate_config, default categories (only missing ones)", f"5. render apps/worker/wrangler.toml for {a.worker_name} at {a.app_origin}; runtime secrets to "
              f"{a.secrets_dir} (0600)"]

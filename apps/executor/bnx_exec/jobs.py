@@ -11,7 +11,7 @@ import uuid
 
 import psycopg
 
-from . import agecli, pgtools, render, restore
+from . import agecli, copydump, pgtools, render, restore
 from .hashing import file_digests, kib, sha256_file
 
 EXECUTOR_RELEASE = "bnx-exec-0.1.0-core8"
@@ -109,15 +109,22 @@ def backup(ctx, lease):
             header = bk.execute("select bnx.bkp_header_facts()").fetchone()[0]
             server = bk.execute("show server_version").fetchone()[0]
             tools["server"] = pgtools.version_text(server)
-            mj = pgtools.select_dump(pgtools.major_of(server))
-            if mj is None:
-                raise JobFailed(f"TOOL_MAJOR: no pg_dump >= {pgtools.major_of(server)}")
-            pg_dump, pg_restore = pgtools.tool("pg_dump", mj), pgtools.tool("pg_restore", mj)
-            tools["pg_dump"], tools["pg_restore"] = pgtools.version(pg_dump), pgtools.version(pg_restore)
-            # step 4: one pg_dump in that snapshot, every registered schema, custom format, data only, single job
-            ctx.run([pg_dump, "--dbname", cfg.backup_dsn, f"--snapshot={snap}", *order["pg_dump_args"], "-f", dump], "PG_DUMP")
-            lst = ctx.run([pg_restore, "--list", dump], "PG_RESTORE_LIST")
-            wire = ctx.run_count([pg_restore, "--data-only", "-f", "-", dump], "PG_RESTORE_SIZE")
+            if getattr(cfg, "backup_format", "pg_dump") == "copy":      # 9053 (OD-BKP-B): COPY format inside the same snapshot
+                tools["format"] = copydump.FORMAT
+                tools["client"] = "psycopg " + psycopg.__version__ + " libpq " + str(psycopg.pq.version())
+                ctx.check_stop()
+                wire = copydump.dump(bk, dump)["bytes"]
+                lst, pg_restore = None, None
+            else:
+                mj = pgtools.select_dump(pgtools.major_of(server))
+                if mj is None:
+                    raise JobFailed(f"TOOL_MAJOR: no pg_dump >= {pgtools.major_of(server)}")
+                pg_dump, pg_restore = pgtools.tool("pg_dump", mj), pgtools.tool("pg_restore", mj)
+                tools["pg_dump"], tools["pg_restore"] = pgtools.version(pg_dump), pgtools.version(pg_restore)
+                # step 4: one pg_dump in that snapshot, every registered schema, custom format, data only, single job
+                ctx.run([pg_dump, "--dbname", cfg.backup_dsn, f"--snapshot={snap}", *order["pg_dump_args"], "-f", dump], "PG_DUMP")
+                lst = ctx.run([pg_restore, "--list", dump], "PG_RESTORE_LIST")
+                wire = ctx.run_count([pg_restore, "--data-only", "-f", "-", dump], "PG_RESTORE_SIZE")
             bk.rollback()                                   # step 6: the export transaction ends after every pg_dump exited
         dd = file_digests(dump)
         # step 7: backup_header.json
@@ -140,15 +147,22 @@ def backup(ctx, lease):
         agecli.decrypt(back, dec, cfg.drill_identity)
         os.makedirs(vdir, exist_ok=True)
         _untar(dec, vdir, ["backup_header.json", "data.dump"])
-        list_ok = sha256_file(dec) == plain_sha and sha256_file(os.path.join(vdir, "data.dump")) == dd["sha256"] \
-            and ctx.run([pg_restore, "--list", os.path.join(vdir, "data.dump")], "PG_RESTORE_LIST").returncode == 0 \
-            and lst.returncode == 0
+        list_ok = sha256_file(dec) == plain_sha and sha256_file(os.path.join(vdir, "data.dump")) == dd["sha256"]
+        if tools.get("format") == copydump.FORMAT:      # 9053: the structural check of the decrypted copy stands for pg_restore --list
+            try:
+                list_ok = list_ok and copydump.check(os.path.join(vdir, "data.dump")) > 0
+            except ValueError:
+                list_ok = False
+        else:
+            list_ok = list_ok and ctx.run([pg_restore, "--list", os.path.join(vdir, "data.dump")], "PG_RESTORE_LIST").returncode == 0 \
+                and lst.returncode == 0
         if not (same and list_ok):
             raise JobFailed("VERIFY")
         return "backup_recorded", {**base, "ended_at": iso(now()), "outcome": "VERIFIED", "object": {"generation": meta["generation"]},
             "sizes": {"compressed_kib": kib(ad["size"]), "wire_kib": kib(wire)},
             "dump_sha256": dd["sha256"], "plaintext_sha256": plain_sha, "header_sha256": sha256_file(hdr), "tools": tools,
-            "verify": {"redownload_sha256_equal": same, "pg_restore_list_ok": list_ok, "decrypted_with": rec.get("drill_key_id")},
+            "verify": {"redownload_sha256_equal": same, ("copy_check_ok" if tools.get("format") == copydump.FORMAT else "pg_restore_list_ok"): list_ok,
+                       "decrypted_with": rec.get("drill_key_id")},
             "recipients": hj["recipients"], "header": header}
     except (JobFailed, agecli.AgeError, psycopg.Error, OSError) as e:
         if not isinstance(e, (JobFailed, agecli.AgeError)):
@@ -182,8 +196,9 @@ def restore_drill(ctx, lease):
         dump = os.path.join(xdir, "data.dump")
         if sha256_file(dump) != order.get("dump_sha256") or sha256_file(os.path.join(xdir, "backup_header.json")) != order.get("header_file_sha256"):
             raise JobFailed("FILE_DIGEST")
-        mj = pgtools.select_restore(pgtools.major_of(order.get("pg_dump_version")) or 99)
-        if mj is None:
+        is_copy = str(order.get("pg_dump_version") or "").startswith(copydump.FORMAT)     # 9053: copy/1 backups
+        mj = None if is_copy else pgtools.select_restore(pgtools.major_of(order.get("pg_dump_version")) or 99)
+        if mj is None and not is_copy:
             raise JobFailed("TOOL_MAJOR: no pg_restore for the dump")
         upto = max(m["version"] for m in order["migrations"])
         target_name = cfg.drill_prefix + drill_id.replace("-", "")[:16]
@@ -193,7 +208,7 @@ def restore_drill(ctx, lease):
         before = restore.header_facts(tgt.dsn("bnx_backup"))
         if before["migrations"] != order["migrations"]:
             raise JobFailed("MIGRATIONS_MISMATCH")
-        r = restore.load_dump(tgt, dump, mj)
+        r = restore.load_copy(tgt, dump) if is_copy else restore.load_dump(tgt, dump, mj)
         tools["pg_restore"] = r["pg_restore"]
         pc = restore.post_checks(tgt)
         restored = restore.header_facts(tgt.dsn("bnx_backup"))
