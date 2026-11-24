@@ -175,7 +175,7 @@ test('UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC
   assert.deepEqual(oauth.prMetadata(env, 'api'), { resource: 'https://h.example/api', authorization_servers: ['https://h.example'], scopes_supported: oauth.SCOPES,
     bearer_methods_supported: ['header'], resource_name: 'Balnexa Business API' });
   assert.ok(oauth.CONSENTABLE.every((s) => oauth.SCOPES.includes(s)) && !oauth.CONSENTABLE.some((s) => s.startsWith('tax.')));
-  assert.equal(oauth.challenge(env, true), 'Bearer resource_metadata="https://h.example/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read offline_access", error="invalid_token"');
+  assert.equal(oauth.challenge(env, true), 'Bearer resource_metadata="https://h.example/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read handoff.read review.write offline_access", error="invalid_token"');
 });
 
 test('UT-CARD-01 confirmation card (AIH-4): the instance URL cannot break out of its JSON element; the card has no network or tool API; sealed link format', () => {

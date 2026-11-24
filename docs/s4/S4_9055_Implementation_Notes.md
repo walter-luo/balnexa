@@ -55,4 +55,5 @@
 |---|---|
 | L-9055-1 | `fin.review.record` appears in the app's menu, as every catalog entry must, but the database refuses it from the app (`FORBIDDEN_CHANNEL`): only a reviewer AI records a verdict |
 | L-9055-2 | An existing reviewer connection gets `review.write` only by connecting again and ticking it on the consent screen |
+| L-9055-4 | Fixed in V1.0-R18 (ISS-20261124-027): until then the `WWW-Authenticate` scope hint did not name `review.write`, and ChatGPT, which requests exactly the hinted scopes, could not be granted it |
 | L-9055-3 | Only drafts are verdict-gated. Reports, reconciliation explanations and skills are reviewed in notes only |
