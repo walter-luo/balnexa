@@ -84,7 +84,7 @@
 | 9049 | **Accept** as statement records, matched hand entries and AI connection accounts | D-9049-1..5 confirmed by the Owner 2026-11-22 07:45 |
 | 9050 | **Accept** as covered statement periods and the R09 opening | D-9050-1/2 confirmed by the Owner 2026-11-22 10:04; confirm D-9050-3..5 |
 | 9051 | **Accept** as the second side of transfers and links across corrections | D-9051-1..4 confirmed by the Owner 2026-11-22 13:50 |
-| 9052 | **Accept** as reconciliation after a correction inside a statement period | confirm D-9052-1..3 |
+| 9052 | **Accept** as reconciliation after a correction inside a statement period | D-9052-1..3 confirmed by the Owner 2026-11-23 16:34 |
 | 9053 | **Accept** as the AI-run backup and restore drill (copy/1) | confirm D-9053-4..6 (D-9053-1..3 are the Owner's) |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
