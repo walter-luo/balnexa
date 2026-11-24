@@ -716,6 +716,46 @@ test('AT-AIH-06b CIMD: an allowlisted client-id URL is fetched once and register
   });
 });
 
+test('AT-AIH-06d CIMD for ChatGPT (R15, ISS-025): the per-callback document that prefers private_key_jwt but lists none is registered; a client that cannot use none is refused with a reason', async () => {
+  const fetched = [];
+  const CID = 'https://chatgpt.com/oauth/6mt_L_yi2KyC/client.json', CB = 'https://chatgpt.com/connector/oauth/6mt_L_yi2KyC';
+  const NOJWT = 'https://chatgpt.com/oauth/jwtOnly01/client.json', CB2 = 'https://chatgpt.com/connector/oauth/jwtOnly01';
+  // the shape OpenAI documents (developers.openai.com/plugins/build/auth, 2026): methods list plus the legacy singular preference
+  const doc = (u) => u === NOJWT
+    ? { client_id: u, client_name: 'ChatGPT', redirect_uris: [CB2], token_endpoint_auth_method: 'private_key_jwt', token_endpoint_auth_signing_alg: 'RS256',
+        jwks_uri: 'https://chatgpt.com/oauth/jwks.json' }
+    : { client_id: u, client_name: 'ChatGPT', client_uri: 'https://chatgpt.com/', redirect_uris: [CB], logo_uri: 'https://persistent.oaistatic.com/x.png',
+        token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'], token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_signing_alg: 'RS256', jwks_uri: 'https://chatgpt.com/oauth/jwks.json' };
+  const e2 = { ...env, KV: makeKv(), CIMD_FETCH: async (u) => { fetched.push(u);
+    return u.includes('/gone0001/') ? new Response('not found', { status: 404 }) : new Response(JSON.stringify(doc(u)), { status: 200 }); } };
+  await at(e2, async (b2) => {
+    const k = pkce();
+    const q = (cid, ru) => fetch(`${b2}/oauth/authorize?${new URLSearchParams({ response_type: 'code', client_id: cid, redirect_uri: ru, code_challenge: k.c,
+      code_challenge_method: 'S256', resource: R_MCP, scope: 'finance.read reports.read offline_access' })}`, { redirect: 'manual' });
+    const ok = await q(CID, CB);
+    assert.equal(ok.status, 302);
+    assert.ok(ok.headers.get('location').startsWith('/app/#/consent?'));
+    const d = await callAt(b2, '/oauth/authorize', { body: { action: 'describe', client_id: CID, redirect_uri: CB }, cookie: S.owner, headers: { origin: ORIGIN } });
+    assert.deepEqual([d.json.host_profile, d.json.registration_kind, d.json.client_name], ['chatgpt_plugin_mcp', 'CIMD', 'ChatGPT']);
+    // a redirect URI outside the document is refused, with its reason on the page
+    const wrong = await q(CID, 'https://chatgpt.com/connector_platform_oauth_redirect');
+    assert.equal(wrong.status, 400);
+    assert.match(await wrong.text(), /\(reason: redirect_uri_not_registered\)/);
+    // a client that can only authenticate with private_key_jwt is not a public client: refused, never registered
+    const jwt = await q(NOJWT, CB2);
+    assert.equal(jwt.status, 400);
+    assert.match(await jwt.text(), /\(reason: cimd_auth_method\)/);
+    const d2 = await callAt(b2, '/oauth/authorize', { body: { action: 'describe', client_id: NOJWT, redirect_uri: CB2 }, cookie: S.owner, headers: { origin: ORIGIN } });
+    assert.equal(d2.status, 400);
+    // a document the host does not serve: the HTTP status is the reason
+    const e404 = await q('https://chatgpt.com/oauth/gone0001/client.json', 'https://chatgpt.com/connector/oauth/gone0001');
+    assert.equal(e404.status, 400);
+    assert.match(await e404.text(), /\(reason: cimd_http_404\)/);
+    assert.deepEqual(fetched, [CID, NOJWT, 'https://chatgpt.com/oauth/gone0001/client.json']);
+  });
+});
+
 test('AT-AIH-06c CIMD for Claude (9044): the observed client-id URL is fetched once, registered under claude_remote_mcp; the hinted scopes reach the consent screen', async () => {
   const fetched = [];
   const CID = 'https://claude.ai/oauth/mcp-oauth-client-metadata', CB = 'https://claude.ai/api/mcp/auth_callback';

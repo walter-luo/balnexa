@@ -6,6 +6,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 
 ## Unreleased
 
+- **ChatGPT can register as a client (V1.0-R15 proposed, Worker only).** A client metadata document (CIMD) is accepted when `none` is among the token-endpoint methods it lists, as ChatGPT's document does (it prefers `private_key_jwt`); before, ChatGPT was refused with "Unknown client or unregistered redirect URI" (ISS-20261123-025). The refusal page now names the failed check (`reason: …`). `docs/s4/S4_R15_Implementation_Notes.md`.
+- **Records for V1.0-R14.** Owner confirmed D-9053-4..6 and entry file v7; R14 deployed, first AI-run backup VERIFIED and drill PASS (PostgreSQL 17 → 16), recorded in `docs/s4/S4_9053_Implementation_Notes.md`.
 - **AI-run backup and restore drill (9053, V1.0-R14 proposed).** Backups in the format copy/1 (COPY inside the backup snapshot), encrypted to the K2 keys and kept in Drive `40-Exports`; lease and completion as `bnx_worker` (job identity `ai-runtime`); drills restore into an isolated database and compare the header facts. `tools/s4/ai_backup.py`; the installer gives `bnx_backup` a password (roadmap #8, OD-BKP-B).
 - **Records for V1.0-R13.** Owner confirmed D-9052-1..3; R13 deployed and verified (ISS-20261122-024 fixed); skills `balnexa-statement-intake` 0.6.0 and `balnexa-reconcile` 0.1.1 published.
 - **Reconciliation after a correction inside a statement period (9052, V1.0-R13 proposed).** A corrected entry and its reversal are left out together when reconciliation lists ledger movements, so only the replacement is reported and the findings close the difference; Match source rows no longer offers a reversal (ISS-20261122-024). Skill `balnexa-reconcile` 0.1.1. Owner confirmed D-9051-1..4.
