@@ -59,7 +59,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - every line: posting date, amount, description and bank reference if any.
 
    On a multi-page statement, make sure you have every line. If the text is unclear, say so; do not guess an amount.
-3. **Find the account.** Call `fin.ledger.accounts`. Match on the institution, the currency and the last 4 digits (`reference_display`). A card may be reissued with a new number on the same account: a carried-over balance shows it; ask the member before treating it as a new account.
+3. **Find the account.** Call `fin.ledger.accounts`. Match on the institution, the currency and the last 4 digits (`reference_display`). If more than one account matches, ask the member which one; do not pick. A card may be reissued with a new number on the same account: a carried-over balance shows it; ask the member before treating it as a new account.
 
    **No match: propose the account (step one of two).**
    - Find the institution with `reg.institutions.search`. If it is not in the registry, tell the member; only a member can add an institution.
@@ -101,13 +101,13 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    | V-04 `HOLD:BALANCE_CHAIN (ledger sign: opening … + lines … = …, closing …)` | Opening + lines ≠ closing; the figures are in the ledger sign | Re-read the statement: a missed or misread line, or a wrong sign. Correct and resubmit with `supersedes_plan_id` |
    | V-03 `HOLD:DUPLICATE`, V-05 `HOLD:COVERAGE` | The statement or some lines are already entered or pending | Tell the member; usually withdraw your draft |
    | V-11 `HOLD:BALANCE_BREAK` | The opening does not meet the previous closing | Tell the member the dates and both balances. The usual cause is a missing statement. Only a member can record an explanation, in the app (menu **4. Drafts and approval** → **Explain a statement gap**) |
-   | V-11 `FINDING:GAP` | Dates missing between statements, balances match | Usually no activity. Tell the member |
+   | V-11 `FINDING:GAP` | Dates missing between statements, balances match | Often no activity, but equal balances do not prove it. Tell the member the dates; a member records why there is no statement |
    | V-12 `HOLD:BEFORE_OPENING (seq N date before opening D)` | Line N is dated before the opening date D of an account it touches: this account (older statement: use `balnexa-history`) or the other account of a transfer | Tell the member which line and date. For the other account: enter its earlier statement first, or the member moves its opening date earlier in the app (menu **2. Accounts, currencies and balances** → **Set starting balance**); then resubmit |
    | V-09 `HOLD:REVIEW_QUEUE (seq …)` | Lines marked for review | List them for the member. The member reviews them in the app (**Review the lines** on the draft screen); you need not resubmit |
    | V-13 `HOLD:MATCH (seq … why)` | A line's `matches_journal_id` does not hold: different amount, more than 7 days apart, already a statement line's, named twice, or corrected | Re-check with `fin.reports.f2`; remove the match (give a category) or name the right entry, then resubmit |
    | V-14 `HOLD:COVERED (seq N date in statement from..to)` | A transfer line would post into another household account inside that account's statement, which already posted the transfer | Name the existing transfer journal on that line (`matches_journal_id`) instead of typed `lines`, then resubmit |
    | V-07 `HOLD:ECONOMIC_TYPE (seq …)` | A line's type does not fit its accounts | Check the category or the transfer lines of that line |
-8. **Hand over.** Tell the member the draft is ready to approve in the Balnexa app, with the period, the number of lines, the opening and closing balances as printed, and any finding. Use `fin.draft.get_for_confirmation` if they want the exact content.
+8. **Hand over.** If `hold_reasons` is empty, tell the member the draft is ready to approve in the Balnexa app; if it is not, say the draft is on hold, list each hold and what clears it (step 7), and do not call it ready. Give the period, the number of lines, the opening and closing balances as printed, and any finding. Use `fin.draft.get_for_confirmation` if they want the exact content.
 
    **States.** Report a draft's state only as `fin.draft.get_for_confirmation` returns it, using `state_meaning`:
 

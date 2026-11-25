@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""S4 tests: 9055, reviewer verdicts and batch approval (G5, Owner 2026-11-24). A reviewer connection (review.write) records
+"""S4 tests: 9055 and 9056, reviewer verdicts and batch approval (G5, Owner 2026-11-24). A reviewer connection (review.write) records
 a verdict on the current version of a draft; the app lists an account's drafts with the verdict and approves eligible ones one by
 one through approve_plan. Synthetic data only.
 Usage: run_s4_core31.py --server pg16|pg17 [--only PREFIX] [--evidence DIR]"""
@@ -98,6 +98,31 @@ def t_batch(server, ev):
     check(out["new version"] == [(True, None)] and out["audit"] == 2, f"new {out['new version']} audit {out['audit']}")
     return ("verdicts recorded and checked; only PASS on the current version is batch-eligible, in the app only; approve per draft; "
             "append-only; a new version has no verdict; review.write refused with finance.draft and from the app")
+
+
+@test("AT-REVF-01", "9056 (sys.whoami returns project_id and data_class for the app and for an AI connection; fin.draft.list "
+                    "sorts a transaction draft by its transaction date among statement drafts, oldest first)")
+def t_review_findings(server, ev):
+    H = C20.household(server, "bnx_c31revf")
+    card, cad = H.card["account_currency_id"], H.cad["account_currency_id"]
+    H.cmd(H.owner, "set_opening", account_currency_id=card, anchor_date="2026-01-01", amount="-100.00")
+    _, B = C25.ai(H, [card, cad])
+    with C1.migrator(H.server, H.db) as cx:
+        idt = cx.execute("select project_id from bnx.instance_identity").fetchone()
+        dc = cx.execute("select value #>> '{}' from bnx.household_setting where key = 'data_class'").fetchone()
+    out = {"identity": idt[0] if idt else None, "setting": dc[0] if dc else None}
+    out["owner"] = {k: H.q(H.owner, "whoami").get(k, "absent") for k in ("project_id", "data_class")}
+    out["ai"] = {k: H.q(B, "whoami").get(k, "absent") for k in ("project_id", "data_class")}
+    C20.stmt(H, B, "2026-02-01", "2026-02-28", "100.00", "130.00", [C20.ln(H, "2026-02-03", "30.00")],
+             ac=H.card, sign="owed_positive", source_file_id="SyntheticDriveFile31c")
+    H.cmd(B, "draft_create_transaction", account_currency_id=card, transaction_date="2026-01-15", economic_type="card_spend",
+          amount="-12.00", counter_ledger_account_id=H.groceries, description="Synthetic lunch")
+    out["order"] = [(d["kind"], d["sort_key"]) for d in H.q(H.owner, "account_drafts", account_currency_id=card)["drafts"]]
+    H.close()
+    json.dump(out, open(os.path.join(ev, "AT-REVF-01.json"), "w"), indent=1, default=str)
+    check(out["owner"] == {"project_id": out["identity"], "data_class": out["setting"]} == out["ai"], f"whoami {out}")
+    check([k for _, k in out["order"]] == ["2026-01-15", "2026-02-01"], f"order {out['order']}")
+    return f"whoami project_id={out['identity']} data_class={out['setting']} (app and AI); drafts in date order {out['order']}"
 
 
 def main():

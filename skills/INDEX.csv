@@ -1,7 +1,8 @@
 name,version,status,path,size_bytes,sha256
 balnexa-entry,0.1.1,active,skills/balnexa-entry/SKILL.md,10994,5abb63ab4b3859d4936aa0d943fccf19adff673303d9a36915f740a3103c0289
+balnexa-filing,0.1.0,candidate,skills/balnexa-filing/SKILL.md,6933,c7352d0bc5e721a4aa5270ac15e852a05cd31f706e5ec0f2f8c5c26519181a69
 balnexa-history,0.4.0,active,skills/balnexa-history/SKILL.md,6361,0d90ed886e81ffa8973c7e47087e9fcf0648f7c6e95d4ccf00fd1463a650e5fe
 balnexa-reconcile,0.1.1,active,skills/balnexa-reconcile/SKILL.md,10254,54f829287a83d7e306fb24d9c74e2cdff3ce7e7b1a219190c632cc4b3250158d
 balnexa-reports,0.1.1,active,skills/balnexa-reports/SKILL.md,8847,492fedb800471f30a2f7024b003bba14a99490c2e579d4175ac8639b158772af
-balnexa-review,0.2.0,candidate,skills/balnexa-review/SKILL.md,13331,45945254c7f7a591b2a1bc8a28dc8fd9654f850864be32221f2cbaffd5f6e503
-balnexa-statement-intake,0.6.0,active,skills/balnexa-statement-intake/SKILL.md,15233,f2501aa594a22bd1e2f90ff84c005a1d1a603d993270045b994afaa4cb017bdf
+balnexa-review,0.2.1,candidate,skills/balnexa-review/SKILL.md,13963,d0a7e57edc01fe3125da2973a12df763783b2f3fb2cc89c74e2b21602919e9b1
+balnexa-statement-intake,0.6.1,candidate,skills/balnexa-statement-intake/SKILL.md,15532,8d28f552b1346623380ca6d75a89b1e0f32ea9a40cecf0ed50a7e1e34ea2ab17
