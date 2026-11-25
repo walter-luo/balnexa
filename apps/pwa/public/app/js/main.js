@@ -845,7 +845,6 @@ async function consentScreen(params) {
     const scopes = [...f.querySelectorAll('input[name=scope]:checked')].map((x) => x.value);
     const acs = [...f.querySelectorAll('input[name=ac]:checked')].map((x) => x.value);
     if (!scopes.some((x) => x !== 'offline_access')) return status(t('consent.need_scope'), 'error');
-    if (scopes.includes('review.write') && scopes.includes('finance.draft')) return status(t('consent.review_draft'), 'error');  // 9055
     if (scopes.some((x) => ['finance.read', 'finance.draft', 'reports.read', 'review.write'].includes(x)) && !acs.length) return status(t('consent.need_account'), 'error');
     try {
       const r = await api.oauth({ ...base, code_challenge: p.code_challenge, code_challenge_method: p.code_challenge_method, resource: p.resource,

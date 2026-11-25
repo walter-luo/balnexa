@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""S4 tests: 9055 and 9056, reviewer verdicts and batch approval (G5, Owner 2026-11-24). A reviewer connection (review.write) records
+"""S4 tests: 9055, 9056 and 9057, reviewer verdicts and batch approval (G5, Owner 2026-11-24). A reviewer connection (review.write) records
 a verdict on the current version of a draft; the app lists an account's drafts with the verdict and approves eligible ones one by
 one through approve_plan. Synthetic data only.
 Usage: run_s4_core31.py --server pg16|pg17 [--only PREFIX] [--evidence DIR]"""
@@ -33,7 +33,7 @@ def conn(H, scopes, acs, cid):
 @test("AT-BATCH-01", "G5; 9055 (a reviewer connection with review.write records a verdict on the current version of a draft it did "
                      "not prepare; the checks on the verdict; the account's drafts oldest period first with the verdict and batch "
                      "eligibility for a member in the app only; approve_plan per draft as before; append-only; a new version has "
-                     "no verdict; review.write is refused with finance.draft and from the app)")
+                     "no verdict; review.write is refused from the app; since 9057 it may be combined with finance.draft)")
 def t_batch(server, ev):
     H = C20.household(server, "bnx_c31bat")
     card, cad = H.card["account_currency_id"], H.cad["account_currency_id"]
@@ -91,13 +91,13 @@ def t_batch(server, ev):
     json.dump(out, open(os.path.join(ev, "AT-BATCH-01.json"), "w"), indent=1, default=str)
     check(out["listed"] == [("2026-01-01", 2, None, False), ("2026-02-01", 1, None, False)], f"listed {out['listed']}")
     check(out["p1 pass"] == "PASS" and out["p2 findings"] == "PASS_WITH_FINDINGS" and len(out["refusals"]) == 7, f"{out}")
-    check(out["both"] == "VALIDATION_FAILED", f"both {out['both']}")
+    check(out["both"] == "granted", f"both {out['both']}")
     check(out["after review"] == [("PASS", True, True), ("PASS_WITH_FINDINGS", True, False)], f"after {out['after review']}")
     check(out["mcp list"] == [False, False] and out["append only"], f"mcp {out['mcp list']} append-only {out['append only']}")
     check(out.get("run") == "activated" and out["left"] == [("2026-02-01", "PASS_WITH_FINDINGS")], f"left {out['left']} {out.get('run')}")
     check(out["new version"] == [(True, None)] and out["audit"] == 2, f"new {out['new version']} audit {out['audit']}")
     return ("verdicts recorded and checked; only PASS on the current version is batch-eligible, in the app only; approve per draft; "
-            "append-only; a new version has no verdict; review.write refused with finance.draft and from the app")
+            "append-only; a new version has no verdict; review.write refused from the app, combinable with finance.draft (9057)")
 
 
 @test("AT-REVF-01", "9056 (sys.whoami returns project_id and data_class for the app and for an AI connection; fin.draft.list "
@@ -123,6 +123,36 @@ def t_review_findings(server, ev):
     check(out["owner"] == {"project_id": out["identity"], "data_class": out["setting"]} == out["ai"], f"whoami {out}")
     check([k for _, k in out["order"]] == ["2026-01-15", "2026-02-01"], f"order {out['order']}")
     return f"whoami project_id={out['identity']} data_class={out['setting']} (app and AI); drafts in date order {out['order']}"
+
+
+@test("AT-BOTH-01", "9057 (one AI connection with finance.draft and review.write: it prepares drafts and records a verdict on a draft "
+                    "another connection prepared, never on its own draft)")
+def t_both_roles(server, ev):
+    H = C20.household(server, "bnx_c31both")
+    card = H.card["account_currency_id"]
+    H.cmd(H.owner, "set_opening", account_currency_id=card, anchor_date="2026-01-01", amount="-100.00")
+    _, B = C25.ai(H, [card])                                                # host 1: drafts only
+    X = conn(H, ["finance.read", "finance.draft", "review.write"], [card], "host-both")   # host 2: both roles
+    note = "https://docs.google.com/document/d/SyntheticReviewNote31c/edit"
+    pb = C20.stmt(H, B, "2026-01-01", "2026-01-31", "100.00", "130.00", [C20.ln(H, "2026-01-05", "30.00")],
+                  ac=H.card, sign="owed_positive", source_file_id="SyntheticDriveFile31d")
+    px = C20.stmt(H, X, "2026-02-01", "2026-02-28", "130.00", "150.00", [C20.ln(H, "2026-02-05", "20.00")],
+                  ac=H.card, sign="owed_positive", source_file_id="SyntheticDriveFile31e")
+    out = {"x scopes": sorted(H.q(X, "whoami")["scopes"])}
+    out["x reviews b"] = H.cmd(X, "review_record", plan_id=pb["plan_id"], plan_hash=pb["plan_hash"], verdict="PASS",
+                               findings={"info": 1}, note_ref=note)["verdict"]
+    out["x reviews own"] = expect_err(H.cmd, "FORBIDDEN", X, "review_record", plan_id=px["plan_id"], plan_hash=px["plan_hash"],
+                                      verdict="PASS", findings={}, note_ref=note)
+    out["b reviews x"] = expect_err(H.cmd, "SCOPE_NOT_CONSENTED", B, "review_record", plan_id=px["plan_id"], plan_hash=px["plan_hash"],
+                                    verdict="PASS", findings={}, note_ref=note)
+    out["listed"] = [(d["statement"]["period_from"], (d["review"] or {}).get("verdict"), d["batch_eligible"])
+                     for d in H.q(H.owner, "account_drafts", account_currency_id=card)["drafts"]]
+    H.close()
+    json.dump(out, open(os.path.join(ev, "AT-BOTH-01.json"), "w"), indent=1, default=str)
+    check("finance.draft" in out["x scopes"] and "review.write" in out["x scopes"], f"scopes {out['x scopes']}")
+    check(out["x reviews b"] == "PASS" and out["x reviews own"] and out["b reviews x"], f"{out}")
+    check(out["listed"] == [("2026-01-01", "PASS", True), ("2026-02-01", None, False)], f"listed {out['listed']}")
+    return "a connection with both scopes drafts and reviews another connection's draft, never its own; batch eligibility as before"
 
 
 def main():

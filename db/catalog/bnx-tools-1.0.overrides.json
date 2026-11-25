@@ -31,7 +31,7 @@
   "q_onboarding_jobs": "Onboarding jobs the caller may see, newest first: kind, title, start policy and state (PWA only)",
   "cmd_set_mail_route": "Owner: file a mailbox's verified statement mail into a folder, by institution or as the coverage-home catch-all, from a date (append-only)",
   "q_mail_routes": "Owner: the mail folder routes of every mailbox, newest first (no address)",
-  "cmd_review_record": "Record the reviewer AI's verdict on the current version of a draft waiting for approval: verdict PASS, PASS_WITH_FINDINGS, FAIL or NOT_REVIEWABLE, the counts of findings by severity (high, medium, low, info) and note_ref, the https link of the review note. Only a reviewer connection (without finance.draft) that did not prepare the draft. Approves nothing.",
+  "cmd_review_record": "Record the reviewer AI's verdict on the current version of a draft waiting for approval: verdict PASS, PASS_WITH_FINDINGS, FAIL or NOT_REVIEWABLE, the counts of findings by severity (high, medium, low, info) and note_ref, the https link of the review note. Never on a draft this connection prepared. Approves nothing.",
   "q_account_drafts": "The drafts of one account-currency that wait for a member's approval, oldest period first: kind, statement period and printed balances, line count, holds, plan_hash, and the latest reviewer verdict with whether it is for the current version. Read-only."
  },
  "names": {
