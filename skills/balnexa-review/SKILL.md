@@ -32,7 +32,7 @@ description: Review, as an independent read-only AI, the work done in a househol
 ## Before you start
 
 1. Read the entry file and the active R0 generation. Check this skill's SHA-256 against its index row (entry file §5). If you cannot compute a SHA-256 in this host, write "skill unverified (no SHA-256 in this host)" at the top of the review note.
-2. Call `sys_whoami`. Note the instance, the connection id and the scopes. The scopes must not include `finance.draft` or `handoff.prepare`. If they do, stop and tell the member. Without `review.write` you can still review, but you cannot record a verdict: say so in the note.
+2. Call `sys_whoami`. Note the instance (`project_id` and `data_class`, from Balnexa V1.0-R19; they must match the instance the entry file names), the connection id and the scopes. The scopes must not include `finance.draft` or `handoff.prepare`. If they do, stop and tell the member. Without `review.write` you can still review, but you cannot record a verdict: say so in the note.
 3. Agree the **subject** with the member: what to review (account and last 4 digits, period, plan id, report file, skill name and version), and why if they say. If the subject is unclear, ask; do not pick one.
 4. Note the `ledger_version` of your first read. If a later read returns a higher version, the ledger changed during the review: say so in the note, and re-read what the change can affect.
 
@@ -64,8 +64,8 @@ The connector lists each tool under its catalog name with `.` replaced by `_`. C
    - the period is there once;
    - the printed opening and closing balances;
    - continuity with the statement before and after (gap or break).
-2. The draft, if you can read it (`state`, `state_meaning`, `validation_result`, `hold_reasons`, items). After posting, read F2 for the account and the period, and R31 for the statement rows.
-3. Compare with the original document, if the entry file lets you read it:
+2. The draft, if you can read it (`state`, `state_meaning`, `validation_result`, `hold_reasons`, items). `reviewable_by_me` and `approvable_by_me` are about a member in the app; they are always false for your connection and do not limit your review or your verdict. After posting, read F2 for the account and the period, and R31 for the statement rows.
+3. Compare with the original document, if the entry file lets you read it. When there is no original to read (the draft has no `source_file_id`, the instance holds synthetic test data, or the entry file does not let you read it), say so in the note as one `INFO` finding and review the draft on what Balnexa returns; a missing original alone is never `MEDIUM` or `HIGH`:
    - the institution, the last 4 digits, the currency and the period;
    - the number of lines;
    - each line's date and amount, with sign as printed;
@@ -115,7 +115,7 @@ Give each finding an id (`F-1`, `F-2`, …) and:
 
 | Field | Values |
 |---|---|
-| Severity | `HIGH`: a wrong amount or classification posted or reported, a rule broken (SIN, full number, approval, writing to originals), or the subject cannot be trusted. `MEDIUM`: a wrong or misleading result or advice with a workaround. `LOW`: wording, labels, format. `INFO`: an observation, no action |
+| Severity | `HIGH`: a wrong amount or classification posted or reported, **or in a draft waiting for approval** (approving it would post it), a rule broken (SIN, full number, approval, writing to originals), or the subject cannot be trusted. `MEDIUM`: a wrong or misleading result or advice with a workaround. `LOW`: wording, labels, format. `INFO`: an observation, no action |
 | Class | As the Issue-Log: `DEFECT`, `SKILL`, `UX`, `DATA`, `DOC`, `PROCESS`, `QUESTION` |
 | Where | Plan id, journal id, statement period, report file and section, or skill clause |
 | Evidence | The tool, its arguments and `ledger_version`, and what it returned; or the document and line. Last 4 digits only |

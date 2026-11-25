@@ -610,7 +610,7 @@
    }
   },
   "q_draft_get_for_confirmation": {
-   "description": "A draft of one of this connection's accounts as the Owner sees it, whoever prepared it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Read-only. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app.",
+   "description": "A draft of one of this connection's accounts as the Owner sees it, whoever prepared it: its state and what that state means (state_meaning, posted, approved_at), the checks and the entries. Read-only. Only a draft with awaiting_approval true still needs a member's approval in the Balnexa app. A reviewer AI records its verdict with fin.review.record; reviewable_by_me is the member's line review in the app only.",
    "input": {
     "type": "object",
     "required": [
@@ -775,6 +775,13 @@
      "state_meaning": {
       "type": "string",
       "description": "One plain sentence: what the state means for the member. Report it as given"
+     },
+     "reviewable_by_me": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Whether the caller can review the statement's lines in the Balnexa app (members only; always false for an AI connection). It is not the AI reviewer's right: a reviewer AI records its verdict with fin.review.record"
      }
     }
    }
@@ -6167,7 +6174,7 @@
    }
   },
   "q_whoami": {
-   "description": "Who this connection acts for: member, role and consented scopes.",
+   "description": "Who this connection acts for: member, role and consented scopes, and which Balnexa instance it is (project_id; data_class synthetic or real).",
    "input": {
     "type": "object",
     "properties": {}
@@ -6219,6 +6226,20 @@
        "object",
        "null"
       ]
+     },
+     "project_id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The Balnexa instance (household project) this connection belongs to"
+     },
+     "data_class": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "synthetic (test data only), owner_test or real (the household's real data)"
      }
     }
    }
