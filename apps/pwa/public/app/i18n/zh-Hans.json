@@ -529,7 +529,6 @@
  "batch.result": "已批准 {ok} 张，未批准 {bad} 张。",
  "batch.only_pass": "没有审核 PASS 或有保留的草稿不能勾选：请打开它，在它自己的页面上决定。",
  "scope.review.write": "记录你对草稿的审核结论（不批准任何东西）",
- "consent.review_draft": "审核者不能同时准备草稿：请取消其中一项。",
  "task.bnx.q_account_drafts": "账户的草稿",
  "task.bnx.cmd_review_record": "记录审核结论（仅审核 AI）"
 }

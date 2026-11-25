@@ -529,7 +529,6 @@
  "batch.result": "{ok} approved, {bad} not approved.",
  "batch.only_pass": "A draft without a reviewer PASS, or with a hold, cannot be ticked: open it and decide on its own screen.",
  "scope.review.write": "Record your review verdict on drafts (approves nothing)",
- "consent.review_draft": "A reviewer cannot also prepare drafts: untick one of the two.",
  "task.bnx.q_account_drafts": "Drafts of an account",
  "task.bnx.cmd_review_record": "Record a reviewer verdict (reviewer AI only)"
 }

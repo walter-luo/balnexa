@@ -63,6 +63,7 @@
 | 9054 | `9054_s4_reviewer_reads_drafts.sql` | MODIFY `q_draft_get_for_confirmation` (9048: tier 0; an AI connection reads every draft of its consented accounts); `function_scope` row to `finance.read`; catalog delta (RC-READ) | — | — | Owner 2026-11-24 06:06 "A" | Roadmap #7, ISS-20261124-026. PR from `s4/r16-reviewer-drafts` |
 | 9055 | `9055_s4_review_verdicts_batch_approval.sql` | NEW scope `review.write` (constraint, MODIFY `cmd_approve_ai_connection` 9009); NEW `plan_review` (append-only), `plan_review_current`, `cmd_review_record` (fin.review.record), `q_account_drafts` (fin.draft.list); catalog delta | — | — | Owner 2026-11-24 07:02 G5 | Batch approval (G5), roadmap #7. PR from `s4/r17-batch-approval` |
 | 9056 | `9056_s4_review_findings.sql` | MODIFY `q_whoami` (9003: project_id, data_class), `q_account_drafts` (9055: transaction drafts by date); catalog delta (sys.whoami, fin.draft.get_for_confirmation descriptions) | — | — | Compressed test plan 2026-11-24; G1/G3 | Live reviewer test findings ISS-20261124-028..031. PR from `s4/r20-review-findings` |
+| 9057 | `9057_s4_one_connection_both_roles.sql` | MODIFY `cmd_approve_ai_connection`, `cmd_review_record` (9055: review.write may be combined with finance.draft; never a verdict on the connection's own draft) | — | — | Owner 2026-11-25 11:45; G1/G3 | One Balnexa connector per AI host. PR from `s4/r20-combined-scopes` |
 
 ## 3. Proposed disposition rows
 
@@ -92,6 +93,7 @@
 | 9054 | **Accept** as the reviewer AI's draft read | D-9054-1 the Owner's; D-9054-2 confirmed 2026-11-24 07:02 (G4) |
 | 9055 | **Accept** as reviewer verdicts and batch approval | confirm D-9055-1..4 |
 | 9056 | **Accept** as review-test findings | none (no delegated decision) |
+| 9057 | **Accept** per Owner instruction 2026-11-25 | none |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row

@@ -16,14 +16,15 @@ description: Review, as an independent read-only AI, the work done in a househol
 - **Independent.** Use what Balnexa returns to you now and the original documents.
   - The runtime AI's summary, conversation or report is the subject of the review, never its evidence.
   - Re-read every figure you rely on yourself.
-- **Read-only on the ledger.** Your connection reads, and may record a verdict (`review.write`); it never drafts. You write only three things:
+- **Read-only on the ledger while you review.** Your connection reads and records a verdict (`review.write`). It may also hold `finance.draft` when the same AI host enters other work (one connection per host, Balnexa V1.0-R20); in a review you never use it. You write only three things:
   - review notes in the review folder (`90-Review-exchange`);
   - your verdict on a draft, in Balnexa (`fin.review.record`);
   - rows appended to the Issue-Log (entry file §8).
 
 ## Never
 
-- Draft, propose, approve, post, withdraw or correct anything, or ask a member to approve on your word. If your connection offers draft or propose tools (`fin_draft_create_*`, `fin_account_propose*`, `reg_discovery_propose_candidate`), stop and tell the member: the reviewer connection must be read-only.
+- Draft, propose, approve, post, withdraw or correct anything, or ask a member to approve on your word. If your connection offers draft or propose tools (`fin_draft_create_*`, `fin_account_propose*`, `reg_discovery_propose_candidate`), do not call them during a review.
+- Review work that your own AI host entered. Balnexa refuses a verdict on a draft your connection prepared; if the member asks you to review your own host's work, say that the other AI must review it.
 - Write, rename, move or delete any file outside the review folder, or edit a file that is not your own review note. Never change an original, a report, a skill or the entry file you review.
 - Present a figure you computed as Balnexa's. A check you compute yourself (for example opening + lines = closing on the printed statement) is labelled "reviewer's check" and shown next to the Balnexa figure it is compared with.
 - Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 digits** only. If you see a full number or a SIN in Balnexa or in a file, record only where it is (file, line or plan id), never the number.
@@ -32,7 +33,7 @@ description: Review, as an independent read-only AI, the work done in a househol
 ## Before you start
 
 1. Read the entry file and the active R0 generation. Check this skill's SHA-256 against its index row (entry file §5). If you cannot compute a SHA-256 in this host, write "skill unverified (no SHA-256 in this host)" at the top of the review note.
-2. Call `sys_whoami`. Note the instance (`project_id` and `data_class`, from Balnexa V1.0-R19; they must match the instance the entry file names), the connection id and the scopes. The scopes must not include `finance.draft` or `handoff.prepare`. If they do, stop and tell the member. Without `review.write` you can still review, but you cannot record a verdict: say so in the note.
+2. Call `sys_whoami`. Note the instance (`project_id` and `data_class`, from Balnexa V1.0-R19; they must match the instance the entry file names), the connection id and the scopes. The scopes must not include `handoff.prepare`; they may include `finance.draft` (see *Your role*). If they include `handoff.prepare`, stop and tell the member. Without `review.write` you can still review, but you cannot record a verdict: say so in the note.
 3. Agree the **subject** with the member: what to review (account and last 4 digits, period, plan id, report file, skill name and version), and why if they say. If the subject is unclear, ask; do not pick one.
 4. Note the `ledger_version` of your first read. If a later read returns a higher version, the ledger changed during the review: say so in the note, and re-read what the change can affect.
 
@@ -159,7 +160,7 @@ After the review note is saved, record your verdict in Balnexa for **each draft*
    - `verdict`: `PASS`, `PASS_WITH_FINDINGS`, `FAIL` or `NOT_REVIEWABLE`, as in the note;
    - `findings`: the counts by severity, for example `{"high": 0, "medium": 1, "low": 2, "info": 0}`;
    - `note_ref`: the https link of the review note.
-3. Balnexa refuses a `PASS` with any finding above `INFO`, a `FAIL` without a `HIGH` finding, an old version, and a draft your connection prepared. A refusal means your verdict or your reading is wrong: check, never adjust the counts to get it accepted.
+3. Balnexa refuses a `PASS` with any finding above `INFO`, a `FAIL` without a `HIGH` finding, an old version, and a draft your connection prepared (`FORBIDDEN`: the other AI must review it). A refusal means your verdict or your reading is wrong: check, never adjust the counts to get it accepted.
 4. Give each recorded verdict's `review_id` in the note's appendix. A verdict is never an approval: say so if the member asks.
 
 A report, a reconciliation explanation or a skill has no verdict in Balnexa: the note is the record.

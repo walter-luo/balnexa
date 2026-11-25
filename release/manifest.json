@@ -409,9 +409,15 @@
    "min_worker_release": "V1.0-R19",
    "sha256": "395ad6b6da9599f51948b7212d673c18eb6699e68b1f22b809737cf8dc99a726",
    "version": "9056"
+  },
+  {
+   "file": "9057_s4_one_connection_both_roles.sql",
+   "min_worker_release": "V1.0-R20",
+   "sha256": "908cc0fcb0e7482f1c9f22f815aed59fa022f867cddfdca80489676ae7e4363e",
+   "version": "9057"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R19",
+ "pwa_shell": "bnx-shell-V1.0-R20",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -602,11 +608,11 @@
     "0109"
    ],
    "extension": [
-    "9055",
-    "9056"
+    "9056",
+    "9057"
    ]
   },
-  "version": "V1.0-R19",
+  "version": "V1.0-R20",
   "work_kinds": [
    "plan.execute",
    "staging.promote"
