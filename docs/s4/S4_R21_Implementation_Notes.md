@@ -31,3 +31,19 @@ Release string V1.0-R21: `apps/worker/src/release.js`, the PWA shell cache name 
 ## Deployment
 
 PWA and Worker release string only: deploy the Worker (G3: Neon backup branch first, test instance, then production). No database step. After the deploy the service worker installs the new shell `bnx-shell-V1.0-R21`; an open app picks it up on its next load.
+
+## Review by ChatGPT (Codex) on PR #80 — first pilot of `docs/s4/PR_Review_by_Codex.md`
+
+Codex checked out the PR head `913d966`, ran the scans, the Worker unit tests, G0 and all 32 `run_s4_core*` suites on PostgreSQL 16, the black-box API suite, the full PWA suite (27/27 on Debian Chromium 156) and gitleaks, and posted a review (changes requested) without pushing. The pilot answers the open question of handoff 14 §6: a Codex cloud environment can run the full suite on PostgreSQL 16 (PostgreSQL 17 stays with CI). Findings and their disposition:
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| MEDIUM | *Propose and verify* with a stale sign-in saves the proposal, then the verification fails; the message said "nothing was saved" | Own message `setup.verify_reauth` (proposal saved and waiting, verification not done, sign in again and repeat; the pending candidate is reused). The generic `REAUTH_REQUIRED` text now says the step "was not done". AT-R21-01 runs the two-request flow with a session aged to 20 minutes, then verifies after a fresh sign-in |
+| MEDIUM | The error scrolled into view could sit behind the fixed bottom navigation (390 × 570) | After `scrollIntoView`, the page scrolls by the overlap with the navigation plus 8 px. AT-R21-01 asserts the message lies between the top of the viewport and the navigation at 390 × 570 |
+| MEDIUM | The table filter searched the stored UTC value while the cell shows local time | The filter matches the shown and the stored text. AT-R21-01 filters by the shown time, the stored time and the local date |
+| LOW | AI connections times had no stored value as a tooltip | `title` with the stored value on both cells |
+| LOW | The freshness test did not prove that AI connections reads the list fresh | AT-R21-01 warms the list, creates an account outside the document, opens AI connections and asserts one fresh `ledger_accounts` request |
+| INFO | Duplicate `S.ledger = null` after approving a proposal | Removed |
+| INFO | Trailing spaces in a captured regression log (`git diff --check`) | Captured logs are kept verbatim; `.gitattributes` exempts `EVIDENCE/regression/**` from whitespace checks |
+
+Each new assertion was checked to fail with its fix reverted (filter, navigation overlap, fresh read in AI connections).

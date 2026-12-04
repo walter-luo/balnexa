@@ -115,7 +115,8 @@ export function renderTable(rows, { caption, name = 'export', onRow } = {}) {
   })));
   function draw() {
     const q = filter.value.trim().toLowerCase();
-    view = rows.filter((r) => !q || cols.some((c) => show(r[c]).toLowerCase().includes(q)));
+    // the filter matches what the cell shows (local time) and what is stored (PR #80 review)
+    view = rows.filter((r) => !q || cols.some((c) => show(r[c]).toLowerCase().includes(q) || disp(r[c]).toLowerCase().includes(q)));
     if (sortCol) view = [...view].sort((a, b) => show(a[sortCol]).localeCompare(show(b[sortCol]), undefined, { numeric: true }) * dir);
     for (const th of thead.querySelectorAll('th')) th.setAttribute('aria-sort', th.dataset.col === sortCol ? (dir > 0 ? 'ascending' : 'descending') : 'none');
     tbody.replaceChildren(...view.map((r) => h('tr', onRow ? { tabindex: '0', class: 'clickable', onclick: () => onRow(r), onkeydown: (e) => { if (e.key === 'Enter') onRow(r); } } : {},

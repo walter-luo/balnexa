@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
 import { start, context, ROOT } from './harness.mjs';
 
 let S, B, owner, member, viewer, ac, ac2, groceries, salary;
@@ -887,6 +888,18 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
       r.csv([{ created_at: '2026-12-04T01:32:47Z' }], ['created_at'])];
   });
   assert.deepEqual(shown, ['2026-12-03 20:32 EST', '2026-12-04T01:32:47Z', '2026-12-03 20:32 EST', 'created_at\r\n2026-12-04T01:32:47Z\r\n']);
+  // the table filter finds a row by the time it shows and by the stored value (PR #80 review)
+  const found = await p.evaluate(async () => {
+    const r = await import('/app/js/render.js');
+    const tb = r.renderTable([{ created_at: '2026-12-04T01:32:47Z', note: 'a' }, { created_at: '2026-11-01T12:00:00Z', note: 'b' }]);
+    document.body.append(tb);
+    const f = tb.querySelector('input[type=search]');
+    const n = (q) => { f.value = q; f.dispatchEvent(new Event('input')); return tb.querySelectorAll('tbody tr').length; };
+    const out = [n('2026-12-03 20:32'), n('2026-12-04T01:32'), n('2026-12-03'), n('nothing like it')];
+    tb.remove();
+    return out;
+  });
+  assert.deepEqual(found, [1, 1, 1, 0]);
   // ISS-032: REAUTH_REQUIRED has its own text in both languages, with what to do
   const texts = await p.evaluate(async () => {
     const i = await import('/app/js/i18n.js');
@@ -896,8 +909,40 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
     await i.load('en');
     return [en, zh];
   });
-  assert.match(texts[0], /sign-in within the last 15 minutes[\s\S]*Sign out/);
-  assert.match(texts[1], /15 分钟内登录[\s\S]*退出登录/);
+  assert.match(texts[0], /sign-in within the last 15 minutes and was not done[\s\S]*Sign out/);
+  assert.match(texts[1], /15 分钟内登录过，未执行[\s\S]*退出登录/);
+  // the two-request flow with a sign-in older than 15 minutes, on a small screen (PR #80 review): the proposal is saved, the
+  // verification is not, the message says so and is not hidden behind the bottom navigation; after a fresh sign-in the same
+  // step verifies the pending proposal
+  const aged = await S.login('g-owner');
+  execFileSync('psql', [`host=${S.info.host} port=${S.info.port} dbname=${S.info.db} user=postgres`, '-v', 'ON_ERROR_STOP=1', '-v', `tok=${aged}`, '-At'],
+    { input: "update bnx.member_session set created_at = now() - interval '20 minutes' where token_sha256 = bnx.h(:'tok');\n", stdio: 'pipe' });
+  const small = await page(aged, { viewport: { width: 390, height: 570 } });
+  await open(small, 'setup');
+  await small.click('main details summary');
+  await small.fill('#su-name', 'Synthetic Reauth Credit Union');
+  await small.fill('#su-ev', 'https://example.invalid/synthetic-reauth');
+  await small.evaluate(() => window.scrollTo(0, 0));
+  await small.click('#su-propose button[type=submit]');
+  await small.waitForFunction(() => document.querySelector('#status').classList.contains('error'));
+  assert.match(await statusText(small), /proposed and waits for verification[\s\S]*was not done[\s\S]*Sign out[\s\S]*Propose and verify again/);
+  const box = await small.evaluate(() => {
+    const st = document.getElementById('status').getBoundingClientRect(), nv = document.getElementById('nav').getBoundingClientRect();
+    return { top: st.top, bottom: st.bottom, navTop: nv.top };
+  });
+  assert.ok(box.top >= 0 && box.bottom <= box.navTop, `status ${box.top}..${box.bottom}, navigation from ${box.navTop}`);
+  const pending = await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union', include_pending: true });
+  assert.deepEqual(pending.institutions.map((i) => i.status), [], 'not verified: no institution yet');
+  const fresh = await page(await S.login('g-owner'), { viewport: { width: 390, height: 570 } });
+  await open(fresh, 'setup');
+  await fresh.click('main details summary');
+  await fresh.fill('#su-name', 'Synthetic Reauth Credit Union');
+  await fresh.fill('#su-ev', 'https://example.invalid/synthetic-reauth');
+  await fresh.click('#su-propose button[type=submit]');
+  await fresh.waitForFunction(() => /Synthetic Reauth Credit Union/.test(document.querySelector('#su-found').textContent));
+  const verified = await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union' });
+  assert.deepEqual(verified.institutions.map((i) => i.status), ['VERIFIED_ACTIVE']);
+  assert.deepEqual([...small.errors, ...fresh.errors], []);
   // ISS-033: "Not listed?" has a visible marker and the link colour
   await open(p, 'setup');
   const look = await p.evaluate(() => {
@@ -914,6 +959,15 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   await p.evaluate(() => { location.hash = '#/task/bnx.cmd_set_opening'; });
   await p.waitForSelector('main h1:has-text("Set starting balance")');
   await p.waitForFunction(() => /R21 fresh account · CAD/.test(document.querySelector('main select[name=account_currency_id]')?.textContent || ''));
+  // AI connections reads the accounts again even when this document already holds a list (PR #80 review): the list is warm
+  // from the screen above, an account is created outside this document, and opening AI connections asks the Gateway again
+  await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label: 'R21 outside account', currencies: ['CAD'], institution_id: S.info.institution_id });
+  let asked = 0;
+  p.on('request', (r) => { if (new URL(r.url()).pathname === '/api/v1/queries/ledger_accounts') asked += 1; });
+  await p.evaluate(() => { location.hash = '#/connections'; });
+  await p.waitForSelector('main h1:has-text("AI connections")');
+  await p.waitForLoadState('networkidle');
+  assert.equal(asked, 1, 'AI connections read the account list once, fresh');
   assert.deepEqual(p.errors, []);
 });
 

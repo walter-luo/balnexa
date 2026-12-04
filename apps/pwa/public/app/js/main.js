@@ -20,8 +20,14 @@ function status(msg, kind = 'info') {
   const el = document.getElementById('status');
   el.className = `status ${kind}`;
   el.textContent = msg || '';
-  // R21 (ISS-20261125-032): an error is never left out of sight, e.g. under a long form or an opened <details>
-  if (kind === 'error' && msg && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+  // R21 (ISS-20261125-032): an error is never left out of sight, e.g. under a long form or an opened <details>, and never
+  // behind the fixed bottom navigation (PR #80 review): scroll to it, then lift it above the navigation if it ends there
+  if (kind === 'error' && msg && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ block: 'nearest' });
+    const nav = document.getElementById('nav');
+    const over = nav ? el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top + 8 : 0;
+    if (over > 0) window.scrollBy(0, over);
+  }
 }
 const fail = (e) => { status(i18n.errorText(e), 'error'); if (e && e.code === 'UNAUTHENTICATED') setTimeout(() => boot(), 50); };
 
@@ -218,7 +224,15 @@ async function setup() {
     try {
       const c = await api.command('propose_institution_candidate', { name_en: el.name.value.trim(), jurisdiction: jur, evidence: [{ kind: 'member_declaration' }] });
       let id = c.institution_id || null;
-      if (!id && owner) id = (await api.command('verify_institution', { candidate_id: c.candidate_id, evidence_ref: el.ev.value.trim(), jurisdiction: jur })).institution_id;
+      if (!id && owner) {
+        try { id = (await api.command('verify_institution', { candidate_id: c.candidate_id, evidence_ref: el.ev.value.trim(), jurisdiction: jur })).institution_id; }
+        catch (e) {
+          // R21 (PR #80 review): the proposal is saved; only the verification needs a fresh sign-in. Proposing again reuses the
+          // pending candidate (same name and jurisdiction), so the member repeats the same step after signing in
+          if (e && e.code === 'REAUTH_REQUIRED') return status(t('setup.verify_reauth'), 'error');
+          throw e;
+        }
+      }
       if (id) { pick([{ institution_id: id, display: el.name.value.trim(), jurisdiction: jur }]); status(t('setup.inst_ready'), 'ok'); }
       else status(t('setup.inst_pending'), 'ok');
     } catch (e) { fail(e); }
@@ -469,7 +483,6 @@ function proposalCard(p) {
         ...(el.opening ? { set_opening: el.opening.checked ? 'true' : 'false' } : {}),
         ...(el.grant ? { grant_connection: el.grant.checked ? 'true' : 'false' } : {}) }, key);
       key = api.newKey(); S.ledger = null;
-      S.ledger = null;                                                     // R21 (ISS-035): the new account is in the next list
       status(t('proposal.approved', { label: el.label.value.trim() }), 'ok'); review();
     } catch (e) { fail(e); }
   });
@@ -992,8 +1005,8 @@ async function connections() {
     h('td', { 'data-label': t('field.client') }, c.client_name, h('br'), h('span', { class: 'hint' }, t(`host.${c.host_profile || 'unknown'}`))),
     h('td', { 'data-label': t('field.scopes') }, c.scopes.join(', ')),
     h('td', { 'data-label': t('consent.accounts') }, c.account_currency_ids.map((x) => names.get(x) || t('connections.hidden_account')).join('; ')),
-    h('td', { 'data-label': t('field.approved_at') }, i18n.fmtTime(c.approved_at)),
-    h('td', { 'data-label': t('field.last_token_at') }, i18n.fmtTime(c.last_token_at)),
+    h('td', { 'data-label': t('field.approved_at'), title: c.approved_at || null }, i18n.fmtTime(c.approved_at)),
+    h('td', { 'data-label': t('field.last_token_at'), title: c.last_token_at || null }, i18n.fmtTime(c.last_token_at)),
     h('td', { 'data-label': t('field.state') }, h('span', { class: `st st-${c.state}` }, t(`connections.${c.state}`))),
     h('td', {}, c.state === 'active' && entry('bnx.cmd_revoke_ai_connection') ? h('button', { type: 'button', 'data-connection': c.connection_id, onclick: async (e) => {
       try { await api.command('revoke_ai_connection', { connection_id: c.connection_id }); status(t('connections.revoked_ok', { client: c.client_name }), 'ok'); connections(); }
