@@ -914,9 +914,15 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   // the two-request flow with a sign-in older than 15 minutes, on a small screen (PR #80 review): the proposal is saved, the
   // verification is not, the message says so and is not hidden behind the bottom navigation; after a fresh sign-in the same
   // step verifies the pending proposal
+  // the database is reached as in tests/py/harness.py (BNX_PSQL, else psql on PATH); the session is named by its SHA-256 only,
+  // and the SQL goes on standard input, so no cookie is ever in a process argument or an error message (PR #80 review 2)
+  const sql = (text) => execFileSync(process.env.BNX_PSQL || 'psql',
+    [`host=${S.info.host} port=${S.info.port} dbname=${S.info.db} user=postgres`, '-v', 'ON_ERROR_STOP=1', '-q', '-At'],
+    { input: `${text}\n`, stdio: 'pipe' }).toString().trim();
+  const candidate = () => sql("select id || ' ' || state from bnx.institution_discovery_candidate where names->>'en' = 'Synthetic Reauth Credit Union'");
   const aged = await S.login('g-owner');
-  execFileSync('psql', [`host=${S.info.host} port=${S.info.port} dbname=${S.info.db} user=postgres`, '-v', 'ON_ERROR_STOP=1', '-v', `tok=${aged}`, '-At'],
-    { input: "update bnx.member_session set created_at = now() - interval '20 minutes' where token_sha256 = bnx.h(:'tok');\n", stdio: 'pipe' });
+  const digest = crypto.createHash('sha256').update(aged, 'utf8').digest('hex');
+  assert.equal(sql(`update bnx.member_session set created_at = now() - interval '20 minutes' where token_sha256 = decode('${digest}', 'hex') returning 1`), '1');
   const small = await page(aged, { viewport: { width: 390, height: 570 } });
   await open(small, 'setup');
   await small.click('main details summary');
@@ -931,8 +937,10 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
     return { top: st.top, bottom: st.bottom, navTop: nv.top };
   });
   assert.ok(box.top >= 0 && box.bottom <= box.navTop, `status ${box.top}..${box.bottom}, navigation from ${box.navTop}`);
-  const pending = await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union', include_pending: true });
-  assert.deepEqual(pending.institutions.map((i) => i.status), [], 'not verified: no institution yet');
+  // the first request saved the proposal: one pending candidate, and no institution yet
+  const before = candidate();
+  assert.match(before, /^[0-9a-f-]{36} PENDING_VERIFICATION$/, `candidate after the stale request: ${before}`);
+  assert.deepEqual((await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union' })).institutions, []);
   const fresh = await page(await S.login('g-owner'), { viewport: { width: 390, height: 570 } });
   await open(fresh, 'setup');
   await fresh.click('main details summary');
@@ -942,6 +950,7 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   await fresh.waitForFunction(() => /Synthetic Reauth Credit Union/.test(document.querySelector('#su-found').textContent));
   const verified = await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union' });
   assert.deepEqual(verified.institutions.map((i) => i.status), ['VERIFIED_ACTIVE']);
+  assert.equal(candidate(), `${before.split(' ')[0]} VERIFIED`, 'the same candidate was verified (reused, not a second one)');
   assert.deepEqual([...small.errors, ...fresh.errors], []);
   // ISS-033: "Not listed?" has a visible marker and the link colour
   await open(p, 'setup');

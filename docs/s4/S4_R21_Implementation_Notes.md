@@ -13,7 +13,7 @@
 
 | Issue | Was | Now | Files |
 |---|---|---|---|
-| ISS-032 | A T3 command after more than 15 minutes since sign-in (for example *Propose and verify* of an institution) answered `REAUTH_REQUIRED`; the app showed only the generic text with the code, at the top of the page, often out of sight | `error.REAUTH_REQUIRED` in English and Chinese says nothing was saved and how to recover (Settings → Sign out, sign in, repeat the step). An error message is scrolled into view. Repeating *Propose and verify* is safe: the database reuses the open candidate (candidate key) | `i18n/en.json`, `i18n/zh-Hans.json`, `js/main.js` (`status`) |
+| ISS-032 | A T3 command after more than 15 minutes since sign-in (for example *Propose and verify* of an institution) answered `REAUTH_REQUIRED`; the app showed only the generic text with the code, at the top of the page, often out of sight | `error.REAUTH_REQUIRED` in English and Chinese says the step was not done and how to recover (Settings → Sign out, sign in, repeat the step). *Propose and verify* has its own message `setup.verify_reauth`: the proposal is saved and waits for verification, the verification was not done; repeating the step reuses the pending candidate (candidate key). An error message is scrolled into view and lifted above the bottom navigation | `i18n/en.json`, `i18n/zh-Hans.json`, `js/main.js` (`status`) |
 | ISS-033 | *Not listed?* (and every other `<summary>`) had no marker: the flex layout hides the browser's own triangle | A `<summary>` has its own ▸ marker (turned when open), the link colour and an underline | `app.css` |
 | ISS-034 | Timestamps were shown as stored, in UTC, without a zone (`2026-12-04 01:32`) | A timestamp (date, time and offset) is shown in the viewer's time zone with the zone named (`2026-12-03 20:32 EST`): AI connections, the approval banner, the last backup on Home, and every table and detail view. The stored value is the cell's tooltip and stays in CSV exports. Plain dates are never converted (C-02) | `js/i18n.js` (`fmtTime`, `isTimestamp`), `js/render.js`, `js/main.js` |
 | ISS-035 | The app kept the account list it had read first; after an account was created or a proposal approved, *AI connections* and the pickers of other screens did not offer the new account until the page was reloaded | *AI connections* reads the account list fresh; a command run from a menu task and the approval of an account proposal drop the kept list, so the next screen reads it again | `js/main.js` (`connections`, `task`, proposal approval) |
@@ -47,3 +47,14 @@ Codex checked out the PR head `913d966`, ran the scans, the Worker unit tests, G
 | INFO | Trailing spaces in a captured regression log (`git diff --check`) | Captured logs are kept verbatim; `.gitattributes` exempts `EVIDENCE/regression/**` from whitespace checks |
 
 Each new assertion was checked to fail with its fix reverted (filter, navigation overlap, fresh read in AI connections).
+
+### Second review (head `07f9d1c`)
+
+Codex re-ran the full PostgreSQL 16 suite, the PWA suite (27/27) and gitleaks, confirmed the first review's findings fixed, and checked independently that the pending candidate is reused. Findings:
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| MEDIUM | AT-R21-01 called bare `psql`, ignoring `BNX_PSQL` used by `tests/py/harness.py` | The test uses `BNX_PSQL`, else `psql` on `PATH` |
+| LOW | The test passed the session cookie as a process argument | The test passes only the SHA-256 of the cookie, on standard input |
+| LOW | The test did not prove the candidate is reused | It asserts one pending candidate after the stale request, and the same candidate id VERIFIED after the fresh sign-in |
+| INFO | The table above still said "nothing was saved" | Corrected |
