@@ -26,12 +26,12 @@ reference.
 | 9060 data | accounts with neither `masked_display` nor `reference_display` and a `label_last4` get `masked_display` = `reference_display` = `•••• XXXX` and `reference_kind` `masked_number`, the values `cmd_create_account` writes for a masked number. On production this is the 542A account only; the migration prints the count |
 | PWA *Set up accounts* | optional field *Last 4 characters of the account number*: digits, or digits and letters (upper-cased), at least one digit; sent as `masked_display` `•••• XXXX` |
 
-**D-9060-1 (delegated, for the Owner to confirm).** The back-fill reads a reference from a label only for accounts that have
+**D-9060-1 (delegated; confirmed by the Owner 2026-12-04 ~15:10).** The back-fill reads a reference from a label only for accounts that have
 none, and only when the label shows exactly one masked reference; labels with two (for example a card with old numbers), none, or
 a five-character run are left as they are. A wrong reference could only arise from a wrong label, which the member chose.
 
 ## Deployment (G3)
 
-As R23: backup branch (the test project needs one more branch deleted, Owner's choice), Worker first (range 9059–9060), installer
+As R23: backup branch (Owner 2026-12-04: when the test project is full, delete its oldest backup branch without asking), Worker first (range 9059–9060), installer
 re-run (applies 9060), runtime secrets. After the deploy, `fin.ledger.accounts` on production must show `•••• 542A` for the
 brokerage account.

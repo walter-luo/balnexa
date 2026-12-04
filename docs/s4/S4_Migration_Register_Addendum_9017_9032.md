@@ -99,7 +99,7 @@
 | 9057 | **Accept** per Owner instruction 2026-11-25 | none |
 | 9058 | **Accept** as the fingerprint exemption of the SIN detector | D-9058-1 confirmed by the Owner 2026-12-04 09:40 |
 | 9059 | **Accept** as alphanumeric account references | D-9059-1 confirmed by the Owner 2026-12-04 14:12 |
-| 9060 | **Accept** as the account reference back-fill | confirm D-9060-1 (a reference is taken from the label only for accounts without one, and only when the label shows exactly one masked reference) |
+| 9060 | **Accept** as the account reference back-fill | D-9060-1 confirmed by the Owner 2026-12-04 (~15:10) |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
