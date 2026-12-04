@@ -1,0 +1,21 @@
+{
+ "expense": "SIN_CANDIDATE",
+ "category": "SIN_CANDIDATE",
+ "import_plan": "SIN_CANDIDATE",
+ "staging": "SIN_CANDIDATE",
+ "staging_rows_added": 0,
+ "lease_still_open": true,
+ "index_result": "promoted",
+ "acks": {
+  "f-sin-1": "BLOCKED",
+  "f-ok-1": "CONSUMED",
+  "f-sin-2": "BLOCKED"
+ },
+ "blocked_columns": {
+  "f-sin-1": {},
+  "f-sin-2": {}
+ },
+ "sin_exceptions": 2,
+ "audit_verify": 0,
+ "audit_rows_added": 0
+}

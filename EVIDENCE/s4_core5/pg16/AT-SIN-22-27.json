@@ -1,0 +1,41 @@
+{
+ "t4_after_scan": "PENDING_DECLARATION",
+ "archive_before_declaration": "NOT_ADMISSIBLE",
+ "member": "FORBIDDEN_ROLE",
+ "mcp": "FORBIDDEN_CHANNEL",
+ "worker": "InsufficientPrivilege",
+ "wrong_hash": "DECLARATION_NOT_APPLICABLE",
+ "archive": "ARCHIVED",
+ "t4_final": [
+  "ARCHIVED",
+  "DECLARED",
+  "OWNER_REDACTED_SOURCE",
+  "PASSED"
+ ],
+ "quarantine": "QUARANTINED",
+ "same_bytes_again": "TERMINAL_STATE",
+ "passed_after_quarantine": "TERMINAL_STATE",
+ "declare_quarantined": "DECLARATION_NOT_APPLICABLE",
+ "old_revision": "INVALIDATED",
+ "new_revision_needs_scan": "DISCOVERED",
+ "refetch_hash_mismatch": "HASH_MISMATCH",
+ "redeclare_needed_after_return": "ADMISSIBLE",
+ "identity_changed": "IDENTITY_CHANGED",
+ "bank": "ADMISSIBLE",
+ "bank_view": [
+  "ADMISSIBLE",
+  "NOT_REQUIRED",
+  "AS_RECEIVED_FROM_OWNER",
+  "PASSED"
+ ],
+ "tagged": "PENDING_DECLARATION",
+ "uncertain": "PENDING_DECLARATION",
+ "blocked_transitions": {
+  "ADMISSIBLE": "DOC_STATE_TRANSITION",
+  "SCANNING": "DOC_STATE_TRANSITION",
+  "ARCHIVED": "DOC_STATE_TRANSITION",
+  "PENDING_DECLARATION": "DOC_STATE_TRANSITION",
+  "DISCOVERED": "DOC_STATE_TRANSITION"
+ },
+ "quarantine_notes": 1
+}

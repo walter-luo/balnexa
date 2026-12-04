@@ -12,6 +12,7 @@ Placeholder grammar inside templates: {name:arg:...}
   {hex33:<kind>:<seed>}       the value inside a 33-character hex token
   {hex20:<kind>:<seed>}       the value inside a 20-character hex token
   {hex32:<kind>:<seed>}       the value inside a 32-character hex token (an MD5-length digest)
+  {hex64:<kind>:<seed>}       the value inside a 64-character hex token (a SHA-256-length fingerprint; R22)
   {hexpad:<kind>:<seed>}      23 hex letters glued before the value (review finding R-01)
   {uuid:<kind>:<seed>}        the value inside a UUID-shaped token
   {straddle:<kind>:<seed>}    six digits ending a 32-character hex token, a tab, three more digits (a dump column break)
@@ -125,6 +126,8 @@ def expand(tpl):
             return "a" * 23 + value(a[1], int(a[2]))
         if name == "hex32":
             return "a" * 12 + value(a[1], int(a[2])) + "f" * 11
+        if name == "hex64":
+            return "a" * 27 + value(a[1], int(a[2])) + "f" * 28
         if name == "hex20":
             return "a" * 5 + value(a[1], int(a[2])) + "f" * 6
         if name == "straddle":

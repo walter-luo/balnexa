@@ -1,0 +1,3 @@
+sin_repo_scan: detector 1.1.1, 6550 files scanned, 4 skipped (binary or > 5 MiB), 0 hit(s), 67 machine token(s) not counted, 0 reviewed history entr(ies) allowed
+
+--- stderr ---
