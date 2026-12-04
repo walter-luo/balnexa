@@ -94,9 +94,10 @@ def build():
                        "word_start": f[0].isascii() and f[0].isalnum(), "word_end": f[-1].isascii() and f[-1].isalnum()})
     strict, other = sep_class(DASH_CHARS), sep_class(OTHER_CHARS)
     return {
-        "spec": "bnx-sin-detector", "version": "1.1.0",
+        "spec": "bnx-sin-detector", "version": "1.1.1",
         "source": "Addendum A1 Rev 1 §3 (S4 V1.2); Owner decisions A1-OD-1 (2026-11-10) and DELEGATED_DECISION D-A1-1..4; "
-                  "v1.1.0: 9011 review remediation D-9011R-1..6 (docs/s4/S4_9011R_Remediation_2026-11-11.md)",
+                  "v1.1.0: 9011 review remediation D-9011R-1..6 (docs/s4/S4_9011R_Remediation_2026-11-11.md); "
+                  "v1.1.1: 'fingerprint' and 'fingerprints' are hex-exempt key tokens (ISS-20261204-040, migration 9058)",
         "unicode_version": unicodedata.unidata_version,
         "origins": ["native", "typed", "ocr"], "origins_sql_js": ["native", "typed"],
         "ignorable_ranges": ranges(ign),
@@ -128,7 +129,8 @@ def build():
         "bn15_suffix_regex": "[ -]?(?:RT|RP|RC|RZ|RR|RG|RD|RE|RM|RN|LT|RU|PT)[ -]?[0-9]{4}(?![0-9A-Za-z])",
         "itn_prefixes": ["08", "09"],
         "hex_exempt": {"key_tokens": ["id", "ids", "uid", "uuid", "uuids", "guid", "sha1", "sha256", "sha512", "md5", "hash",
-                                      "hashes", "digest", "checksum", "etag", "key", "keys", "nonce", "token"],
+                                      "hashes", "digest", "checksum", "fingerprint", "fingerprints", "etag", "key", "keys",
+                                      "nonce", "token"],
                        "value_regex": "^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|"
                                       "[0-9A-Fa-f]{32}|[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|[0-9A-Fa-f]{128})$",
                        "note": "structured data only (JSON string values), never under a labelled key; free text has no exemption (D-9011R-1)"},

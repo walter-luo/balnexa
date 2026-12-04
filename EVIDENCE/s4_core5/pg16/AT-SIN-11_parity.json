@@ -1,0 +1,11 @@
+{
+ "cases": 112,
+ "hits": 88,
+ "diffs": [],
+ "ocr_refused": {
+  "sql": "VALIDATION_FAILED",
+  "js": {
+   "error": "SIN_DETECTOR_ORIGIN"
+  }
+ }
+}

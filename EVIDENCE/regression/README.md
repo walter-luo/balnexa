@@ -79,3 +79,4 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-04 11:06 | `fc4107a` | `s4/r21-owner-findings` (pg16-only) | 298 | 0 | 0 | [2026-12-04_fc4107a_pg16-only](2026-12-04_fc4107a_pg16-only/INDEX.md) |
 | 2026-12-04 11:58 | `5cbe6c8` | `s4/r21-owner-findings` (pg16-only) | 298 | 0 | 0 | [2026-12-04_5cbe6c8_pg16-only](2026-12-04_5cbe6c8_pg16-only/INDEX.md) |
 | 2026-12-04 12:49 | `113759e` | `s4/r21-owner-findings` (pg16-only) | 298 | 0 | 0 | [2026-12-04_113759e_pg16-only](2026-12-04_113759e_pg16-only/INDEX.md) |
+| 2026-12-04 13:38 | `8cd8666` | `s4/r22-sin-fingerprint` (pg16-only) | 298 | 0 | 0 | [2026-12-04_8cd8666_pg16-only](2026-12-04_8cd8666_pg16-only/INDEX.md) |

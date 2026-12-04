@@ -1,0 +1,16 @@
+{
+ "server": "pg16",
+ "seconds": 5.2,
+ "pass": 1,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-STATE-01",
+   "ref": "F-LIVE-10; 9048 (a draft's state and its meaning as the AI host and the member see it: waiting, on hold, approved with posting pending, posted with its ledger version, superseded with its successor, withdrawn)",
+   "status": "PASS",
+   "detail": "frozen waiting (AI = member view), approved (posting pending), activated at ledger version 6, held, superseded by its successor, void",
+   "seconds": 5.21
+  }
+ ]
+}

@@ -64,6 +64,7 @@
 | 9055 | `9055_s4_review_verdicts_batch_approval.sql` | NEW scope `review.write` (constraint, MODIFY `cmd_approve_ai_connection` 9009); NEW `plan_review` (append-only), `plan_review_current`, `cmd_review_record` (fin.review.record), `q_account_drafts` (fin.draft.list); catalog delta | — | — | Owner 2026-11-24 07:02 G5 | Batch approval (G5), roadmap #7. PR from `s4/r17-batch-approval` |
 | 9056 | `9056_s4_review_findings.sql` | MODIFY `q_whoami` (9003: project_id, data_class), `q_account_drafts` (9055: transaction drafts by date); catalog delta (sys.whoami, fin.draft.get_for_confirmation descriptions) | — | — | Compressed test plan 2026-11-24; G1/G3 | Live reviewer test findings ISS-20261124-028..031. PR from `s4/r20-review-findings` |
 | 9057 | `9057_s4_one_connection_both_roles.sql` | MODIFY `cmd_approve_ai_connection`, `cmd_review_record` (9055: review.write may be combined with finance.draft; never a verdict on the connection's own draft) | — | — | Owner 2026-11-25 11:45; G1/G3 | One Balnexa connector per AI host. PR from `s4/r20-combined-scopes` |
+| 9058 | `9058_s4_sin_fingerprint_hex_key.sql` | MODIFY `sin_detector_spec` (9011: detector v1.1.1, `fingerprint`/`fingerprints` hex-exempt key tokens); spec file and generator; no table or catalog change | — | — | Owner 2026-12-04 00:12 "一步到底做完全部"; G1/G3 | ISS-20261204-040 (AI reads of statement drafts refused). PR from `s4/r22-sin-fingerprint` |
 
 ## 3. Proposed disposition rows
 
@@ -94,6 +95,7 @@
 | 9055 | **Accept** as reviewer verdicts and batch approval | confirm D-9055-1..4 |
 | 9056 | **Accept** as review-test findings | none (no delegated decision) |
 | 9057 | **Accept** per Owner instruction 2026-11-25 | none |
+| 9058 | **Accept** as the fingerprint exemption of the SIN detector | confirm D-9058-1 (exemption only for whole hex values under a fingerprint key) |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row

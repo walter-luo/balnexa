@@ -1,0 +1,16 @@
+{
+ "incomplete": "SCAN_INCOMPLETE",
+ "retry_same_version": "RESCAN_NOT_ALLOWED",
+ "stale_version": "DETECTOR_VERSION_STALE",
+ "unknown_field": "UNKNOWN_FIELD",
+ "locator_with_text": "VALIDATION_FAILED",
+ "name_with_candidate": "SIN_CANDIDATE",
+ "archive_on_old_scan": "SCAN_NOT_CURRENT",
+ "incomplete_retry_after_bump": "ADMISSIBLE",
+ "due_before": [],
+ "due_after": [
+  "553b0830-f786-48ab-b0e2-128c40366602",
+  "6d54335d-32b5-44b0-94bf-944c452a0015",
+  "da8b1298-2613-40a2-a7fd-4d721df3408a"
+ ]
+}
