@@ -29,7 +29,7 @@ Before R21 the refusal itself failed (ISS-039) and the host saw `422 VALIDATION_
 | Corpus | template `{hex64:…}`; case r30: the same Luhn-bearing 64-hex value under `source_fingerprint` and `fingerprints` is exempt, under `note` it is `R_MOD10`; corpus version 1.1.1 |
 | Release | V1.0-R22, schema range 9057–9058, PWA shell cache name, `release/manifest.json` |
 
-**D-9058-1 (delegated, for the Owner to confirm).** The exemption keeps the D-9011R-1 limits: only a whole value of digest length
+**D-9058-1 (delegated; confirmed by the Owner 2026-12-04 09:40).** The exemption keeps the D-9011R-1 limits: only a whole value of digest length
 (32, 40, 64 or 128 hex characters, or a UUID), only under a key whose last token is the hex key token, never under a labelled key,
 and never in free text. A real SIN written into a fingerprint field would have to be a whole 64-hex token to pass, which a SIN is not.
 

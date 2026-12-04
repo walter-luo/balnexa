@@ -95,7 +95,7 @@
 | 9055 | **Accept** as reviewer verdicts and batch approval | confirm D-9055-1..4 |
 | 9056 | **Accept** as review-test findings | none (no delegated decision) |
 | 9057 | **Accept** per Owner instruction 2026-11-25 | none |
-| 9058 | **Accept** as the fingerprint exemption of the SIN detector | confirm D-9058-1 (exemption only for whole hex values under a fingerprint key) |
+| 9058 | **Accept** as the fingerprint exemption of the SIN detector | D-9058-1 confirmed by the Owner 2026-12-04 09:40 |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row
