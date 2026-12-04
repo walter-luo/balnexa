@@ -116,7 +116,11 @@ async function gatewayKey(raw) {
 async function refuseSin(env, tool, r) {
   const hits = scanJson(r);
   if (!hits.length) return false;
-  await env.db.one('bnx_worker', 'select bnx.wrk_audit_sin_refusal($1::jsonb) r', [JSON.stringify({ tool, rules: [...new Set(hits.map((x) => x.rule))].sort() })]);
+  // the refusal record takes the tool as the MCP host sees it (fin_draft_get_for_confirmation): wrk_audit_sin_refusal (9011) only
+  // accepts [a-z_]; with the catalog's dotted name it refused the record and the response became a bare 422 VALIDATION_FAILED
+  // instead of SIN_CANDIDATE_REFUSED (CI run 47322310254, R21; ISS-20261204-039)
+  await env.db.one('bnx_worker', 'select bnx.wrk_audit_sin_refusal($1::jsonb) r',
+    [JSON.stringify({ tool: tool.replace(/\./g, '_'), rules: [...new Set(hits.map((x) => x.rule))].sort() })]);
   return true;
 }
 

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
 import { start, context, ROOT } from './harness.mjs';
 
 let S, B, owner, member, viewer, ac, ac2, groceries, salary;
@@ -794,8 +795,17 @@ async function aiConnect(acIds, scopes = ['finance.read', 'finance.draft'], name
   assert.equal(az.status, 200, az.text);
   const tok = await (await fetch(`${S.base}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({
     grant_type: 'authorization_code', code: new URL(az.json.redirect).searchParams.get('code'), client_id: cid, redirect_uri: CB, code_verifier: verifier }) })).json();
-  return async (name, args) => (await (await fetch(`${S.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json',
-    authorization: `Bearer ${tok.access_token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json()).result;
+  // a reply without a JSON-RPC result fails with its HTTP status and body, so a failure names its cause (CI run 47322310254:
+  // AT-BATCH-UI-01 once read `structuredContent` of undefined, with no body to show what the Gateway answered)
+  return async (name, args) => {
+    const res = await fetch(`${S.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tok.access_token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
+    const text = await res.text();
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* reported below */ }
+    if (!body || !body.result) throw new Error(`MCP ${name}: HTTP ${res.status} ${text.slice(0, 500)}`);
+    return body.result;
+  };
 }
 
 test('AT-REV-UI-01 statement line review (9046, F-LIVE-1, F-LIVE-2, F-LIVE-8): holds read as sentences with where; the marked line is flagged with its type; Reviewed without a changed category needs a second click; the new version has no hold and can be approved', async () => {
@@ -860,6 +870,123 @@ test('AT-BATCH-UI-01 batch approval (G5, 9055): an account drafts oldest first w
   assert.ok(['approved', 'executing', 'sealed', 'activated'].includes(st.state), st.state);
   const st2 = (await mcp('fin_draft_get_for_confirmation', { plan_id: aug.plan_id })).structuredContent;
   assert.equal(st2.state, 'frozen');
+});
+
+test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message, a summary that looks clickable, timestamps in the viewer\'s zone, account lists refreshed after a command', async () => {
+  // ISS-034: a timestamp is shown in the viewer's zone with the zone named; a plain date is never converted (C-02)
+  const zones = {};
+  for (const tz of ['America/Toronto', 'Asia/Shanghai']) {
+    const p = await page(owner, { timezoneId: tz });
+    await open(p, 'home');
+    zones[tz] = await p.evaluate(async () => {
+      const i = await import('/app/js/i18n.js');
+      return [i.fmtTime('2026-12-04T01:32:47.557Z'), i.fmtTime('2026-12-04 01:32:47+00'), i.fmtTime('2026-12-04'), i.fmtTime(null), i.fmtTime('ok')];
+    });
+    assert.deepEqual(p.errors, []);
+  }
+  assert.deepEqual(zones['America/Toronto'], ['2026-12-03 20:32 EST', '2026-12-03 20:32 EST', '2026-12-04', '', 'ok']);
+  assert.match(zones['Asia/Shanghai'][0], /^2026-12-04 09:32 (GMT\+8|CST)$/);
+  // tables and details show the converted value and keep the stored one as the title; CSV keeps the stored value
+  const p = await page(owner);
+  await open(p, 'home');
+  const shown = await p.evaluate(async () => {
+    const r = await import('/app/js/render.js');
+    const t = r.renderTable([{ created_at: '2026-12-04T01:32:47Z', amount: '1.00' }]);
+    const d = r.renderDetail({ approved_at: '2026-12-04T01:32:47Z' });
+    return [t.querySelector('td').textContent, t.querySelector('td').title, d.querySelector('dd span').textContent,
+      r.csv([{ created_at: '2026-12-04T01:32:47Z' }], ['created_at'])];
+  });
+  assert.deepEqual(shown, ['2026-12-03 20:32 EST', '2026-12-04T01:32:47Z', '2026-12-03 20:32 EST', 'created_at\r\n2026-12-04T01:32:47Z\r\n']);
+  // the table filter finds a row by the time it shows and by the stored value (PR #80 review)
+  const found = await p.evaluate(async () => {
+    const r = await import('/app/js/render.js');
+    const tb = r.renderTable([{ created_at: '2026-12-04T01:32:47Z', note: 'a' }, { created_at: '2026-11-01T12:00:00Z', note: 'b' }]);
+    document.body.append(tb);
+    const f = tb.querySelector('input[type=search]');
+    const n = (q) => { f.value = q; f.dispatchEvent(new Event('input')); return tb.querySelectorAll('tbody tr').length; };
+    const out = [n('2026-12-03 20:32'), n('2026-12-04T01:32'), n('2026-12-03'), n('nothing like it')];
+    tb.remove();
+    return out;
+  });
+  assert.deepEqual(found, [1, 1, 1, 0]);
+  // ISS-032: REAUTH_REQUIRED has its own text in both languages, with what to do
+  const texts = await p.evaluate(async () => {
+    const i = await import('/app/js/i18n.js');
+    const en = i.errorText({ code: 'REAUTH_REQUIRED' });
+    await i.load('zh');
+    const zh = i.errorText({ code: 'REAUTH_REQUIRED' });
+    await i.load('en');
+    return [en, zh];
+  });
+  assert.match(texts[0], /sign-in within the last 15 minutes and was not done[\s\S]*Sign out/);
+  assert.match(texts[1], /15 分钟内登录过，未执行[\s\S]*退出登录/);
+  // the two-request flow with a sign-in older than 15 minutes, on a small screen (PR #80 review): the proposal is saved, the
+  // verification is not, the message says so and is not hidden behind the bottom navigation; after a fresh sign-in the same
+  // step verifies the pending proposal
+  // the database is reached as in tests/py/harness.py (BNX_PSQL, else psql on PATH); the session is named by its SHA-256 only,
+  // and the SQL goes on standard input, so no cookie is ever in a process argument or an error message (PR #80 review 2)
+  const sql = (text) => execFileSync(process.env.BNX_PSQL || 'psql',
+    [`host=${S.info.host} port=${S.info.port} dbname=${S.info.db} user=postgres`, '-v', 'ON_ERROR_STOP=1', '-q', '-At'],
+    { input: `${text}\n`, stdio: 'pipe' }).toString().trim();
+  const candidate = () => sql("select id || ' ' || state from bnx.institution_discovery_candidate where names->>'en' = 'Synthetic Reauth Credit Union'");
+  const aged = await S.login('g-owner');
+  const digest = crypto.createHash('sha256').update(aged, 'utf8').digest('hex');
+  assert.equal(sql(`update bnx.member_session set created_at = now() - interval '20 minutes' where token_sha256 = decode('${digest}', 'hex') returning 1`), '1');
+  const small = await page(aged, { viewport: { width: 390, height: 570 } });
+  await open(small, 'setup');
+  await small.click('main details summary');
+  await small.fill('#su-name', 'Synthetic Reauth Credit Union');
+  await small.fill('#su-ev', 'https://example.invalid/synthetic-reauth');
+  await small.evaluate(() => window.scrollTo(0, 0));
+  await small.click('#su-propose button[type=submit]');
+  await small.waitForFunction(() => document.querySelector('#status').classList.contains('error'));
+  assert.match(await statusText(small), /proposed and waits for verification[\s\S]*was not done[\s\S]*Sign out[\s\S]*Propose and verify again/);
+  const box = await small.evaluate(() => {
+    const st = document.getElementById('status').getBoundingClientRect(), nv = document.getElementById('nav').getBoundingClientRect();
+    return { top: st.top, bottom: st.bottom, navTop: nv.top };
+  });
+  assert.ok(box.top >= 0 && box.bottom <= box.navTop, `status ${box.top}..${box.bottom}, navigation from ${box.navTop}`);
+  // the first request saved the proposal: one pending candidate, and no institution yet
+  const before = candidate();
+  assert.match(before, /^[0-9a-f-]{36} PENDING_VERIFICATION$/, `candidate after the stale request: ${before}`);
+  assert.deepEqual((await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union' })).institutions, []);
+  const fresh = await page(await S.login('g-owner'), { viewport: { width: 390, height: 570 } });
+  await open(fresh, 'setup');
+  await fresh.click('main details summary');
+  await fresh.fill('#su-name', 'Synthetic Reauth Credit Union');
+  await fresh.fill('#su-ev', 'https://example.invalid/synthetic-reauth');
+  await fresh.click('#su-propose button[type=submit]');
+  await fresh.waitForFunction(() => /Synthetic Reauth Credit Union/.test(document.querySelector('#su-found').textContent));
+  const verified = await S.q(owner, 'institutions_search', { text: 'Synthetic Reauth Credit Union' });
+  assert.deepEqual(verified.institutions.map((i) => i.status), ['VERIFIED_ACTIVE']);
+  assert.equal(candidate(), `${before.split(' ')[0]} VERIFIED`, 'the same candidate was verified (reused, not a second one)');
+  assert.deepEqual([...small.errors, ...fresh.errors], []);
+  // ISS-033: "Not listed?" has a visible marker and the link colour
+  await open(p, 'setup');
+  const look = await p.evaluate(() => {
+    const s = document.querySelector('main details summary');
+    return [getComputedStyle(s, '::before').content, getComputedStyle(s).textDecorationLine, getComputedStyle(s).cursor];
+  });
+  assert.deepEqual(look, ['"▸"', 'underline', 'pointer']);
+  // ISS-035: an account created by a command on this page is offered by the next screen without a reload
+  await open(p, 'task/bnx.cmd_create_account');
+  await p.click('main form details summary');
+  await p.fill('main form textarea[name=__raw]', JSON.stringify({ kind: 'bank_deposit', label: 'R21 fresh account', currencies: ['CAD'], institution_id: S.info.institution_id }));
+  await p.click('main form button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('#status').classList.contains('ok'));
+  await p.evaluate(() => { location.hash = '#/task/bnx.cmd_set_opening'; });
+  await p.waitForSelector('main h1:has-text("Set starting balance")');
+  await p.waitForFunction(() => /R21 fresh account · CAD/.test(document.querySelector('main select[name=account_currency_id]')?.textContent || ''));
+  // AI connections reads the accounts again even when this document already holds a list (PR #80 review): the list is warm
+  // from the screen above, an account is created outside this document, and opening AI connections asks the Gateway again
+  await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label: 'R21 outside account', currencies: ['CAD'], institution_id: S.info.institution_id });
+  let asked = 0;
+  p.on('request', (r) => { if (new URL(r.url()).pathname === '/api/v1/queries/ledger_accounts') asked += 1; });
+  await p.evaluate(() => { location.hash = '#/connections'; });
+  await p.waitForSelector('main h1:has-text("AI connections")');
+  await p.waitForLoadState('networkidle');
+  assert.equal(asked, 1, 'AI connections read the account list once, fresh');
+  assert.deepEqual(p.errors, []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {

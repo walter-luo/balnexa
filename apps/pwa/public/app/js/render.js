@@ -3,7 +3,7 @@
 // The three generic renderers of the PWA (CORE-9): a form from a catalog entry's input_schema, a table for any list of
 // records (filter, sort, CSV export), and a detail view for any record. Every task in the closed menu that has no daily
 // screen of its own is served by these three, so no menu entry is a dead end (OR-U-01, "smallest reusable UI").
-import { t, label } from './i18n.js';
+import { t, label, fmtTime, isTimestamp } from './i18n.js';
 
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -87,6 +87,8 @@ export function renderForm(entry, opts = {}) {
 const show = (v) => (v === null || v === undefined ? '' : scalar(v) ? String(v)
   : Array.isArray(v) ? `[${v.length}]` : JSON.stringify(v));
 const STATUS_COLS = /(^|_)(status|state)$/;
+// R21 (ISS-20261125-034): on screen a timestamp is in the viewer's time zone with the zone named; CSV keeps the stored value
+const disp = (v) => (isTimestamp(v) ? fmtTime(v) : show(v));
 
 export function csv(rows, cols) {
   // RFC 4180 quoting; a cell starting with = + - @ tab or CR is prefixed with ' so that a spreadsheet never runs it as a formula,
@@ -113,14 +115,15 @@ export function renderTable(rows, { caption, name = 'export', onRow } = {}) {
   })));
   function draw() {
     const q = filter.value.trim().toLowerCase();
-    view = rows.filter((r) => !q || cols.some((c) => show(r[c]).toLowerCase().includes(q)));
+    // the filter matches what the cell shows (local time) and what is stored (PR #80 review)
+    view = rows.filter((r) => !q || cols.some((c) => show(r[c]).toLowerCase().includes(q) || disp(r[c]).toLowerCase().includes(q)));
     if (sortCol) view = [...view].sort((a, b) => show(a[sortCol]).localeCompare(show(b[sortCol]), undefined, { numeric: true }) * dir);
     for (const th of thead.querySelectorAll('th')) th.setAttribute('aria-sort', th.dataset.col === sortCol ? (dir > 0 ? 'ascending' : 'descending') : 'none');
     tbody.replaceChildren(...view.map((r) => h('tr', onRow ? { tabindex: '0', class: 'clickable', onclick: () => onRow(r), onkeydown: (e) => { if (e.key === 'Enter') onRow(r); } } : {},
       cols.map((c) => {
         const v = r[c], s = show(v);
         const cls = (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(s)) ? 'n' : STATUS_COLS.test(c) ? `st st-${s}` : null;
-        return h('td', { class: cls, 'data-label': label(c) }, s);
+        return h('td', { class: cls, 'data-label': label(c), title: isTimestamp(v) ? v : null }, disp(v));
       }))));
     count.textContent = t('table.rows', { n: view.length });
   }
@@ -155,7 +158,7 @@ export function renderDetail(obj, { name = 'result', depth = 0 } = {}) {
       } }, t('task.copy'))));
       continue;
     }
-    dl.append(h('dt', {}, label(k)), h('dd', {}, scalar(v) ? h('span', { class: STATUS_COLS.test(k) ? `st st-${v}` : null }, show(v))
+    dl.append(h('dt', {}, label(k)), h('dd', {}, scalar(v) ? h('span', { class: STATUS_COLS.test(k) ? `st st-${v}` : null, title: isTimestamp(v) ? v : null }, disp(v))
       : depth > 3 ? JSON.stringify(v) : renderDetail(v, { name: k, depth: depth + 1 })));
   }
   return dl;

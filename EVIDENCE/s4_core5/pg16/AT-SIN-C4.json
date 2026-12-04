@@ -1,0 +1,60 @@
+{
+ "cases": [
+  {
+   "refused": true,
+   "rest_refused": true,
+   "leaked": false,
+   "audits": [
+    {
+     "role": "bnx_worker",
+     "tool": "fin_balances_as_of",
+     "rules": [
+      "R_MOD10"
+     ],
+     "has_value": false
+    },
+    {
+     "role": "bnx_worker",
+     "tool": "fin_balances_as_of",
+     "rules": [
+      "R_MOD10"
+     ],
+     "has_value": false
+    }
+   ]
+  },
+  {
+   "refused": true,
+   "rest_refused": true,
+   "leaked": false,
+   "audits": [
+    {
+     "role": "bnx_worker",
+     "tool": "fin_balances_as_of",
+     "rules": [
+      "R_ITN"
+     ],
+     "has_value": false
+    },
+    {
+     "role": "bnx_worker",
+     "tool": "fin_balances_as_of",
+     "rules": [
+      "R_ITN"
+     ],
+     "has_value": false
+    }
+   ]
+  },
+  {
+   "refused": false,
+   "rest_refused": false,
+   "leaked": false,
+   "audits": []
+  }
+ ],
+ "scrub": {
+  "masked": true,
+  "leaked": false
+ }
+}

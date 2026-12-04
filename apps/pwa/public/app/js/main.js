@@ -20,6 +20,14 @@ function status(msg, kind = 'info') {
   const el = document.getElementById('status');
   el.className = `status ${kind}`;
   el.textContent = msg || '';
+  // R21 (ISS-20261125-032): an error is never left out of sight, e.g. under a long form or an opened <details>, and never
+  // behind the fixed bottom navigation (PR #80 review): scroll to it, then lift it above the navigation if it ends there
+  if (kind === 'error' && msg && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ block: 'nearest' });
+    const nav = document.getElementById('nav');
+    const over = nav ? el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top + 8 : 0;
+    if (over > 0) window.scrollBy(0, over);
+  }
 }
 const fail = (e) => { status(i18n.errorText(e), 'error'); if (e && e.code === 'UNAUTHENTICATED') setTimeout(() => boot(), 50); };
 
@@ -82,7 +90,7 @@ async function home() {
   }));
   if (entry('bnx.q_backup_status') && S.tier >= 3) tasks.push(api.query('backup_status', { limit: 5 }).then((r) => {
     const v = (r.runs || []).find((x) => x.outcome === 'VERIFIED');
-    parts.push(h('p', {}, v ? t('home.backup', { when: v.started_at }) : t('home.backup.none')));
+    parts.push(h('p', {}, v ? t('home.backup', { when: i18n.fmtTime(v.started_at) }) : t('home.backup.none')));
   }));
   let bal = null;
   if (entry('bnx.q_f1_balances')) tasks.push(api.query('f1_balances', { as_of: today() }).then((r) => { bal = r.rows; }));
@@ -216,7 +224,15 @@ async function setup() {
     try {
       const c = await api.command('propose_institution_candidate', { name_en: el.name.value.trim(), jurisdiction: jur, evidence: [{ kind: 'member_declaration' }] });
       let id = c.institution_id || null;
-      if (!id && owner) id = (await api.command('verify_institution', { candidate_id: c.candidate_id, evidence_ref: el.ev.value.trim(), jurisdiction: jur })).institution_id;
+      if (!id && owner) {
+        try { id = (await api.command('verify_institution', { candidate_id: c.candidate_id, evidence_ref: el.ev.value.trim(), jurisdiction: jur })).institution_id; }
+        catch (e) {
+          // R21 (PR #80 review): the proposal is saved; only the verification needs a fresh sign-in. Proposing again reuses the
+          // pending candidate (same name and jurisdiction), so the member repeats the same step after signing in
+          if (e && e.code === 'REAUTH_REQUIRED') return status(t('setup.verify_reauth'), 'error');
+          throw e;
+        }
+      }
       if (id) { pick([{ institution_id: id, display: el.name.value.trim(), jurisdiction: jur }]); status(t('setup.inst_ready'), 'ok'); }
       else status(t('setup.inst_pending'), 'ok');
     } catch (e) { fail(e); }
@@ -522,7 +538,7 @@ async function confirm(planId, params) {
     const posting = ['approved', 'executing', 'sealed'].includes(x.state);
     const k = x.posted ? 'posted' : posting ? 'posting' : ['superseded', 'stale', 'suspended', 'void'].includes(x.state) ? x.state : null;
     banner.className = `state-banner sb-${x.posted ? 'posted' : posting ? 'posting' : 'closed'}`;
-    banner.textContent = k ? t(`confirm.state.${k}`, { at: String(x.approved_at || '').slice(0, 16).replace('T', ' '),
+    banner.textContent = k ? t(`confirm.state.${k}`, { at: i18n.fmtTime(x.approved_at),
       v: x.posted_ledger_version ?? '' }) : (x.state_meaning || x.state);
     banner.hidden = false;
     const sp = document.getElementById('cf-state');
@@ -684,7 +700,7 @@ async function task(fn, params) {
     try { body = f.values(); } catch { return status(t('error.VALIDATION_FAILED', { field: '__raw' }), 'error'); }
     try {
       const r = await api.call(e, body, key);
-      if (e.kind === 'command') key = api.newKey();
+      if (e.kind === 'command') { key = api.newKey(); S.ledger = null; }   // R21 (ISS-035): a command may change the accounts
       status(t('task.done'), 'ok');
       out.replaceChildren(h('h2', { id: 'res-h' }, t('task.result')), renderResult(r, api.restName(e)));
     } catch (err) { fail(err); }
@@ -983,14 +999,14 @@ function addAccounts(c, L) {
 
 async function connections() {
   let r, L;
-  try { r = await api.query('ai_connections'); L = await ledger(); } catch (e) { return fail(e); }
+  try { r = await api.query('ai_connections'); L = await ledger(true); } catch (e) { return fail(e); }   // R21 (ISS-035)
   const names = new Map(L.accounts.map((a) => [a.account_currency_id, `${a.label} · ${a.currency}`]));
   const rows = r.connections.map((c) => h('tr', {},
     h('td', { 'data-label': t('field.client') }, c.client_name, h('br'), h('span', { class: 'hint' }, t(`host.${c.host_profile || 'unknown'}`))),
     h('td', { 'data-label': t('field.scopes') }, c.scopes.join(', ')),
     h('td', { 'data-label': t('consent.accounts') }, c.account_currency_ids.map((x) => names.get(x) || t('connections.hidden_account')).join('; ')),
-    h('td', { 'data-label': t('field.approved_at') }, String(c.approved_at || '').slice(0, 16).replace('T', ' ')),
-    h('td', { 'data-label': t('field.last_token_at') }, String(c.last_token_at || '').slice(0, 16).replace('T', ' ')),
+    h('td', { 'data-label': t('field.approved_at'), title: c.approved_at || null }, i18n.fmtTime(c.approved_at)),
+    h('td', { 'data-label': t('field.last_token_at'), title: c.last_token_at || null }, i18n.fmtTime(c.last_token_at)),
     h('td', { 'data-label': t('field.state') }, h('span', { class: `st st-${c.state}` }, t(`connections.${c.state}`))),
     h('td', {}, c.state === 'active' && entry('bnx.cmd_revoke_ai_connection') ? h('button', { type: 'button', 'data-connection': c.connection_id, onclick: async (e) => {
       try { await api.command('revoke_ai_connection', { connection_id: c.connection_id }); status(t('connections.revoked_ok', { client: c.client_name }), 'ok'); connections(); }

@@ -31,7 +31,12 @@ process.stdin.on('end', async () => {
             mcp: { readOnlyHint: true, destructiveHint: false }, description: 'Balances', input_schema: { type: 'object', properties: {} },
             output_schema: { type: 'object' } }] };
           if (sql.includes('q_whoami')) return { member_id: 'm', channel: 'mcp', scopes: ['finance.read'] };
-          if (sql.includes('wrk_audit_sin_refusal')) { audits.push({ role, payload: JSON.parse(params[0]) }); return 1; }
+          if (sql.includes('wrk_audit_sin_refusal')) {
+            // as the database does (9011): a tool outside [a-z_]{1,64} is refused, so the mock cannot hide a dotted name (R21)
+            const pl = JSON.parse(params[0]);
+            if (!/^[a-z_]{1,64}$/.test(pl.tool || '')) throw Object.assign(new Error('VALIDATION_FAILED: refusal record'), { code: 'P0422' });
+            audits.push({ role, payload: pl }); return 1;
+          }
           if (sql.includes('q_balances')) return { balances: [{ label: `Chequing ${label}`, amount: '10.00' }] };
           throw Object.assign(new Error('UNEXPECTED'), { code: 'XX000' });
         },

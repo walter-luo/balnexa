@@ -33,3 +33,15 @@ export function errorText(e) {
 // field labels: an explicit catalog key, else the English key made readable
 export const label = (name) => (has(`field.${name}`) ? t(`field.${name}`) : name.replace(/_/g, ' '));
 export const fmtDate = (d) => d;               // ISO dates are shown as stored: the day never shifts with the viewer's zone (C-02)
+// R21 (ISS-20261125-034): a timestamp (date, time and an offset or Z) is shown in the viewer's own time zone, with the zone
+// named, e.g. "2026-12-03 20:32 EST". Plain dates (YYYY-MM-DD) are never converted (C-02); anything else is returned unchanged.
+const TS = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/;
+export const isTimestamp = (v) => typeof v === 'string' && TS.test(v);
+export function fmtTime(v) {
+  if (!isTimestamp(v)) return v === null || v === undefined ? '' : String(v);
+  const d = new Date(v.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
+  if (Number.isNaN(d.getTime())) return v;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+    minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} ${p.timeZoneName}`;
+}
