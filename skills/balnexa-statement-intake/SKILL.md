@@ -24,7 +24,7 @@ description: Enter one bank, card or investment statement into Balnexa. Read the
 
 ## Never
 
-- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 digits** only.
+- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 characters** only: digits, or digits and capital letters as printed (for example `542A`).
 - Change, rename, move or delete anything in `20-Inbox`.
 - Compute balances or totals yourself and present them as Balnexa figures.
 - Approve a draft or ask a member to approve something you have not shown them.
@@ -38,7 +38,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 |---|---|
 | `fin.reports.f2` | The posted entries of the account in the statement period, to find entries a member already made by hand (step 5) |
 | `fin.balances.as_of` | Check that another household account a line touches already exists in Balnexa on that date (status `BEFORE_OPENING` means it does not) |
-| `fin.ledger.accounts` | Find the account-currency of the statement (match institution, currency and the last 4 digits in `reference_display`) and the categories for classification (`parent_id` links a subcategory to its category) |
+| `fin.ledger.accounts` | Find the account-currency of the statement (match institution, currency and the last 4 characters in `reference_display`) and the categories for classification (`parent_id` links a subcategory to its category) |
 | `fin.statements.chain` | See the statements already entered for the account, their periods, balances and continuity |
 | `fin.draft.check_statement` | Check a statement with the same arguments as `fin.draft.create_statement`; stores nothing |
 | `fin.draft.create_statement` | Submit the statement |
@@ -53,17 +53,17 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 
 1. **Find the statement.** Look for originals in `20-Inbox` that have no row in the index (`10-Index`), or use the file the member gave you. Work on one account at a time, oldest period first.
 2. **Read it.** Note the following, all as printed:
-   - the institution, the product and the last 4 digits of the account or card;
+   - the institution, the product and the last 4 characters of the account or card number (digits, or digits and capital letters, as printed);
    - the currency and the period (from and to);
    - the opening (previous) balance and the closing (new) balance;
    - every line: posting date, amount, description and bank reference if any.
 
    On a multi-page statement, make sure you have every line. If the text is unclear, say so; do not guess an amount.
-3. **Find the account.** Call `fin.ledger.accounts`. Match on the institution, the currency and the last 4 digits (`reference_display`). If more than one account matches, ask the member which one; do not pick. A card may be reissued with a new number on the same account: a carried-over balance shows it; ask the member before treating it as a new account.
+3. **Find the account.** Call `fin.ledger.accounts`. Match on the institution, the currency and the last 4 characters (`reference_display`). If more than one account matches, ask the member which one; do not pick. A card may be reissued with a new number on the same account: a carried-over balance shows it; ask the member before treating it as a new account.
 
    **No match: propose the account (step one of two).**
    - Find the institution with `reg.institutions.search`. If it is not in the registry, tell the member; only a member can add an institution.
-   - Call `fin.account.propose_from_statement` with the institution id, the account type (`bank_deposit`, `credit_card`, `investment`, `loan_payable`, …), the last 4 digits, the currency, the holder names as printed, and, from the **earliest** statement you will enter for this account, `period_from`, `opening_balance` as printed and `sign_convention`.
+   - Call `fin.account.propose_from_statement` with the institution id, the account type (`bank_deposit`, `credit_card`, `investment`, `loan_payable`, …), the last 4 characters (capital letters as printed, for example `542A`), the currency, the holder names as printed, and, from the **earliest** statement you will enter for this account, `period_from`, `opening_balance` as printed and `sign_convention`.
    - `ACCOUNT_EXISTS` means the household already has this account but this connection may not see it: ask the member to add it to this connection in the Balnexa app (Settings → AI connections → **Add accounts**), do not propose it again.
    - Tell the member to approve the new account on **Review** in the Balnexa app. Approving creates the account, sets its opening balance from the statement, and lets you see it. Stop here until `fin.account.proposals` shows the proposal `APPROVED` and `fin.ledger.accounts` lists the account; then continue with step 4 (step two: the statement).
 4. **Check the history.** Call `fin.statements.chain` for the account. If the same period is already there, the statement is already entered or pending: read that draft with `fin.draft.get_for_confirmation` and tell the member its state in the words of `state_meaning` (for example, `activated` means approved and posted, so nothing is left to do); do not submit it again. If this statement is older than the first one entered, or there is a gap before it, say so. History is handled by `balnexa-history`.
@@ -74,13 +74,18 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - **A card payment or transfer whose other account you do not know is not a category.** Never put it under an expense or income category (for example "Other Expense") to get the draft through: Balnexa would post it as a refund or income. Ask the member which account paid **before** you submit, then use typed `lines` with that account. Only if the member cannot say now, submit the line with `needs_review: true` and tell them plainly that, in the app, they must pick the paying account for that line (not just tick Reviewed).
    - **Entries already in Balnexa.** Call `fin.reports.f2` for the account and the statement period. A posted entry with the same amount on this account (same sign) within 7 days of a line may be the same money already entered: a purchase entered by hand, or a transfer that the **other** account's statement already posted (for example the card statement posted the payment from chequing; the chequing statement's line for it is the other side). Entries that this account's own earlier statements posted do not count; `fin.draft.check_statement` tells you through V-13. If you are sure it is the same, give that line `matches_journal_id` (the entry's journal id) and no category or `lines`: the line then posts nothing and the entry is counted once. If you are not sure, ask the member. Never match two lines to one entry.
    - **A transfer with another household account that gets statements.** Before you give a transfer line typed `lines`, call `fin.statements.chain` for the other account. If a statement of that account covers the line's date, that statement already posted the transfer: find it with `fin.reports.f2` and name it (`matches_journal_id`). Typed `lines` there would post it twice, and Balnexa holds such a draft (V-14).
+   - **The other side of a transfer is still a draft.** If `fin.statements.chain` of the other account shows a statement covering the line's date that is not yet `activated` (submitted, waiting for approval or on hold), do not submit this statement yet. Typed `lines` would post the transfer a second time once the other statement is posted, and an unposted draft has no journal you could name. Tell the member that the other statement must be approved first. When `fin.draft.get_for_confirmation` shows it `activated`, find its journal with `fin.reports.f2` and name it on this line (`matches_journal_id`). When you enter several accounts, enter one side of each transfer, wait for its approval, then the other side.
+   - **A payment to an account the household does not keep in Balnexa** (for example a credit card held at another bank, or someone else's card). Ask the member which of these they want, and do not choose for them:
+     - **Add the account to Balnexa.** Propose it with `fin.account.propose_from_statement` (institution, type, last 4 characters, currency; no statement is needed: leave out `period_from` and `opening_balance`). After the member approves it and sets its opening on or before the payment date (menu **2. Accounts, currencies and balances** → **Set starting balance**), give the line typed `lines` (`card_repayment` for a card). Tell the member that this account's balance stays incomplete until its own statements are entered.
+     - **The money leaves the household** (for example a gift paid onto someone else's card). The member names the category; use it only on their explicit answer, and say in your summary which line and why.
+   - **Subscriptions.** Music and video streaming (for example Netflix, Spotify, Disney+, YouTube Premium) → **Bills & Utilities › TV & Streaming**. Software, apps, cloud storage, news and memberships → **Entertainment › Subscriptions**. An R0 entry of the household may replace this rule.
    - Mark a line `needs_review: true` when you are not sure. The member then decides, line by line, in the app; lines marked for review stand out there with their type.
 6. **Submit.** Call `fin.draft.create_statement` with:
    - `account_currency_id`, `period_from`, `period_to`;
    - `opening_balance` and `closing_balance` as printed;
    - `sign_convention`: `asset_positive` for bank and investment accounts, `owed_positive` for cards and loans as printed;
    - `lines` with amounts in the same convention;
-   - `institution`, `account_last4`, and the Drive `source_file_id`.
+   - `institution`, `account_last4` (the last 4 characters as printed, capital letters as printed), and the Drive `source_file_id`.
 
    For a corrected version of your own open draft, pass `supersedes_plan_id`.
 
@@ -133,7 +138,7 @@ When something in Balnexa does not work as this skill or the tool descriptions s
 ## Output to the member
 
 A short summary in the member's language:
-- the account (institution and last 4 digits) and the period;
+- the account (institution and last 4 characters) and the period;
 - the line count;
 - the printed balances;
 - the check results;

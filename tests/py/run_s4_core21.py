@@ -207,6 +207,64 @@ def t_confirm(server, ev):
     return "account, statement header and line names (Parent › Child, zh) for the PWA and MCP; transactions carry no header"
 
 
+@test("AT-R23-01", "ISS-20261204-036; 9059 (an account reference whose last four characters include letters, e.g. 542A: an AI "
+                   "proposes it without statements, the Owner approves, the AI names it on a statement; the digits-only matching "
+                   "is unchanged; refusals of lower case, no digit, five characters)")
+def t_alnum_reference(server, ev):
+    H = C20.household(server, "bnx_c21r23")
+    cad = H.cad["account_currency_id"]
+    B = C4.bearer(H, ["finance.read", "finance.draft"], acs=[cad])
+    inst = H.inst("Synthetic Bank")["institution_id"]
+    out = {}
+    base = dict(institution_id=inst, kind="investment", account_last4="542A", currency="CAD")
+    # a digits-only account whose last four digits end in 542 is a different account
+    d = H.cmd(B, "propose_account_from_statement", **{**base, "kind": "bank_deposit", "account_last4": "2542", "idempotency_key": "digits-key-0001"})
+    H.cmd(H.owner, "resolve_account_proposal", proposal_id=d["proposal_id"], action="approve")
+    p = H.cmd(B, "propose_account_from_statement", **base)                                   # no period_from / opening: no statements yet
+    out["proposal"] = (p["state"], p["existing"], p["suggested_label"], p["opening"])
+    again = H.cmd(B, "propose_account_from_statement", **{**base, "idempotency_key": "another-key-0023"})
+    out["again"] = (again["proposal_id"] == p["proposal_id"], again["existing"])
+    out["refusals"] = [expect_err(H.cmd, "VALIDATION_FAILED", B, "propose_account_from_statement", **{**base, "account_last4": v,
+                                  "idempotency_key": f"refuse-key-{i:04d}"}) for i, v in enumerate(["542a", "ABCD", "542AB", "5 2A", "54-A"])]
+    r = H.cmd(H.owner, "resolve_account_proposal", proposal_id=p["proposal_id"], action="approve")
+    out["approved"] = (r["opening_set"], r["connection_granted"])
+    acc = C4.one(H, "select kind, label, masked_display from bnx.account where id = %s", (r["account_id"],))
+    out["account"] = tuple(acc)
+    new_ac = r["account_currencies"][0]["account_currency_id"]
+    mine = [a["reference_display"] for a in H.q(B, "ledger_accounts")["accounts"] if a["account_currency_id"] == new_ac]
+    out["ai sees"] = mine
+    out["exists"] = expect_err(H.cmd, "ACCOUNT_EXISTS", B, "propose_account_from_statement", **{**base, "idempotency_key": "third-key-00023"})
+    # the statement names the reference; the member sets the opening first (an account proposed without statements has none)
+    H.cmd(H.owner, "set_opening", account_currency_id=new_ac, anchor_date="2026-03-01", amount="1000.00", reason="synthetic",
+          certainty="declared")
+    chk = H.cmd(B, "check_statement", account_currency_id=new_ac, period_from="2026-03-01", period_to="2026-03-31",
+                opening_balance="1000.00", closing_balance="1012.50", sign_convention="asset_positive", account_last4="542A",
+                lines=[C20.ln(H, "2026-03-31", "12.50", "SYNTHETIC DIVIDEND", cat=H.salary)])
+    out["check"] = (chk["stored"], chk["validation_result"]["V-04"], chk["hold_reasons"])
+    out["check lower"] = expect_err(H.cmd, "VALIDATION_FAILED", B, "check_statement", account_currency_id=new_ac, period_from="2026-03-01",
+                                    period_to="2026-03-31", opening_balance="1000.00", closing_balance="1012.50",
+                                    sign_convention="asset_positive", account_last4="542a",
+                                    lines=[C20.ln(H, "2026-03-31", "12.50", "SYNTHETIC DIVIDEND", cat=H.salary)])
+    st = C20.stmt(H, B, "2026-03-01", "2026-03-31", "1000.00", "1012.50", [C20.ln(H, "2026-03-31", "12.50", "SYNTHETIC DIVIDEND", cat=H.salary)],
+                  ac={"account_currency_id": new_ac}, account_last4="542A")
+    out["statement"] = (st["validation_result"]["V-04"], st["validation_result"]["V-11"])
+    out["stored last4"] = C4.one(H, "select scope->'statement'->>'account_last4' from bnx.posting_plan where id = %s", (st["plan_id"],))[0]
+    out["helpers"] = C4.one(H, "select bnx.valid_account_last4('542A'), bnx.valid_account_last4('4321'), bnx.valid_account_last4('ABCD'), "
+                               "bnx.valid_account_last4(null), bnx.reference_last4('•••• 4321 (old: 1234)', '1234'), "
+                               "bnx.reference_last4('•••• 542A', '542A')")
+    H.close()
+    json.dump(out, open(os.path.join(ev, "AT-R23-01.json"), "w"), indent=1, default=str)
+    check(out["proposal"] == ("PROPOSED", False, "SYNTHETIC_BANK investment 542A", None), f"proposal {out['proposal']}")
+    check(out["again"] == (True, True) and len(out["refusals"]) == 5, f"again {out['again']}")
+    check(out["approved"] == (False, True) and out["account"] == ("investment", "SYNTHETIC_BANK investment 542A", "•••• 542A"),
+          f"approved {out['approved']} account {out['account']}")
+    check(out["ai sees"] == ["•••• 542A"], f"ai sees {out['ai sees']}")
+    check(out["check"] == (False, "ok", []) and out["statement"] == ("ok", "first") and out["stored last4"] == "542A",
+          f"check {out['check']} statement {out['statement']} stored {out['stored last4']}")
+    check(out["helpers"] == (True, True, False, False, "1234", "542A"), f"helpers {out['helpers']}")
+    return "542A proposed without statements -> approved (no opening) -> statement names 542A; lower case, no digit, 5 chars refused; 2542 is another account"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)

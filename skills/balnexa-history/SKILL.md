@@ -8,7 +8,7 @@ description: Enter and verify a household's past statements in Balnexa, account 
 `DRAFT — AI-generated`. The household's Owner publishes it before use. Generic copy: it holds no household details. The household's own values come from `00-Governance/BALNEXA-AI-ENTRY.md` in the household's data folder. Read that file first, then the `active` R0 generation it names: an R0 entry replaces exactly the clause of this skill it addresses.
 
 History entry is `balnexa-statement-intake` (W1) run over a whole history, oldest first. Every rule of that skill applies here, above all:
-- last 4 digits only;
+- last 4 characters only (digits, or digits and capital letters as printed);
 - nothing in `20-Inbox` is changed;
 - you never approve, and you never compute a figure that you present as Balnexa's.
 
@@ -31,7 +31,7 @@ The member does these in the Balnexa app; you cannot do them:
 
 ## Steps
 
-1. **Inventory.** List every original you have for the household, grouped by account. For each, give the institution, the last 4 digits, the currency and the period.
+1. **Inventory.** List every original you have for the household, grouped by account. For each, give the institution, the last 4 characters, the currency and the period.
 
    Report per account:
    - the earliest and the latest period;
@@ -48,6 +48,8 @@ The member does these in the Balnexa app; you cannot do them:
    Wait for the member to confirm. If a statement is submitted first, the database holds it with `BEFORE_OPENING` (V-12); nothing is lost, and you can re-validate it after the opening is set.
 
    **Transfers between household accounts.** A card payment or transfer touches two accounts, and both must exist on the line's date. Set the opening points of all accounts in the history (or at least of both sides of every transfer) before you submit, or enter the paying account's history first. `BEFORE_OPENING (seq N date before opening D)` names the line and the date the other account opens.
+
+   **Both sides have statements.** A transfer between two accounts that both get statements is posted once, by whichever statement is posted first; the other statement names that journal (`matches_journal_id`). Never submit the second side while the first is still a draft (`balnexa-statement-intake` step 5): work in rounds. Submit the statements of one account up to the next transfer with another account in the history, ask the member to approve them, then enter the other account's statements up to the same date, and so on.
 4. **Statements in order.** Submit each statement of the account with `fin.draft.create_statement`, oldest first, one at a time. Read each result before the next:
    - a `BALANCE_CHAIN` hold means your reading of that statement is wrong. Fix it before you go on.
    - a `BALANCE_BREAK` or a `GAP` is about the history, not the statement. Note it and continue.
