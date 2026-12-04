@@ -795,8 +795,17 @@ async function aiConnect(acIds, scopes = ['finance.read', 'finance.draft'], name
   assert.equal(az.status, 200, az.text);
   const tok = await (await fetch(`${S.base}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({
     grant_type: 'authorization_code', code: new URL(az.json.redirect).searchParams.get('code'), client_id: cid, redirect_uri: CB, code_verifier: verifier }) })).json();
-  return async (name, args) => (await (await fetch(`${S.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json',
-    authorization: `Bearer ${tok.access_token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json()).result;
+  // a reply without a JSON-RPC result fails with its HTTP status and body, so a failure names its cause (CI run 47322310254:
+  // AT-BATCH-UI-01 once read `structuredContent` of undefined, with no body to show what the Gateway answered)
+  return async (name, args) => {
+    const res = await fetch(`${S.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tok.access_token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
+    const text = await res.text();
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* reported below */ }
+    if (!body || !body.result) throw new Error(`MCP ${name}: HTTP ${res.status} ${text.slice(0, 500)}`);
+    return body.result;
+  };
 }
 
 test('AT-REV-UI-01 statement line review (9046, F-LIVE-1, F-LIVE-2, F-LIVE-8): holds read as sentences with where; the marked line is flagged with its type; Reviewed without a changed category needs a second click; the new version has no hold and can be approved', async () => {
