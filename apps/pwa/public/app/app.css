@@ -110,3 +110,9 @@ tr.flagged .flag::before { content: "⚠ "; }
 .state-banner.sb-posted::before { content: "✓ "; }
 .state-banner.sb-closed { color: var(--muted); border-color: var(--line); }
 .st-approved::before, .st-executing::before, .st-sealed::before { content: "✓ "; color: var(--accent); }
+/* R21 (ISS-20261125-033): a <summary> looks like something to open - its own marker (the flex layout hides the browser's), link
+   colour and underline; the marker turns when the section is open */
+details > summary { list-style: none; color: var(--accent); text-decoration: underline; gap: 6px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "\25B8"; display: inline-block; text-decoration: none; transition: transform .15s; }
+details[open] > summary::before { transform: rotate(90deg); }

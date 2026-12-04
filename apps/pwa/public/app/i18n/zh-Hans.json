@@ -98,6 +98,7 @@
  "error.PAN_CANDIDATE": "发现了完整的银行卡号。请只填写卡号末 4 位；未保存任何内容。",
  "error.PLAN_HELD": "草稿被校验规则暂停。",
  "error.PLAN_STALE": "草稿已变化，请刷新后重新查看。",
+ "error.REAUTH_REQUIRED": "这项操作要求最近 15 分钟内登录过；未保存任何内容。请到「设置」点「退出登录」，重新登录后再做一次这一步。",
  "error.UNAUTHENTICATED": "会话已结束，请重新登录。",
  "error.VALIDATION_FAILED": "请检查字段：{field}。",
  "error.generic": "出错了（{code}）。",

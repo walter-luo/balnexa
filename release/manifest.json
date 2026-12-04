@@ -417,7 +417,7 @@
    "version": "9057"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R20",
+ "pwa_shell": "bnx-shell-V1.0-R21",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -612,7 +612,7 @@
     "9057"
    ]
   },
-  "version": "V1.0-R20",
+  "version": "V1.0-R21",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

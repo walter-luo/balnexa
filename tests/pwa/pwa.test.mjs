@@ -862,6 +862,61 @@ test('AT-BATCH-UI-01 batch approval (G5, 9055): an account drafts oldest first w
   assert.equal(st2.state, 'frozen');
 });
 
+test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message, a summary that looks clickable, timestamps in the viewer\'s zone, account lists refreshed after a command', async () => {
+  // ISS-034: a timestamp is shown in the viewer's zone with the zone named; a plain date is never converted (C-02)
+  const zones = {};
+  for (const tz of ['America/Toronto', 'Asia/Shanghai']) {
+    const p = await page(owner, { timezoneId: tz });
+    await open(p, 'home');
+    zones[tz] = await p.evaluate(async () => {
+      const i = await import('/app/js/i18n.js');
+      return [i.fmtTime('2026-12-04T01:32:47.557Z'), i.fmtTime('2026-12-04 01:32:47+00'), i.fmtTime('2026-12-04'), i.fmtTime(null), i.fmtTime('ok')];
+    });
+    assert.deepEqual(p.errors, []);
+  }
+  assert.deepEqual(zones['America/Toronto'], ['2026-12-03 20:32 EST', '2026-12-03 20:32 EST', '2026-12-04', '', 'ok']);
+  assert.match(zones['Asia/Shanghai'][0], /^2026-12-04 09:32 (GMT\+8|CST)$/);
+  // tables and details show the converted value and keep the stored one as the title; CSV keeps the stored value
+  const p = await page(owner);
+  await open(p, 'home');
+  const shown = await p.evaluate(async () => {
+    const r = await import('/app/js/render.js');
+    const t = r.renderTable([{ created_at: '2026-12-04T01:32:47Z', amount: '1.00' }]);
+    const d = r.renderDetail({ approved_at: '2026-12-04T01:32:47Z' });
+    return [t.querySelector('td').textContent, t.querySelector('td').title, d.querySelector('dd span').textContent,
+      r.csv([{ created_at: '2026-12-04T01:32:47Z' }], ['created_at'])];
+  });
+  assert.deepEqual(shown, ['2026-12-03 20:32 EST', '2026-12-04T01:32:47Z', '2026-12-03 20:32 EST', 'created_at\r\n2026-12-04T01:32:47Z\r\n']);
+  // ISS-032: REAUTH_REQUIRED has its own text in both languages, with what to do
+  const texts = await p.evaluate(async () => {
+    const i = await import('/app/js/i18n.js');
+    const en = i.errorText({ code: 'REAUTH_REQUIRED' });
+    await i.load('zh');
+    const zh = i.errorText({ code: 'REAUTH_REQUIRED' });
+    await i.load('en');
+    return [en, zh];
+  });
+  assert.match(texts[0], /sign-in within the last 15 minutes[\s\S]*Sign out/);
+  assert.match(texts[1], /15 分钟内登录[\s\S]*退出登录/);
+  // ISS-033: "Not listed?" has a visible marker and the link colour
+  await open(p, 'setup');
+  const look = await p.evaluate(() => {
+    const s = document.querySelector('main details summary');
+    return [getComputedStyle(s, '::before').content, getComputedStyle(s).textDecorationLine, getComputedStyle(s).cursor];
+  });
+  assert.deepEqual(look, ['"▸"', 'underline', 'pointer']);
+  // ISS-035: an account created by a command on this page is offered by the next screen without a reload
+  await open(p, 'task/bnx.cmd_create_account');
+  await p.click('main form details summary');
+  await p.fill('main form textarea[name=__raw]', JSON.stringify({ kind: 'bank_deposit', label: 'R21 fresh account', currencies: ['CAD'], institution_id: S.info.institution_id }));
+  await p.click('main form button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('#status').classList.contains('ok'));
+  await p.evaluate(() => { location.hash = '#/task/bnx.cmd_set_opening'; });
+  await p.waitForSelector('main h1:has-text("Set starting balance")');
+  await p.waitForFunction(() => /R21 fresh account · CAD/.test(document.querySelector('main select[name=account_currency_id]')?.textContent || ''));
+  assert.deepEqual(p.errors, []);
+});
+
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
   const external = contexts.flatMap((c) => c.log.external);
   const ai = contexts.flatMap((c) => c.log.ai);

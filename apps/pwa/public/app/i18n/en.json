@@ -98,6 +98,7 @@
  "error.PAN_CANDIDATE": "A card number was found. Enter only its last 4 digits; nothing was saved.",
  "error.PLAN_HELD": "The draft is held by a validation rule.",
  "error.PLAN_STALE": "The draft changed; reload and review it again.",
+ "error.REAUTH_REQUIRED": "This needs a sign-in within the last 15 minutes. Nothing was saved. Go to Settings, choose Sign out, sign in again, then repeat this step.",
  "error.UNAUTHENTICATED": "Your session has ended. Sign in again.",
  "error.VALIDATION_FAILED": "Please check the field: {field}.",
  "error.generic": "Something went wrong ({code}).",
