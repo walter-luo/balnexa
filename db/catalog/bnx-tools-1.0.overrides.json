@@ -6302,8 +6302,8 @@
      },
      "account_last4": {
       "type": "string",
-      "pattern": "^[0-9]{4}$",
-      "description": "Last 4 digits only"
+      "pattern": "^[0-9A-Z]{4}$",
+      "description": "Last 4 characters of the account or card number as printed: digits, or digits and capital letters (for example 542A); never more"
      },
      "source_file_id": {
       "type": "string",
@@ -6600,8 +6600,8 @@
      },
      "account_last4": {
       "type": "string",
-      "pattern": "^[0-9]{4}$",
-      "description": "Last 4 digits only"
+      "pattern": "^[0-9A-Z]{4}$",
+      "description": "Last 4 characters of the account or card number as printed: digits, or digits and capital letters (for example 542A); never more"
      },
      "source_file_id": {
       "type": "string",
@@ -7077,7 +7077,7 @@
    }
   },
   "cmd_propose_account_from_statement": {
-   "description": "Propose a new household account read from a statement when no visible account matches it (institution, account type, last 4 digits, currency). Nothing is created: a member approves the account in the Balnexa app, which also sets the opening balance from this statement and lets this connection see the account; then submit the statement with fin.draft.create_statement. Never send a full card or account number.",
+   "description": "Propose a new household account when no visible account matches it (institution, account type, last 4 characters of the account number, currency). Usually read from its earliest statement: then also give period_from, opening_balance and sign_convention, and approval sets the opening balance. An account without statements (or whose statements come later) is proposed without them. Nothing is created: a member approves the account in the Balnexa app, which lets this connection see it; then submit its statements with fin.draft.create_statement. Never send a full card or account number.",
    "input": {
     "type": "object",
     "required": [
@@ -7106,8 +7106,8 @@
      },
      "account_last4": {
       "type": "string",
-      "pattern": "^[0-9]{4}$",
-      "description": "Last 4 digits of the account or card number, as printed"
+      "pattern": "^[0-9A-Z]{4}$",
+      "description": "Last 4 characters of the account or card number as printed: digits, or digits and capital letters (for example 542A); at least one digit"
      },
      "currency": {
       "type": "string",

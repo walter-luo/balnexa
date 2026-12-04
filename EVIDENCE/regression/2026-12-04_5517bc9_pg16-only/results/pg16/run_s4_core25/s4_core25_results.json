@@ -1,0 +1,44 @@
+{
+ "server": "pg16",
+ "seconds": 26.6,
+ "pass": 5,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-STREC-01",
+   "ref": "ISS-016; G1; 9049 (an activated statement plan leaves its statement, a confirmed event, one source row per line and each line's link to its journal; F6 reads the latest statement; idempotent)",
+   "status": "PASS",
+   "detail": "statement 23cd271c-ff6c-4987-9543-61776c4ce16b with 2 source rows linked to their journals; F6 latest statement 2026-01-31",
+   "seconds": 6.01
+  },
+  {
+   "id": "AT-MATCH-01",
+   "ref": "ISS-014; 9049 V-13 (a statement line names a posted hand entry: the line posts nothing, the hand entry becomes its journal, the balance counts it once)",
+   "status": "PASS",
+   "detail": "matched line posted nothing; the hand entry is its journal; balance 950.00 (counted once)",
+   "seconds": 5.41
+  },
+  {
+   "id": "AT-MATCH-02",
+   "ref": "ISS-014; 9049 (refusals and holds: a matched line with a category, a wrong amount, a date 8 days away, an entry already a statement line's, the same entry on two lines; worker re-check after a correction)",
+   "status": "PASS",
+   "detail": "category refused; amount, date, two lines, already linked held (HOLD:MATCH); corrected entry -> stale at posting",
+   "seconds": 5.28
+  },
+  {
+   "id": "AT-GRANT-01",
+   "ref": "ISS-015; 9049 (a member adds accounts they can see to their own AI connection; the AI then sees them; invisible accounts, revoked connections and AI callers refused)",
+   "status": "PASS",
+   "detail": "cash wallet added (cad already there); AI sees it; invisible, AI caller and revoked refused",
+   "seconds": 4.77
+  },
+  {
+   "id": "AT-ACP-SIN-01",
+   "ref": "F-SIN-3; 9049 (an account proposal whose UUID holds a Luhn-valid 9-digit run is approved: the keys of the account and opening commands it runs carry no digits of the proposal id)",
+   "status": "PASS",
+   "detail": "proposal ca10143a-30df-4836-9b4e-d6b584484398 (a SIN candidate under the old key) approved with its opening; both command keys digit-free",
+   "seconds": 5.17
+  }
+ ]
+}

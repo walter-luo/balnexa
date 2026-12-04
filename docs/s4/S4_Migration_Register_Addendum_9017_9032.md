@@ -65,6 +65,7 @@
 | 9056 | `9056_s4_review_findings.sql` | MODIFY `q_whoami` (9003: project_id, data_class), `q_account_drafts` (9055: transaction drafts by date); catalog delta (sys.whoami, fin.draft.get_for_confirmation descriptions) | — | — | Compressed test plan 2026-11-24; G1/G3 | Live reviewer test findings ISS-20261124-028..031. PR from `s4/r20-review-findings` |
 | 9057 | `9057_s4_one_connection_both_roles.sql` | MODIFY `cmd_approve_ai_connection`, `cmd_review_record` (9055: review.write may be combined with finance.draft; never a verdict on the connection's own draft) | — | — | Owner 2026-11-25 11:45; G1/G3 | One Balnexa connector per AI host. PR from `s4/r20-combined-scopes` |
 | 9058 | `9058_s4_sin_fingerprint_hex_key.sql` | MODIFY `sin_detector_spec` (9011: detector v1.1.1, `fingerprint`/`fingerprints` hex-exempt key tokens); spec file and generator; no table or catalog change | — | — | Owner 2026-12-04 00:12 "一步到底做完全部"; G1/G3 | ISS-20261204-040 (AI reads of statement drafts refused). PR from `s4/r22-sin-fingerprint` |
+| 9059 | `9059_s4_alphanumeric_account_reference.sql` | NEW `valid_account_last4`, `reference_last4`; MODIFY `cmd_draft_statement` (9049), `cmd_propose_account_from_statement` (9045); catalog: `account_last4` pattern of `fin.account.propose_from_statement`, `fin.draft.create_statement`, `fin.draft.check_statement`; no table change | — | — | Owner 2026-12-04 12:33 "按你的建议做" (R23); G1/G3 | ISS-20261204-036 (an AI cannot propose an account ending 542A). PR from `s4/r23-reference-skills` |
 
 ## 3. Proposed disposition rows
 
@@ -96,6 +97,7 @@
 | 9056 | **Accept** as review-test findings | none (no delegated decision) |
 | 9057 | **Accept** per Owner instruction 2026-11-25 | none |
 | 9058 | **Accept** as the fingerprint exemption of the SIN detector | D-9058-1 confirmed by the Owner 2026-12-04 09:40 |
+| 9059 | **Accept** as alphanumeric account references | confirm D-9059-1 (four characters, digits or capital letters, at least one digit; digits-only matching unchanged) |
 | 9014, 9015 | Unchanged: an Owner decision (L-9016-8) — implement them, or commit documented no-op reservations before any persistent install | yes |
 
 ## 4. How to verify a row

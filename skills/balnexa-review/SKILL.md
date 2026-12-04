@@ -27,14 +27,14 @@ description: Review, as an independent read-only AI, the work done in a househol
 - Review work that your own AI host entered. Balnexa refuses a verdict on a draft your connection prepared; if the member asks you to review your own host's work, say that the other AI must review it.
 - Write, rename, move or delete any file outside the review folder, or edit a file that is not your own review note. Never change an original, a report, a skill or the entry file you review.
 - Present a figure you computed as Balnexa's. A check you compute yourself (for example opening + lines = closing on the printed statement) is labelled "reviewer's check" and shown next to the Balnexa figure it is compared with.
-- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 digits** only. If you see a full number or a SIN in Balnexa or in a file, record only where it is (file, line or plan id), never the number.
+- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 characters** only (digits, or digits and capital letters as printed). If you see a full number or a SIN in Balnexa or in a file, record only where it is (file, line or plan id), never the number.
 - Read originals the entry file does not let the AI read (for example `20-Inbox` files it marks as not to be read).
 
 ## Before you start
 
 1. Read the entry file and the active R0 generation. Check this skill's SHA-256 against its index row (entry file §5). If you cannot compute a SHA-256 in this host, write "skill unverified (no SHA-256 in this host)" at the top of the review note.
 2. Call `sys_whoami`. Note the instance (`project_id` and `data_class`, from Balnexa V1.0-R19; they must match the instance the entry file names), the connection id and the scopes. The scopes must not include `handoff.prepare`; they may include `finance.draft` (see *Your role*). If they include `handoff.prepare`, stop and tell the member. Without `review.write` you can still review, but you cannot record a verdict: say so in the note.
-3. Agree the **subject** with the member: what to review (account and last 4 digits, period, plan id, report file, skill name and version), and why if they say. If the subject is unclear, ask; do not pick one.
+3. Agree the **subject** with the member: what to review (account and last 4 characters, period, plan id, report file, skill name and version), and why if they say. If the subject is unclear, ask; do not pick one.
 4. Note the `ledger_version` of your first read. If a later read returns a higher version, the ledger changed during the review: say so in the note, and re-read what the change can affect.
 
 ## Tools (Balnexa connector, read only)
@@ -43,7 +43,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_`. C
 
 | Tool | Use in a review |
 |---|---|
-| `fin.ledger.accounts` | Accounts, last 4 digits (`reference_display`), categories |
+| `fin.ledger.accounts` | Accounts, last 4 characters (`reference_display`), categories |
 | `fin.statements.chain` | Statements of an account: periods, printed balances, continuity |
 | `fin.reports.f2` | Posted entries of an account in a period, with type and flow class |
 | `fin.reports.r31` | Trace of a statement row or journal: statement, evidence, linked journal, corrections |
@@ -67,14 +67,14 @@ The connector lists each tool under its catalog name with `.` replaced by `_`. C
    - continuity with the statement before and after (gap or break).
 2. The draft, if you can read it (`state`, `state_meaning`, `validation_result`, `hold_reasons`, items). `reviewable_by_me` and `approvable_by_me` are about a member in the app; they are always false for your connection and do not limit your review or your verdict. After posting, read F2 for the account and the period, and R31 for the statement rows.
 3. Compare with the original document, if the entry file lets you read it. When there is no original to read (the draft has no `source_file_id`, the instance holds synthetic test data, or the entry file does not let you read it), say so in the note as one `INFO` finding and review the draft on what Balnexa returns; a missing original alone is never `MEDIUM` or `HIGH`:
-   - the institution, the last 4 digits, the currency and the period;
+   - the institution, the last 4 characters, the currency and the period;
    - the number of lines;
    - each line's date and amount, with sign as printed;
    - the reviewer's check: opening + lines = closing.
 
    Report any line that is missing, extra, or misread.
 4. Classification, line by line where it matters:
-   - A payment or transfer between household accounts must be a transfer type (`card_repayment`, `transfer`) with the right other account, never an expense, income or refund category.
+   - A payment or transfer between household accounts must be a transfer type (`card_repayment`, `transfer`) with the right other account, never an expense, income or refund category. The one exception is a payment to an account the household does not keep in Balnexa, which the member may have told the runtime AI to classify under a category (`balnexa-statement-intake` step 5): record it as a MEDIUM finding for the member to confirm, not HIGH.
    - A line that is the second side of a transfer already posted by the other account's statement must name that journal (`matches_journal_id`), not post it again.
    - Lines marked for review have been decided.
 5. Descriptions and file names: no full card or account number, no SIN.
@@ -103,7 +103,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_`. C
 
 ### A skill or document (no ledger data)
 
-1. Check it against the tool descriptions, the entry file rules (B1–B4, SIN, last 4 digits, originals, drafts) and the other skills:
+1. Check it against the tool descriptions, the entry file rules (B1–B4, SIN, last 4 characters, originals, drafts) and the other skills:
    - steps that cannot be done with the tools named;
    - contradictions;
    - missing stops;
@@ -119,7 +119,7 @@ Give each finding an id (`F-1`, `F-2`, …) and:
 | Severity | `HIGH`: a wrong amount or classification posted or reported, **or in a draft waiting for approval** (approving it would post it), a rule broken (SIN, full number, approval, writing to originals), or the subject cannot be trusted. `MEDIUM`: a wrong or misleading result or advice with a workaround. `LOW`: wording, labels, format. `INFO`: an observation, no action |
 | Class | As the Issue-Log: `DEFECT`, `SKILL`, `UX`, `DATA`, `DOC`, `PROCESS`, `QUESTION` |
 | Where | Plan id, journal id, statement period, report file and section, or skill clause |
-| Evidence | The tool, its arguments and `ledger_version`, and what it returned; or the document and line. Last 4 digits only |
+| Evidence | The tool, its arguments and `ledger_version`, and what it returned; or the document and line. Last 4 characters only |
 | What it means | One or two sentences |
 | Suggested action | Who does what: the member in the app (name the menu action), the runtime AI (which skill step), or the developers (Issue-Log) |
 

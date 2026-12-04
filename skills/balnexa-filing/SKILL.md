@@ -47,7 +47,7 @@ description: File an original document (a statement, receipt or other evidence) 
 | `year` | The year of `<date>` |
 | `institution` | The short institution code the index already uses (for example `TD`, `RBC`, `CTB`); if the institution has no row yet, ask the member which code to use |
 | `date` | Statement: the period end (`YYYY-MM-DD`). Receipt: the transaction date |
-| `last4` | The last 4 digits of the account or card; `cash` for the cash wallet |
+| `last4` | The last 4 characters of the account or card number (digits, or digits and capital letters as printed, for example `542A`); `cash` for the cash wallet |
 | `doc_type` | `statement`, `receipt`, `tax_slip`, `notice` or another word the index already uses |
 | `period` | Statement: the month of the period end (`YYYY-MM`). Receipt: the date (`YYYY-MM-DD`) |
 | `ext` | The original's extension, lower case |

@@ -23,7 +23,7 @@ description: Enter one purchase, payment, income or transfer into Balnexa from a
 
 ## Never
 
-- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 digits** only, and write no long number into a description or a key.
+- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 characters** only (digits, or digits and capital letters as printed), and write no long number into a description or a key.
 - Change, rename, move or delete anything in `20-Inbox`.
 - Enter money that a statement already in Balnexa holds (step 4).
 - Guess the account that paid, or put a payment between household accounts under an expense or income category.
@@ -35,7 +35,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 
 | Tool | Use |
 |---|---|
-| `fin.ledger.accounts` | The accounts you may see (label, kind, last 4 digits in `reference_display`) and the categories (`parent_id` links a subcategory to its category) |
+| `fin.ledger.accounts` | The accounts you may see (label, kind, last 4 characters in `reference_display`) and the categories (`parent_id` links a subcategory to its category) |
 | `fin.statements.chain` | The statements already entered for the account: their periods and states |
 | `fin.reports.f2` | The posted entries of the account in a date range, to find the same money already entered |
 | `fin.balances.as_of` | Whether an account exists in Balnexa on the date (`BEFORE_OPENING` means it does not yet) |
@@ -54,7 +54,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - how it was paid: cash, a named card or account, or a move between accounts.
 
    If the date or the amount is unclear, ask. Do not guess an amount. A receipt total includes tax and tip as paid.
-2. **Find the account.** Call `fin.ledger.accounts`. Match what the member said ("the Visa", "cash", "chequing") to one account by kind, label and last 4 digits.
+2. **Find the account.** Call `fin.ledger.accounts`. Match what the member said ("the Visa", "cash", "chequing") to one account by kind, label and last 4 characters.
    - More than one account fits, or none: ask the member which one. Never pick the likely one.
    - The account is not listed: the household may have it but this connection cannot see it. Ask the member to add it in the Balnexa app (Settings → **AI connections** → **Add accounts**). Cash needs its own account (kind cash); if the household has none, the member creates one (menu **2. Accounts, currencies and balances** → **Set up accounts**), then adds it the same way.
 3. **Check the date against the account's opening.** Call `fin.balances.as_of` for the account on the transaction date. `BEFORE_OPENING` means the account starts later in Balnexa: tell the member, and do not submit. For a transfer, check both accounts.
@@ -68,6 +68,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - **A refund from a merchant**: `refund`, positive `amount`, the category of the original purchase.
    - **A bank or card fee**: `fee`, negative `amount`, the fees category. **Interest charged**: `interest_expense`.
    - **A move between two household accounts** (an ATM withdrawal into the cash wallet, a transfer to savings, a card payment from chequing): `fin.draft.create_transfer` with `from_account_currency_id`, `to_account_currency_id` and the **positive** amount moved. Use `economic_type` `card_repayment` when the money pays a card, otherwise `internal_transfer`. Both accounts must be visible to you and in the same currency.
+   - **Subscriptions.** Music and video streaming (for example Netflix, Spotify, Disney+, YouTube Premium) → **Bills & Utilities › TV & Streaming**. Software, apps, cloud storage, news and memberships → **Entertainment › Subscriptions**. An R0 entry of the household may replace this rule.
    - Pick the most specific category that fits (a subcategory before its parent). If two fit equally, or none does, ask the member. Use "Other Expense" or "Other Income" only when the member agrees.
 6. **Submit once.**
    - `transaction_date` as on the receipt; `description`: the merchant or purpose as written, short, with no account or card numbers.
@@ -85,7 +86,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    | V-12 `HOLD:BEFORE_OPENING (…)` | The date is before an account's opening in Balnexa | Tell the member (step 3); withdraw the draft unless they move the opening date earlier in the app (menu **2. Accounts, currencies and balances** → **Set starting balance**) |
 
    If a call is refused (for example `NOT_AVAILABLE` or `VALIDATION_FAILED`), say so in the member's words and do not try other accounts or types to get it through.
-8. **Hand over.** Tell the member the draft is ready to approve in the Balnexa app (**Review**), with the date, the account (label and last 4 digits), the amount as entered, the category or the other account, and any finding. Use `fin.draft.get_for_confirmation` if they want the exact content.
+8. **Hand over.** Tell the member the draft is ready to approve in the Balnexa app (**Review**), with the date, the account (label and last 4 characters), the amount as entered, the category or the other account, and any finding. Use `fin.draft.get_for_confirmation` if they want the exact content.
 
    **States.** Report a draft's state only as `fin.draft.get_for_confirmation` returns it, using `state_meaning`:
 
@@ -108,6 +109,6 @@ When something in Balnexa does not work as this skill or the tool descriptions s
 ## Output to the member
 
 A short summary in the member's language:
-- what you entered: date, account (label and last 4 digits), amount, category or other account;
+- what you entered: date, account (label and last 4 characters), amount, category or other account;
 - the check results;
 - what they need to do (approve in the app, or answer your question).
