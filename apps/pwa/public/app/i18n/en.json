@@ -452,6 +452,8 @@
  "setup.jurisdiction": "Country (2 letters, e.g. CA)",
  "setup.kind": "Account type",
  "setup.label": "Name of the account",
+ "setup.last4": "Last 4 characters of the account number (optional)",
+ "setup.last4_hint": "As printed on statements: digits, or digits and letters such as 542A. Never the full number. AI assistants match statements to the account by these.",
  "setup.need_institution": "Choose an institution first (step 1).",
  "setup.no_categories": "No categories yet. Quick Entry needs at least one expense or income category in the account's currency.",
  "setup.no_match": "No verified institution matches. Check the spelling, or propose it below.",

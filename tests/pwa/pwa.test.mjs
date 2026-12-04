@@ -708,6 +708,7 @@ test('AT-SETUP-01 account setup screen (W-M01): registry search, Owner propose-a
   // 2. a credit card in CAD and USD with an opening balance owed
   await p.selectOption('#su-kind', 'credit_card');
   await p.fill('#su-label', 'Synthetic Visa');
+  await p.fill('#su-last4', '542a');                       // ISS-20261204-041: last 4 characters, upper-cased, letters allowed
   await p.fill('#su-cur-other', 'usd');
   await p.fill('#su-open-date', '2026-01-01');
   await p.fill('#su-open-amt', '-250.00');
@@ -741,6 +742,11 @@ test('AT-SETUP-01 account setup screen (W-M01): registry search, Owner propose-a
   const f1 = await S.call('/api/v1/queries/f1_balances', { body: { as_of: '2026-12-31' }, cookie: owner });
   const visa = f1.json.rows.filter((r) => r.account_label === 'Synthetic Visa').map((r) => [r.currency, r.balance]).sort();
   assert.deepEqual(visa.map(([c, b]) => [c, Number(b)]), [['CAD', -250], ['USD', -250]]);
+  const la = await S.call('/api/v1/queries/ledger_accounts', { body: {}, cookie: owner });
+  const refs = [...new Set(la.json.accounts.filter((x) => x.label === 'Synthetic Visa').map((x) => x.reference_display))];
+  assert.deepEqual(refs, ['•••• 542A']);
+  const wallet = la.json.accounts.find((x) => x.label === 'Synthetic wallet');
+  assert.equal(wallet.reference_display, null);             // the field is optional
   const reg = await S.call('/api/v1/queries/institutions_search', { body: { text: 'Synthetic Credit Union Setup' }, cookie: owner });
   assert.equal(reg.json.institutions[0].status, 'VERIFIED_ACTIVE');
   assert.deepEqual(p.errors, []);

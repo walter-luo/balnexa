@@ -265,6 +265,44 @@ def t_alnum_reference(server, ev):
     return "542A proposed without statements -> approved (no opening) -> statement names 542A; lower case, no digit, 5 chars refused; 2542 is another account"
 
 
+@test("AT-R24-01", "ISS-20261204-041; 9060 (an account created without its masked number gets it from its label: one masked "
+                   "reference after ••••, **** or ...; none when the label shows none, two, or five characters; the 9060 back-fill "
+                   "updates only accounts with no reference; ACCOUNT_EXISTS then finds the account)")
+def t_label_reference(server, ev):
+    H = C20.household(server, "bnx_c21r24")
+    cad = H.cad["account_currency_id"]
+    B = C4.bearer(H, ["finance.read", "finance.draft"], acs=[cad])
+    inst = H.inst("Synthetic Bank")["institution_id"]
+    out = {}
+    out["label_last4"] = C4.one(H, "select bnx.label_last4('TD Direct Investing ••••542A'), bnx.label_last4('Visa ••••2462 (old: 6638/9467)'), "
+                                   "bnx.label_last4('Card ...7712'), bnx.label_last4('X **** 1234'), bnx.label_last4('Card ••••12345'), "
+                                   "bnx.label_last4('Cash wallet'), bnx.label_last4('A ••••1111 B ••••2222'), bnx.label_last4('Word ••••CARD'), "
+                                   "bnx.label_last4(null)")
+    # an account created in the app with the reference in its label only (as before R24), and one with a masked number
+    a = H.cmd(H.owner, "create_account", kind="investment", label="Synthetic Investing ••••542A", currencies=["CAD"], institution_id=inst)
+    b = H.cmd(H.owner, "create_account", kind="bank_deposit", label="Synthetic Chequing ••••9999", currencies=["CAD"], institution_id=inst,
+              masked_display="•••• 1111")
+    out["before"] = C4.one(H, "select masked_display, reference_display, reference_kind from bnx.account where id = %s", (a["account_id"],))
+    # the 9060 back-fill, as the migration runs it
+    with H.definer() as cx:
+        n = cx.execute("""update bnx.account a set masked_display = '•••• ' || bnx.label_last4(a.label),
+                                 reference_display = '•••• ' || bnx.label_last4(a.label), reference_kind = 'masked_number'
+                           where a.masked_display is null and a.reference_display is null and bnx.label_last4(a.label) is not null""").rowcount
+        cx.commit()
+    out["updated"] = n
+    out["after"] = C4.one(H, "select masked_display, reference_display, reference_kind from bnx.account where id = %s", (a["account_id"],))
+    out["other kept"] = C4.one(H, "select masked_display from bnx.account where id = %s", (b["account_id"],))[0]
+    out["exists"] = expect_err(H.cmd, "ACCOUNT_EXISTS", B, "propose_account_from_statement", institution_id=inst, kind="investment",
+                               account_last4="542A", currency="CAD", idempotency_key="r24-exists-0001")
+    H.close()
+    json.dump(out, open(os.path.join(ev, "AT-R24-01.json"), "w"), indent=1, default=str)
+    check(out["label_last4"] == ("542A", "2462", "7712", "1234", None, None, None, None, None), f"label_last4 {out['label_last4']}")
+    check(out["before"] == (None, None, "managed"), f"before {out['before']}")
+    check(out["updated"] == 1 and out["after"] == ("•••• 542A", "•••• 542A", "masked_number"), f"updated {out['updated']} after {out['after']}")
+    check(out["other kept"] == "•••• 1111", f"other {out['other kept']}")
+    return "label ••••542A -> reference •••• 542A (only accounts without one); two masks, 5 characters, no digit -> none; ACCOUNT_EXISTS found"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)

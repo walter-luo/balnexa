@@ -427,9 +427,15 @@
    "min_worker_release": "V1.0-R23",
    "sha256": "f6786e62ee04740119b2e5ff136f1e49e62fb0fb77a8138dabeb8b7b940ed0ed",
    "version": "9059"
+  },
+  {
+   "file": "9060_s4_account_reference_backfill.sql",
+   "min_worker_release": "V1.0-R24",
+   "sha256": "ae08f2c3a274faa481913b22294e214e0d10cf00c4c089a8d8f5556d3c8a410e",
+   "version": "9060"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R23",
+ "pwa_shell": "bnx-shell-V1.0-R24",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -620,11 +626,11 @@
     "0109"
    ],
    "extension": [
-    "9058",
-    "9059"
+    "9059",
+    "9060"
    ]
   },
-  "version": "V1.0-R23",
+  "version": "V1.0-R24",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

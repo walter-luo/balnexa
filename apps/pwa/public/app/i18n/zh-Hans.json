@@ -452,6 +452,8 @@
  "setup.jurisdiction": "国家/地区（两个字母，如 CA）",
  "setup.kind": "账户类型",
  "setup.label": "账户名称",
+ "setup.last4": "账号末 4 位（可选）",
+ "setup.last4_hint": "按对账单上印的填写：数字，或数字加字母（如 542A）。不要填完整账号。AI 助手靠它把对账单对应到这个账户。",
  "setup.need_institution": "请先选择机构（第 1 步）。",
  "setup.no_categories": "还没有类别。快速记账至少需要一个与账户同币种的支出或收入类别。",
  "setup.no_match": "没有匹配的已核实机构。请检查拼写，或在下面提议新机构。",
