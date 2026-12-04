@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Release | V1.0-R21 (PWA and release string only; schema range unchanged, 9056–9057; no migration) |
+| Release | V1.0-R21 (PWA, one Worker fix, release string; schema range unchanged, 9056–9057; no migration) |
 | Issues | Issue-Log rows 58–61: ISS-20261125-032, -033, -034, -035 (found by the Owner on the production instance, 2026-11-25) |
 | Authority | Owner 2026-12-03 21:52: "开始 R21"; R21 is also the pilot of the pull-request review by ChatGPT/Codex (handoff 14 §6) |
 | Tests | `tests/pwa/pwa.test.mjs` AT-R21-01 (new). No other test changed |
@@ -58,3 +58,23 @@ Codex re-ran the full PostgreSQL 16 suite, the PWA suite (27/27) and gitleaks, c
 | LOW | The test passed the session cookie as a process argument | The test passes only the SHA-256 of the cookie, on standard input |
 | LOW | The test did not prove the candidate is reused | It asserts one pending candidate after the stale request, and the same candidate id VERIFIED after the fresh sign-in |
 | INFO | The table above still said "nothing was saved" | Corrected |
+
+### CI finding on `9970323` / `ee91423`: AT-BATCH-UI-01 (ISS-20261204-039, -040)
+
+AT-BATCH-UI-01 failed twice in CI (once on PG16, once on PG17 ICU), never locally. With the diagnostic MCP helper (`5cbe6c8`) the
+reply was `HTTP 422 {"error":"VALIDATION_FAILED"}` from `fin_draft_get_for_confirmation`. Root cause, two defects in series:
+
+1. **ISS-040 (false positive, not fixed here).** The Worker's response guard scans every MCP and Business API reply to an AI host for
+   SIN candidates. A statement item's `payload.source_fingerprint` is 64 hex characters, but `fingerprint` is not among the
+   hex-exempt key tokens of `spec/sin-detector/sin_detector_v1.json`, so a fingerprint with a run of nine Luhn-valid decimal digits is
+   a candidate: about 1.5 % of fingerprints (measured on 50,000 random values). A draft of n lines is affected with probability
+   about 1 − 0.985^n (one in three for a 30-line statement). The spec is shared with the database (`bnx.sin_detector_spec()`, checked
+   by AT-SIN-SPEC in CORE-5), so the fix needs a migration: planned as R22.
+2. **ISS-039 (fixed here).** The refusal is audited through `bnx.wrk_audit_sin_refusal`, which accepts a tool name of `[a-z_]` only;
+   the Worker passed the catalog's dotted name (`fin.draft.get_for_confirmation`), the database refused the record, and the reply
+   became a bare 422 `VALIDATION_FAILED` instead of `SIN_CANDIDATE_REFUSED`. The Worker now passes the MCP name
+   (`fin_draft_get_for_confirmation`). AT-SIN-C4's mock database now refuses a tool name outside `[a-z_]` as the database does, and the
+   test asserts the audited name; it fails on the code before this fix.
+
+Until R22, a read of a draft can still be refused (now correctly, as `SIN_CANDIDATE_REFUSED`) and AT-BATCH-UI-01 can still fail in
+about 1.5 % of runs.

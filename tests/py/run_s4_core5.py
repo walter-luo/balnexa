@@ -343,6 +343,7 @@ def t_worker_guard(server, ev):
     check(c[0]["refused"] and c[1]["refused"] and not c[2]["refused"] and not any(x["leaked"] for x in c), f"{c}")
     # RV-AIH-02 re-baseline: the Business API refuses the same values for an AI bearer, audited the same way
     check(c[0]["rest_refused"] and c[1]["rest_refused"] and not c[2]["rest_refused"], f"{c}")
+    check(all(a["tool"] == "fin_balances_as_of" for x in c for a in x["audits"]), f"{c}")   # R21: the name the database accepts
     check([a["rules"] for a in c[0]["audits"]] == [["R_MOD10"]] * 2 and [a["rules"] for a in c[1]["audits"]] == [["R_ITN"]] * 2
           and all(a["role"] == "bnx_worker" and not a["has_value"] for x in c for a in x["audits"]) and c[2]["audits"] == [], f"{c}")
     check(o["scrub"] == {"masked": True, "leaked": False}, f"{o['scrub']}")
