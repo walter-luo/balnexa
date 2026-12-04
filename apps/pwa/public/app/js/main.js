@@ -246,6 +246,9 @@ async function setup() {
       h('select', { id: 'su-kind', name: 'kind' }, KINDS.map((k) => h('option', { value: k }, t(`kind.${k}`)))),
       h('p', { class: 'hint' }, t('setup.kind_hint'))),
     h('div', { class: 'field' }, h('label', { for: 'su-label' }, t('setup.label')), h('input', { id: 'su-label', name: 'label', required: true, maxlength: 80 })),
+    h('div', { class: 'field' }, h('label', { for: 'su-last4' }, t('setup.last4')),
+      h('input', { id: 'su-last4', name: 'last4', maxlength: 4, pattern: '[0-9A-Za-z]{4}', autocapitalize: 'characters', autocomplete: 'off' }),
+      h('p', { class: 'hint' }, t('setup.last4_hint'))),
     cur,
     h('div', { class: 'field' }, h('label', { for: 'su-open-date' }, t('setup.opening_date')), h('input', { id: 'su-open-date', name: 'odate', type: 'date', value: today() })),
     h('div', { class: 'field' }, h('label', { for: 'su-open-amt' }, t('setup.opening_amount')),
@@ -263,9 +266,12 @@ async function setup() {
     const other = el.other.value.trim().toUpperCase();
     if (other && !curs.includes(other)) curs.push(other);
     if (!curs.length) return status(t('error.VALIDATION_FAILED', { field: t('field.currencies') }), 'error');
+    // the last 4 characters of the account number as printed (digits, or digits and letters such as 542A; ISS-20261204-041)
+    const l4 = el.last4.value.trim().toUpperCase();
+    if (l4 && !/^[0-9A-Z]{4}$/.test(l4) || l4 && !/[0-9]/.test(l4)) return status(t('error.VALIDATION_FAILED', { field: t('setup.last4') }), 'error');
     try {
       const r = await api.command('create_account', { kind: el.kind.value, label: el.label.value.trim(), ...(noInst ? {} : { institution_id: inst }),
-        currencies: curs }, akey);
+        ...(l4 ? { masked_display: `•••• ${l4}` } : {}), currencies: curs }, akey);
       akey = api.newKey();
       const amt = el.oamt.value.trim();
       if (amt && entry('bnx.cmd_set_opening')) {
@@ -274,7 +280,7 @@ async function setup() {
         }
       }
       status(t('setup.created', { label: el.label.value.trim() }), 'ok');
-      el.label.value = ''; el.oamt.value = '';
+      el.label.value = ''; el.oamt.value = ''; el.last4.value = '';
       setup();
     } catch (e) { fail(e); }
   });
