@@ -633,6 +633,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.relink_corrected_source_rows",  # 9051 (ISS-020)
     "bnx.journal_leg_counts_at",  # 9052 (ISS-024)
     "bnx.plan_review", "bnx.plan_review_current", "bnx.cmd_review_record", "bnx.q_account_drafts",  # 9055 (G5)
+    "bnx.valid_account_last4", "bnx.reference_last4",  # 9059 (ISS-20261204-036)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",
