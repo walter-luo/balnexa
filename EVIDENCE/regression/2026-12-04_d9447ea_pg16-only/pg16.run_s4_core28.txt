@@ -1,0 +1,2 @@
+PASS AT-RCN-CORR-01 [ISS-024; 9052 (a card payment from chequing, posted by the card statement and corrected inside the chequing statement's period: reconciliation of chequing lists the replacement once as RC-03, not the reversal; the item findings close the difference (C4); no RC-14; the reversal is no match candidate)] (5.9s): one RC-03 (the replacement, +30) closes the difference 30 (C4 ok); no RC-14; the reversal is not a match candidate
+== pg16: 1 PASS, 0 FAIL, 0 SKIP in 5.9s
