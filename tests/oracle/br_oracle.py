@@ -14,9 +14,11 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.4"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.6"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
-                                            # 1.4: loan principal collected and repaid with an outside party
+                                            # 1.4: loan principal collected and repaid with an outside party;
+                                            # 1.5: source-row identity of statement files (AT-BR-S21);
+                                            # 1.6: receipts matched to statement rows (AT-BR-S06)
 ZERO = Decimal("0")
 
 
@@ -192,6 +194,10 @@ def expected(fixture):
         out["recon"] = reconciliation(fixture)
     if any(e["type"] == "value" for e in fixture["events"]):
         out["valuation"] = valuations(fixture)
+    if "files" in fixture:
+        out["intake"] = intake(fixture)
+    if "receipt_steps" in fixture:
+        out["receipts"] = receipts(fixture)
     return out
 
 
@@ -318,6 +324,126 @@ def resolve(fixture, query):
     if len(hits) > 1:
         return ("AMBIGUOUS", None)
     return ("MATCHED", hits[0])
+
+
+# ---- BR-IN-5 / BR-ACC-5 source-row identity of statement files (AT-BR-S21) ----
+def _norm(text):
+    return " ".join(text.split()).lower()
+
+
+def row_identities(account, rows):
+    """A supported row id identifies a row by itself (with account, date and amount). A row without one is identified
+    only by its printed facts and its occurrence among identical rows of the same file."""
+    seen, out = defaultdict(int), []
+    for r in rows:
+        if r.get("row_id"):
+            out.append(("id", account, r["date"], str(D(r["amount"])), r["row_id"]))
+        else:
+            k = (account, r["date"], str(D(r["amount"])), _norm(r["description"]))
+            seen[k] += 1
+            out.append(("text",) + k + (seen[k],))
+    return out
+
+
+def intake(fixture):
+    """Expected outcome of each statement file in order: "posted" adds one movement per row; "duplicate" (every row
+    already recorded: the same file again or a re-export of identified rows) adds zero; "review" (a row whose identity
+    cannot be told from a recorded one, in a file that is not a plain repeat) adds zero automatically and keeps every
+    row for review. Returns per-file outcomes, the movement count and the balance after each file."""
+    known, files, n, bal = set(), {}, 0, defaultdict(lambda: ZERO)
+    for f in fixture["files"]:
+        ids = row_identities(f["account"], f["rows"])
+        hit = [i for i in ids if i in known]
+        if hit and len(hit) == len(ids):
+            outcome, added = "duplicate", 0
+        elif hit:
+            outcome, added = "review", 0
+        else:
+            outcome, added = "posted", len(ids)
+            known.update(ids)
+            bal[f["account"]] += sum((D(r["amount"]) for r in f["rows"]), ZERO)
+        n += added
+        files[f["name"]] = {"outcome": outcome, "added": added, "rows_kept": len(f["rows"]),
+                            "closing_consistent": str(D(f["opening"]) + sum((D(r["amount"]) for r in f["rows"]), ZERO) == D(f["closing"]))}
+    return {"files": files, "movements": n, "net_change": {a: f"{v:.2f}" for a, v in sorted(bal.items())}}
+
+
+# ---- BR-IN-5 receipts and statement rows (AT-BR-S06) ----
+RECEIPT_WINDOW_DAYS = 7                       # BR "configured window"; the statement posts 0..7 days after the purchase
+
+
+def receipts(fixture):
+    """One economic movement per purchase. A receipt posted before its statement becomes the journal the statement line
+    names; a receipt after its statement joins the one posted row of the same amount inside the window; an unexplained
+    amount difference, another currency or a date beyond the window is held, never a second debit and never an overwrite.
+    A receipt while its statement is still a draft waits and joins the row once the statement is posted."""
+    from datetime import timedelta
+    acc = fixture["accounts"]
+    rows = defaultdict(list)          # account -> posted statement rows {date, amount, receipt}
+    stmts = {}                        # name -> statement step, with its state
+    rec, moves = {}, defaultdict(int)
+    bal = {a: D(fixture["openings"][a]) for a in acc}
+
+    def covered(a, d, state):
+        return any(s["account"] == a and s["state"] == state and s["period_from"] <= d <= s["period_to"] for s in stmts.values())
+
+    def settle(name):
+        r = rec[name]
+        a, d, amt = r["account"], _date(r["date"]), D(r["amount"])
+        hi = (d + timedelta(days=RECEIPT_WINDOW_DAYS)).isoformat()
+        if r["currency"] != acc[a]["currency"]:
+            return r.update(state="held", hold_reason="CURRENCY")
+        same = [x for x in rows[a] if x["amount"] == -amt and r["date"] <= x["date"] <= hi and x["receipt"] is None]
+        other = [x for x in rows[a] if x["amount"] < 0 and x["amount"] != -amt and r["date"] <= x["date"] <= hi and x["receipt"] is None]
+        late = [x for x in rows[a] if x["amount"] == -amt and x["date"] > hi]
+        if len(same) == 1:
+            same[0]["receipt"] = name
+            return r.update(state="linked", hold_reason=None, transaction_date=same[0]["date"], statement_posting_date=same[0]["date"])
+        if len(same) > 1:
+            return r.update(state="held", hold_reason="AMBIGUOUS")
+        if other:
+            return r.update(state="held", hold_reason="AMOUNT")
+        if late:
+            return r.update(state="held", hold_reason="DATE_WINDOW")
+        if covered(a, r["date"], "posted"):
+            return r.update(state="held", hold_reason="NOT_ON_STATEMENT")
+        if covered(a, r["date"], "pending"):
+            return r.update(state="waiting", hold_reason=None)
+        moves[a] += 1
+        bal[a] -= amt
+        r.update(state="posted", hold_reason=None, transaction_date=r["date"], statement_posting_date=None)
+
+    def post(sname):
+        s = stmts[sname]
+        s["state"] = "posted"
+        for x in s["rows"]:
+            row = {"date": x["date"], "amount": D(x["amount"]), "receipt": x.get("matches")}
+            rows[s["account"]].append(row)
+            if x.get("matches"):                               # the line names the receipt's journal: nothing new posts
+                rec[x["matches"]]["statement_posting_date"] = x["date"]
+            else:
+                moves[s["account"]] += 1
+                bal[s["account"]] += D(x["amount"])
+
+    for st in fixture["receipt_steps"]:
+        t = st["type"]
+        if t == "receipt":
+            rec[st["name"]] = dict(st)
+            settle(st["name"])
+        elif t == "statement":
+            stmts[st["name"]] = dict(st, state="pending")
+            if st.get("post", True):
+                post(st["name"])
+        elif t == "approve":
+            post(st["statement"])
+        elif t == "match":
+            settle(st["receipt"])
+        else:
+            raise ValueError(f"receipt step {t} is not modelled by {ORACLE_VERSION}")
+    out = {n: {"state": r["state"], "hold_reason": r.get("hold_reason"), "transaction_date": r.get("transaction_date"),
+               "statement_posting_date": r.get("statement_posting_date"), "category": r["category"], "note": r.get("note"),
+               "photo_sha256": r.get("photo_sha256")} for n, r in rec.items()}
+    return {"receipts": out, "movements": dict(sorted(moves.items())), "balances": {a: f"{v:.2f}" for a, v in sorted(bal.items())}}
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold

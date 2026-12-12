@@ -457,6 +457,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "3227ae68a70f893af0eba1db6ceb181f699474ae82cdce533fda18c13b1427e2",
    "version": "9064"
+  },
+  {
+   "file": "9065_v2_receipt_source_match.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "372156c8b47731c80af6faa6ff1e569fa9c448f56f411f7c5f903de686de8ad1",
+   "version": "9065"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -650,8 +656,8 @@
     "0109"
    ],
    "extension": [
-    "9063",
-    "9064"
+    "9064",
+    "9065"
    ]
   },
   "version": "V2.0-R01",
