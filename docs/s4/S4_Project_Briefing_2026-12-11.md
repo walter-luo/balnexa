@@ -132,6 +132,7 @@ Each is an observation with its location. Fixing them is a separate change.
 | I-5 | Skills README table shows old versions and "planned" skills (e.g. statement-intake 0.3.2 candidate, reports/entry/reconcile/filing planned) while `INDEX.csv` has all seven `active` at newer versions | `skills/README.md` vs `skills/INDEX.csv` | Generate the table from `INDEX.csv` or drop the version column |
 | I-6 | Handoff README says "Development was paused by the Owner on 2026-11-12" | `docs/s4/handoff/README.md` | Mark the 2026-11-12 set as historical |
 | I-7 | `CHANGELOG.md` keeps R04…R24 under "Unreleased" with "proposed", although they are deployed; GitHub has releases only for R02/R03 | `CHANGELOG.md`; GitHub releases | Cut dated sections per deployed release; publish tags |
+| I-9 | The GitHub repository is **private** (checked 2026-12-11 via the GitHub API), while `README.md` points users to a public issue tracker and the Owner decided Balnexa is a public, general-purpose project (2026-11-12, 2026-11-15) | `README.md`; `docs/s4/Issue_and_Release_Process.md`; GitHub repository settings | Owner confirms whether private is intended; if so, update README and the issue process |
 | I-8 | The data-entry pause (R-17) and the "declare go-live" step are recorded only in private handoffs | — | Record the decision (without instance details) in an `OWNER_DECISIONS_2026-12-03.md` |
 
 ---
