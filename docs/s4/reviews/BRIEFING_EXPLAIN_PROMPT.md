@@ -1,11 +1,11 @@
 # Prompt — ChatGPT reads and explains the project briefing
 
-`DRAFT — AI-generated` (Claude). The Owner pastes the block below into a new ChatGPT conversation. Replace `<REF>` with the commit or branch named in the Owner's message (after merge: `main`).
+`DRAFT — AI-generated` (Claude). The Owner pastes the block below into a new ChatGPT conversation with the GitHub connector enabled (the repository is private, so plain URLs return 404). Replace `<REF>` with the branch or commit named in the Owner's message (after merge: `main`).
 
 ```
 You are an independent reviewer of the open-source project Balnexa (GitHub: walter-luo/balnexa). You only read; you change nothing.
 
-Read these files at ref <REF> (raw URLs: https://raw.githubusercontent.com/walter-luo/balnexa/<REF>/<path>):
+Use your GitHub connector to read these files in repository walter-luo/balnexa at ref <REF> (the repository is private; plain web URLs will not work):
   1. docs/s4/S4_Project_Briefing_2026-12-11.md            (start here)
   2. docs/s4/S4_AI_First_Workflows_Design_2026-11-16.md
   3. docs/s4/OWNER_DECISIONS_2026-11-24.md and docs/s4/PR_Review_by_Codex.md
@@ -13,7 +13,7 @@ Read these files at ref <REF> (raw URLs: https://raw.githubusercontent.com/walte
   5. skills/README.md and skills/INDEX.csv
   6. README.md, RELEASE_READINESS.md, apps/pwa/NOT_IMPLEMENTED.md, apps/executor/NOT_IMPLEMENTED.md
   7. apps/worker/src/release.js
-Open any other file the briefing cites when you need it. If a URL cannot be fetched, say which one and continue; never guess its content.
+Open any other file the briefing cites when you need it. If a file cannot be read, say which one and continue; never guess its content.
 
 Then answer in Chinese (keep file paths, identifiers and Balnexa terms in English):
 
