@@ -1,0 +1,830 @@
+{
+ "schema": "bnx-br-acceptance-registry/1",
+ "baseline": {
+  "commit": "42fc0cb050086438caca36b056480c6befcd9723",
+  "document": "docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md",
+  "sha256": "e8c5ec68ce059c4889d9da35dfdcd43549b0fb45f35ddd1d6fa4c8414bc2c0dc"
+ },
+ "tests": [
+  {
+   "id": "AT-BR-S01",
+   "title": "Card purchase, repayment and internal transfer (worked)",
+   "br": [
+    "BR-ACC-4",
+    "BR-ACC-5",
+    "BR-ACC-12"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-001",
+    "AUD-027"
+   ],
+   "work_package": "WP2",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S02",
+   "title": "S01 plus transfer fee and card refund",
+   "br": [
+    "BR-ACC-12"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-027"
+   ],
+   "work_package": "WP2",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S03",
+   "title": "Incoming side loaded before outgoing side",
+   "br": [
+    "BR-ACC-5",
+    "BR-IN-4"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-009"
+   ],
+   "work_package": "WP3",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S04",
+   "title": "Unresolved Funds across currencies (worked)",
+   "br": [
+    "BR-ACC-6"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-009"
+   ],
+   "work_package": "WP3",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S05",
+   "title": "Currency conversion with fee and reference valuation",
+   "br": [
+    "BR-ACC-7",
+    "BR-ACC-12"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [],
+   "work_package": "WP8",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S06",
+   "title": "Offline receipt matched to later card statement line",
+   "br": [
+    "BR-IN-5",
+    "BR-PWA-3"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-019"
+   ],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S07a",
+   "title": "Same last four at different institutions",
+   "br": [
+    "BR-ACC-2"
+   ],
+   "findings": [
+    "V4-03"
+   ],
+   "audits": [
+    "AUD-017"
+   ],
+   "work_package": "WP1",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S07b",
+   "title": "Same institution, currency and last four: restricted ambiguity",
+   "br": [
+    "BR-ACC-2",
+    "BR-ACC-3"
+   ],
+   "findings": [
+    "V4-03"
+   ],
+   "audits": [
+    "AUD-017"
+   ],
+   "work_package": "WP1",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S07c",
+   "title": "Statement for an unregistered account",
+   "br": [
+    "BR-ACC-2",
+    "BR-IN-9"
+   ],
+   "findings": [
+    "V4-03"
+   ],
+   "audits": [
+    "AUD-017"
+   ],
+   "work_package": "WP1",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S07d",
+   "title": "Cash account with managed reference",
+   "br": [
+    "BR-ACC-2"
+   ],
+   "findings": [
+    "V4-03"
+   ],
+   "audits": [
+    "AUD-017"
+   ],
+   "work_package": "WP1",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S08",
+   "title": "Multi-year shuffled, split, interrupted and resumed intake",
+   "br": [
+    "BR-IN-2",
+    "BR-IN-3",
+    "BR-IN-8"
+   ],
+   "findings": [
+    "V4-02",
+    "V4-04"
+   ],
+   "audits": [
+    "AUD-003",
+    "AUD-015",
+    "AUD-029"
+   ],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S09",
+   "title": "Mail and Drive duplicate, notice clue, protected attachment, out-of-scope message",
+   "br": [
+    "BR-IN-6",
+    "BR-IN-8"
+   ],
+   "findings": [
+    "V4-04",
+    "V4-11"
+   ],
+   "audits": [
+    "AUD-030",
+    "AUD-032"
+   ],
+   "work_package": "WP5",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S10",
+   "title": "Two taxpayers, joint income attribution, slips, reassessment",
+   "br": [
+    "BR-TAX-1",
+    "BR-TAX-2",
+    "BR-TAX-3",
+    "BR-TAX-4",
+    "BR-ACC-10"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [],
+   "work_package": "WP6",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S11",
+   "title": "Identical-property pooling, partial sale, maturity, missing price",
+   "br": [
+    "BR-INV-1",
+    "BR-INV-2"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [],
+   "work_package": "WP7",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S12",
+   "title": "Restricted logical export and independent Drive recovery",
+   "br": [
+    "BR-BKP-3",
+    "BR-BKP-4",
+    "BR-INT-6"
+   ],
+   "findings": [
+    "V4-08"
+   ],
+   "audits": [
+    "AUD-010",
+    "AUD-012",
+    "AUD-018",
+    "AUD-025",
+    "AUD-031",
+    "AUD-042",
+    "AUD-047",
+    "NEW-052"
+   ],
+   "work_package": "WP11",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S13",
+   "title": "Clean-start dry run on a synthetic instance",
+   "br": [
+    "BR-RST-1",
+    "BR-RST-2"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S14",
+   "title": "Member view grant, refusals, revocation, offline cache",
+   "br": [
+    "BR-MEM-1",
+    "BR-MEM-2",
+    "BR-MEM-3",
+    "BR-IN-8"
+   ],
+   "findings": [
+    "V4-04",
+    "V4-07"
+   ],
+   "audits": [
+    "AUD-011",
+    "AUD-041",
+    "NEW-049"
+   ],
+   "work_package": "WP12",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S15",
+   "title": "AI consent subset, foreign token, federation",
+   "br": [
+    "BR-MEM-4",
+    "BR-INST-1",
+    "BR-INST-2"
+   ],
+   "findings": [
+    "V4-01"
+   ],
+   "audits": [],
+   "work_package": "WP10",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S16",
+   "title": "International CN/HK statements; CRA toggle",
+   "br": [
+    "BR-INST-3",
+    "BR-GEN-2",
+    "BR-TAX-6"
+   ],
+   "findings": [
+    "V4-10"
+   ],
+   "audits": [],
+   "work_package": "WP10",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S17",
+   "title": "Handoff round trip and replay; R34 view",
+   "br": [
+    "BR-INST-4",
+    "BR-INST-5"
+   ],
+   "findings": [
+    "V4-14"
+   ],
+   "audits": [
+    "AUD-013"
+   ],
+   "work_package": "WP9",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S18",
+   "title": "Salary and shareholder-loan repayment from a company",
+   "br": [
+    "BR-INST-6",
+    "BR-ACC-12"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [],
+   "work_package": "WP7",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S19",
+   "title": "RP-01..RP-18 on a golden fixture",
+   "br": [
+    "BR-RPT-1",
+    "BR-RPT-2",
+    "BR-RPT-3"
+   ],
+   "findings": [
+    "V4-10"
+   ],
+   "audits": [
+    "AUD-013"
+   ],
+   "work_package": "WP9",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S20",
+   "title": "Offline entries, retries, conflicts, storage failure, logout",
+   "br": [
+    "BR-PWA-3"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP12",
+   "suite": "pwa",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S21",
+   "title": "Duplicate source versus two legitimate same-day transactions",
+   "br": [
+    "BR-IN-5",
+    "BR-ACC-5"
+   ],
+   "findings": [
+    "V4-02"
+   ],
+   "audits": [
+    "AUD-019",
+    "AUD-030"
+   ],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S22",
+   "title": "Split purchase, partial refund, aggregated settlement, mortgage split",
+   "br": [
+    "BR-IN-5",
+    "BR-INV-4",
+    "BR-ACC-12"
+   ],
+   "findings": [
+    "V4-05",
+    "V4-09"
+   ],
+   "audits": [
+    "AUD-027",
+    "AUD-054"
+   ],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S23",
+   "title": "Out-of-order cross-year transfer; cross-currency clearing; reversal",
+   "br": [
+    "BR-ACC-5",
+    "BR-ACC-6"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-009"
+   ],
+   "work_package": "WP3",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S24",
+   "title": "Missing baseline; conflicting observations",
+   "br": [
+    "BR-ACC-8"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-001",
+    "AUD-016",
+    "AUD-024"
+   ],
+   "work_package": "WP3",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S25",
+   "title": "Settlement vs reference vs tax FX; missing holiday rate; override",
+   "br": [
+    "BR-ACC-7"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [],
+   "work_package": "WP8",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S26",
+   "title": "Joint 60/40 beneficial shares; intra-household and external loans",
+   "br": [
+    "BR-ACC-10",
+    "BR-INV-4"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [
+    "AUD-039",
+    "AUD-052"
+   ],
+   "work_package": "WP7",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S27",
+   "title": "Taxable vs registered; reinvested distribution; ROC; slip",
+   "br": [
+    "BR-TAX-1",
+    "BR-INV-2"
+   ],
+   "findings": [
+    "V4-05"
+   ],
+   "audits": [],
+   "work_package": "WP6",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S28",
+   "title": "Saved report: each dependency stale; revocation first",
+   "br": [
+    "BR-RPT-4",
+    "BR-INT-5"
+   ],
+   "findings": [
+    "V4-07"
+   ],
+   "audits": [
+    "AUD-028",
+    "AUD-040",
+    "AUD-041",
+    "AUD-051"
+   ],
+   "work_package": "WP9",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S29",
+   "title": "Mail connector fixtures: label filter, pagination, Outlook fallback",
+   "br": [
+    "BR-IN-6"
+   ],
+   "findings": [
+    "V4-11"
+   ],
+   "audits": [],
+   "work_package": "WP5",
+   "suite": "py",
+   "provider_case": "Real Gmail and personal Outlook qualification is a separate provider case"
+  },
+  {
+   "id": "AT-BR-S30",
+   "title": "Latest-only or native-only recovery; failed, missed, retried runs; DST",
+   "br": [
+    "BR-BKP-1",
+    "BR-BKP-2",
+    "BR-BKP-4"
+   ],
+   "findings": [
+    "V4-08"
+   ],
+   "audits": [
+    "AUD-012",
+    "AUD-023",
+    "AUD-031",
+    "AUD-036",
+    "AUD-038"
+   ],
+   "work_package": "WP11",
+   "suite": "sim",
+   "provider_case": "Live unattended scheduler run is a separate provider case"
+  },
+  {
+   "id": "AT-BR-INT-1",
+   "title": "Database integrity predicates",
+   "br": [
+    "BR-INT-1"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [
+    "AUD-044",
+    "AUD-045",
+    "NEW-048"
+   ],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-2",
+   "title": "Posted journals immutable; linked corrections",
+   "br": [
+    "BR-INT-2"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-3",
+   "title": "Atomic idempotent commands; unknown command 404",
+   "br": [
+    "BR-INT-3"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [
+    "AUD-006",
+    "AUD-053",
+    "NEW-050"
+   ],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-4",
+   "title": "Approval binding, races, single-version activation",
+   "br": [
+    "BR-INT-4",
+    "BR-AI-1"
+   ],
+   "findings": [
+    "V4-06",
+    "V4-02"
+   ],
+   "audits": [
+    "AUD-026",
+    "AUD-029",
+    "AUD-053"
+   ],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-5",
+   "title": "Historical replay after backdated correction",
+   "br": [
+    "BR-INT-5"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [
+    "AUD-028"
+   ],
+   "work_package": "WP9",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-6",
+   "title": "Restricted migrator and backup role",
+   "br": [
+    "BR-INT-6"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [
+    "AUD-005",
+    "AUD-011",
+    "AUD-020",
+    "AUD-037",
+    "AUD-049",
+    "AUD-050"
+   ],
+   "work_package": "WP11",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-7",
+   "title": "Bitemporal ownership, holder and scope history",
+   "br": [
+    "BR-INT-7"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [
+    "AUD-039",
+    "AUD-052"
+   ],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-8",
+   "title": "Externally verifiable audit chain",
+   "br": [
+    "BR-INT-8"
+   ],
+   "findings": [
+    "V4-06"
+   ],
+   "audits": [],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-INT-9",
+   "title": "Excluded fields never leave originals; key rotation",
+   "br": [
+    "BR-INT-9",
+    "BR-IN-8"
+   ],
+   "findings": [
+    "V4-06",
+    "V4-04"
+   ],
+   "audits": [
+    "AUD-020",
+    "AUD-038"
+   ],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-HOST",
+   "title": "Host adapter equivalence; instruction versioning, expiry, rollback",
+   "br": [
+    "BR-AI-2",
+    "BR-AI-5"
+   ],
+   "findings": [
+    "V4-12"
+   ],
+   "audits": [
+    "AUD-004",
+    "AUD-007",
+    "AUD-035",
+    "AUD-048"
+   ],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": "Live Claude and ChatGPT connector qualification is a separate provider case"
+  },
+  {
+   "id": "AT-BR-UI",
+   "title": "PWA paths at 360/390 px, both languages, without AI; calendar across DST",
+   "br": [
+    "BR-PWA-1",
+    "BR-PWA-2",
+    "BR-PWA-4",
+    "BR-RPT-7"
+   ],
+   "findings": [
+    "V4-12"
+   ],
+   "audits": [
+    "AUD-048"
+   ],
+   "work_package": "WP12",
+   "suite": "pwa",
+   "provider_case": "Real-device checks are a separate provider case"
+  },
+  {
+   "id": "AT-BR-QUEUE",
+   "title": "Lost dispatch hint, backstop scan, scheduler outage, rollback enqueues nothing",
+   "br": [
+    "BR-BKP-2"
+   ],
+   "findings": [
+    "V4-09",
+    "V4-11"
+   ],
+   "audits": [
+    "AUD-046"
+   ],
+   "work_package": "WP13",
+   "suite": "sim",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-REG",
+   "title": "Registry, alias, discovery and wallet regression",
+   "br": [
+    "BR-IN-9",
+    "BR-ACC-1"
+   ],
+   "findings": [
+    "V4-11"
+   ],
+   "audits": [
+    "AUD-017"
+   ],
+   "work_package": "WP1",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-LIFE",
+   "title": "Clean install and upgrade; AI-ENTRY compatibility; release gates",
+   "br": [
+    "BR-INST-1",
+    "BR-OPS-3",
+    "BR-OPS-4"
+   ],
+   "findings": [
+    "V4-12"
+   ],
+   "audits": [
+    "AUD-007",
+    "AUD-021",
+    "AUD-035",
+    "AUD-043"
+   ],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  }
+ ]
+}

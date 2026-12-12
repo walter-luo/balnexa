@@ -1,0 +1,97 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "D": {
+   "currency": "USD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-12-31",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "D",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "300.00",
+   "date": "2026-12-01",
+   "item": "U1",
+   "type": "unexplained_out"
+  },
+  {
+   "account": "D",
+   "amount": "50.00",
+   "checkpoint": "step1",
+   "date": "2026-12-01",
+   "item": "U2",
+   "type": "unexplained_in"
+  },
+  {
+   "amount": "200.00",
+   "checkpoint": "step2",
+   "date": "2026-12-10",
+   "item": "U1",
+   "movement": false,
+   "to": "B",
+   "type": "resolve_transfer"
+  },
+  {
+   "amount": "100.00",
+   "category": "Consumption",
+   "checkpoint": "step3",
+   "date": "2026-12-15",
+   "item": "U1",
+   "movement": false,
+   "type": "resolve_consumption"
+  }
+ ],
+ "id": "S04",
+ "literal": {
+  "final.balances.A": "700.00",
+  "final.balances.B": "200.00",
+  "final.by_currency.USD.income": "0.00",
+  "final.by_currency.USD.known_net": "50.00",
+  "final.by_currency.USD.provisional_net": "0.00",
+  "final.by_currency.USD.unresolved_in": "50.00",
+  "steps.step1.by_currency.CAD.known_net": "700.00",
+  "steps.step1.by_currency.CAD.provisional_net": "1000.00",
+  "steps.step1.by_currency.CAD.unresolved_out": "300.00",
+  "steps.step1.by_currency.USD.known_net": "50.00",
+  "steps.step1.by_currency.USD.provisional_net": "0.00",
+  "steps.step1.by_currency.USD.unresolved_in": "50.00",
+  "steps.step2.by_currency.CAD.known_net": "900.00",
+  "steps.step2.by_currency.CAD.provisional_net": "1000.00",
+  "steps.step2.by_currency.CAD.unresolved_out": "100.00",
+  "steps.step3.by_currency.CAD.consumption": "100.00",
+  "steps.step3.by_currency.CAD.known_net": "900.00",
+  "steps.step3.by_currency.CAD.provisional_net": "900.00",
+  "steps.step3.by_currency.CAD.unresolved_out": "0.00"
+ },
+ "source": "BR V2.0 Draft-05 \u00a78 S-04 and \u00a78.2 AT-BR-S04",
+ "variant": "worked"
+}

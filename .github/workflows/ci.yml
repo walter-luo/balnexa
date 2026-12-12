@@ -106,6 +106,13 @@ jobs:
             python "$f" --server "$BNX_SERVER" --evidence "ci-evidence/$n" | tee "ci-evidence/$n.txt" || rc=1
           done
           exit $rc
+      - name: BR V2.0 acceptance (AT-BR-*, Draft-05 §8.1; oracle self-check first)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p ci-evidence
+          python tests/oracle/br_oracle.py
+          python tests/py/run_br_acceptance.py --server "$BNX_SERVER" --evidence ci-evidence/br | tee ci-evidence/br.txt
       - name: Black-box API
         run: BNX_PY="$(which python)" node --test tests/blackbox/api.test.mjs tests/blackbox/unit.test.mjs
       - name: PWA headless suite (CORE-9; all AI routes and other hosts blocked)

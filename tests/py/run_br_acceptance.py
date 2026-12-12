@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+# Copyright 2026 Walter Luo
+# SPDX-License-Identifier: Apache-2.0
+"""BR V2.0 acceptance runner (BR-GEN-7, Draft-05 §8.1).
+
+Runs every registered AT-BR leaf (tests/br/registry.json). A leaf with an implemented case in tests/py/br_cases*.py runs
+against a fresh synthetic database; its expected values come from the independent oracle (tests/oracle/br_oracle.py)
+computed from the committed fixture alone. A leaf without an implemented case is reported NOT_TESTED with its blocker.
+Status is PASS, FAIL or NOT_TESTED only. Every result is written as one evidence record.
+
+Usage: run_br_acceptance.py --server pg16|pg17 [--evidence DIR] [--only AT-BR-S01,...] [--gate]
+  --gate   product-gate mode: any FAIL, NOT_TESTED (other than an Owner-accepted provider blocker) or missing result
+           fails the run. Without it only FAIL (or a broken fixture manifest) fails the run.
+Exit code: 0 when the selected mode passes, 1 otherwise."""
+import argparse, datetime, hashlib, importlib, json, os, platform, subprocess, sys, time, traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tests", "oracle"))
+import br_oracle  # noqa: E402
+import harness as h  # noqa: E402
+
+REGISTRY = os.path.join(ROOT, "tests", "br", "registry.json")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "br")
+MANIFEST = os.path.join(FIXTURES, "MANIFEST.sha256")
+CASE_MODULES = ["br_cases_wp2"]
+
+CASES = {}          # leaf id -> list of (variant, fixture file or None, fn)
+
+
+def case(leaf, variant, fixture=None):
+    """Register one variant of a leaf. fn(server, fixture_dict, expected) -> (actual_dict, compared_keys) and raises
+    AssertionError (via check) on any mismatch; the runner records expected and actual for the evidence package."""
+    def deco(fn):
+        CASES.setdefault(leaf, []).append((variant, fixture, fn)); return fn
+    return deco
+
+
+class Mismatch(AssertionError):
+    pass
+
+
+def compare(expected, actual, keys):
+    """Exact comparison of the named projection keys (strings, decimal text with two places, or integers)."""
+    bad = [f"{k}: expected {expected[k]!r} actual {actual.get(k)!r}" for k in keys if str(actual.get(k)) != str(expected[k])]
+    if bad:
+        raise Mismatch("; ".join(bad))
+
+
+def manifest_check():
+    """Every fixture file is listed with its SHA-256 and nothing listed is missing. Returns (ok, manifest_sha256, problems)."""
+    probs, listed = [], {}
+    raw = open(MANIFEST, "rb").read() if os.path.exists(MANIFEST) else b""
+    for line in raw.decode().splitlines():
+        if line.strip():
+            digest, name = line.split(None, 1)
+            listed[name.strip()] = digest
+    actual = sorted(f for f in os.listdir(FIXTURES) if f != "MANIFEST.sha256")
+    for f in actual:
+        d = hashlib.sha256(open(os.path.join(FIXTURES, f), "rb").read()).hexdigest()
+        if listed.get(f) != d:
+            probs.append(f"{f}: {'unlisted' if f not in listed else 'hash differs'}")
+    probs += [f"{f}: listed but missing" for f in listed if f not in actual]
+    return not probs, hashlib.sha256(raw).hexdigest(), probs
+
+
+def env_info(server):
+    def sh(*cmd):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, timeout=20).stdout.strip()
+        except Exception as e:  # noqa: BLE001 - recorded, never fatal
+            return f"unavailable: {e}"
+    info = {"commit": sh("git", "rev-parse", "HEAD"), "dirty": bool(sh("git", "status", "--porcelain")),
+            "python": platform.python_version(), "node": sh("node", "--version"), "platform": platform.platform(),
+            "server": server, "ci_run_id": os.environ.get("GITHUB_RUN_ID"), "ci_job": os.environ.get("GITHUB_JOB")}
+    try:
+        import psycopg
+        with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as cx:
+            info["postgresql"] = cx.execute("show server_version").fetchone()[0]
+            info["collation"] = cx.execute("select datlocprovider::text || ' ' || datcollate from pg_database where datname = 'template1'").fetchone()[0]
+    except Exception as e:  # noqa: BLE001
+        info["postgresql"] = f"unavailable: {e}"
+    return info
+
+
+def schema_version(server, db):
+    try:
+        import psycopg
+        with psycopg.connect(h.dsn(server, "postgres", db), autocommit=True) as cx:
+            return cx.execute("select max(version) from bnx.schema_migrations").fetchone()[0]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--server", required=True, choices=sorted(h.SERVERS))
+    ap.add_argument("--evidence", default=os.path.join(ROOT, "out", "br"))
+    ap.add_argument("--only", default="")
+    ap.add_argument("--gate", action="store_true")
+    a = ap.parse_args()
+    for m in CASE_MODULES:
+        importlib.import_module(m)
+    reg = json.load(open(REGISTRY))
+    leaves = [t for t in reg["tests"] if not a.only or t["id"] in a.only.split(",")]
+    os.makedirs(a.evidence, exist_ok=True)
+    ok_manifest, manifest_sha, probs = manifest_check()
+    env = env_info(a.server)
+    env.update({"oracle_version": br_oracle.ORACLE_VERSION, "oracle_sha256": br_oracle.oracle_sha256(),
+                "fixture_manifest_sha256": manifest_sha, "registry_sha256": hashlib.sha256(open(REGISTRY, "rb").read()).hexdigest(),
+                "command": " ".join([os.path.relpath(sys.argv[0], ROOT)] + sys.argv[1:]), "cwd": os.getcwd(),
+                "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                "label": "author-run" if not os.environ.get("BNX_REVIEWER_RUN") else "reviewer-run"})
+    if not ok_manifest:
+        print("FIXTURE MANIFEST BROKEN: " + "; ".join(probs))
+    h.drop_all(a.server)
+    results = []
+    for t in leaves:
+        variants = CASES.get(t["id"])
+        if not variants:
+            results.append({"id": t["id"], "variant": None, "status": "NOT_TESTED",
+                            "blocker": f"case not yet implemented ({t['work_package']})" +
+                                       (f"; provider evidence separately required: {t['provider_case']}" if t.get("provider_case") else ""),
+                            "missing_evidence": "registered automated case with oracle and negative assertions"})
+            continue
+        for variant, fx_name, fn in variants:
+            rec = {"id": t["id"], "variant": variant, "fixture": fx_name}
+            t0 = time.monotonic()
+            try:
+                fx = exp = None
+                if fx_name:
+                    fx, rec["fixture_sha256"] = br_oracle.load(os.path.join(FIXTURES, fx_name))
+                    exp = br_oracle.expected(fx)
+                    lit = br_oracle.check_literals(fx, exp)
+                    if lit:
+                        raise Mismatch("oracle does not reproduce the BR literal values: " + "; ".join(lit))
+                res = fn(a.server, fx, exp)
+                rec.update({"status": "PASS", "expected": res.get("expected"), "actual": res.get("actual"),
+                            "negative": res.get("negative"), "schema_version": res.get("schema_version"), "db": res.get("db")})
+            except Mismatch as e:
+                rec.update({"status": "FAIL", "error": str(e), "expected": getattr(e, "expected", None)})
+            except Exception as e:  # noqa: BLE001 - any error fails its case; output kept for the log
+                rec.update({"status": "FAIL", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-2000:]})
+            rec["duration_s"] = round(time.monotonic() - t0, 2)
+            results.append(rec)
+    for r in results:
+        line = f"{r['status']:<10} {r['id']}" + (f" [{r['variant']}]" if r.get("variant") else "")
+        if r["status"] == "FAIL":
+            line += f": {r.get('error')}"
+        print(line)
+        fn = f"{r['id']}{'__' + r['variant'] if r.get('variant') else ''}.json"
+        json.dump(dict(r, environment={k: env[k] for k in ("commit", "server", "postgresql", "oracle_version", "fixture_manifest_sha256", "label")}),
+                  open(os.path.join(a.evidence, fn), "w"), indent=1, default=str)
+    counts = {s: sum(1 for r in results if r["status"] == s) for s in ("PASS", "FAIL", "NOT_TESTED")}
+    leaf_status = {}
+    for r in results:
+        prev = leaf_status.get(r["id"])
+        leaf_status[r["id"]] = r["status"] if prev in (None, r["status"]) else ("FAIL" if "FAIL" in (prev, r["status"]) else "NOT_TESTED")
+    summary = {"environment": env, "manifest_ok": ok_manifest, "manifest_problems": probs, "counts_by_result": counts,
+               "counts_by_leaf": {s: sum(1 for v in leaf_status.values() if v == s) for s in ("PASS", "FAIL", "NOT_TESTED")},
+               "registered_leaves": len(reg["tests"]), "selected_leaves": len(leaves), "results": results}
+    json.dump(summary, open(os.path.join(a.evidence, "summary.json"), "w"), indent=1, default=str)
+    print(f"== {a.server}: leaves PASS {summary['counts_by_leaf']['PASS']}, FAIL {summary['counts_by_leaf']['FAIL']}, "
+          f"NOT_TESTED {summary['counts_by_leaf']['NOT_TESTED']} of {len(leaves)}; variants {counts}; manifest {'ok' if ok_manifest else 'BROKEN'}")
+    failed = counts["FAIL"] > 0 or not ok_manifest or (a.gate and (counts["NOT_TESTED"] > 0 or len(leaves) != len(reg["tests"])))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    sys.modules.setdefault("run_br_acceptance", sys.modules[__name__])
+    main()

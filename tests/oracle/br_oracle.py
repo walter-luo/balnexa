@@ -1,0 +1,178 @@
+"""Independent expected-value oracle for the AT-BR acceptance tests (BR V2.0 Draft-05 §8.1).
+
+Pure Python, standard library only. It reads a synthetic fixture (tests/fixtures/br/*.json) and computes the expected
+business projection from the accounting semantics of BR §4.2 alone. It never imports, calls or queries the code under
+test. The worked values of BR §8 and §8.2 are carried in each fixture under "literal" and asserted here as well, so a
+wrong oracle fails before any system result is compared.
+
+Conventions (BR §4.2): native currencies only, exact Decimal, no tolerance; positive amounts for increases in either
+assets or obligations; known net position = assets - liabilities per currency; nothing is summed across currencies.
+"""
+from collections import defaultdict
+from decimal import Decimal
+import hashlib
+import json
+import os
+
+ORACLE_VERSION = "br-oracle/1.0"
+ZERO = Decimal("0")
+
+
+def D(x):
+    d = Decimal(str(x))
+    if d != d.quantize(Decimal("0.01")) and abs(d.as_tuple().exponent) > 4:
+        raise ValueError(f"amount {x} has more precision than the oracle accepts")
+    return d
+
+
+class Book:
+    """Expected per-account native balances and economic totals for one fixture."""
+
+    def __init__(self, fx):
+        self.fx = fx
+        self.kind = {k: v["kind"] for k, v in fx["accounts"].items()}
+        self.cur = {k: v["currency"] for k, v in fx["accounts"].items()}
+        self.bal = defaultdict(lambda: ZERO)          # asset: amount held; liability: amount owed; card credit = negative owed
+        self.spend = defaultdict(lambda: ZERO)        # (currency, category) -> consumption
+        self.fees = defaultdict(lambda: ZERO)         # currency -> fee expense
+        self.income = defaultdict(lambda: ZERO)       # (currency, category) -> economic income
+        self.movements = []                           # one entry per real economic movement
+        self.unresolved_out = defaultdict(lambda: ZERO)
+        self.unresolved_in = defaultdict(lambda: ZERO)
+        self.open_items = {}
+
+    def liability(self, a):
+        return self.kind[a] in ("credit_card", "loan_payable")
+
+    def _asset(self, a, delta):
+        if self.liability(a):
+            raise ValueError(f"{a} is not an asset account")
+        self.bal[a] += delta
+
+    def _debt(self, a, delta):
+        if not self.liability(a):
+            raise ValueError(f"{a} is not a liability account")
+        self.bal[a] += delta
+
+    def apply(self, e):
+        t, amt = e["type"], D(e.get("amount", "0"))
+        if t == "opening":
+            self.bal[e["account"]] = amt                      # opening net position, never income
+            return
+        if t == "card_purchase":                              # + card debt, + consumption
+            self._debt(e["card"], amt); self.spend[(self.cur[e["card"]], e["category"])] += amt
+        elif t == "bank_purchase":                            # - cash, + consumption
+            self._asset(e["account"], -amt); self.spend[(self.cur[e["account"]], e["category"])] += amt
+        elif t == "card_repayment":                           # - bank, - card debt; never spending
+            self._asset(e["from"], -amt); self._debt(e["card"], -amt)
+        elif t == "internal_transfer":                        # -/+ ; fee is a separate spending line
+            self._asset(e["from"], -amt); self._asset(e["to"], amt)
+            fee = D(e.get("fee", "0"))
+            if fee:
+                self._asset(e["from"], -fee); self.fees[self.cur[e["from"]]] += fee
+        elif t == "card_refund":                              # - card debt (may become a credit), - original category
+            self._debt(e["card"], -amt); self.spend[(self.cur[e["card"]], e["category"])] -= amt
+        elif t == "bank_refund":                              # + cash, - original category
+            self._asset(e["account"], amt); self.spend[(self.cur[e["account"]], e["category"])] -= amt
+        elif t == "income":                                   # + net cash, + gross income when evidenced
+            self._asset(e["account"], amt); self.income[(self.cur[e["account"]], e["category"])] += amt
+        elif t == "unexplained_out":                          # actual asset movement; gross outflow tracked outside positions
+            self._asset(e["account"], -amt); self.unresolved_out[self.cur[e["account"]]] += amt
+            self.open_items[e["item"]] = {"direction": "out", "currency": self.cur[e["account"]], "open": amt, "date": e["date"]}
+        elif t == "unexplained_in":
+            self._asset(e["account"], amt); self.unresolved_in[self.cur[e["account"]]] += amt
+            self.open_items[e["item"]] = {"direction": "in", "currency": self.cur[e["account"]], "open": amt, "date": e["date"]}
+        elif t == "resolve_transfer":                         # newly recognized leg only; no second cash movement
+            it = self.open_items[e["item"]]; self._take(it, amt)
+            self._asset(e["to"], amt)
+        elif t == "resolve_consumption":
+            it = self.open_items[e["item"]]; self._take(it, amt)
+            self.spend[(it["currency"], e["category"])] += amt
+        else:
+            raise ValueError(f"event type {t} is not modelled by {ORACLE_VERSION}")
+        if e.get("movement", True):
+            self.movements.append({"type": t, "date": e.get("date"), "amount": str(amt)})
+
+    def _take(self, it, amt):
+        if amt > it["open"]:
+            raise ValueError("resolution larger than the open amount")
+        it["open"] -= amt
+        (self.unresolved_out if it["direction"] == "out" else self.unresolved_in)[it["currency"]] -= amt
+
+    # ---- projections (strings with two decimals so they compare exactly with fixture literals)
+    def projection(self):
+        curs = sorted(set(self.cur.values()))
+        out = {"balances": {a: f"{self.bal[a]:.2f}" for a in sorted(self.kind)}, "by_currency": {}}
+        for c in curs:
+            assets = sum((self.bal[a] for a in self.kind if self.cur[a] == c and not self.liability(a)), ZERO)
+            owed = sum((self.bal[a] for a in self.kind if self.cur[a] == c and self.liability(a)), ZERO)
+            card_credit = sum((-self.bal[a] for a in self.kind if self.cur[a] == c and self.liability(a) and self.bal[a] < 0), ZERO)
+            liabilities = owed + card_credit                  # a credit balance on a card is an asset, not negative debt
+            assets += card_credit
+            consumption = sum((v for (cc, _), v in self.spend.items() if cc == c), ZERO)
+            fee = self.fees[c]
+            out_ = self.unresolved_out[c]; in_ = self.unresolved_in[c]
+            known = assets - liabilities
+            out["by_currency"][c] = {
+                "assets": f"{assets:.2f}", "liabilities": f"{liabilities:.2f}", "known_net": f"{known:.2f}",
+                "consumption": f"{consumption:.2f}", "fee_expense": f"{fee:.2f}", "total_expense": f"{consumption + fee:.2f}",
+                "income": f"{sum((v for (cc, _), v in self.income.items() if cc == c), ZERO):.2f}",
+                "unresolved_out": f"{out_:.2f}", "unresolved_in": f"{in_:.2f}",
+                "signed_clearing": f"{out_ - in_:.2f}", "provisional_net": f"{known + out_ - in_:.2f}"}
+        out["spend_by_category"] = {f"{c}:{k}": f"{v:.2f}" for (c, k), v in sorted(self.spend.items())}
+        out["movement_count"] = len(self.movements)
+        return out
+
+
+def expected(fixture):
+    """Run every event of the fixture; return the final projection and, when the fixture names checkpoints, the
+    projection after each named step."""
+    b = Book(fixture)
+    steps = {}
+    for e in fixture["events"]:
+        b.apply(e)
+        if "checkpoint" in e:
+            steps[e["checkpoint"]] = b.projection()
+    return {"final": b.projection(), "steps": steps}
+
+
+def _get(tree, path):
+    for p in path.split("."):
+        tree = tree[p]
+    return tree
+
+
+def check_literals(fixture, exp):
+    """Assert the BR worked values the fixture carries under "literal": {"<path>": "<value>"}. Returns the list of
+    failures (empty when the oracle reproduces the requirement text)."""
+    bad = []
+    for path, want in sorted(fixture.get("literal", {}).items()):
+        got = _get(exp, path)
+        if str(got) != str(want):
+            bad.append(f"{path}: oracle {got} != literal {want}")
+    return bad
+
+
+def load(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    return json.loads(raw), hashlib.sha256(raw).hexdigest()
+
+
+def oracle_sha256():
+    with open(os.path.abspath(__file__), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+if __name__ == "__main__":                                    # self-check: every fixture's literals hold
+    import glob, sys
+    root = os.path.join(os.path.dirname(__file__), "..", "fixtures", "br")
+    rc = 0
+    for p in sorted(glob.glob(os.path.join(root, "*.json"))):
+        fx, _ = load(p)
+        if "events" not in fx:
+            continue
+        fails = check_literals(fx, expected(fx))
+        print(("FAIL " if fails else "OK   ") + os.path.basename(p), "; ".join(fails))
+        rc |= bool(fails)
+    sys.exit(rc)
