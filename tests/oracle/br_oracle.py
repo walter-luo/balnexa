@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.1"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution
+ORACLE_VERSION = "br-oracle/1.2"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations
 ZERO = Decimal("0")
 
 
@@ -58,6 +58,8 @@ class Book:
 
     def apply(self, e):
         t, amt = e["type"], D(e.get("amount", "0"))
+        if t in ("observe", "reconcile", "refused_opening"):    # observations and checks never move the ledger (BR-ACC-8)
+            return
         if t == "opening":
             self.bal[e["account"]] = amt                      # opening net position, never income
             return
@@ -170,7 +172,10 @@ def expected(fixture):
             steps[e["checkpoint"]]["items"] = {d: b.items_at(d) for d in [fixture.get("as_of", "9999-12-31")] + cut}
     fin = b.projection()
     fin["items"] = {d: b.items_at(d) for d in [fixture.get("as_of", "9999-12-31")] + cut}
-    return {"final": fin, "steps": steps}
+    out = {"final": fin, "steps": steps}
+    if any(e["type"] == "reconcile" for e in fixture["events"]):
+        out["recon"] = reconciliation(fixture)
+    return out
 
 
 def _get(tree, path):
@@ -199,6 +204,42 @@ def load(path):
 def _date(x):
     from datetime import date
     return date.fromisoformat(x)
+
+
+# ---- BR-ACC-8 opening baseline and observations (AT-BR-S24) ----
+LEDGER_EVENTS = ("opening", "income", "bank_purchase", "internal_transfer", "card_purchase", "card_repayment")
+
+
+def reconciliation(fixture):
+    """Expected result of every "reconcile" event: an observation is compared with the ledger at the same cutoff and in the
+    same native currency. No approved baseline -> no_opening ("cannot reconcile", never zero); equal -> matched; otherwise
+    difference_open with difference = observed - ledger. Every other observation of the same account and instant with a
+    different amount is a conflict, and both are kept. Nothing here ever creates an adjustment."""
+    out, seen, obs = {}, [], {}
+    for e in fixture["events"]:
+        t = e["type"]
+        if t in LEDGER_EVENTS:
+            seen.append(e)
+        elif t == "observe":
+            obs[e["name"]] = e
+        elif t == "reconcile":
+            o = obs[e["observation"]]
+            b = Book(fixture)
+            for x in seen:
+                if x["date"] <= o["at"]:
+                    b.apply(x)
+            opened = any(x["type"] == "opening" and x["account"] == o["account"] and x["date"] <= o["at"] for x in seen)
+            others = sorted(n for n, x in obs.items() if n != o["name"] and x["account"] == o["account"] and x["at"] == o["at"]
+                            and D(x["amount"]) != D(o["amount"]))
+            if not opened:
+                r = {"state": "no_opening", "ledger": None, "difference": None}
+            else:
+                led = b.bal[o["account"]]
+                diff = D(o["amount"]) - led
+                r = {"state": "matched" if diff == 0 else "difference_open", "ledger": f"{led:.2f}",
+                     "difference": None if diff == 0 else f"{diff:.2f}"}
+            out[e["name"]] = dict(r, observed=f"{D(o['amount']):.2f}", conflicts=others, adjustments=0)
+    return out
 
 
 def oracle_sha256():

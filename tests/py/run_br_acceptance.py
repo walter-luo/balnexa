@@ -135,6 +135,11 @@ def main():
                     if lit:
                         raise Mismatch("oracle does not reproduce the BR literal values: " + "; ".join(lit))
                 res = fn(a.server, fx, exp)
+                if res.get("status") == "NOT_TESTED":                   # a variant whose path is not built yet: never a PASS
+                    rec.update({"status": "NOT_TESTED", "blocker": res["blocker"], "missing_evidence": res.get("missing_evidence")})
+                    rec["duration_s"] = round(time.monotonic() - t0, 2)
+                    results.append(rec)
+                    continue
                 rec.update({"status": "PASS", "expected": res.get("expected"), "actual": res.get("actual"),
                             "negative": res.get("negative"), "schema_version": res.get("schema_version"), "db": res.get("db")})
             except Mismatch as e:

@@ -68,6 +68,9 @@ def apply(H, e):
     if t == "bank_refund":
         b = ac("account"); cat = category(H, "expense", e["category"], b["currency"])
         return post(H, "refund", d, [line(H, b["ledger_account_id"], b["currency"], amt), line(H, cat, b["currency"], -Decimal(amt))], "Synthetic refund")
+    if t == "income":
+        b = ac("account"); cat = category(H, "income", e["category"], b["currency"])
+        return post(H, "income", d, [line(H, b["ledger_account_id"], b["currency"], amt), line(H, cat, b["currency"], -Decimal(amt))], "Synthetic income")
     raise R.Mismatch(f"event type {t} has no mapping onto the current system")
 
 

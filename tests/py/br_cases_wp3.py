@@ -142,3 +142,104 @@ def s23_history(H, fx):
 @R.case("AT-BR-S23", "worked", "S23_worked.json")
 def s23(server, fx, exp):
     return run(server, fx, exp, ["final.movement_count", "final.balances.B", "final.balances.D"], history=s23_history)
+
+
+# ---- AT-BR-S24: opening baseline and observations (BR-ACC-8) ----
+import br_oracle                                                                             # noqa: E402
+import run_s4_core1 as C1                                                                    # noqa: E402
+import run_s4_core25 as C25                                                                  # noqa: E402
+
+TZ_INSTANT = "T23:59:59-04:00"                                                               # one instant per observation date
+
+
+def journals(H):
+    with H.definer() as cx:
+        return cx.execute("select count(*) from bnx.journal_entry").fetchone()[0]
+
+
+@R.case("AT-BR-S24", "worked", "S24_worked.json")
+def s24(server, fx, exp):
+    """No baseline and two conflicting observations at one cutoff: cannot reconcile (never zero), both flagged, no adjustment.
+    Then the Owner explicitly approves the baseline, +10 is posted, 111 observed later: ledger 110, difference +1, no
+    adjustment. Expected values come from br_oracle.reconciliation()."""
+    want = br_oracle.reconciliation(fx)
+    H = W2.world(server, fx)
+    try:
+        seq, act, neg = {}, {}, {}
+        for e in fx["events"]:
+            t = e["type"]
+            if t == "observe":
+                x = H.acs[e["account"]]
+                kw = dict(account_currency_id=x["account_currency_id"], source=e["source"], observed_at=e["at"] + TZ_INSTANT,
+                          amount=e["amount"])
+                if e["source"] != "MEMBER":
+                    kw["evidence_ref"] = {"doc": f"synthetic-{e['name'].lower()}"}
+                seq[e["name"]] = H.cmd(H.owner, "record_observation", **kw)["event_seq"]
+            elif t == "reconcile":
+                o = next(x for x in fx["events"] if x.get("name") == e["observation"])
+                j0 = journals(H)
+                r = H.cmd(H.owner, "run_reconciliation", account_currency_id=H.acs[o["account"]]["account_currency_id"],
+                          observation_event_seq=seq[o["name"]])
+                name = {v: k for k, v in seq.items()}
+                acid = H.acs[o["account"]]["account_currency_id"]
+                lst = H.app.call("q_balance_observations", H.owner, {"account_currency_id": acid})
+                ob = next(x for x in lst["observations"] if x["event_seq"] == seq[o["name"]])
+                conf = sorted({name[s] for c in lst["conflicts"] if seq[o["name"]] in c["event_seqs"] for s in c["event_seqs"]} - {o["name"]})
+                bal = {b["account_currency_id"]: b for b in H.q(H.owner, "balances", as_of=o["at"])["balances"]}[acid]
+                act[e["name"]] = {"state": r["stage2_state"],
+                                  "ledger": f"{Decimal(bal['amount']):.2f}" if bal["status"] == "ok" else None,
+                                  "difference": None if r.get("difference") is None else f"{Decimal(r['difference']):.2f}",
+                                  "observed": f"{Decimal(ob['amount']):.2f}", "conflicts": conf,
+                                  "adjustments": journals(H) - j0}
+            else:
+                W2.apply(H, e)
+        # the observation listing keeps both conflicting observations and lists the conflict
+        lst = H.app.call("q_balance_observations", H.owner, {"account_currency_id": H.acs["A"]["account_currency_id"]})
+        neg["conflict_listed"] = [sorted({v: k for k, v in seq.items()}[s] for s in c["event_seqs"]) for c in lst["conflicts"]]
+        neg["observations_kept"] = sorted({v: k for k, v in seq.items()}[o["event_seq"]] for o in lst["observations"])
+        e_flat = {f"recon.{n}.{k}": v for n, r in want.items() for k, v in r.items()}
+        a_flat = {f"recon.{n}.{k}": v for n, r in act.items() for k, v in r.items()}
+        keys = sorted(e_flat)
+        R.compare(e_flat, a_flat, keys)
+        R.compare({"conflict_listed": [["O1", "O2"]], "observations_kept": ["O1", "O2", "O3"]}, neg, ["conflict_listed", "observations_kept"])
+        return {"expected": {k: e_flat[k] for k in keys}, "actual": {k: a_flat[k] for k in keys}, "negative": neg, "db": H.br_db,
+                "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S24", "never_automatic", "S24_worked.json")
+def s24_never_automatic(server, fx, exp):
+    """The baseline is never created automatically: observations (even several, conflicting) create none, an AI host cannot set
+    one (FORBIDDEN_CHANNEL) and a viewer cannot (FORBIDDEN_ROLE); the balance stays "cannot reconcile" (NO_OPENING), never 0."""
+    H = W2.world(server, fx)
+    try:
+        ac = H.acs["A"]["account_currency_id"]
+        H.cmd(H.owner, "invite_member", display_name="Viewer S24", role="viewer", google_sub="g-viewer-s24")
+        viewer = H.login("g-viewer-s24")
+        _, bearer = C25.ai(H, [ac])
+        j0 = journals(H)
+        for amt, src in (("100.00", "MEMBER"), ("105.00", "EXPORT")):
+            kw = {"evidence_ref": {"doc": "synthetic-export"}} if src != "MEMBER" else {}
+            H.cmd(H.owner, "record_observation", account_currency_id=ac, source=src, observed_at="2026-03-31" + TZ_INSTANT, amount=amt, **kw)
+        got = {"ai": C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "set_opening", account_currency_id=ac, anchor_date="2026-01-01",
+                                   amount="100.00"),
+               "viewer": C1.expect_err(H.cmd, "FORBIDDEN_ROLE", viewer, "set_opening", account_currency_id=ac, anchor_date="2026-01-01",
+                                       amount="100.00")}
+        bal = {b["account_currency_id"]: b for b in H.q(H.owner, "balances", as_of="2026-04-30")["balances"]}[ac]
+        nw = H.q(H.owner, "rp01_net_worth", as_of="2026-04-30")
+        act = {"journals_added": journals(H) - j0, "balance_status": bal["status"], "balance_amount": bal.get("amount"),
+               "rp01_warning": "BALANCE_NOT_AVAILABLE" in nw["scope_warnings"], "rp01_cad_total": nw["totals_by_currency"].get("CAD")}
+        want = {"journals_added": 0, "balance_status": "NO_OPENING", "balance_amount": None, "rp01_warning": True, "rp01_cad_total": None}
+        R.compare(want, act, sorted(want))
+        return {"expected": want, "actual": act, "negative": got, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S24", "gap_overlap_omitted", "S24_worked.json")
+def s24_statements(server, fx, exp):
+    return {"status": "NOT_TESTED",
+            "blocker": "statement gap, overlap, omitted observation and a baseline refused in the batch run on the statement intake "
+                       "and batch approval path (WP4)",
+            "missing_evidence": "fixtures with overlapping and non-contiguous synthetic statements and a refused baseline batch item"}
