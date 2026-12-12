@@ -534,5 +534,20 @@
  "batch.only_pass": "没有审核 PASS 或有保留的草稿不能勾选：请打开它，在它自己的页面上决定。",
  "scope.review.write": "记录你对草稿的审核结论（不批准任何东西）",
  "task.bnx.q_account_drafts": "账户的草稿",
- "task.bnx.cmd_review_record": "记录审核结论（仅审核 AI）"
+ "task.bnx.cmd_review_record": "记录审核结论（仅审核 AI）",
+ "task.bnx.cmd_record_account_reference": "记录账户参考号",
+ "task.bnx.q_account_resolve": "识别账户参考号",
+ "task.bnx.cmd_open_unresolved": "登记未明资金",
+ "task.bnx.cmd_resolve_unresolved": "处理未明资金",
+ "task.bnx.cmd_reverse_unresolved_resolution": "撤销未明资金处理",
+ "task.bnx.cmd_record_fx_conversion": "记录货币兑换",
+ "task.bnx.cmd_record_receipt": "记录收据",
+ "task.bnx.cmd_match_receipt": "将收据匹配到对账单",
+ "task.bnx.q_receipts": "收据",
+ "task.bnx.cmd_reserve_allocation": "为对账单行预留收据",
+ "task.bnx.cmd_link_allocation": "确认收据分配",
+ "task.bnx.cmd_release_allocation": "释放收据分配",
+ "task.bnx.q_rp01_net_worth": "RP-01 净资产",
+ "task.bnx.q_rp13_currency_position": "RP-13 货币头寸",
+ "task.bnx.q_rp15_unresolved_funds": "RP-15 未明资金"
 }

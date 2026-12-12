@@ -4,7 +4,8 @@
 statement file whole through draft_statement; the Owner approves in the app; the database decides duplicates and holds.
 Expected values come only from tests/oracle/br_oracle.py over the committed fixture."""
 from decimal import Decimal
-import uuid
+import datetime
+import hashlib
 
 import run_br_acceptance as R
 import run_s4_core1 as C1
@@ -182,6 +183,183 @@ def s06(server, fx, exp):
                                                                              receipt_id=rec["r2"]["receipt_id"])
         if not all(v for v in negative.values()):
             raise R.Mismatch(f"{negative}")
+        return {"expected": e, "actual": {k: act.get(k) for k in keys}, "negative": negative, "db": H.br_db,
+                "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+# ---- AT-BR-S22: allocations from statement sources ----
+def _s22_line(H, e):
+    a = H.acs[e["account"]]
+    L = lambda la, x: W2.line(H, la, a["currency"], x)                                     # noqa: E731
+    cat = lambda n: W2.category(H, "expense", n, a["currency"])                            # noqa: E731
+    t = e["type"]
+    if t in ("split_purchase", "unverified_split"):
+        tot = sum(Decimal(p["amount"]) for p in e["parts"])
+        x = {"amount": f"{-tot:.2f}", "economic_type": "consumption_expense",
+             "lines": [L(a["ledger_account_id"], -tot)] + [L(cat(p["category"]), p["amount"]) for p in e["parts"]]}
+        if t == "unverified_split":
+            x["needs_review"] = True
+    elif t == "bank_refund":
+        x = {"amount": e["amount"], "economic_type": "refund",
+             "lines": [L(a["ledger_account_id"], e["amount"]), L(cat(e["category"]), -Decimal(e["amount"]))]}
+    elif t == "mortgage_payment":
+        tot = Decimal(e["principal"]) + Decimal(e["interest"]) + Decimal(e["fee"])
+        x = {"amount": f"{-tot:.2f}", "economic_type": "loan_principal_repayment",
+             "lines": [L(a["ledger_account_id"], -tot), L(H.acs[e["loan"]]["ledger_account_id"], e["principal"]),
+                       L(cat(e["interest_category"]), e["interest"]), L(cat("Bank fees"), e["fee"])]}
+    elif t == "aggregate_settlement":
+        x = {"amount": f"{-Decimal(e['amount']):.2f}", "counter_ledger_account_id": cat(e["category"])}
+    else:
+        raise R.Mismatch(f"event {t} has no statement mapping")
+    return dict(x, date=e["date"], description=e["description"])
+
+
+def _s22_world(server, fx):
+    """Openings by set_opening; every other event arrives as a line of the account's monthly statement, submitted by an AI
+    host and approved by the Owner. Returns the household, each statement draft and the row journal of each named row."""
+    H = W2.world(server, fx)
+    for e in fx["events"]:
+        if e["type"] == "opening":
+            W2.apply(H, e)
+    acs = sorted(x["account_currency_id"] for x in H.acs.values())
+    B = C4.bearer(H, ["finance.read", "finance.draft"], acs=acs)
+    months = {}
+    for e in fx["events"]:
+        if e["type"] != "opening":
+            months.setdefault((e["account"], e["date"][:7]), []).append(e)
+    bal = {e["account"]: Decimal(e["amount"]) for e in fx["events"] if e["type"] == "opening"}
+    plans, rows = {}, {}
+    for (acct, ym), evs in sorted(months.items(), key=lambda k: (k[0][1], k[0][0])):
+        lines = [_s22_line(H, e) for e in evs]
+        net = sum(Decimal(x["amount"]) for x in lines)
+        y, m = int(ym[:4]), int(ym[5:])
+        last = (datetime.date(y + m // 12, m % 12 + 1, 1) - datetime.timedelta(days=1)).isoformat()
+        p = H.cmd(B, "draft_statement", account_currency_id=H.acs[acct]["account_currency_id"], period_from=f"{ym}-01", period_to=last,
+                  opening_balance=f"{bal[acct]:.2f}", closing_balance=f"{bal[acct] + net:.2f}", sign_convention="asset_positive", lines=lines)
+        plans[(acct, ym)] = p
+        if not p["hold_reasons"]:
+            C4.approve(H, H.owner, p)
+            if C4.run_plan(H, p["plan_id"])[-1] != "activated":
+                raise R.Mismatch(f"statement {acct} {ym} did not activate")
+            bal[acct] += net
+            with H.definer() as cx:
+                js = [r[0] for r in cx.execute("select posted_journal_id::text from bnx.posting_plan_item where plan_id = %s order by seq",
+                                                (p["plan_id"],)).fetchall()]
+            for e, j in zip(evs, js):
+                if e.get("row"):
+                    rows[e["row"]] = j
+    return H, plans, rows
+
+
+def _s22_observe(H, fx, exp):
+    obs = W2.observe(H, fx, fx["as_of"], "2026-03-01")
+    f3 = H.q(H.owner, "f3_income_expense", date_from="2026-03-01", date_to=fx["as_of"])
+    spend = {}
+    for c in f3["categories"]:
+        if c["kind"] == "expense" and c["category"] != "Bank fees":
+            spend[f"final.spend_by_category.{c['currency']}:{c['category']}"] = f"{Decimal(c['amount']):.2f}"
+    act = {f"final.{k}": v for k, v in obs.items()} | spend
+    act["final.movement_count"] = W2.journals_after_openings(H)
+    e = {f"final.balances.{k}": v for k, v in exp["final"]["balances"].items()}
+    for cur, t in exp["final"]["by_currency"].items():
+        for k in ("consumption", "fee_expense", "known_net"):
+            e[f"final.by_currency.{cur}.{k}"] = t[k]
+    e.update({f"final.spend_by_category.{k}": v for k, v in exp["final"]["spend_by_category"].items()})
+    e["final.movement_count"] = exp["final"]["movement_count"]
+    return e, act
+
+
+@R.case("AT-BR-S22", "split_refund", "S22_split_refund.json")
+def s22_split(server, fx, exp):
+    H, plans, _ = _s22_world(server, fx)
+    try:
+        e, act = _s22_observe(H, fx, exp)
+        keys = sorted(e)
+        R.compare(e, act, keys)
+        pend = plans[("A", "2026-04")]
+        negative = {"unverified split held for review": pend["hold_reasons"] == ["REVIEW_QUEUE"],
+                    "unverified split cannot be approved": C1.expect_err(C4.approve, "PLAN_HELD", H, H.owner, pend)}
+        if not negative["unverified split held for review"]:
+            raise R.Mismatch(f"april holds {pend['hold_reasons']}")
+        return {"expected": e, "actual": {k: act.get(k) for k in keys}, "negative": negative, "db": H.br_db,
+                "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S22", "mortgage", "S22_mortgage.json")
+def s22_mortgage(server, fx, exp):
+    H, _, _ = _s22_world(server, fx)
+    try:
+        e, act = _s22_observe(H, fx, exp)
+        keys = sorted(e)
+        R.compare(e, act, keys)
+        with H.definer() as cx:
+            legs = sorted((r[0], f"{r[1]:.2f}") for r in cx.execute(
+                "select la.kind, jl.amount from bnx.journal_entry je join bnx.journal_line jl on jl.journal_id = je.id "
+                "join bnx.ledger_account la on la.id = jl.ledger_account_id where je.economic_type = 'loan_principal_repayment'").fetchall())
+        want = sorted([("asset", "-100.00"), ("liability", "80.00"), ("expense", "15.00"), ("expense", "5.00")])
+        R.compare({"legs": want}, {"legs": legs}, ["legs"])
+        return {"expected": e | {"legs": want}, "actual": {k: act.get(k) for k in keys} | {"legs": legs}, "db": H.br_db,
+                "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S22", "aggregate", "S22_aggregate.json")
+def s22_aggregate(server, fx, exp):
+    H, _, rows = _s22_world(server, fx)
+    try:
+        rec = {}
+        for r in fx["allocation_receipts"]:
+            a = H.acs[r["account"]]
+            rec[r["name"]] = H.cmd(H.owner, "record_receipt", account_currency_id=a["account_currency_id"], purchase_date=r["date"],
+                                   amount=r["amount"], ledger_account_id=W2.category(H, "expense", r["category"], a["currency"]),
+                                   description=f"Synthetic receipt {r['name']}",
+                                   photo_sha256=hashlib.sha256(f"synthetic receipt photo {r['name']}".encode()).hexdigest())
+        refused, alloc = [], {}
+        for st in fx["allocation_steps"]:
+            rw = st["row"]
+            try:
+                if st["type"] == "reserve":
+                    alloc[rw] = H.cmd(H.owner, "reserve_allocation", journal_id=rows[rw],
+                                      receipt_ids=[rec[n]["receipt_id"] for n in st["receipts"]])["allocation_id"]
+                else:
+                    H.cmd(H.owner, f"{st['type']}_allocation", allocation_id=alloc[rw])
+            except Exception as x:  # noqa: BLE001 - a refusal is the observed outcome; its code says which
+                msg = str(x)
+                kind = "total" if "receipts total" in msg else "transition" if ("ALLOCATION_TRANSITION" in msg or "ALREADY" in msg) else msg[:80]
+                refused.append(f"{rw}:{st['type']}:{kind}")
+        q = H.q(H.owner, "receipts")
+        name = {v: k for k, v in rows.items()}
+        hist = {name[a["journal_id"]]: [x["event"] for x in a["history"]] for a in q["allocations"]}
+        state = {n: next(x["state"] for x in q["receipts"] if x["receipt_id"] == rec[n]["receipt_id"]) for n in rec}
+        allocated = {name[a["journal_id"]]: f"{Decimal(a['history'][-1]['amount']):.2f}" for a in q["allocations"]
+                     if a["history"][-1]["event"] == "linked"}
+        e, act = _s22_observe(H, fx, exp)
+        x = exp["allocation"]
+        e.update({"allocation.history": x["history"], "allocation.refused": x["refused"], "allocation.receipt_state": x["receipt_state"],
+                  "allocation.allocated": x["allocated"]})
+        act.update({"allocation.history": hist, "allocation.refused": refused, "allocation.receipt_state": state, "allocation.allocated": allocated})
+        keys = sorted(e)
+        R.compare(e, act, keys)
+        # immutable sources: a receipt's photo hash and a statement row's fingerprint cannot be rewritten
+        negative = {}
+        src = ("update bnx.source_txn set source_fingerprint = sha256('x'::bytea) where id = "
+               "(select source_txn_id from bnx.source_txn_current_link where journal_id = %s)", rows["row60"])
+        for label, sql, arg in (("receipt photo hash", "update bnx.receipt_fact set photo_sha256 = sha256('x'::bytea) where id = %s", rec["r10"]["receipt_id"]),
+                                ("receipt amount", "update bnx.receipt_fact set amount = amount + 1 where id = %s", rec["r10"]["receipt_id"]),
+                                ("statement row fingerprint", src[0], src[1])):
+            with H.definer() as cx:                              # each attempt in its own definer session
+                try:
+                    n = cx.execute(sql, (arg,)).rowcount; cx.rollback()
+                    negative[label] = f"ACCEPTED ({n} rows)"
+                except Exception as err:  # noqa: BLE001
+                    cx.rollback(); negative[label] = str(err).split("\n")[0][:100]
+        if any(v.startswith("ACCEPTED") for v in negative.values()):
+            raise R.Mismatch(f"source rewrite accepted: {negative}")
         return {"expected": e, "actual": {k: act.get(k) for k in keys}, "negative": negative, "db": H.br_db,
                 "schema_version": R.schema_version(server, H.br_db)}
     finally:

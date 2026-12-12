@@ -461,7 +461,7 @@
   {
    "file": "9065_v2_receipt_source_match.sql",
    "min_worker_release": "V2.0-R01",
-   "sha256": "372156c8b47731c80af6faa6ff1e569fa9c448f56f411f7c5f903de686de8ad1",
+   "sha256": "ff759fceabcd2b575f00412f6cb91f265784167f8fe1e33bfa439ca5d360fad1",
    "version": "9065"
   }
  ],

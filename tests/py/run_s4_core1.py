@@ -644,7 +644,9 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_rp15_unresolved_funds",  # 9063 WP3 Unresolved Funds
     "bnx.fx_bridge_account", "bnx.cmd_record_fx_conversion", "bnx.q_rp13_currency_position",  # 9064 WP8 FX
     "bnx.receipt_fact", "bnx.receipt_event", "bnx.trg_receipt_event_append_only", "bnx.receipt_settle", "bnx.cmd_record_receipt",
-    "bnx.cmd_match_receipt", "bnx.q_receipts",  # 9065 WP4 receipts
+    "bnx.cmd_match_receipt", "bnx.q_receipts", "bnx.trg_receipt_fact_write_once", "bnx.receipt_allocation", "bnx.allocation_event",
+    "bnx.trg_allocation_event_rules", "bnx.receipt_mark", "bnx.allocation_append", "bnx.allocation_decide",
+    "bnx.cmd_reserve_allocation", "bnx.cmd_link_allocation", "bnx.cmd_release_allocation",  # 9065 WP4 receipts and allocations
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

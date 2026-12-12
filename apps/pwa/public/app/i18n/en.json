@@ -534,5 +534,20 @@
  "batch.only_pass": "A draft without a reviewer PASS, or with a hold, cannot be ticked: open it and decide on its own screen.",
  "scope.review.write": "Record your review verdict on drafts (approves nothing)",
  "task.bnx.q_account_drafts": "Drafts of an account",
- "task.bnx.cmd_review_record": "Record a reviewer verdict (reviewer AI only)"
+ "task.bnx.cmd_review_record": "Record a reviewer verdict (reviewer AI only)",
+ "task.bnx.cmd_record_account_reference": "Record account reference",
+ "task.bnx.q_account_resolve": "Resolve account reference",
+ "task.bnx.cmd_open_unresolved": "Open Unresolved Funds item",
+ "task.bnx.cmd_resolve_unresolved": "Resolve Unresolved Funds",
+ "task.bnx.cmd_reverse_unresolved_resolution": "Reverse an Unresolved Funds resolution",
+ "task.bnx.cmd_record_fx_conversion": "Record currency conversion",
+ "task.bnx.cmd_record_receipt": "Record receipt",
+ "task.bnx.cmd_match_receipt": "Match receipt to statement",
+ "task.bnx.q_receipts": "Receipts",
+ "task.bnx.cmd_reserve_allocation": "Reserve receipts for a statement row",
+ "task.bnx.cmd_link_allocation": "Confirm receipt allocation",
+ "task.bnx.cmd_release_allocation": "Release receipt allocation",
+ "task.bnx.q_rp01_net_worth": "RP-01 Net worth",
+ "task.bnx.q_rp13_currency_position": "RP-13 Currency position",
+ "task.bnx.q_rp15_unresolved_funds": "RP-15 Unresolved Funds"
 }

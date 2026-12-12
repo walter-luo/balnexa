@@ -39,6 +39,22 @@ The 7-day window is the one 9049 uses for matched hand entries. BR calls it "con
 
 The test covers the receipt-first, statement-first (posted) and draft-pending orders, plus the three holds. Each account counts one movement per purchase, and balances come from F1/RP-01. Oracle: `br_oracle.receipts` (1.6). Fixture: `S06_receipts.json`.
 
+## AT-BR-S22 allocations (9065, continued)
+
+The leaf uses three separate fixtures. Every movement arrives as a statement line, submitted by an AI host and approved by the Owner.
+
+- **Split and refund** (`S22_split_refund.json`): a 100 purchase is split 60 Groceries and 40 Household on one journal (typed lines). A refund of 10 is booked against Groceries, which leaves 50 and 40 (F3). A split marked `needs_review` holds its statement in `REVIEW_QUEUE`, and approval is refused, so an unverified split stays pending.
+- **Mortgage** (`S22_mortgage.json`): a 100 payment is one `loan_principal_repayment` journal. It records principal 80 against the loan, interest 15 as an expense, a fee of 5 (Bank fees), and the bank side of -100. The loan goes from 10000 owed to 9920.
+- **Aggregated settlement** (`S22_aggregate.json`): receipts of 10, 20 and 30 against one settled statement row of 60. `reserve_allocation` requires two or more open receipts whose total equals the row exactly, so a settled leg can have no residual. `link_allocation` and `release_allocation` decide a reservation. `bnx.allocation_event` keeps the ordered history per row and refuses any other transition. The fixture runs: a refused reservation (10 + 20 is not 60), then reserve, release, reserve, link, and finally a refused second link.
+- **Source facts are immutable:** receipt facts are write-once (trigger `WRITE_ONCE`), and statement rows are append-only (`APPEND_ONLY`). Both are proven by refused updates.
+- Oracle: `br_oracle` 1.7 (`split_purchase`, `mortgage_payment`, `aggregate_settlement`, `allocations`).
+
+**Limit:** a statement line that pays several hand entries that were already posted is not covered. `matches_journal_id` remains one to one, and the aggregate path works from receipts.
+
+## PWA
+
+The new app commands and reports are in the closed menu, with `en` and `zh-Hans` labels: items 2, 3 and 6. AT-MENU-01/02 requires every PWA catalog entry to be in the menu.
+
 ## Not in this part
 
-S08 onboarding at scale, S22 many-to-many allocation, INT-4 and INT-9, and the S24 statement variants are still open. The Drive and provider parts of S08 and INT-9 will be recorded as NOT_TESTED provider gates.
+S08 onboarding at scale, INT-4 and INT-9, and the S24 statement variants are still open. The Drive and provider parts of S08 and INT-9 will be recorded as NOT_TESTED provider gates.

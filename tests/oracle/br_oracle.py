@@ -14,11 +14,12 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.6"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.7"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
-                                            # 1.6: receipts matched to statement rows (AT-BR-S06)
+                                            # 1.6: receipts matched to statement rows (AT-BR-S06);
+                                            # 1.7: split, refund to a split category, mortgage legs, aggregated settlement (AT-BR-S22)
 ZERO = Decimal("0")
 
 
@@ -62,15 +63,32 @@ class Book:
 
     def apply(self, e):
         t, amt = e["type"], D(e.get("amount", "0"))
-        if t in ("observe", "reconcile", "refused_opening", "reference_quote", "value"):   # never move the ledger (BR-ACC-7, -8)
+        if t in ("observe", "reconcile", "refused_opening", "reference_quote", "value",   # never move the ledger (BR-ACC-7, -8)
+                 "unverified_split"):                                                   # BR-IN-5: unverified stays pending
             return
         if t == "opening":
             self.bal[e["account"]] = amt                      # opening net position, never income
             return
         if t == "card_purchase":                              # + card debt, + consumption
             self._debt(e["card"], amt); self.spend[(self.cur[e["card"]], e["category"])] += amt
-        elif t == "bank_purchase":                            # - cash, + consumption
+        elif t in ("bank_purchase", "aggregate_settlement"):  # - cash, + consumption (an aggregate is one settled movement)
             self._asset(e["account"], -amt); self.spend[(self.cur[e["account"]], e["category"])] += amt
+        elif t == "split_purchase":                           # one movement; each part to its own category, nothing left over
+            parts = [(p["category"], D(p["amount"])) for p in e["parts"]]
+            amt = sum((x for _, x in parts), ZERO)
+            if "amount" in e and D(e["amount"]) != amt:
+                raise ValueError("split parts do not add up to the settled amount")
+            self._asset(e["account"], -amt)
+            for c, x in parts:
+                self.spend[(self.cur[e["account"]], c)] += x
+        elif t == "mortgage_payment":                         # principal reduces the debt; interest and fee are expenses
+            pr, it_, fe = D(e["principal"]), D(e["interest"]), D(e["fee"])
+            amt = pr + it_ + fe
+            if "amount" in e and D(e["amount"]) != amt:
+                raise ValueError("mortgage legs do not add up to the payment")
+            self._asset(e["account"], -amt); self._debt(e["loan"], -pr)
+            self.spend[(self.cur[e["account"]], e["interest_category"])] += it_
+            self.fees[self.cur[e["account"]]] += fe
         elif t == "card_repayment":                           # - bank, - card debt; never spending
             self._asset(e["from"], -amt); self._debt(e["card"], -amt)
         elif t == "internal_transfer":                        # -/+ ; fee is a separate spending line
@@ -198,6 +216,8 @@ def expected(fixture):
         out["intake"] = intake(fixture)
     if "receipt_steps" in fixture:
         out["receipts"] = receipts(fixture)
+    if "allocation_steps" in fixture:
+        out["allocation"] = allocations(fixture)
     return out
 
 
@@ -444,6 +464,40 @@ def receipts(fixture):
                "statement_posting_date": r.get("statement_posting_date"), "category": r["category"], "note": r.get("note"),
                "photo_sha256": r.get("photo_sha256")} for n, r in rec.items()}
     return {"receipts": out, "movements": dict(sorted(moves.items())), "balances": {a: f"{v:.2f}" for a, v in sorted(bal.items())}}
+
+
+# ---- BR-IN-5 aggregated settlement (AT-BR-S22) ----
+def allocations(fixture):
+    """Receipts allocated to one settled statement row: a reservation needs two or more open receipts whose total is the
+    row amount exactly (no residual on the settled leg); the per-row history admits only reserve, then release or link;
+    a released reservation may be reserved again; a linked row is final. Returns the ordered history, the refusals in
+    order, and each receipt's final state."""
+    row = {r["name"]: D(r["amount"]) for r in fixture["allocation_rows"]}
+    rec = {r["name"]: {"amount": D(r["amount"]), "state": "held"} for r in fixture["allocation_receipts"]}
+    hist, refused, cur = defaultdict(list), [], {}
+    for st in fixture["allocation_steps"]:
+        t, rw = st["type"], st["row"]
+        last = hist[rw][-1] if hist[rw] else None
+        if t == "reserve":
+            ok_state = all(rec[n]["state"] == "held" for n in st["receipts"]) and len(set(st["receipts"])) >= 2
+            if last in ("reserved", "linked") or not ok_state:
+                refused.append(f"{rw}:reserve:transition"); continue
+            if sum((rec[n]["amount"] for n in st["receipts"]), ZERO) != row[rw]:
+                refused.append(f"{rw}:reserve:total"); continue
+            hist[rw].append("reserved"); cur[rw] = list(st["receipts"])
+            for n in st["receipts"]:
+                rec[n]["state"] = "reserved"
+        elif t in ("release", "link"):
+            if last != "reserved":
+                refused.append(f"{rw}:{t}:transition"); continue
+            hist[rw].append("released" if t == "release" else "linked")
+            for n in cur[rw]:
+                rec[n]["state"] = "held" if t == "release" else "linked"
+        else:
+            raise ValueError(f"allocation step {t} is not modelled by {ORACLE_VERSION}")
+    return {"history": {k: list(v) for k, v in hist.items()}, "refused": refused,
+            "receipt_state": {n: r["state"] for n, r in sorted(rec.items())},
+            "allocated": {k: f"{row[k]:.2f}" for k in hist if hist[k] and hist[k][-1] == "linked"}}
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
