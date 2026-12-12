@@ -5,6 +5,7 @@
 // without any value. Used by tests/py/run_s4_core5.py (AT-SIN-C4).
 import worker from '../../apps/worker/src/index.js';
 import { scrub, MASK } from '../../apps/worker/src/sin_detector.js';
+import { RELEASE } from '../../apps/worker/src/release.js';
 
 let buf = '';
 process.stdin.on('data', (d) => { buf += d; });
@@ -22,7 +23,7 @@ process.stdin.on('end', async () => {
       db: {
         one: async (role, sql, params) => {
           if (sql.includes('wrk_binding_facts')) return { identity: { project_id: 'guard-household', instance_uid: '00000000-0000-4000-8000-0000000000c4' },
-            deployable_sha256: ['c'.repeat(64)], schema_head: { core: '0109', extension: '9060' },
+            deployable_sha256: ['c'.repeat(64)], schema_head: { core: RELEASE.supports_schema.core[1], extension: RELEASE.supports_schema.extension[1] },
             active: { flags: { Canada: 'YES', International: 'YES', CRA: 'YES' } }, catalog_sha256: 'none' };
           // AIH-2 re-baseline: the MCP server is generated from the catalog, so the mock catalog carries the one tool used here
           if (sql.includes('wrk_catalog')) return { format: 'bnx-tools/1.0', catalog_sha256: 'none', uncatalogued: [], entries: [{
