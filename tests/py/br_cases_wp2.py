@@ -72,7 +72,7 @@ def apply(H, e):
 
 
 def observe(H, fx, as_of, d0):
-    """Actual projection from the system's own deterministic queries (F1 balances, F5 net worth, F3 income and expense)."""
+    """Actual projection from the system's own deterministic queries (F1 balances, RP-01 net worth, F3 income and expense)."""
     bal = {b["account_currency_id"]: b for b in H.q(H.owner, "balances", as_of=as_of)["balances"]}
     act = {}
     for name, x in H.acs.items():
@@ -82,12 +82,12 @@ def observe(H, fx, as_of, d0):
             continue
         v = Decimal(b["amount"]) * (SIGN_LIABILITY if x["kind"] == "credit_card" else 1)
         act[f"balances.{name}"] = f"{v + 0:.2f}"                                  # + 0 normalizes a negated zero
-    f5 = H.q(H.owner, "f5_networth", as_of=as_of)
+    f5 = H.q(H.owner, "rp01_net_worth", as_of=as_of)                             # RP-01/1: §4.2 presentation (9062)
     f3 = H.q(H.owner, "f3_income_expense", date_from=d0, date_to=as_of)
     for cur, t in f5["totals_by_currency"].items():
         act[f"by_currency.{cur}.assets"] = f"{Decimal(t['assets']):.2f}"
-        act[f"by_currency.{cur}.liabilities"] = f"{-Decimal(t['liabilities']) + 0:.2f}"   # F5/1 reports liabilities in ledger sign (owed < 0)
-        act[f"by_currency.{cur}.known_net"] = f"{Decimal(t['net_worth']):.2f}"
+        act[f"by_currency.{cur}.liabilities"] = f"{Decimal(t['liabilities']):.2f}"     # RP-01 reports amounts owed as positive
+        act[f"by_currency.{cur}.known_net"] = f"{Decimal(t['known_net']):.2f}"
     exp = {}
     for c in f3["categories"]:
         exp.setdefault(c["currency"], {}).setdefault((c["kind"], c["category"]), Decimal(c["amount"]))

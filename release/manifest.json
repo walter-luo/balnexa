@@ -439,6 +439,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "e31d126ba3c0842a28565961ad78bf39b2d65158315623b2f327323339f3ce29",
    "version": "9061"
+  },
+  {
+   "file": "9062_v2_rp01_net_worth.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "1a7287e1ed865924d4491e38b7ff5e2e780865cf43e2df3af5080c7f65a085d4",
+   "version": "9062"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -632,8 +638,8 @@
     "0109"
    ],
    "extension": [
-    "9060",
-    "9061"
+    "9061",
+    "9062"
    ]
   },
   "version": "V2.0-R01",
