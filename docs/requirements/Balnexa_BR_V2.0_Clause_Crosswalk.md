@@ -1,6 +1,6 @@
 # Balnexa — BR V2.0 clause-level crosswalk of earlier Owner requirements — DRAFT
 
-`DRAFT — AI-generated` (Claude), with BR V2.0 revision 3. Answers review finding BR-R13 (PR #85 comment 7644073871). Not in force until the Owner confirms BR V2.0.
+`DRAFT — AI-generated` (Claude), with BR V2.0 revision 4 (revision 3 first issued it). Answers review finding BR-R13 (PR #85 comment 7644073871). Revision 4 adds §8, the mapping of every AUD and NEW audit row to the BR V2.0 requirement and acceptance test that carries it. Not in force until the Owner confirms BR V2.0.
 
 **Sources.** Book = `sources/Balnexa_Owner_Requirements_Book_V1.2.md`; A02 = `sources/Balnexa_V1_Amendment_02_…`; A03 = `sources/Balnexa_V1_Amendment_03_…`; Delta = Owner Requirements Delta 2026-11-03 V1.0 (Design Inputs B; not in the repository). Earlier sources are preserved unchanged (Q3).
 
@@ -169,5 +169,72 @@ All 34 are mapped in BR V2.0 §5.1 and §5.2. None is dropped silently: R10 is d
 
 ## 7. Gaps stated
 
-- Issue outcomes before 2026-12-12 (private Drive Issue-Log rows and AUD-001…054 statuses) are not re-dispositioned here; they are mapped to tests in the design phase without creating duplicates.
+- Private Drive Issue-Log rows (OD-GOV-1) were not readable in this review and are not re-dispositioned; the engineering Issue-Log is now private GitHub Issues (BR-AI-3).
+- AUD and NEW rows are audit findings with verification statuses, not requirements. §8 maps each one to the BR V2.0 requirement that carries it and to the acceptance test that will prove it; it does not change any status, and no duplicate issue is created.
 - The Delta is cited from the Owner's private package; it is not in the repository.
+
+## 8. AUD-001…054 and NEW-048…052 to BR V2.0
+
+Source: `AUD001_054_Master_Tracker.csv` at `a79e7a9` (59 rows). Status is copied from the tracker column `r1_status`, unchanged. "Superseded" means a later Owner decision replaced the audit's premise; the finding's protective intent is still carried where the BR column says so.
+
+| Audit id | Subject | Tracker status | Carried by | Acceptance test |
+|---|---|---|---|---|
+| AUD-001 | Balances derived from journals | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-GEN-4, BR-ACC-8 | AT-BR-S01, S24 |
+| AUD-002 | Traditional bookkeeping workflows primary | UNCHANGED_IN_R1 | Superseded by BR-0.2 (AI-first, OD-AI-1…4) | — |
+| AUD-003 | Text and scanned PDF in the core pipeline | UNCHANGED_IN_R1 | BR-IN-1, BR-IN-2 (AI reads documents) | AT-BR-S08 |
+| AUD-004 | ChatGPT-first interaction | UNCHANGED_IN_R1 | Superseded by BR-AI-5 (Claude and ChatGPT equivalent) | AT-BR-S15 |
+| AUD-005 | Database integrity and role model | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-1…6 | AT-BR-INT-1…6 |
+| AUD-006 | Outbox notifications | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-INT-3 (atomic command, receipt) | AT-BR-INT-3 |
+| AUD-007 | AI-ENTRY settings resource | UNCHANGED_IN_R1 | BR-INST-1, BR-0.4 (Q4 item 4) | AT-BR-S15 |
+| AUD-008 | R0 overrides | UNCHANGED_IN_R1 | BR-GEN-1 (one baseline; change control) | — |
+| AUD-009 | Reconciliation engine and AI investigator | UNCHANGED_IN_R1 | BR-ACC-5, BR-ACC-6, BR-AI-1 | AT-BR-S03, S04, S23 |
+| AUD-010 | Evidence lifecycle | UNCHANGED_IN_R1 | BR-IN-8, BR-BKP-3 | AT-BR-S12 |
+| AUD-011 | Authentication and database access | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-MEM-1…3, BR-INT-6 | AT-BR-S14, INT-6 |
+| AUD-012 | Hosting and backup | UNCHANGED_IN_R1 | BR-0.6, BR-BKP-1…6 | AT-BR-S12, S30 |
+| AUD-013 | Report contracts R01–R34 | UNCHANGED_IN_R1 | BR-RPT-1, §5 (RP-01…18 and optional views) | AT-BR-S19 |
+| AUD-014 | Milestones and tests | UNCHANGED_IN_R1 | BR-GEN-7, §8.1 | all AT-BR |
+| AUD-015 | Historical onboarding | UNCHANGED_IN_R1 | BR-IN-2, BR-IN-3 | AT-BR-S08 |
+| AUD-016 | Starting date and amount per account-currency | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-ACC-8 (opening baseline) | AT-BR-S24 |
+| AUD-017 | Account creation and identity | UNCHANGED_IN_R1 | BR-ACC-2, BR-ACC-3 (last-four rule, Owner-settled) | AT-BR-S07a…d |
+| AUD-018 | Durable evidence store | UNCHANGED_IN_R1 | BR-IN-8, BR-BKP-3 | AT-BR-S12 |
+| AUD-019 | Safe matching and deduplication | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-ACC-5, BR-IN-5 | AT-BR-S06, S21 |
+| AUD-020 | Closed database trust boundary | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-INT-6, BR-INT-9 | AT-BR-INT-6, INT-9 |
+| AUD-021 | Valid AI-ENTRY example | UNCHANGED_IN_R1 | BR-INST-1 | design test |
+| AUD-022 | R0 entries for new requirements | UNCHANGED_IN_R1 | BR-GEN-1 | — |
+| AUD-023 | Automatic notification preferred | UNCHANGED_IN_R1 | BR-BKP-4 (failure reporting); BR-IN-6 (optional reminders) | AT-BR-S30 |
+| AUD-024 | Reconciliation confirmation criteria | UNCHANGED_IN_R1 | BR-ACC-8, BR-AI-1 | AT-BR-S24 |
+| AUD-025 | Consistent-snapshot backups | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-BKP-3 | AT-BR-S12 |
+| AUD-026 | Processing tiers | UNCHANGED_IN_R1 | BR-AI-1 (batch confirmation) | — |
+| AUD-027 | Economic types and classification | UNCHANGED_IN_R1 | BR-ACC-4, BR-ACC-12, §4.2 | AT-BR-S01, S02, S22 |
+| AUD-028 | Historical ledger version reproducibility | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-5, BR-RPT-4 | AT-BR-S28 |
+| AUD-029 | Concurrent posting during onboarding | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-4, BR-IN-3 | AT-BR-S08 |
+| AUD-030 | Evidence deduplication and privacy | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-IN-6, BR-IN-8, BR-0.7 | AT-BR-S09, S21 |
+| AUD-031 | Complete backup and restore | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-BKP-3, BR-BKP-4 | AT-BR-S12, S30 |
+| AUD-032 | Unattended ingestion and CLI agent specification | UNCHANGED_IN_R1 | Superseded: intake is Owner-started (BR-IN-2, BR-IN-6); only backups are unattended (BR-BKP-2) | — |
+| AUD-033 | Hosting evaluation HOST-001 | UNCHANGED_IN_R1 | BR-0.6, BR-BKP-5 (scheduler comparison) | selection record |
+| AUD-034 | Capacity and activation benchmark | UNCHANGED_IN_R1 | BR-IN-2 (bulk intake), BR-OPS-5 (free tiers) | design test |
+| AUD-035 | AI-ENTRY verification reproducibility | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INST-1, BR-GEN-7 | AT-BR-S15 |
+| AUD-036 | Cloud-only production, device independence | UNCHANGED_IN_R1 | BR-0.6, BR-BKP-2 | AT-BR-S30 (no session open) |
+| AUD-037 | Conflicting SQL declarations in normative DDL | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-OPS-4, BR-INT-6 | AT-BR-INT-6 |
+| AUD-038 | Restore drills after drill-key rotation | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-9, BR-BKP-4 | AT-BR-INT-9, S30 |
+| AUD-039 | Successive ownership changes | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-7, BR-ACC-10 | AT-BR-S26 |
+| AUD-040 | Snapshot hashes versus current-grant privacy | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-RPT-4 | AT-BR-S28 |
+| AUD-041 | Immediate revocation of derived evidence access | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-MEM-3, BR-RPT-4 | AT-BR-S14, S28 |
+| AUD-042 | Archive durability is not independent recovery | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-BKP-3 | AT-BR-S12 (deleted original recovered) |
+| AUD-043 | M0 and production resource isolation | UNCHANGED_IN_R1 | BR-INST-1, BR-RST-2 | design test |
+| AUD-044 | Deferred journal completeness | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-1 | AT-BR-INT-1 |
+| AUD-045 | Currency identity and precision | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-1, BR-GEN-6 | AT-BR-INT-1 |
+| AUD-046 | KV wakeup lost despite queued work | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-BKP-4 (missed-run detection) | AT-BR-S30 |
+| AUD-047 | Second copy versus archive egress throttling | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-BKP-3 | AT-BR-S12 |
+| AUD-048 | Independent PWA versus AI-host qualification | DOCUMENTED_MATRIX | BR-PWA-4, BR-AI-5, BR-GEN-7 (host checks NOT_TESTED with blocker) | AT-BR-S14, S20 |
+| AUD-049 | Restricted migrator | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-6 | AT-BR-INT-6 |
+| AUD-050 | Backups read new tables | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-6, BR-BKP-3 | AT-BR-INT-6, S12 |
+| AUD-051 | Snapshot replay authorization | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-RPT-4 | AT-BR-S28 |
+| AUD-052 | Bitemporal ownership ties | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-7 | AT-BR-INT-7, S26 |
+| AUD-053 | Command Core and approval lifecycle black-box proof | PARTIALLY_IMPLEMENTED_AUTHOR_TESTED | BR-INT-3, BR-INT-4, BR-AI-1 | AT-BR-INT-3, INT-4 |
+| AUD-054 | Source-link repeated transitions | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-IN-5 (Event allocation history) | AT-BR-S22 |
+| NEW-048 | Deferred triggers run as session role | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-1, BR-INT-6 | AT-BR-INT-1 |
+| NEW-049 | Admin self-grant to another member's private account | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-MEM-2, BR-MEM-3 | AT-BR-S14 |
+| NEW-050 | Unknown command name mapped to HTTP 500 | AUTHOR_TESTED_AWAITING_INDEPENDENT_REPRODUCTION | BR-INT-3 | AT-BR-INT-3 |
+| NEW-051 | Compromised authentication credential can mint sessions | OPEN_RISK | BR-0.6, BR-INT-9 (platform security; no new security module) | design risk record |
+| NEW-052 | pg_dump 17 not executed | NOT_EXECUTED | BR-BKP-3 (both supported PostgreSQL versions) | AT-BR-S12 on PostgreSQL 17 |

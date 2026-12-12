@@ -1,17 +1,17 @@
-# Balnexa — Business Requirements V2.0 (self-review and revised baseline) — DRAFT, revision 3
+# Balnexa — Business Requirements V2.0 (self-review and revised baseline) — DRAFT, revision 4
 
-`DRAFT — AI-generated` (Claude). Revision 3, 2026-12-11 evening America/Toronto (2026-12-12 UTC). Revision 2 incorporated the Owner Decision Response V2.0 (`docs/requirements/Balnexa_Owner_Decision_Response_V2.0_2026-12-11.md`); revision 3 incorporates the independent review on PR #85 (comment 7644073871, findings BR-R01…BR-R16) and the latest Owner corrections recorded in it (regional scope, acceptance by automated tests, role of GitHub Actions). **Not confirmed and not in force until the Owner explicitly confirms it** (Q3).
+`DRAFT — AI-generated` (Claude). Revision 4, 2026-12-11 late evening America/Toronto (2026-12-12 UTC). Revision 4 is the one-pass consolidated revision requested by the Owner on 2026-12-12 (via PR #85): every finding of review comment 7644073871 is evaluated against the sources and the code and resolved in `Balnexa_BR_V2.0_Finding_Resolution_Matrix.md`; the accounting semantics (§4.2), the conceptual data model (§4), the crosswalk (AUD mapping) and executable acceptance criteria (§8.1, §8.2) are completed. Revision 2 incorporated the Owner Decision Response V2.0 (`docs/requirements/Balnexa_Owner_Decision_Response_V2.0_2026-12-11.md`); revision 3 incorporates the independent review on PR #85 (comment 7644073871, findings BR-R01…BR-R16) and the latest Owner corrections recorded in it (regional scope, acceptance by automated tests, role of GitHub Actions). **Not confirmed and not in force until the Owner explicitly confirms it** (Q3).
 
 | Field | Value |
 |---|---|
 | Purpose | One versioned Business Requirements baseline, written from household use cases, replacing the scattered requirement record |
-| Governing direction, in order | (0) the latest Owner corrections recorded in review comment 7644073871 §1; (1) Owner Decision Response V2.0 (answers to Q1–Q18, with the Owner's corrections to Q2 and Q4 and the international and CRA scope, later narrowed by correction F02: Chinese institutions and records are supported; operating from inside China is not a requirement); (2) Owner comments on PR #85: 7642830959 (latest clarifications) and 7642607990 (full re-review assignment); (3) the settled Owner decisions those comments list. Earlier decisions that conflict are superseded |
+| Governing direction, in order | (0) the Owner instruction of 2026-12-12 (binding: support Chinese banks and their records, no operation from within China; Claude implements and executes automated acceptance and regression tests, ChatGPT independently reviews and verifies them, the Owner performs no routine technical or acceptance testing; GitHub Actions primarily serves development, CI, regression testing and software maintenance, its use for scheduled backups or restore drills is an optional technical decision, and unnecessary operational dependencies are avoided; all previously confirmed decisions preserved) and the latest Owner corrections recorded in review comment 7644073871 §1; (1) Owner Decision Response V2.0 (answers to Q1–Q18, with the Owner's corrections to Q2 and Q4 and the international and CRA scope, later narrowed by correction F02: Chinese institutions and records are supported; operating from inside China is not a requirement); (2) Owner comments on PR #85: 7642830959 (latest clarifications) and 7642607990 (full re-review assignment); (3) the settled Owner decisions those comments list. Earlier decisions that conflict are superseded |
 | Code basis reviewed | `main` `a79e7a9` (V1.0-R24, schema 9060) |
 | Owner requirement sources | In the repository since 2026-12-12 at the Owner's instruction: `docs/requirements/sources/` (Requirements Book V1.2, Amendment 02 V1.0, Amendment 03 V1.0, Unified Architecture V1.2, with SHA-256). Also reviewed but still outside the repository: Owner Requirements Delta 2026-11-03 V1.0 and Owner Decision Register Addendum 2026-11-05 (Design Inputs B). Plus the Owner-decision files in `docs/s4/` and the private development record |
 | Out of scope now | Architecture, data model design, functional design, skills, PWA and code. They are revised only after this baseline is confirmed (Decision Response §4 item 4) |
 | Privacy | Generic. No household names, member identities, grants, account identifiers, shares, tax years or balances. Those are private instance configuration |
 
-**How to read.** §1 states purpose, users and boundaries. §2 is the self-review record with the Owner's dispositions. §3 is the revised requirement set. §4 is the conceptual data model. §5 is the approved report catalog. §6 is the crosswalk and the Q4 capability inventory; the clause-by-clause crosswalk is in `Balnexa_BR_V2.0_Clause_Crosswalk.md`. §7 closes the PR #85 briefing items. §8 states how acceptance is proven and lists the scenarios with worked expected results. §9 lists what must be verified and what still needs a decision. §10 maps the review findings to their changes. Every Owner decision is cited as "Qn"; technical choices are marked as such and are not Owner decisions.
+**How to read.** §1 states purpose, users and boundaries. §2 is the self-review record with the Owner's dispositions. §3 is the revised requirement set. §4 is the conceptual data model. §5 is the approved report catalog. §6 is the crosswalk and the Q4 capability inventory; the clause-by-clause crosswalk is in `Balnexa_BR_V2.0_Clause_Crosswalk.md`. §7 closes the PR #85 briefing items. §8 states how acceptance is proven and lists the scenarios with worked expected results. §9 lists what must be verified and what still needs a decision. §10 maps the review findings to their changes; the full per-finding resolution, with evidence, acceptance criteria and limitations, is `Balnexa_BR_V2.0_Finding_Resolution_Matrix.md`. Every Owner decision is cited as "Qn"; technical choices are marked as such and are not Owner decisions.
 
 **Implementation states used in this document** (Decision Response §4 item 2): **OPERATIONAL** (deployed and in use), **DEVELOPED** (in code with tests, not necessarily deployed or used), **PARTIAL** (some parts in code), **SCHEMA-ONLY** (tables or functions, no workflow), **NOT IMPLEMENTED** (requirement or design only), **RETIRED** (removed by a forward migration). KEEP in this document means the capability stays a requirement; it does not claim it is implemented or operational. States in §6.3 are the author's static reading of the code, not verified runtime status.
 
@@ -110,7 +110,7 @@ Each requirement has an id, the rule, and how acceptance is shown. "AI" is the h
 | BR-GEN-4 | Every figure shown or reported comes from a deterministic database calculation at a recorded ledger version; AI never invents or computes a reported figure; unlike currencies are never summed silently | Report figures equal the query results |
 | BR-GEN-5 | Corrections never destroy history: originals, the original entry, the correction and the result stay traceable | A corrected item shows all three |
 | BR-GEN-6 | Exact decimal money in currency minor units; investment quantities and rates have their own precision; explicit time zone (default America/Toronto, configurable); transaction date, bank posting date and other dates kept, with a defined date basis per report | Precision and date-basis tests |
-| BR-GEN-7 | **How acceptance is proven (latest Owner correction §4.4).** Every acceptance case in this document is a runnable automated test on synthetic fixtures, written by Claude, with an expected-value oracle calculated independently of the code under test and explicit negative assertions. Each result package gives commit, commands, fixtures, environment and versions, logs, expected and actual values, and PASS / FAIL / NOT_TESTED. ChatGPT, as independent reviewer, must be able to inspect and rerun the tests in an authorized isolated environment, or inspect the exact CI evidence and rerun where its environment permits. Author-only evidence is never labelled independently verified. A check that needs a real device, host or cloud and cannot be run by the reviewer is recorded as NOT_TESTED with its blocker and the missing evidence; it is **never assigned to the Owner as a manual test**. The Owner only makes business decisions and gives separate authorizations | Each scenario in §8 has a test id, oracle and evidence record |
+| BR-GEN-7 | **How acceptance is proven (latest Owner correction §4.4).** Every acceptance case in this document is a runnable automated test on synthetic fixtures, implemented **and executed** by Claude (acceptance and regression), with an expected-value oracle calculated independently of the code under test and explicit negative assertions. Each result package gives commit, commands, fixtures, environment and versions, logs, expected and actual values, and PASS / FAIL / NOT_TESTED. ChatGPT, as independent reviewer, must be able to inspect and rerun the tests in an authorized isolated environment, or inspect the exact CI evidence and rerun where its environment permits. Author-only evidence is never labelled independently verified. A check that needs a real device, host or cloud and cannot be run by the reviewer is recorded as NOT_TESTED with its blocker and the missing evidence; it is **never assigned to the Owner as a manual test**. The Owner only makes business decisions and gives separate authorizations | Each scenario in §8 has a test id, oracle and evidence record per §8.1 and §8.2 |
 
 ### 3.1A Inherited integrity outcomes (BR-INT)
 
@@ -165,6 +165,7 @@ These outcomes come from the Owner-adopted audit outcomes (Book OR-S-01…11, AU
 | BR-ACC-9 | Extensible two-level categories, predefined; AI proposes, the approver confirms in the batch; a category change keeps the original | Category change visible in history |
 | BR-ACC-10 | **Holding, ownership and tax allocation (Q7, Q11).** Individual and Joint holdings. Registered holder, beneficial ownership and tax allocation are recorded separately and may differ, with known shares, effective dates where needed, basis and evidence. Unknown allocation stays unknown; 50/50 is never assumed. Shares never exceed 100 %; histories are effective-dated. A joint account is counted **once** in household totals, and per-person views apportion it only by recorded shares. Existing ownership functionality is kept | §8 S-10, S-26 |
 | BR-ACC-11 | Accounting period: calendar year by default; tax-year rules configurable per jurisdiction | Period tests |
+| BR-ACC-12 | **Accounting semantics.** Every economic event type has exactly the effect on assets, liabilities, income, spending and net position given in §4.2; reports derive income and spending only from those effects, never from cash direction alone. A refund reduces spending in its category and is not income; principal, transfers, card repayments, investment purchases and return of capital are never income or spending; unrealized valuation changes are shown separately from income; an opening baseline is opening net position, never income | §8.2 AT-BR-S01…S04, S-22, S-26, S-27 assertions on each effect |
 
 ### 3.5 Investments and loans (BR-INV)
 
@@ -243,7 +244,7 @@ These outcomes come from the Owner-adopted audit outcomes (Book OR-S-01…11, AU
 | BR-BKP-3 | Content: database, configuration needed to rebuild, runtime instructions, skills, document index, Tax Knowledge and other recovery metadata, **and independently recoverable encrypted copies of source originals** (a hash or a copy in the same Drive folder is not recovery). The database part is a consistent snapshot taken by the read-only backup role | Restore drill rebuilds the instance, recovers a deleted original, and restores the oldest retained yearly point |
 | BR-BKP-4 | Encryption with keys that keep old backups restorable; status (last good point per schedule), failure reporting, safe retries; regular automated restore drills proving restore plus reconciliation | Simulated failure reported; monthly drill record |
 | BR-BKP-5 | **Scheduler (technical choice under Q16).** Prefer the simplest supported scheduler, export and restore combination. Compare the existing Cloudflare Cron Triggers plus a suitable execution mechanism with a scheduled GitHub Actions runner on: limits (Cron runs in UTC; Workers Free CPU limit per invocation; GitHub schedules may be delayed and private-repository minutes are metered), cost, Drive authorization, key isolation, retries, missed-run detection and full restore. Household records and backup plaintext never appear in repository artifacts or logs. Neon point-in-time recovery may supplement, never replace, independent recovery. Existing backup and evidence capabilities are kept. No workflow activation, paid service, production credential or deployment is approved by this requirement | Selection record with the comparison and a full restore test |
-| BR-BKP-6 | **GitHub Actions** stays development CI and engineering regression and issue tooling. Bookkeeping, statement intake, reconciliation, reports, Tax Knowledge and offline synchronization never depend on it. A scheduled backup or restore drill is the only household operation that may use it, and only if BR-BKP-5 selects it | Dependency review |
+| BR-BKP-6 | **GitHub Actions** primarily serves development, CI, regression testing, engineering issue tooling and software maintenance. Bookkeeping, statement intake, reconciliation, reports, Tax Knowledge and offline synchronization never depend on it. Its use for scheduled backups or restore drills is an optional technical decision under BR-BKP-5, not a requirement; unnecessary operational dependencies are avoided | Dependency review: no household operation other than an optionally selected backup or drill schedule references a workflow |
 
 ### 3.12 Clean start and go-live (BR-RST)
 
@@ -267,39 +268,86 @@ These outcomes come from the Owner-adopted audit outcomes (Book OR-S-01…11, AU
 
 ## 4. Conceptual data model and relationships (business level)
 
+This is a business-level model: it names the things the requirements talk about and how they relate. Table design, keys and migrations are decided in the design phase after confirmation. Revision 4 adds the observation/baseline split, managed references, source facts with event allocations, report-run dependencies, backup sets and restore drills, runtime-instruction and skill versions, and grants and consent as first-class objects.
+
+### 4.1 Entities
+
 ```
 Instance 1──1 Instance identity, configuration (AI-ENTRY), modules (Canada, International, CRA)
-   ├──* Member ──* Grant (account / account-currency: view, post, approve; admin) ; AI connection ──* Consent (account-currency, document class, taxpayer)
+   ├──* Runtime-instructions version (one active) ; Skill release ──* Host skill copy (version, in-step | mismatch)
+   ├──* Member ──* Grant (scope: account | account-currency | taxpayer; right: view | post | approve | admin; effective dates; revoked_at)
+   │        └──* AI connection ──* Consent (account-currency; document class; taxpayer; effective dates)
    ├──* Person (holder, beneficial owner, taxpayer — a person may also be a member)
-   ├──* Institution (jurisdiction, names, aliases) 1──* Account 1──* Account-currency 1──* Observation (as-of balance)
-   │        Account ──* Holding (holder; share; effective dates; evidence)
-   │        Account ──* Beneficial ownership (person; share; effective dates; evidence)
-   ├──* Statement 1──* Statement line *──1 Economic event 1──* Journal lines (double entry)
-   │        Economic event: type, category, tax tag, tax allocation (taxpayer, share, basis, evidence, uncertainty)
-   │        Economic event ──* Source links (statement line, mail, receipt, manual entry, handoff message)
-   │        Economic event ──0..1 In-transit item / Unresolved Funds item (direction, currency, age, resolutions)
-   ├──* Investment position ──* Lot / disposition (taxable holdings) ; ──* Valuation (date, source, quality) ; Maturity (expected, actual proceeds)
-   ├──* Loan (terms, effective-dated) ──* Payment split (principal, interest)
+   ├──* Institution (jurisdiction, names, aliases)
+   │        1──* Account (kind; identity key = institution + currency + last four, or Managed reference) 1──* Account-currency
+   │               Account ──* Reference alias (reissued or supplementary card numbers, last four only)
+   │               Account ──* Holding (holder; share; effective dates; evidence)
+   │               Account ──* Beneficial ownership (person; share; effective dates; evidence)
+   │               Account-currency 1──0..1 Opening baseline (cut-off date, amount, approval, evidence)
+   │               Account-currency 1──* Balance observation (as-of, amount, source; never a journal)
+   ├──* Source document (original, processed copy, hash, mail/attachment reference, route)
+   │        1──* Source fact (statement line | receipt | manual entry | notice | handoff message; amount, currency, dates)
+   ├──* Economic event (type per §4.2, category, tax tag) 1──* Journal lines (double entry, per currency balanced)
+   │        Source fact *──* Economic event through Event allocation (amount share, reviewed_by, status)
+   │        Economic event ──* Tax allocation (taxpayer, share, basis, evidence, uncertainty, revision)
+   │        Economic event ──0..1 Unresolved Funds item (direction, currency, age) ──* Resolution (partial, full, reversal)
+   │        Economic event ──0..1 In-transit item (open side of a transfer)
+   ├──* Investment position ──* Lot / disposition ; ──* Valuation (date, source, quality) ; Maturity (expected, actual)
+   ├──* Loan (terms, effective-dated; TERMS_UNVERIFIED allowed) ──* Payment split (principal, interest, fee)
    ├──* Tax year × Taxpayer × Jurisdiction ──* Tax document ; ──* Tax Knowledge version
-   ├──* Document (original, processed copy, hash, mail reference, route) ──* Source links
-   ├──* External project reference / handoff message (R34) ; Federation peer (read-only)
-   └──* Report run (report id, version, inputs, effective grants, ledger version, result, status)
+   ├──* FX rate fact (pair, date, basis: settlement | reference | tax | override, source, quality)
+   ├──* External project reference / handoff message (R34) ; Federation peer (read-only, grants both sides)
+   ├──* Report run (report id, definition version, inputs, actor, effective grants, result, archive ref + hash, status)
+   │        └──* Dependency (ledger version, ownership revision, tax-attribution revision, source coverage, FX/price facts, definition)
+   ├──* Backup set (schedule tier, logical point date, artifacts, consistent snapshot ref, key id, status)
+   │        └──* Restore drill (backup set, started/finished, reconciliation result, recovered originals)
+   └──* Audit event (actor, member, AI connection, channel, command, receipt; tamper-evident chain)
 ```
 
 | Relationship | Cardinality | Authoritative source | Inferred (correctable) | Effect of a correction |
 |---|---|---|---|---|
-| Member ↔ Grant | one-to-many | Owner configuration | — | next request uses the new grant; saved reports re-checked |
+| Member ↔ Grant | one-to-many, effective-dated | Owner configuration | — | next request uses the new grant; archived reports re-checked on every view |
+| AI connection ↔ Consent | one-to-many | the consenting member | — | next call sees only consented scope; partial view labelled |
 | Member ↔ Person | zero/one-to-one | Owner configuration | — | none on figures |
+| Account ↔ identity key | one-to-one (institution + currency + last four, or managed reference) | statement header, Owner | AI proposal | an ambiguous key is an exception, never a merge |
+| Account ↔ Reference alias | one-to-many | statements, card letters | AI proposal | history stays continuous |
 | Person ↔ Account (holding) | many-to-many, share, dates | statement header, Owner | AI proposal from statement | holder views recomputed |
-| Person ↔ Account (beneficial ownership) | many-to-many, share, dates | Owner with evidence | — | net worth by person recomputed |
-| Event ↔ tax allocation | one-to-many by taxpayer | contribution evidence, applicable rules | AI proposal, flagged | tax income per person recomputed for affected years |
-| Statement line ↔ Economic event | many-to-one | statement amounts and dates | the match | rematch changes no amounts |
-| Manual entry ↔ Statement line | zero/one-to-one | statement amount and date | the match | manual detail kept |
-| Event ↔ Unresolved Funds item | zero/one-to-one | source line | — | resolution reclassifies; original kept |
+| Person ↔ Account (beneficial ownership) | many-to-many, share ≤ 100 %, dates | Owner with evidence | — | net worth by person recomputed |
+| Account-currency ↔ Opening baseline | one-to-zero/one | explicit approval with evidence | first statement opening (proposal only) | balances from the cut-off recomputed; missing = "cannot reconcile" |
+| Account-currency ↔ Balance observation | one-to-many | the statement or report | — | none on the ledger; differences become exceptions |
+| Source fact ↔ Economic event (Event allocation) | many-to-many, reviewed | each source for its own facts; statement for settled cash amount and posting date | the allocation | reallocation changes no source amounts; originals kept |
+| Event ↔ Tax allocation | one-to-many by taxpayer, revisioned | contribution evidence, applicable rules | AI proposal, flagged | tax income per person recomputed for affected years; dependent reports stale |
+| Event ↔ Unresolved Funds item | zero/one-to-one, with many resolutions | source line | — | resolution reclassifies; original kept; reversal restores |
 | Investment lot ↔ disposition | many-to-many | statements, trade confirmations | AI proposal | gains recomputed |
 | Tax document ↔ taxpayer, year, jurisdiction | many-to-one | the document | — | new Tax Knowledge version |
-| Report run ↔ ledger version | many-to-one | stored result | — | later run is new; old one kept, may become stale |
+| Report run ↔ Dependency | one-to-many | stored at run time | — | any later change to a dependency marks the run stale; the stored result never changes |
+| Backup set ↔ Restore drill | one-to-many | drill record | — | a failed drill marks the set not-proven |
 | Handoff message ↔ local event | zero/one-to-one | local evidence | the link | other ledger never changed |
+
+### 4.2 Accounting semantics by event type (BR-ACC-12)
+
+Effects are per native currency. "Spending" is consumption by category; "—" means no effect. Fees, interest and tax withheld are always separate lines.
+
+| Event type | Assets | Liabilities | Income | Spending | Notes |
+|---|---|---|---|---|---|
+| Purchase from bank, cash or e-wallet | − | — | — | + | Category from the allocation |
+| Card purchase | — | + card debt | — | + | Spending recognized at purchase, not at repayment |
+| Card repayment | − bank | − card debt | — | — | Never spending |
+| Household-internal transfer | −/+ | — | — | — | Fee is a separate spending line |
+| Refund | + (or − card debt) | — | — | − in the original category | Never income |
+| Salary, pension, other earned income | + | — | + | — | Withholding shown separately |
+| Interest, dividends, distributions | + (or + position if reinvested) | — | + (tax tags) | — | Reinvested distribution also adds cost basis |
+| Return of capital | + cash | — | — | — | Reduces tax cost basis; not income |
+| Investment purchase | − cash, + position at cost | — | — | — | Commission adds to cost basis where the rules say so |
+| Investment sale, redemption, maturity | + cash, − position | — | Realized gain/loss (tax view); interest component is income | — | Principal returned is never income |
+| Unrealized valuation change | ± position value | — | — | — | Shown as unrealized, separate from income |
+| Borrowing received | + | + loan | — | — | — |
+| Loan payment (household borrows) | − | − principal | — | + interest, + fee | TERMS_UNVERIFIED leaves interest unknown, never zero |
+| Lending to others, repayment received | −/+ receivable | — | interest + | — | Intra-household loans eliminated only when both sides are household-owned and match |
+| Currency conversion | − source, + target at settlement rate | — | — | bank fee + | Reference-rate difference appears only in valuation views |
+| Unresolved outflow or inflow | − or + the account; ± Unresolved Funds | — | — | — | Not a confirmed asset or liability, income or spending until resolved (BR-ACC-6) |
+| Opening baseline | + or − | + or − | — | — | Opening net position; never income |
+| Correction or reversal | reverses the linked event | | | | Originals kept (BR-GEN-5) |
 
 ---
 
@@ -462,7 +510,7 @@ Acceptance follows BR-GEN-7: every scenario becomes an automated test on synthet
 | S-05 | USD account; conversion at the bank's rate and fee; valuation at a reference rate | Native amounts kept; statement rate used; valuation labelled with source and date |
 | S-06 | Receipt entered offline on the phone; card statement arrives later | One event; statement amount and date; receipt category and photo kept |
 | S-07 | (a) Two accounts at different institutions with the same last four; (b) two accounts at the **same** institution, same currency and same last four; (c) a statement for an unregistered account; (d) a cash account with a managed reference | (a) matched by institution; (b) exception for review, never auto-matched; (c) new account proposed, not merged; (d) matched by managed reference |
-| S-08 | Three years, two banks, two currencies, cross-bank transfers, one file in both mail and Drive, failure halfway, repeat, resume | Final journals and reports equal a clean one-pass run |
+| S-08 | Three years, two banks, two currencies, cross-bank transfers, one file in both mail and Drive, files in shuffled order, a statement split across two files, a multi-month file, failure halfway, repeat, resume | Order-independent result; split and multi-month files recognized; no partial file; repeat adds nothing; final journals and reports equal a clean one-pass run (§8.2) |
 | S-09 | Mail: same attachment in mail and Drive; a transaction notice; a password-protected attachment; a message outside the two folders | One intake; the notice becomes a clue matched to the statement line; exception for the protected file; the outside message is not read |
 | S-10 | Two taxpayers; a joint account with contribution evidence for one year and none for another; interest and dividends in two currencies; duplicate and missing slips; a reassessment | Income per taxpayer follows the evidence; the year without evidence is unresolved and flagged, not split 50/50; slip gaps listed; both assessment versions kept |
 | S-11 | Taxable investment: purchases in two accounts of the same taxpayer, a partial sale, a maturity with expected and actual proceeds, a missing price | Aggregated cost basis and gain per the configured rule; expected versus actual proceeds shown; missing price flagged |
@@ -486,6 +534,59 @@ Acceptance follows BR-GEN-7: every scenario becomes an automated test on synthet
 | S-29 | Mail connector fixtures: exact label filter, pagination over many messages, attachments, a personal Outlook mailbox the connector cannot reach | Only the two folders read; all pages and attachments processed once; unreachable mailbox reported with the manual-intake fallback |
 | S-30 | Backup calendar over a simulated year with DST changes, one missed run and one failed run; restore of the oldest yearly point | 31 retention points correct; missed and failed runs reported; oldest point restores and reconciles |
 
+
+### 8.1 Executable acceptance contract (BR-GEN-7)
+
+| Element | Requirement |
+|---|---|
+| Who | Claude implements and executes every test; ChatGPT inspects and reruns them or inspects the exact CI evidence and reruns where its environment permits. The Owner runs no routine technical or acceptance test |
+| Test ids | `AT-BR-Sxx` for scenario S-xx (sub-cases `AT-BR-S07a` …), `AT-BR-INT-n` for BR-INT-n; each id appears in exactly one test and in the evidence |
+| Fixtures | Synthetic only, committed under `tests/fixtures/br/` with a manifest of SHA-256 per file; no household data, names or real identifiers (repository scans stay green) |
+| Oracle | Expected values computed by an independent pure-Python oracle (`tests/oracle/br_oracle.py`) from the fixture alone, never by calling the code under test; the worked values in §8 are part of the oracle and are asserted literally |
+| Assertions | Money: exact decimal equality per currency, no tolerance, no cross-currency sum unless the scenario names a rate. Sets (events, exceptions, open items): exact equality of business keys. Each scenario also asserts its negative cases (what must **not** exist: a second event, an adjustment entry, a merged account, a read outside scope) |
+| Suites | Database and API behaviour in the existing Python harness (`tests/py`, run against PostgreSQL 16 and 17 as in CI today); black-box API cases in `tests/blackbox`; PWA and offline cases in `tests/pwa` (mobile emulation); simulated-clock cases (backup calendar) in `tests/sim`. Exact file names are fixed in the design phase |
+| Command | One CI step runs the whole set, e.g. `python tests/py/run_br_acceptance.py --server "$BNX_SERVER" --evidence out/br`, plus the node suites; the same command runs on a reviewer's isolated PostgreSQL |
+| Evidence package | Per test: id, commit, schema version, PostgreSQL / Node / browser versions, command, fixture manifest hash, oracle version, expected, actual, status, duration, log reference, CI run id. Plus a summary with counts per status |
+| Status | PASS, FAIL or NOT_TESTED only. NOT_TESTED carries its blocker (for example a real mail connector or a real Drive schedule) and the exact missing evidence. Author-run evidence is labelled author-run until the reviewer reproduces it |
+| Gate | The baseline is accepted on synthetic data when every `AT-BR-*` test is PASS, or NOT_TESTED with a blocker the Owner has accepted as a provider gate; any FAIL blocks |
+
+### 8.2 Test map and objective pass criteria
+
+Existing tests named in the last column are reused or extended (checked by test id in the repository at `a79e7a9`); "new" means no existing test covers the case. Existing tests are author-tested; most related AUD rows read "awaiting independent reproduction".
+
+| Test | Pass criteria (all must hold) | Reuses |
+|---|---|---|
+| AT-BR-S01 | A+B = 900.00 CAD; C = 0.00; consumption = 100.00; exactly 3 economic events; repayment and transfer have no spending line | AT-ECON-01-04, AT-XFER-02 |
+| AT-BR-S02 | consumption = 80.00; fee spending = 2.50; transfer not in income or spending | new |
+| AT-BR-S03 | after B only: 1 in-transit item 200.00; after A: 0 in-transit; final state byte-equal (business keys and amounts) to AT-BR-S01 | AT-XFER-03 |
+| AT-BR-S04 | each step's confirmed, unresolved and provisional values equal §8 S-04 literally; year end: unresolved USD 50.00 listed with age; income report excludes it and states the limitation; no report row adds CAD and USD | AT-RCN-01…03 |
+| AT-BR-S05 | native amounts unchanged; booked CAD equals the statement settlement amount; valuation row carries rate basis, source and date | AT-FX-01 |
+| AT-BR-S06 | 1 event; amount and posting date from the statement; category, note and photo reference from the receipt; both dates stored | AT-MATCH-01 |
+| AT-BR-S07a…d | (a) two accounts, each matched; (b) 1 exception, 0 automatic matches; (c) 1 new-account proposal, 0 merges; (d) match by managed reference | AT-ACC-01, AT-ACC-02 |
+| AT-BR-S08 | Strengthened: files processed in a shuffled order produce the same result as chronological order; a statement split across two files and a file covering several months (OD-DATA-1) are each recognized; a failure injected after N files leaves N files committed and none partial; resume and a full repeat add 0 events; final journals, balances and every RP report equal the clean one-pass run; per-file failure reasons are listed | AT-STM-01, AT-STREC-01, AT-ONB-01 |
+| AT-BR-S09 | 1 intake for the duplicated attachment; the notice is linked to the statement line and creates 0 events; 1 exception for the protected file; 0 reads outside the two folders (connector call log) | AT-EML-01-04, AT-MAIL-02-04 |
+| AT-BR-S10 | per-taxpayer income equals the oracle for the evidenced year; the other year shows "unresolved", 0 assumed split; missing and duplicate slips listed; two assessment versions kept | AT-OWN-05/06; tax cases new |
+| AT-BR-S11 | cost basis, gain and expected-versus-actual proceeds equal the oracle; missing price flagged; no aggregation across taxpayers | AT-INVL-01 |
+| AT-BR-S12, S30 | simulated clock: retained points equal the oracle's 7/5/12/7 set at every simulated day, including DST changes; missed and failed runs each produce a report; the restored instance reconciles (balances equal) and the deleted original is recovered byte-identical; the oldest yearly point restores | AT-BKP-DRILL, AT-BKP-COPY-DRILL, AT-BKP-10…20 |
+| AT-BR-S13 | 0 business rows and 0 old markers after reset; seed rows equal the manifest; first intake posts | new |
+| AT-BR-S14 | permitted read returns data; each other read and each write returns a refusal and an audit row; after revocation the next request is refused; offline cache limit documented and asserted after reconnect | AT-GRANT-01, AT-OFF-01 |
+| AT-BR-S15 | partial-view label present; foreign-instance token refused; federated total = sum of peers minus the inter-instance transfer once; peer journals unchanged (hash) | AT-ISO-03/04; federation cases new (no federation migration exists) |
+| AT-BR-S16 | CN and HK institutions distinct; Chinese labels rendered; CRA features absent when off; toggling changes 0 rows and 0 figures (hash of report results) | AT-FLG-01-09 |
+| AT-BR-S17 | 1 local draft; replay adds 0; 0 postings outside the local ledger | new, or existing handoff tests located in design |
+| AT-BR-S18 | salary in income; shareholder-loan repayment reduces a receivable; 0 internal-transfer classifications; company account absent | AT-R28 family |
+| AT-BR-S19 | each RP-01…RP-18 equals the golden oracle; completeness flags equal the oracle | AT-R28-GOLD, AT-F1…F7 |
+| AT-BR-S20, S14 offline | after app restart pending entries present; each submitted once (server receipts); changed payload refused; conflict shown, server row unchanged; storage failure surfaced; cache empty after logout | AT-OFF-01, AT-IDEM-01 |
+| AT-BR-S21 | duplicate source adds 0 events; two legitimate equal transactions give 2 events | AT-STM-01, AT-MATCH-01 |
+| AT-BR-S22 | allocations sum to each source amount exactly; principal not spending; each original source unchanged | new |
+| AT-BR-S23 | open items equal the oracle after every step; reversal restores the prior state exactly | AT-RCN-CORR-01 |
+| AT-BR-S24 | status "cannot reconcile" (not 0); both observations kept and flagged; 0 adjustment entries | AT-OPEN-02, AT-OBS-01, AT-HOLD-01 |
+| AT-BR-S25 | each figure carries its basis; missing reference rate flagged; no interpolated value stored | AT-FX-01 |
+| AT-BR-S26 | joint balance counted once in household totals; per-person 60/40 exactly; only the intra-household loan eliminated | AT-OWN-05, AT-R28-CONS-01 |
+| AT-BR-S27 | income only from the taxable account; ROC lowers cost basis by the oracle amount; slip reconciles with 0 added income | new |
+| AT-BR-S28 | each of the five changes marks the run STALE with the matching reason; re-display byte-equal to the original; revoked member refused for the record and the Drive copy | AT-RPT-STALE-01, AT-SNAP-03…05 |
+| AT-BR-S29 | only the two folders read; every page and attachment processed exactly once; unreachable mailbox gives NOT_TESTED-style limitation plus the manual-intake fallback, not an error | AT-EML-06 |
+| AT-BR-INT-1…9 | each database rejection in BR-INT occurs at commit with the documented error; no partial state | AT-MUT-01…04, AT-BAL-01, AT-MIG-01…11, AT-CMD-01…07, AT-SRC-01, AT-AUD-TRAIL-01 |
+
 ---
 
 ## 9. To verify, and what still needs a decision
@@ -495,7 +596,7 @@ Acceptance follows BR-GEN-7: every scenario becomes an automated test on synthet
 | Claim | Why it matters |
 |---|---|
 | Gmail and personal Hotmail/Outlook.com access and label/folder filtering through the AI hosts' existing connectors | BR-IN-6 |
-| Scheduler comparison (BR-BKP-5): Cloudflare Cron runs in UTC and Workers Free has a per-invocation CPU limit; GitHub scheduled workflows run from the default branch, may be delayed, and private-repository minutes are metered; Drive authorization and quotas; Neon export and restore time | BR-BKP-5 |
+| Scheduler comparison (BR-BKP-5). **Checked 2026-12-12 against the official pages:** Cloudflare Cron Triggers run on UTC; trigger changes take up to 15 minutes to propagate and runs can be missed meanwhile; Workers Free allows 5 Cron Triggers per account and 10 ms CPU per Cron invocation (Workers Paid: 30 s default, up to 5 min under 1-hour intervals, 15 min at 1 hour or more). GitHub scheduled workflows run only from the default branch, in UTC, can be delayed under high load (start of every hour), shortest interval 5 minutes; hosted runners are free for public repositories, and private repositories get a plan-dependent monthly included usage. Still open: Drive authorization and quotas, Neon export and restore time | BR-BKP-5. Consequence for design: on Workers Free a Cron invocation can only start or check a job, not run a database export itself; Workers Paid is a paid service needing Owner approval (BR-OPS-5); a GitHub schedule would need its own missed-run detection. Sources: developers.cloudflare.com/workers/configuration/cron-triggers/, developers.cloudflare.com/workers/platform/limits/, docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows, docs.github.com/en/actions/concepts/billing-and-usage |
 | CRA rules for each tax year used: joint-account interest generally attributed by contributions and foreign income generally converted at the applicable daily rate (CRA line 12100); average cost of identical properties per taxpayer (CRA line 12700, special rules); foreign asset reporting; exceptions checked when used | BR-TAX-2, BR-TAX-6, BR-INV-2 |
 | Bank of Canada daily rates are indicative, published on business days, and are not settlement rates; terms of use | BR-ACC-7 |
 
@@ -522,25 +623,28 @@ No other open business question remains from Q1–Q18.
 
 ## 10. Review findings of comment 7644073871 and where they are addressed
 
-| Finding | Change in revision 3 |
+Revision 4 resolves every finding in one pass. The authoritative record, with disposition, changes, source and code references, executable acceptance criteria and remaining limitations, is `Balnexa_BR_V2.0_Finding_Resolution_Matrix.md` (rows OC-1…OC-4, BR-R01…BR-R16, RV-2, RV-4, RV-5, RV-6, RV-7, OI-5a…OI-5d). The AUD-001…054 and NEW-048…052 mapping is §8 of the clause crosswalk.
+
+| Finding | Where addressed (revision 3 and 4) |
 |---|---|
 | Owner correction F02 (regional scope) | BR-0.5, SR-33, S-16, §9.1, governing-direction note |
-| Owner correction §4.4 (acceptance by automated tests) | BR-GEN-7, §8 preamble, acceptance columns of BR-PWA and BR-BKP |
-| Owner correction on GitHub Actions | BR-BKP-5, BR-BKP-6, §9.1 |
-| BR-R01 inherited invariants | §3.1A BR-INT-1…9 |
-| BR-R02 opening baseline | BR-ACC-8, S-24 |
-| BR-R03 known versus complete net worth | BR-ACC-6, S-04 year end |
-| BR-R04 identity key, ambiguity, managed reference | BR-ACC-2, SR-29, S-07 |
-| BR-R05 source facts versus allocation | BR-IN-5, S-22 |
-| BR-R06 staleness triggers, archive grants | BR-RPT-4, S-28 |
-| BR-R07 recoverable originals, retention tests | BR-BKP-1, BR-BKP-3, S-12, S-30 |
-| BR-R08 single runtime-instructions file | BR-AI-2 |
+| Owner correction §4.4 and Owner instruction 2026-12-12 (Claude implements and executes tests; ChatGPT verifies) | BR-GEN-7, §8 preamble, §8.1, §8.2 |
+| Owner correction on GitHub Actions and Owner instruction 2026-12-12 | BR-BKP-5, BR-BKP-6, §9.1 |
+| BR-R01 inherited invariants | §3.1A BR-INT-1…9; AT-BR-INT-1…9 |
+| BR-R02 opening baseline | BR-ACC-8, §4.1, §4.2, S-24 |
+| BR-R03 known versus complete net worth | BR-ACC-6, S-04 year end, AT-BR-S04 |
+| BR-R04 identity key, ambiguity, managed reference | BR-ACC-2, SR-29, §4.1, S-07 |
+| BR-R05 source facts versus allocation | BR-IN-5, §4.1 (Event allocation), S-22 |
+| BR-R06 staleness triggers, archive grants | BR-RPT-4, §4.1 (Report run dependencies), S-28 |
+| BR-R07 recoverable originals, retention tests | BR-BKP-1, BR-BKP-3, §4.1 (Backup set, Restore drill), S-12, S-30 |
+| BR-R08 single runtime-instructions file | BR-AI-2, §4.1 |
 | BR-R09 transaction calendar | BR-RPT-7, BR-PWA-4 |
-| BR-R10 tax treatment and cost basis | BR-TAX-1, BR-INV-2, S-27 |
-| BR-R11 joint counted once, elimination | BR-ACC-10, BR-INV-4, S-26 |
+| BR-R10 tax treatment and cost basis | BR-TAX-1, BR-INV-2, §4.2, S-27 |
+| BR-R11 joint counted once, elimination | BR-ACC-10, BR-INV-4, §4.2, S-26 |
 | BR-R12 offline limits | BR-PWA-3, S-20 |
-| BR-R13 clause-level crosswalk | `Balnexa_BR_V2.0_Clause_Crosswalk.md` |
+| BR-R13 clause-level crosswalk | `Balnexa_BR_V2.0_Clause_Crosswalk.md`, including the AUD mapping |
 | BR-R14 mail connector verification and fallback | BR-IN-6, S-29 |
 | BR-R15 cloud-only production, historical versus as built | BR-0.6, BR-0.9 |
 | BR-R16 references and status wording | header, §6.3 evidence note and rows |
-| Additional tests (§4) | S-21…S-30; AUD ids are mapped to tests in the design phase, without creating duplicates |
+| Additional tests (review §4) | S-21…S-30, §8.2 |
+| Owner instruction 2026-12-12 item 5 (accounting semantics, data model, crosswalk, executable criteria) | BR-ACC-12 and §4.2; §4.1; crosswalk §8; §8.1 and §8.2 |

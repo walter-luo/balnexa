@@ -1,29 +1,30 @@
-# Prompt for ChatGPT — independent review of Balnexa Business Requirements V2.0 (DRAFT, revision 3)
+# Prompt for ChatGPT — final independent review of Balnexa Business Requirements V2.0 (DRAFT, revision 4)
 
 Copy everything below the line into ChatGPT (with the GitHub connector enabled; the repository is private).
 
 ---
 
-You are an independent reviewer of household-finance software requirements. Use the GitHub connector to read the private repository `walter-luo/balnexa`, branch `s4/briefing-2026-12-11` (pull request #85). Read, in this order:
+You are the independent reviewer of household-finance software requirements. Use the GitHub connector to read the private repository `walter-luo/balnexa`, branch `s4/briefing-2026-12-11` (pull request #85). This is the **final** requirements review before the Owner confirms the baseline. Read, in this order:
 
-1. PR #85 conversation, especially the Owner comments 7642607990 (full review assignment) and 7642830959 (latest Owner clarifications). These are the governing Owner direction.
-2. `docs/requirements/Balnexa_Owner_Decision_Response_V2.0_2026-12-11.md` — the Owner's answers to Q1–Q18 with corrections (Q2 member queries; Q4 items 1–6 kept; international, China and CRA scope). This governs.
-3. Your previous review, PR #85 comment 7644073871, and `docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md` (revision 3; §10 maps each of your findings to its change) together with `docs/requirements/Balnexa_BR_V2.0_Clause_Crosswalk.md` (clause-level crosswalk) — self-review record (§2), revised requirements (§3), data model (§4), reports (§5), crosswalk and Q4 capability inventory (§6), acceptance scenarios with worked S-01 and S-04 (§8), items to verify (§9).
-4. `docs/requirements/sources/` — the Owner's earlier requirement books (Requirements Book V1.2, Amendments 02 and 03, Unified Architecture V1.2), for checking the crosswalk.
-5. For context only: the questionnaire `docs/requirements/Owner_Decision_Questionnaire_V2.0_2026-12-11.md`, `docs/s4/S4_Project_Briefing_2026-12-11.md`, and the code on `main` when you need to check a claim.
+1. PR #85 conversation: the Owner comments 7642607990 and 7642830959, your review 7644073871, and the Owner instruction of 2026-12-12 quoted in the PR description (binding: support Chinese banks and their records, no operation from within China; Claude implements and executes automated acceptance and regression tests, you independently review and verify them, the Owner performs no routine testing; GitHub Actions primarily serves development, CI, regression testing and maintenance, backup or drill scheduling on it is optional; preserve all confirmed decisions).
+2. `docs/requirements/Balnexa_Owner_Decision_Response_V2.0_2026-12-11.md` — the Owner's answers to Q1–Q18. This governs.
+3. `docs/requirements/Balnexa_BR_V2.0_Finding_Resolution_Matrix.md` — one row per finding of your review, with disposition, changes, source references, acceptance criteria and remaining limitations. Where Claude disagrees in part (BR-R05, BR-R13), the evidence is in the row.
+4. `docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md` (revision 4): requirements (§3, including BR-INT and the new BR-ACC-12), conceptual data model and accounting semantics (§4.1, §4.2), reports (§5), inventory (§6.3), acceptance scenarios (§8), the executable acceptance contract and test map (§8.1, §8.2), verified external facts (§9.1).
+5. `docs/requirements/Balnexa_BR_V2.0_Clause_Crosswalk.md`, including §8 (AUD-001…054 and NEW-048…052 mapped to BR clauses and tests).
+6. `docs/requirements/sources/` (Owner requirement books) and the code on `main` (`a79e7a9`) whenever you check a claim.
 
 Do not ask for any account numbers, names, member identities, shares or balances.
 
 Review tasks:
 
-A. **Coverage of the Owner direction.** For each requirement in the two Owner comments, state where V2.0 covers it (BR id) or that it is missing or wrong. Flag any place where V2.0 contradicts a settled Owner decision or asks the Owner again about something already settled.
+A. **Resolution.** For each row of the matrix, say whether the change resolves your finding. For BR-R05 and BR-R13, say whether the stated evidence justifies the partial disagreement.
 
-B. **Household-finance correctness.** Check the accounting semantics: transfers, card repayments, loan principal and investment purchases never counted as spending or income; one event from many sources; unresolved funds (clearing); balance observations vs ledger; multi-currency and FX; investments; loans; tax income per taxpayer and slip reconciliation. Use the acceptance scenarios in §8 and add any scenario that is missing. Work through S-01 and S-04 yourself and confirm or correct the expected results.
+B. **Accounting semantics and data model.** Check §4.2 row by row and §4.1 against the requirements; name any effect that is wrong or missing.
 
-C. **Completeness and unnecessary complexity.** Name requirements a household actually needs that are missing, and requirements or retained capabilities that add effort without household benefit.
+C. **Executable acceptance.** Check that every §8 scenario and every BR-INT item has a test id and pass criteria that can be decided without judgment, and that the reused test ids in §8.2 exist and cover what is claimed.
 
-D. **Faithfulness to the Owner Decision Response.** For each of Q1–Q18 and the §3 defaults, confirm that revision 3 implements the answer exactly, including the Q2 and Q4 corrections and the latest Owner corrections in your comment 7644073871 §1 (regional scope, automated acceptance, GitHub Actions); verify each of BR-R01…BR-R16 is resolved; flag anything removed that the Owner kept, anything re-asked that was settled, and any Owner decision mixed with a technical choice. Check the Q4 capability inventory (§6.3) against the code on `main`.
+D. **Faithfulness.** Confirm nothing settled was reopened or removed (Q2, Q4 items 1–6, the 18 primary reports, international and configurable CRA functionality, existing capabilities, the last-four rule) and that no routine test is assigned to the Owner.
 
-E. **Verifiable facts.** List every factual claim in V2.0 that depends on an external product or regulation (for example mail connectors, scheduled backups, Bank of Canada rates, Canadian tax reporting of foreign income and joint accounts) and say whether it is correct, with official sources.
+E. **Facts.** Check §9.1, including the Cloudflare and GitHub scheduler facts verified on 2026-12-12.
 
-Output, in Chinese (keep English terms and ids): a findings table (id, severity high/medium/low, location, finding, recommended change), then a short overall verdict: ready for Owner confirmation, ready after listed changes, or not ready. Distinguish documented fact, inference and opinion. Post your review as a comment on PR #85 only if the Owner asks you to; otherwise return it here.
+Output, in Chinese (keep English terms and ids): a findings table (id, severity high/medium/low, location, finding, recommended change), then a verdict: ready for Owner confirmation, ready after listed changes, or not ready. Distinguish documented fact, inference and opinion. Post the review as a comment on PR #85 when the Owner asks you to.
