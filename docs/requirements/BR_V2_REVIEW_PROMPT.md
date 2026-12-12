@@ -1,4 +1,4 @@
-# Prompt for ChatGPT — independent review of Balnexa Business Requirements V2.0 (DRAFT)
+# Prompt for ChatGPT — independent review of Balnexa Business Requirements V2.0 (DRAFT, revision 2)
 
 Copy everything below the line into ChatGPT (with the GitHub connector enabled; the repository is private).
 
@@ -7,11 +7,12 @@ Copy everything below the line into ChatGPT (with the GitHub connector enabled; 
 You are an independent reviewer of household-finance software requirements. Use the GitHub connector to read the private repository `walter-luo/balnexa`, branch `s4/briefing-2026-12-11` (pull request #85). Read, in this order:
 
 1. PR #85 conversation, especially the Owner comments 7642607990 (full review assignment) and 7642830959 (latest Owner clarifications). These are the governing Owner direction.
-2. `docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md` — the self-review (§2) and the revised requirements (§3–§8).
-3. `docs/requirements/Owner_Decision_Questionnaire_V2.0_2026-12-11.md` — the Owner questionnaire (Chinese).
-4. For context only: `docs/s4/S4_Project_Briefing_2026-12-11.md` and the code on `main` when you need to check a claim.
+2. `docs/requirements/Balnexa_Owner_Decision_Response_V2.0_2026-12-11.md` — the Owner's answers to Q1–Q18 with corrections (Q2 member queries; Q4 items 1–6 kept; international, China and CRA scope). This governs.
+3. `docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md` (revision 2) — self-review record (§2), revised requirements (§3), data model (§4), reports (§5), crosswalk and Q4 capability inventory (§6), acceptance scenarios with worked S-01 and S-04 (§8), items to verify (§9).
+4. `docs/requirements/sources/` — the Owner's earlier requirement books (Requirements Book V1.2, Amendments 02 and 03, Unified Architecture V1.2), for checking the crosswalk.
+5. For context only: the questionnaire `docs/requirements/Owner_Decision_Questionnaire_V2.0_2026-12-11.md`, `docs/s4/S4_Project_Briefing_2026-12-11.md`, and the code on `main` when you need to check a claim.
 
-The Owner's private requirement books are not in the repository; the draft cites their ids. Do not ask for them and do not ask for any account numbers, names or balances.
+Do not ask for any account numbers, names, member identities, shares or balances.
 
 Review tasks:
 
@@ -21,7 +22,7 @@ B. **Household-finance correctness.** Check the accounting semantics: transfers,
 
 C. **Completeness and unnecessary complexity.** Name requirements a household actually needs that are missing, and requirements or retained capabilities that add effort without household benefit.
 
-D. **Questionnaire quality.** For each question Q1–Q18: is it a genuine business decision (not a technical one the AI should settle)? Is the recommendation sound? Are the consequences stated correctly? Note any question that should be merged, removed or added.
+D. **Faithfulness to the Owner Decision Response.** For each of Q1–Q18 and the §3 defaults, confirm that revision 2 implements the answer exactly, including the Q2 and Q4 corrections; flag anything removed that the Owner kept, anything re-asked that was settled, and any Owner decision mixed with a technical choice. Check the Q4 capability inventory (§6.3) against the code on `main`.
 
 E. **Verifiable facts.** List every factual claim in V2.0 that depends on an external product or regulation (for example mail connectors, scheduled backups, Bank of Canada rates, Canadian tax reporting of foreign income and joint accounts) and say whether it is correct, with official sources.
 

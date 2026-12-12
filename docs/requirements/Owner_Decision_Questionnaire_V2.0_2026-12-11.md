@@ -2,6 +2,8 @@
 
 `DRAFT — AI-generated` (Claude), 2026-12-11（America/Toronto）。配套文件：`docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md`（下称 BR V2.0）。
 
+> **状态（2026-12-12）：已答复。** Owner 的答复见 `docs/requirements/Balnexa_Owner_Decision_Response_V2.0_2026-12-11.md`（对 Q2、Q4 作了修正，并增加国际版、中国使用和 CRA 定制范围），已并入 BR V2.0 revision 2。本问卷保留为历史记录，不再修改。
+
 ## 怎么答
 
 - 本问卷只收集**真正尚未决定**的业务问题，共 18 题。您在 PR #85 两份报告（comment 7642607990、7642830959）里已经定下的事项不再问，见末尾"已定事项"。
