@@ -9,6 +9,7 @@ from decimal import Decimal
 import run_br_acceptance as R
 import run_s4_core2 as C2
 
+LIABILITY_KINDS = ("credit_card", "loan_payable")
 SIGN_LIABILITY = Decimal("-1")      # a liability ledger balance is negative in the journal; the projection reports owed positive
 
 
@@ -47,7 +48,7 @@ def apply(H, e):
     ac = lambda k: H.acs[e[k]]                                                     # noqa: E731
     if t == "opening":
         x = H.acs[e["account"]]
-        v = Decimal(amt) * (SIGN_LIABILITY if x["kind"] == "credit_card" else 1)
+        v = Decimal(amt) * (SIGN_LIABILITY if x["kind"] in LIABILITY_KINDS else 1)
         return H.cmd(H.owner, "set_opening", account_currency_id=x["account_currency_id"], anchor_date=d, amount=f"{v:.2f}")
     if t == "card_purchase":
         c = ac("card"); cat = category(H, "expense", e["category"], c["currency"])
@@ -68,6 +69,14 @@ def apply(H, e):
     if t == "bank_refund":
         b = ac("account"); cat = category(H, "expense", e["category"], b["currency"])
         return post(H, "refund", d, [line(H, b["ledger_account_id"], b["currency"], amt), line(H, cat, b["currency"], -Decimal(amt))], "Synthetic refund")
+    if t == "loan_collected":                                                       # the company repays the household's receivable
+        b, r = ac("account"), ac("receivable")
+        return post(H, "loan_principal_collected", d, [line(H, b["ledger_account_id"], b["currency"], amt),
+                                                       line(H, r["ledger_account_id"], r["currency"], -Decimal(amt))], "Synthetic loan repayment received")
+    if t == "loan_repaid":                                                          # the household repays what it owes the company
+        b, p = ac("account"), ac("payable")
+        return post(H, "loan_principal_repayment", d, [line(H, p["ledger_account_id"], p["currency"], amt),
+                                                       line(H, b["ledger_account_id"], b["currency"], -Decimal(amt))], "Synthetic loan repayment made")
     if t == "income":
         b = ac("account"); cat = category(H, "income", e["category"], b["currency"])
         return post(H, "income", d, [line(H, b["ledger_account_id"], b["currency"], amt), line(H, cat, b["currency"], -Decimal(amt))], "Synthetic income")
@@ -83,7 +92,7 @@ def observe(H, fx, as_of, d0):
         if b["status"] != "ok":
             act[f"balances.{name}"] = f"status {b['status']}"
             continue
-        v = Decimal(b["amount"]) * (SIGN_LIABILITY if x["kind"] == "credit_card" else 1)
+        v = Decimal(b["amount"]) * (SIGN_LIABILITY if x["kind"] in LIABILITY_KINDS else 1)
         act[f"balances.{name}"] = f"{v + 0:.2f}"                                  # + 0 normalizes a negated zero
     f5 = H.q(H.owner, "rp01_net_worth", as_of=as_of)                             # RP-01/1: §4.2 presentation (9062)
     f3 = H.q(H.owner, "f3_income_expense", date_from=d0, date_to=as_of)

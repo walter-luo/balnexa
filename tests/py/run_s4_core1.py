@@ -642,6 +642,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.unresolved_ledger_account", "bnx.clearing_item_journals", "bnx.clearing_item_exposure", "bnx.visible_clearing_items",
     "bnx.cmd_open_unresolved", "bnx.cmd_resolve_unresolved", "bnx.cmd_reverse_unresolved_resolution", "bnx.unresolved_position",
     "bnx.q_rp15_unresolved_funds",  # 9063 WP3 Unresolved Funds
+    "bnx.fx_bridge_account", "bnx.cmd_record_fx_conversion", "bnx.q_rp13_currency_position",  # 9064 WP8 FX
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

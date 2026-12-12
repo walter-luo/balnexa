@@ -14,7 +14,9 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.2"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations
+ORACLE_VERSION = "br-oracle/1.4"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+                                            # 1.3: currency conversion at the settlement rate, reference valuation;
+                                            # 1.4: loan principal collected and repaid with an outside party
 ZERO = Decimal("0")
 
 
@@ -58,7 +60,7 @@ class Book:
 
     def apply(self, e):
         t, amt = e["type"], D(e.get("amount", "0"))
-        if t in ("observe", "reconcile", "refused_opening"):    # observations and checks never move the ledger (BR-ACC-8)
+        if t in ("observe", "reconcile", "refused_opening", "reference_quote", "value"):   # never move the ledger (BR-ACC-7, -8)
             return
         if t == "opening":
             self.bal[e["account"]] = amt                      # opening net position, never income
@@ -78,6 +80,19 @@ class Book:
             self._debt(e["card"], -amt); self.spend[(self.cur[e["card"]], e["category"])] -= amt
         elif t == "bank_refund":                              # + cash, - original category
             self._asset(e["account"], amt); self.spend[(self.cur[e["account"]], e["category"])] -= amt
+        elif t == "fx_conversion":                            # native amounts kept: - from, + settlement; the fee is spending
+            x, y = D(e["from_amount"]), D(e["to_amount"])
+            if (x * D(e["settlement_rate"])).quantize(Decimal("0.01")) != y:
+                raise ValueError("settlement amount does not equal from_amount x settlement_rate")
+            self._asset(e["from"], -x); self._asset(e["to"], y)
+            fee = D(e.get("fee", "0"))
+            if fee:
+                self._asset(e["to"], -fee); self.fees[self.cur[e["to"]]] += fee
+            amt = x
+        elif t == "loan_collected":                           # + cash, - receivable; never income, never an internal transfer
+            self._asset(e["account"], amt); self._asset(e["receivable"], -amt)
+        elif t == "loan_repaid":                              # - cash, - amount owed; never spending
+            self._asset(e["account"], -amt); self._debt(e["payable"], -amt)
         elif t == "income":                                   # + net cash, + gross income when evidenced
             self._asset(e["account"], amt); self.income[(self.cur[e["account"]], e["category"])] += amt
         elif t in ("unexplained_out", "transit_out"):          # actual asset movement; gross outflow tracked outside positions
@@ -175,6 +190,8 @@ def expected(fixture):
     out = {"final": fin, "steps": steps}
     if any(e["type"] == "reconcile" for e in fixture["events"]):
         out["recon"] = reconciliation(fixture)
+    if any(e["type"] == "value" for e in fixture["events"]):
+        out["valuation"] = valuations(fixture)
     return out
 
 
@@ -207,7 +224,7 @@ def _date(x):
 
 
 # ---- BR-ACC-8 opening baseline and observations (AT-BR-S24) ----
-LEDGER_EVENTS = ("opening", "income", "bank_purchase", "internal_transfer", "card_purchase", "card_repayment")
+LEDGER_EVENTS = ("opening", "income", "bank_purchase", "internal_transfer", "card_purchase", "card_repayment", "fx_conversion")
 
 
 def reconciliation(fixture):
@@ -239,6 +256,34 @@ def reconciliation(fixture):
                 r = {"state": "matched" if diff == 0 else "difference_open", "ledger": f"{led:.2f}",
                      "difference": None if diff == 0 else f"{diff:.2f}"}
             out[e["name"]] = dict(r, observed=f"{D(o['amount']):.2f}", conflicts=others, adjustments=0)
+    return out
+
+
+# ---- BR-ACC-7 valuation (AT-BR-S05) ----
+def valuations(fixture):
+    """Expected result of every "value" event: the known native position of one currency at a date, valued at the latest
+    reference quote on or before that date (a settlement rate is never a valuation of another day's position). The value is
+    the native amount x rate, rounded half-even to the cent; it is a report figure and never a journal."""
+    out, seen, quotes = {}, [], []
+    for e in fixture["events"]:
+        t = e["type"]
+        if t in LEDGER_EVENTS:
+            seen.append(e)
+        elif t == "reference_quote":
+            quotes.append(e)
+        elif t == "value":
+            b = Book(fixture)
+            for x in seen:
+                if x["date"] <= e["at"]:
+                    b.apply(x)
+            known = sum((b.bal[a] for a in b.kind if b.cur[a] == e["currency"] and not b.liability(a)), ZERO) - \
+                sum((b.bal[a] for a in b.kind if b.cur[a] == e["currency"] and b.liability(a)), ZERO)
+            q = max((x for x in quotes if x["base"] == e["currency"] and x["quote"] == e["reporting"] and x["as_of"] <= e["at"]),
+                    key=lambda x: x["as_of"], default=None)
+            from decimal import ROUND_HALF_EVEN
+            out[e["name"]] = {"known_net": f"{known:.2f}", "rate": q and q["rate"], "rate_date": q and q["as_of"],
+                              "rate_quality": "REFERENCE" if q else "MISSING", "rate_source": q and q["source"],
+                              "value": f"{(known * D(q['rate'])).quantize(Decimal('0.01'), rounding=ROUND_HALF_EVEN):.2f}" if q else None}
     return out
 
 
