@@ -635,6 +635,13 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.plan_review", "bnx.plan_review_current", "bnx.cmd_review_record", "bnx.q_account_drafts",  # 9055 (G5)
     "bnx.valid_account_last4", "bnx.reference_last4",  # 9059 (ISS-20261204-036)
     "bnx.label_last4",  # 9060 (ISS-20261204-041)
+    # BR V2.0 Draft-05 (register update with the V2.0 data model, docs/v2/WP1_Account_Identity.md and WP3_Unresolved_Funds.md)
+    "bnx.account_candidates", "bnx.account_identity_exception", "bnx.account_reference_event", "bnx.cmd_record_account_reference",
+    "bnx.display_last4", "bnx.q_account_resolve", "bnx.trg_account_reference_initial",  # 9061 WP1 account identity
+    "bnx.q_rp01_net_worth",  # 9062 RP-01
+    "bnx.unresolved_ledger_account", "bnx.clearing_item_journals", "bnx.clearing_item_exposure", "bnx.visible_clearing_items",
+    "bnx.cmd_open_unresolved", "bnx.cmd_resolve_unresolved", "bnx.cmd_reverse_unresolved_resolution", "bnx.unresolved_position",
+    "bnx.q_rp15_unresolved_funds",  # 9063 WP3 Unresolved Funds
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

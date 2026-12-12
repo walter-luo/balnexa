@@ -88,6 +88,9 @@ def observe(H, fx, as_of, d0):
         act[f"by_currency.{cur}.assets"] = f"{Decimal(t['assets']):.2f}"
         act[f"by_currency.{cur}.liabilities"] = f"{Decimal(t['liabilities']):.2f}"     # RP-01 reports amounts owed as positive
         act[f"by_currency.{cur}.known_net"] = f"{Decimal(t['known_net']):.2f}"
+        for k in ("unresolved_out", "unresolved_in", "signed_clearing", "provisional_net"):                    # 9063
+            if k in t:
+                act[f"by_currency.{cur}.{k}"] = f"{Decimal(t[k]):.2f}"
     exp = {}
     for c in f3["categories"]:
         exp.setdefault(c["currency"], {}).setdefault((c["kind"], c["category"]), Decimal(c["amount"]))
@@ -114,9 +117,12 @@ def flat(exp):
 
 
 def journals_after_openings(H):
-    """Real movements = journals that are not opening baselines or system matching records."""
+    """Real movements = journals that move money. Not counted: opening baselines; resolutions of Unresolved Funds (a
+    reclassification, or the second side of a transfer whose first side already counted: one event, BR-ACC-5); correction
+    reversals."""
     with H.definer() as cx:
-        return cx.execute("select count(*) from bnx.journal_entry where economic_type not in ('opening_balance')").fetchone()[0]
+        return cx.execute("select count(*) from bnx.journal_entry where economic_type not in "
+                          "('opening_balance', 'clearing_resolution', 'correction_reversal')").fetchone()[0]
 
 
 def run_basic(server, fx, exp, keys, negative=None):

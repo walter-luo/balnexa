@@ -23,7 +23,7 @@ import harness as h  # noqa: E402
 REGISTRY = os.path.join(ROOT, "tests", "br", "registry.json")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "br")
 MANIFEST = os.path.join(FIXTURES, "MANIFEST.sha256")
-CASE_MODULES = ["br_cases_wp1", "br_cases_wp2"]
+CASE_MODULES = ["br_cases_wp1", "br_cases_wp2", "br_cases_wp3"]
 
 CASES = {}          # leaf id -> list of (variant, fixture file or None, fn)
 

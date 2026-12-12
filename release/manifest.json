@@ -445,6 +445,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "1a7287e1ed865924d4491e38b7ff5e2e780865cf43e2df3af5080c7f65a085d4",
    "version": "9062"
+  },
+  {
+   "file": "9063_v2_unresolved_funds.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "d64ed258eff40885713cf0d577b4c9b8777a01e99b768f5655fb0fc2cd81a923",
+   "version": "9063"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -638,8 +644,8 @@
     "0109"
    ],
    "extension": [
-    "9061",
-    "9062"
+    "9062",
+    "9063"
    ]
   },
   "version": "V2.0-R01",

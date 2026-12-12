@@ -329,9 +329,12 @@ def t_cat(server, ev):
                        "join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'bnx' and p.proname in ('q_f5_networth','wrk_snapshot_artifact','rpt_envelope') "
                        "order by 1").fetchall()
         cols = cx.execute("select count(*) from information_schema.columns where table_schema = 'bnx' and table_name = 'report_snapshot'").fetchone()[0]
-    check(defs == ["F1/1", "F2/1", "F3/1", "F4/1", "F5/1", "F6/1", "F7/1", "R-BAL/1", "R09/1", "R28/1", "R30/1", "R31/1"] and fs == 13, f"{defs} {fs}")
+    # the 12 definitions of 9013 stay exactly as they are; BR V2.0 adds the RP-xx definitions (9062 RP-01, 9063 RP-15)
+    v2 = ["RP-01/1", "RP-15/1"]
+    check(defs == ["F1/1", "F2/1", "F3/1", "F4/1", "F5/1", "F6/1", "F7/1", "R-BAL/1", "R09/1", "R28/1", "R30/1", "R31/1"] + v2 and fs == 13,
+          f"{defs} {fs}")
     check(g == [("q_f5_networth", True, False), ("rpt_envelope", False, False), ("wrk_snapshot_artifact", False, True)], f"{g}")
-    return (f"12 versioned report definitions (R-BAL/1 kept); 13 queries in the function catalog; queries granted to bnx_app, the "
+    return (f"12 versioned report definitions of 9013 (R-BAL/1 kept) plus {v2} of BR V2.0; 13 queries in the function catalog; queries granted to bnx_app, the "
             f"artifact writer to bnx_worker only, helpers to nobody; report_snapshot keeps its R1 shape ({cols} columns)")
 
 

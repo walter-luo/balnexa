@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.0"
+ORACLE_VERSION = "br-oracle/1.1"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution
 ZERO = Decimal("0")
 
 
@@ -40,6 +40,8 @@ class Book:
         self.unresolved_out = defaultdict(lambda: ZERO)
         self.unresolved_in = defaultdict(lambda: ZERO)
         self.open_items = {}
+        self.legs = defaultdict(list)                 # item -> [(date, signed exposure delta)]: + outgoing, - incoming
+        self.resolutions = {}                         # resolution id -> (item, amount, target, kind) for reversal
 
     def liability(self, a):
         return self.kind[a] in ("credit_card", "loan_payable")
@@ -76,22 +78,53 @@ class Book:
             self._asset(e["account"], amt); self.spend[(self.cur[e["account"]], e["category"])] -= amt
         elif t == "income":                                   # + net cash, + gross income when evidenced
             self._asset(e["account"], amt); self.income[(self.cur[e["account"]], e["category"])] += amt
-        elif t == "unexplained_out":                          # actual asset movement; gross outflow tracked outside positions
+        elif t in ("unexplained_out", "transit_out"):          # actual asset movement; gross outflow tracked outside positions
             self._asset(e["account"], -amt); self.unresolved_out[self.cur[e["account"]]] += amt
             self.open_items[e["item"]] = {"direction": "out", "currency": self.cur[e["account"]], "open": amt, "date": e["date"]}
-        elif t == "unexplained_in":
+            self.legs[e["item"]].append((e["date"], amt))
+        elif t in ("unexplained_in", "transit_in"):            # transit_*: first side of a household transfer, partner not loaded
             self._asset(e["account"], amt); self.unresolved_in[self.cur[e["account"]]] += amt
             self.open_items[e["item"]] = {"direction": "in", "currency": self.cur[e["account"]], "open": amt, "date": e["date"]}
-        elif t == "resolve_transfer":                         # newly recognized leg only; no second cash movement
+            self.legs[e["item"]].append((e["date"], -amt))
+        elif t in ("resolve_transfer", "transit_second"):      # newly recognized leg only; one economic event, no second movement
             it = self.open_items[e["item"]]; self._take(it, amt)
-            self._asset(e["to"], amt)
+            acct = e["to"] if it["direction"] == "out" else e["from"]
+            self._asset(acct, amt if it["direction"] == "out" else -amt)
+            self._leg(e, it, amt)
+            self.resolutions[e.get("resolution", e["item"] + "@" + e["date"])] = (e["item"], amt, acct, "account")
         elif t == "resolve_consumption":
             it = self.open_items[e["item"]]; self._take(it, amt)
             self.spend[(it["currency"], e["category"])] += amt
+            self._leg(e, it, amt)
+            self.resolutions[e.get("resolution", e["item"] + "@" + e["date"])] = (e["item"], amt, (it["currency"], e["category"]), "consumption")
+        elif t == "reverse_resolution":                       # the resolution is undone; the original stays in history
+            item, amt, target, k = self.resolutions.pop(e["resolution"])
+            it = self.open_items[item]
+            it["open"] += amt
+            (self.unresolved_out if it["direction"] == "out" else self.unresolved_in)[it["currency"]] += amt
+            if k == "account":
+                self._asset(target, -amt if it["direction"] == "out" else amt)
+            else:
+                self.spend[target] -= amt
+            self.legs[item].append((e["date"], amt if it["direction"] == "out" else -amt))
         else:
             raise ValueError(f"event type {t} is not modelled by {ORACLE_VERSION}")
         if e.get("movement", True):
             self.movements.append({"type": t, "date": e.get("date"), "amount": str(amt)})
+
+    def _leg(self, e, it, amt):
+        self.legs[e["item"]].append((e["date"], -amt if it["direction"] == "out" else amt))
+
+    def items_at(self, d):
+        """Open items read by date (a side dated after d does not exist yet at d): item -> direction, open amount, age."""
+        out = {}
+        for item, legs in sorted(self.legs.items()):
+            x = sum((v for (dd, v) in legs if dd <= d), ZERO)
+            if x:
+                opened = min(dd for (dd, _) in legs if dd <= d)
+                out[item] = {"direction": "out" if x > 0 else "in", "open": f"{abs(x):.2f}",
+                             "age_days": (_date(d) - _date(opened)).days}
+        return out
 
     def _take(self, it, amt):
         if amt > it["open"]:
@@ -129,11 +162,15 @@ def expected(fixture):
     projection after each named step."""
     b = Book(fixture)
     steps = {}
+    cut = fixture.get("cutoffs", [])
     for e in fixture["events"]:
         b.apply(e)
         if "checkpoint" in e:
             steps[e["checkpoint"]] = b.projection()
-    return {"final": b.projection(), "steps": steps}
+            steps[e["checkpoint"]]["items"] = {d: b.items_at(d) for d in [fixture.get("as_of", "9999-12-31")] + cut}
+    fin = b.projection()
+    fin["items"] = {d: b.items_at(d) for d in [fixture.get("as_of", "9999-12-31")] + cut}
+    return {"final": fin, "steps": steps}
 
 
 def _get(tree, path):
@@ -157,6 +194,11 @@ def load(path):
     with open(path, "rb") as f:
         raw = f.read()
     return json.loads(raw), hashlib.sha256(raw).hexdigest()
+
+
+def _date(x):
+    from datetime import date
+    return date.fromisoformat(x)
 
 
 def oracle_sha256():
