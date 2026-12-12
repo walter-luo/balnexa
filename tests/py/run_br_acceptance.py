@@ -23,7 +23,7 @@ import harness as h  # noqa: E402
 REGISTRY = os.path.join(ROOT, "tests", "br", "registry.json")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "br")
 MANIFEST = os.path.join(FIXTURES, "MANIFEST.sha256")
-CASE_MODULES = ["br_cases_wp2"]
+CASE_MODULES = ["br_cases_wp1", "br_cases_wp2"]
 
 CASES = {}          # leaf id -> list of (variant, fixture file or None, fn)
 
@@ -130,8 +130,8 @@ def main():
                 fx = exp = None
                 if fx_name:
                     fx, rec["fixture_sha256"] = br_oracle.load(os.path.join(FIXTURES, fx_name))
-                    exp = br_oracle.expected(fx)
-                    lit = br_oracle.check_literals(fx, exp)
+                    exp = br_oracle.expected(fx) if "events" in fx else None
+                    lit = br_oracle.check_literals(fx, exp) if exp else []
                     if lit:
                         raise Mismatch("oracle does not reproduce the BR literal values: " + "; ".join(lit))
                 res = fn(a.server, fx, exp)

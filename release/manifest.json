@@ -433,6 +433,12 @@
    "min_worker_release": "V1.0-R24",
    "sha256": "ae08f2c3a274faa481913b22294e214e0d10cf00c4c089a8d8f5556d3c8a410e",
    "version": "9060"
+  },
+  {
+   "file": "9061_v2_account_identity_candidates.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "e31d126ba3c0842a28565961ad78bf39b2d65158315623b2f327323339f3ce29",
+   "version": "9061"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -626,11 +632,11 @@
     "0109"
    ],
    "extension": [
-    "9059",
-    "9060"
+    "9060",
+    "9061"
    ]
   },
-  "version": "V1.0-R24",
+  "version": "V2.0-R01",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

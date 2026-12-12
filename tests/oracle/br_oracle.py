@@ -164,6 +164,34 @@ def oracle_sha256():
         return hashlib.sha256(f.read()).hexdigest()
 
 
+# ---- BR-ACC-2 / BR-ACC-3 account identity (AT-BR-S07a…d) ----
+def valid_last4(x):
+    return isinstance(x, str) and len(x) == 4 and all(c.isdigit() or ("A" <= c <= "Z") for c in x) and any(c.isdigit() for c in x)
+
+
+def resolve(fixture, query):
+    """Expected resolution of one source reference against the fixture's accounts: ("MATCHED", name), ("AMBIGUOUS", None),
+    ("NO_MATCH", None) or ("INVALID_REFERENCE", None). Institution + currency + last four select candidates (never unique);
+    replacement and supplementary references belong to the same logical account; cash resolves only by managed reference."""
+    managed = query.get("managed_reference")
+    if managed is None and (not query.get("institution") or not valid_last4(query.get("last4"))):
+        return ("INVALID_REFERENCE", None)
+    hits = []
+    for name, a in sorted(fixture["accounts"].items()):
+        if query["currency"] not in a["currencies"]:
+            continue
+        if managed is not None:
+            if a.get("managed_reference") == managed and a.get("institution") == query.get("institution"):
+                hits.append(name)
+        elif a.get("institution") == query["institution"] and query["last4"] in a.get("references", []):
+            hits.append(name)
+    if not hits:
+        return ("NO_MATCH", None)
+    if len(hits) > 1:
+        return ("AMBIGUOUS", None)
+    return ("MATCHED", hits[0])
+
+
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
     import glob, sys
     root = os.path.join(os.path.dirname(__file__), "..", "fixtures", "br")

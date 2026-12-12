@@ -5,7 +5,7 @@
 // /api/v1/health responds. work_kinds: the work-item kinds this release processes (deploy rule UA §9.1: a release that
 // understands a kind is deployed before the migration that can enqueue it; others are deferred, never dropped).
 export const RELEASE = {
-  version: 'V1.0-R24',
-  supports_schema: { core: ['0109', '0109'], extension: ['9059', '9060'] },
+  version: 'V2.0-R01',
+  supports_schema: { core: ['0109', '0109'], extension: ['9060', '9061'] },
   work_kinds: ['plan.execute', 'staging.promote'],
 };
