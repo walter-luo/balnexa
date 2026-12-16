@@ -188,7 +188,9 @@ def s11_pooled(server, fx, exp):
         neg["rule FIFO"] = C1.expect_err(H.q, "VALIDATION_FAILED", H.owner, "tax_cost_pools", rule="FIFO")
         neg["regime from an AI host"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "record_tax_regime", account_id=acc_id["T1"],
                                                       regime="taxable", effective_from="2025-01-01")
-        neg["regime on a bank account"] = C1.expect_err(H.cmd, "NOT_FOUND", H.owner, "record_tax_regime", account_id=acc_id["A"],
+        card = H.cmd(H.owner, "create_account", kind="credit_card", **H.inst("Synthetic Bank One"), label="Synthetic card",
+                     currencies=["CAD"])["account_id"]
+        neg["regime on a card account"] = C1.expect_err(H.cmd, "NOT_FOUND", H.owner, "record_tax_regime", account_id=card,
                                                         regime="taxable", effective_from="2025-01-01")
         neg["unknown regime"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_tax_regime", account_id=acc_id["T1"],
                                               regime="tax_free", effective_from="2025-01-01")

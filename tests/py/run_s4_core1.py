@@ -663,6 +663,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.account_tax_regime_event", "bnx.tax_regime_at", "bnx.cmd_record_tax_regime", "bnx.journal_income_credit",
     "bnx.q_tax_cost_pools", "bnx.tax_pool_out", "bnx.q_investment_maturities",  # 9070 WP7 tax cost pools
     "bnx.q_rp01_ownership",  # 9071 WP7 ownership view
+    "bnx.investment_distribution", "bnx.cmd_record_distribution", "bnx.tax_pool_roc", "bnx.cmd_record_tax_slip",
+    "bnx.q_rp16_tax_income",  # 9072 WP6 tax income and slips
+    "bnx.tax_documents_at", "bnx.cmd_file_tax_document", "bnx.tax_document_revision",
+    "bnx.q_tax_documents",  # 9073 WP6 tax document index
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

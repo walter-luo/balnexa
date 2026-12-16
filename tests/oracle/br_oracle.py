@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.13"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.14"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -30,6 +30,9 @@ ORACLE_VERSION = "br-oracle/1.13"            # 1.1: dated item legs, transfer si
                                             #       expected versus actual with evidenced interest (AT-BR-S11)
                                             # 1.13: positions per beneficial owner and the consolidated household; matched
                                             #       internal loans and paired interest eliminated on consolidation (AT-BR-S26)
+                                            # 1.14: tax income of a calendar year by taxpayer, regime and character; return
+                                            #       of capital reduces the pool; slips reconciled, never added (AT-BR-S27);
+                                            #       allocation periods, unresolved shares, tax FX basis, duplicate slips, tax document index (AT-BR-S10)
 ZERO = Decimal("0")
 
 
@@ -238,6 +241,16 @@ def expected(fixture):
         out["intake"] = bulk_intake(fixture, fixture["intake"])
     if "tax_pool" in fixture:
         out["tax_pool"] = tax_pools(fixture)
+    if "tax_income" in fixture:
+        out["tax_income"] = tax_income(fixture)
+        if fixture["tax_income"].get("ai_view"):
+            out["tax_income_ai"] = tax_income(fixture, fixture["tax_income"]["ai_view"])
+        for yy in fixture["tax_income"].get("other_years", []):
+            out[f"tax_income_{yy}"] = tax_income(fixture, year=yy)
+        if fixture["tax_income"].get("documents"):
+            out["tax_documents"] = tax_documents(fixture)
+            if fixture["tax_income"].get("ai_view"):
+                out["tax_documents_ai"] = tax_documents(fixture, fixture["tax_income"]["ai_view"])
     if "ownership_view" in fixture:
         out["ownership"] = ownership_view(fixture)
         out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
@@ -856,6 +869,160 @@ def ownership_view(fixture, visible=None):
             "person_income": {f"{p}|CAD": {k: m(x) for k, x in v.items()} for p, v in sorted(pinc.items())},
             "unattributed_income": {"CAD": {k: m(x) for k, x in uinc.items()}} if any(uinc.values()) else {},
             "eliminated_accounts": sorted(elim)}
+
+
+def tax_income(fixture, visible=None, year=None):
+    """BR-TAX-1, BR-TAX-2, BR-TAX-3, BR-INV-2 (AT-BR-S27, AT-BR-S10). Income items of a calendar tax year (recorded
+    distributions; interest journals): a return of capital is not income and reduces the taxpayer's average-cost pool
+    (a pool turning negative is flagged ACB_NEGATIVE, not reset); an unknown character goes to review; a registered regime
+    keeps the income outside taxable income (it stays in the economic view); taxable income is attributed by the tax
+    allocation recorded for the item's date only: none is unresolved, a part not allocated stays unresolved, never split.
+    Foreign amounts are converted on the tax basis of the item's date, per taxpayer share, half-even to the cent. A slip
+    is compared with the ledger by character and never adds income; a second slip of the same taxpayer, account and class
+    that does not supersede is DUPLICATE; taxable income on an account with no slip is MISSING_EVIDENCE. As in every
+    report, a journal counts only when every account line of it is visible; a slip on an account with a journal of the
+    year out of view is PARTIAL_SCOPE."""
+    from decimal import ROUND_HALF_EVEN
+    ti = fixture["tax_income"]
+    vis = set(visible or fixture["accounts"])
+    y = str(year or ti["tax_year"])
+    m = lambda x: f"{x.quantize(D('0.01'))}"  # noqa: E731
+    cur_of = {a: x["currency"] for a, x in fixture["accounts"].items()}
+    regime = ti["regimes"]
+
+    def shares(acc, dt):
+        per = ti.get("allocation_periods", {}).get(acc)
+        if per is not None:
+            return next((p["shares"] for p in per if p["from"] <= dt and (p.get("to") is None or dt <= p["to"])), {})
+        return ti["allocations"].get(acc, {}) if dt >= ti["effective_from"] else {}
+
+    def rate(c, dt):
+        if c == "CAD":
+            return D("1")
+        r = ti.get("tax_rates", {}).get(c, {}).get(dt)
+        return D(r) if r is not None else None
+
+    lines = lambda x: {x["account"]} | ({x["cash_account"]} if x.get("cash_account") else set())  # noqa: E731
+    items = [dict(d) for d in ti.get("distributions", [])]
+    items += [dict(i, kind="interest", character="interest") for i in ti.get("interest", [])]
+    in_year = [d for d in items if d["date"][:4] == y and lines(d) <= vis]          # every account line visible
+    taxable, roc, outside, review, unresolved, economic, totals = (defaultdict(lambda: ZERO) for _ in range(7))
+    fx_missing = set()
+    for d in in_year:
+        acc, ch, amt = d["account"], d["character"], D(d["amount"])
+        reg = regime.get(acc)
+        if ch != "return_of_capital":
+            economic[acc] += amt
+        if ch == "unknown":
+            review[f"{acc}|TAX_CHARACTER_UNKNOWN|{ch}"] += amt
+        elif reg is None:
+            review[f"{acc}|REGIME_UNKNOWN|{ch}"] += amt
+        elif reg != "taxable":
+            outside[f"{acc}|NOT_TAXABLE_REGIME:{reg}|{ch}"] += amt
+        else:
+            sh_ = shares(acc, d["date"])
+            if not sh_:
+                unresolved[f"{acc}|TAX_ALLOCATION_UNKNOWN|{ch}"] += amt
+            rest = 100 - sum((D(x) for x in sh_.values()), ZERO)
+            if sh_ and rest:
+                unresolved[f"{acc}|UNALLOCATED_SHARE|{ch}"] += amt * rest / 100
+            for p, sh in sh_.items():
+                part = amt * D(sh) / 100
+                if ch == "return_of_capital":
+                    roc[f"{p}|{acc}"] += part
+                else:
+                    taxable[f"{p}|{acc}|{ch}"] += part
+                    r = rate(cur_of[acc], d["date"])
+                    if r is None:
+                        fx_missing.add(f"{p}|{ch}")
+                    else:
+                        totals[f"{p}|{ch}"] += (part * r).quantize(D("0.01"), ROUND_HALF_EVEN)
+    # pools: lots (incl. reinvested distributions) less returns of capital, taxable accounts, by taxpayer and instrument
+    pools = {}
+    ev = [(l["date"], 0, l["account"], l["instrument"], D(l["units"]), D(l["cost"])) for l in ti.get("lots", [])]
+    ev += [(d["date"], 0, d["account"], d["instrument"], D(d["units"]), D(d["amount"])) for d in ti.get("distributions", []) if d["kind"] == "reinvested"]
+    ev += [(d["date"], 1, d["account"], d["instrument"], ZERO, D(d["amount"])) for d in ti.get("distributions", []) if d["kind"] == "return_of_capital"]
+    for dt, k, acc, ins, u, amt in sorted(ev):
+        if regime.get(acc) != "taxable" or dt > fixture["as_of"]:
+            continue
+        for p, sh in shares(acc, dt).items():
+            pl = pools.setdefault(f"{p}|{ins}", {"units": ZERO, "acb": ZERO, "roc": ZERO})
+            f = D(sh) / 100
+            if k == 0:
+                pl["units"] += u * f; pl["acb"] += amt * f
+            else:
+                pl["roc"] += amt * f; pl["acb"] -= amt * f
+    pools_out = {k: {"units_held": f"{x['units'].normalize():f}", "adjusted_cost_base": None if x["acb"] < 0 else m(x["acb"]),
+                     "return_of_capital": m(x["roc"]) if x["roc"] else None, "status": "ACB_NEGATIVE" if x["acb"] < 0 else "OK"}
+                 for k, x in sorted(pools.items())}
+
+    def slips(recorded):
+        out = {}
+        by_acc = defaultdict(dict)
+        for k, x in taxable.items():
+            p, acc, ch = k.split("|")
+            by_acc[(p, acc)][ch] = x
+        for k, x in roc.items():
+            p, acc = k.split("|")
+            by_acc[(p, acc)]["return_of_capital"] = x
+        seen, first = set(), set()
+        hidden = {x["account"] for x in ti.get("lots", []) + items if x["date"][:4] == y and not lines(x) <= vis}
+        for sl in recorded:
+            p = sl.get("taxpayer", "P1")
+            key = f"{p}|{sl['account']}|{sl['slip_type']}"
+            seen.add((p, sl["account"]))
+            if key in first:                    # a second slip of the same taxpayer, account and class
+                n = 2
+                while f"{key}#{n}" in out:
+                    n += 1
+                out[f"{key}#{n}"] = "DUPLICATE"
+                continue
+            first.add(key)
+            if sl["account"] in hidden:        # a journal of the year on this account is out of view: no comparison
+                out[key] = "PARTIAL_SCOPE"
+                continue
+            led = by_acc.get((p, sl["account"]), {})
+            chars = set(led) | set(sl["amounts"])
+            ok = all(led.get(c, ZERO) == D(sl["amounts"].get(c, "0")) for c in chars)
+            out[key] = "MATCHED" if ok else "MISMATCH"
+        for (p, acc), led in sorted(by_acc.items()):
+            if (p, acc) not in seen and any(c != "return_of_capital" and x for c, x in led.items()):
+                out[f"{p}|{acc}"] = "MISSING_EVIDENCE"
+        return dict(sorted(out.items()))
+
+    recorded = [x for x in ti.get("slips", []) if str(x.get("tax_year", ti["tax_year"])) == y and x["account"] in vis]
+    return {"pools": pools_out, "taxable": {k: m(x) for k, x in sorted(taxable.items())},
+            "totals": {k: (None if k in fx_missing else m(x)) for k, x in sorted(totals.items())},
+            "roc": {k: m(x) for k, x in sorted(roc.items())},
+            "outside": {k: m(x) for k, x in sorted(outside.items())}, "review": {k: m(x) for k, x in sorted(review.items())},
+            "unresolved": {k: m(x) for k, x in sorted(unresolved.items())},
+            "economic": {k: m(x) for k, x in sorted(economic.items())},
+            "slips_before": slips([]), "slips_after": slips(recorded)}
+
+
+def tax_documents(fixture, visible=None):
+    """BR-TAX-4 index, BR-TAX-2 (AT-BR-S10). Every document filed to its taxpayer and tax year, or HELD_FOR_REVIEW when
+    either is unknown; a reassessment is a further revision of its assessment and both are kept (revision 1, 2, ...).
+    A view that does not see every account sees only filed documents tied to an account it sees; returns, assessments,
+    receipts and held documents are for the full view only (least privilege)."""
+    docs = fixture["tax_income"].get("documents", [])
+    by = {d["name"]: d for d in docs}
+    vis = set(visible or fixture["accounts"])
+    full = vis >= set(fixture["accounts"])
+
+    def revision(d):
+        n = 1
+        while d.get("revision_of"):
+            d, n = by[d["revision_of"]], n + 1
+        return n
+    out = {}
+    for d in docs:
+        held = d.get("taxpayer") is None or d.get("tax_year") is None
+        if not full and (held or d.get("account") not in vis):
+            continue
+        key = f"{d.get('taxpayer') or '-'}|{d.get('tax_year') or '-'}|{d['doc_class']}|{d['name']}"
+        out[key] = {"revision": revision(d), "state": "HELD_FOR_REVIEW" if held else "FILED"}
+    return dict(sorted(out.items()))
 
 
 def file_hash(f):

@@ -499,6 +499,18 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "bb9cb8aa16b68b06df5bd1015d94f7eb5878b0c9b3f33fae577fef8cb6e380eb",
    "version": "9071"
+  },
+  {
+   "file": "9072_v2_tax_income_slips.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "48e7a197f2e722a5178d0c5dfdb4b056d8472e8dd029927b5f0b84aef21a6314",
+   "version": "9072"
+  },
+  {
+   "file": "9073_v2_tax_documents.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "9e6f2f8b1e4073ee124b35e92afd9ea09a0867c527577c5f9c45d1adee74a43f",
+   "version": "9073"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -692,8 +704,8 @@
     "0109"
    ],
    "extension": [
-    "9070",
-    "9071"
+    "9072",
+    "9073"
    ]
   },
   "version": "V2.0-R01",

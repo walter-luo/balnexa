@@ -1,0 +1,306 @@
+# Copyright 2026 Walter Luo
+# SPDX-License-Identifier: Apache-2.0
+"""WP6 cases: tax facts kept apart from the economic ledger (BR-TAX-1..4, BR-INV-2). AT-BR-S27: taxable and
+registered accounts of one taxpayer, a reinvested distribution and a return of capital (q_tax_cost_pools), RP-16 tax
+income of a calendar year (q_rp16_tax_income, 9072) and a slip that reconciles to ledger income and adds none.
+AT-BR-S10: two taxpayers, a joint account allocated for one year and not the next, two currencies, a duplicate and a
+missing slip, and an assessment with its reassessment in the tax document index (q_tax_documents, 9073).
+Expected values come only from tests/oracle/br_oracle.py."""
+from datetime import date, timedelta
+from decimal import Decimal
+
+import run_br_acceptance as R
+import br_cases_wp2 as W2
+import run_s4_core1 as C1
+import run_s4_core25 as C25
+
+
+def _m(x):
+    return None if x is None else f"{Decimal(x):.2f}"
+
+
+def _setup_tax_world(H, ti):
+    """Parties, tax allocations and regimes of the fixture's tax_income block; returns (party, names, acc_id)."""
+    party, names = {}, {}
+    for n, disp in sorted(ti["parties"].items()):
+        party[n] = H.cmd(H.owner, "create_party", kind="person", display_name=disp)["party_id"]
+        names[party[n]] = n
+    for n, i in ti["instruments"].items():
+        names[i] = n
+    acc_id = {}
+    with H.definer() as cx:
+        for n, a in H.acs.items():
+            acc_id[n] = str(cx.execute("select account_id from bnx.account_currency where id = %s", (a["account_currency_id"],)).fetchone()[0])
+            names[a["account_currency_id"]] = n
+            names[acc_id[n]] = n
+    for n, alloc in sorted(ti["allocations"].items()):
+        H.cmd(H.owner, "record_ownership", account_id=acc_id[n], evidence_kind="document",
+              events=[{"party_id": party[p], "kind": "tax_allocation", "event": "set", "share": sh, "effective_from": ti["effective_from"]}
+                      for p, sh in sorted(alloc.items())])
+    for n, reg in sorted(ti["regimes"].items()):
+        H.cmd(H.owner, "record_tax_regime", account_id=acc_id[n], regime=reg, effective_from=ti["effective_from"],
+              evidence_kind="document", evidence_ref={"doc": "synthetic-account-agreement"})
+    return party, names, acc_id
+
+
+def _rp16(H, cred, names, year, **q):
+    """q_rp16_tax_income in the oracle's shape, with the fixture's names."""
+    r = H.q(cred, "rp16_tax_income", tax_year=year, **q)
+    out = {"taxable": {f"{names[t['taxpayer_party_id']]}|{names[t['account_currency_id']]}|{t['tax_character']}": _m(t["amount"]) for t in r["taxable"]},
+           "totals": {f"{names[t['taxpayer_party_id']]}|{t['tax_character']}": _m(t["amount_reporting"]) for t in r["totals"]},
+           "roc": {f"{names[t['taxpayer_party_id']]}|{names[t['account_currency_id']]}": _m(t["amount"]) for t in r["return_of_capital"]},
+           "outside": {f"{names[t['account_currency_id']]}|{t['reason']}|{t['tax_character']}": _m(t["amount"]) for t in r["outside"]},
+           "review": {f"{names.get(t.get('account_currency_id'), '?')}|{t['reason']}|{t['tax_character']}": _m(t["amount"]) for t in r["review"]},
+           "unresolved": {f"{names[t['account_currency_id']]}|{t['reason']}|{t['tax_character']}": _m(t["amount"]) for t in r["unresolved"]},
+           "slips": {}}
+    for s in r["slips"]:                     # a later slip of the same taxpayer, account and type is numbered (#2, ...)
+        k = "|".join([names[s["taxpayer_party_id"]], names[s["account_id"]]] + ([s["slip_type"]] if s.get("slip_type") else []))
+        n, key = 1, k
+        while key in out["slips"]:
+            n += 1
+            key = f"{k}#{n}"
+        out["slips"][key] = s["status"]
+    return {k: dict(sorted(x.items())) for k, x in out.items()}, r
+
+
+@R.case("AT-BR-S27", "regimes", "S27_tax_income.json")
+def s27_regimes(server, fx, exp):
+    """Cost 100 in a taxable account, a reinvested eligible distribution of 10 (a new lot) and a return of capital of 4
+    give a tax cost base of 106; the distribution is taxable income of 10, the return of capital is not income. A
+    distribution of 7 in a TFSA stays in the economic view (F3) and adds nothing to taxable income. A distribution of
+    unknown character goes to review; a return of capital above the cost base is flagged ACB_NEGATIVE, never reset. The
+    year's T3 slip reconciles (MATCHED) and adds no income; before it the income is MISSING_EVIDENCE. Expected values:
+    br_oracle.tax_income()."""
+    ti = fx["tax_income"]
+    want_all = exp["tax_income"]
+    H = W2.world(server, fx)
+    try:
+        for e in fx["events"]:
+            W2.apply(H, e)
+        party, names, acc_id = _setup_tax_world(H, ti)
+        bank = H.acs["A"]
+        for l in ti["lots"]:
+            assert l["cash_account"] == "A"
+            ac = H.acs[l["account"]]
+            j = W2.post(H, "investment_subscription", l["date"], [
+                W2.line(H, ac["ledger_account_id"], "CAD", l["cost"]), W2.line(H, bank["ledger_account_id"], "CAD", -Decimal(l["cost"]))],
+                "Synthetic purchase")["journal_id"]
+            H.cmd(H.owner, "record_investment_lot", account_currency_id=ac["account_currency_id"], instrument_id=ti["instruments"][l["instrument"]],
+                  units=l["units"], cost=l["cost"], acquired_on=l["date"], source_journal_id=j, evidence_ref={"doc": "synthetic-trade-confirmation"})
+        for pr in ti["prices"]:
+            H.cmd(H.owner, "record_valuation", instrument_id=ti["instruments"][pr["instrument"]], valuation_date=pr["date"], price=pr["price"],
+                  currency="CAD", source="Synthetic price feed")
+        journals = {}
+        for d in ti["distributions"]:
+            ac = H.acs[d["account"]]
+            if d["kind"] == "return_of_capital":
+                assert d["cash_account"] == "A"
+                journals[d["name"]] = W2.post(H, "investment_redemption", d["date"], [
+                    W2.line(H, bank["ledger_account_id"], "CAD", d["amount"]), W2.line(H, ac["ledger_account_id"], "CAD", -Decimal(d["amount"]))],
+                    "Synthetic return of capital")["journal_id"]
+            else:
+                cat = W2.category(H, "income", f"Distributions {d['account']}", "CAD")
+                journals[d["name"]] = W2.post(H, "investment_income", d["date"], [
+                    W2.line(H, ac["ledger_account_id"], "CAD", d["amount"]), W2.line(H, cat, "CAD", -Decimal(d["amount"]))],
+                    "Synthetic distribution")["journal_id"]
+            kw = dict(account_currency_id=ac["account_currency_id"], instrument_id=ti["instruments"][d["instrument"]], kind=d["kind"],
+                      tax_character=d["character"], paid_on=d["date"], amount=d["amount"], journal_id=journals[d["name"]],
+                      evidence_ref={"doc": "synthetic-distribution-notice"})
+            if d.get("units"):
+                kw["units"] = d["units"]
+            H.cmd(H.owner, "record_distribution", **kw)
+
+        act, want = {}, {}
+        y = ti["tax_year"]
+        before, _ = _rp16(H, H.owner, names, y, taxpayer_party_id=party["P1"])
+        for s in ti["slips"]:
+            H.cmd(H.owner, "record_tax_slip", taxpayer_party_id=party["P1"], tax_year=y, slip_type=s["slip_type"], account_id=acc_id[s["account"]],
+                  currency="CAD", amounts=s["amounts"], evidence_ref={"doc": "synthetic-slip"})
+        after, rep = _rp16(H, H.owner, names, y, taxpayer_party_id=party["P1"])
+        for k in ("taxable", "totals", "roc", "outside", "review"):
+            act[f"rp16.{k}"] = after[k]; want[f"rp16.{k}"] = want_all[k]
+        act["rp16.slips_before"] = before["slips"]; want["rp16.slips_before"] = want_all["slips_before"]
+        act["rp16.slips_after"] = after["slips"]; want["rp16.slips_after"] = want_all["slips_after"]
+        act["rp16.slip_adds_no_income"] = before["totals"] == after["totals"] and before["taxable"] == after["taxable"]
+        want["rp16.slip_adds_no_income"] = True
+        act["rp16.warnings"] = sorted(rep["scope_warnings"]); want["rp16.warnings"] = ["REVIEW_REQUIRED"]
+
+        pools = H.q(H.owner, "tax_cost_pools", as_of=fx["as_of"])["pools"]
+        act["pools"] = {f"{names[p['taxpayer_party_id']]}|{names[p['instrument_id']]}": {
+            "units_held": p.get("units_held"), "adjusted_cost_base": _m(p.get("adjusted_cost_base")),
+            "return_of_capital": _m(p.get("return_of_capital")), "status": p["status"]} for p in sorted(pools, key=lambda p: names[p["instrument_id"]])}
+        want["pools"] = want_all["pools"]
+        # the economic view keeps every distribution, registered or not (F3, by category)
+        f3 = H.q(H.owner, "f3_income_expense", date_from=f"{y}-01-01", date_to=f"{y}-12-31")["categories"]
+        act["economic"] = {c["category"].split()[-1]: _m(c["amount"]) for c in f3 if c["category"].startswith("Distributions ")}
+        want["economic"] = want_all["economic"]
+
+        # an AI host that sees only T: the purchase and the return of capital also touch A, so they are out of its view;
+        # the slip on T is PARTIAL_SCOPE (no comparison), never a MISMATCH built on a partial ledger
+        _, bearer = C25.ai(H, [H.acs[n]["account_currency_id"] for n in ti["ai_view"]])
+        ai, rai = _rp16(H, bearer, names, y)
+        want_ai = exp["tax_income_ai"]
+        for k in ("taxable", "totals", "roc", "outside", "review"):
+            act[f"ai.{k}"] = ai[k]; want[f"ai.{k}"] = want_ai[k]
+        act["ai.slips"] = ai["slips"]; want["ai.slips"] = want_ai["slips_after"]
+        act["ai.partial"] = "PARTIAL_SCOPE" in rai["scope_warnings"]; want["ai.partial"] = True
+
+        neg = {}
+        T, F = H.acs["T"]["account_currency_id"], ti["instruments"]["F"]
+        neg["distribution on a bank account"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_distribution",
+            account_currency_id=bank["account_currency_id"], instrument_id=F, kind="cash", tax_character="interest", paid_on="2025-06-30",
+            amount="1.00", journal_id=journals["D1"])
+        neg["reinvested without units"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_distribution", account_currency_id=T,
+            instrument_id=F, kind="reinvested", tax_character="eligible_dividend", paid_on="2025-06-30", amount="1.00", journal_id=journals["D1"])
+        neg["income not in the journal"] = C1.expect_err(H.cmd, "INCOME_NOT_EVIDENCED", H.owner, "record_distribution", account_currency_id=T,
+            instrument_id=F, kind="cash", tax_character="eligible_dividend", paid_on="2025-06-30", amount="11.00", journal_id=journals["D1"])
+        neg["return of capital on an inflow"] = C1.expect_err(H.cmd, "MOVEMENT_NOT_EVIDENCED", H.owner, "record_distribution", account_currency_id=T,
+            instrument_id=F, kind="return_of_capital", tax_character="return_of_capital", paid_on="2025-06-30", amount="1.00", journal_id=journals["D1"])
+        neg["character and kind disagree"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_distribution", account_currency_id=T,
+            instrument_id=F, kind="cash", tax_character="return_of_capital", paid_on="2025-09-30", amount="1.00", journal_id=journals["D2"])
+        neg["slip from an AI host"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "record_tax_slip", taxpayer_party_id=party["P1"],
+            tax_year=y, slip_type="T3", account_id=acc_id["T"], currency="CAD", amounts={"eligible_dividend": "10.00"})
+        neg["slip with an unknown character"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_tax_slip", taxpayer_party_id=party["P1"],
+            tax_year=y, slip_type="T3", account_id=acc_id["T"], currency="CAD", amounts={"dividends": "10.00"})
+        neg["tax year out of range"] = C1.expect_err(H.q, "VALIDATION_FAILED", H.owner, "rp16_tax_income", tax_year=1800)
+        keys = sorted(want)
+        R.compare(want, act, keys)
+        return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S10", "two_taxpayers", "S10_tax_two_taxpayers.json")
+def s10_two_taxpayers(server, fx, exp):
+    """Joint deposit J: interest 100 in 2025 goes 70/30 to P1 and P2 by the documented tax allocation; the 2026 interest
+    of 100 is unresolved (no allocation recorded for that year), never split. USD account G is held 50/50 beneficially
+    but allocated 100/0 for tax by separate evidence: its foreign dividend of USD 20 is P1's, CAD 27.00 on the tax basis.
+    One T5 of P2 recorded twice is a DUPLICATE; G has no slip (exactly one MISSING_EVIDENCE); slips add no income. The
+    assessment and its reassessment are both kept (revisions 1 and 2) and filing them posts nothing. An AI host that sees
+    only G sees G's income, no slip on J and only the documents tied to G. Expected: br_oracle.tax_income(),
+    tax_documents()."""
+    ti = fx["tax_income"]
+    H = W2.world(server, fx)
+    try:
+        for e in fx["events"]:
+            W2.apply(H, e)
+        party, names = {}, {}
+        for n, disp in sorted(ti["parties"].items()):
+            party[n] = H.cmd(H.owner, "create_party", kind="person", display_name=disp)["party_id"]
+            names[party[n]] = n
+        acc_id = {}
+        with H.definer() as cx:
+            for n, a in H.acs.items():
+                acc_id[n] = str(cx.execute("select account_id from bnx.account_currency where id = %s", (a["account_currency_id"],)).fetchone()[0])
+                names[a["account_currency_id"]] = n
+                names[acc_id[n]] = n
+        for n, periods in sorted(ti["allocation_periods"].items()):
+            for per in periods:
+                ev = [{"party_id": party[p], "kind": "tax_allocation", "event": "set", "share": sh, "effective_from": per["from"]}
+                      for p, sh in sorted(per["shares"].items())]
+                if per["to"]:
+                    end = (date.fromisoformat(per["to"]) + timedelta(days=1)).isoformat()
+                    ev += [{"party_id": party[p], "kind": "tax_allocation", "event": "ended", "effective_from": end} for p in sorted(per["shares"])]
+                H.cmd(H.owner, "record_ownership", account_id=acc_id[n], evidence_kind="document", events=ev)
+        for n, sh in sorted(ti["beneficial"].items()):
+            H.cmd(H.owner, "record_ownership", account_id=acc_id[n], evidence_kind="document",
+                  events=[{"party_id": party[p], "kind": "beneficial_owner", "event": "set", "share": x, "effective_from": ti["effective_from"]}
+                          for p, x in sorted(sh.items())])
+        for n, reg in sorted(ti["regimes"].items()):
+            H.cmd(H.owner, "record_tax_regime", account_id=acc_id[n], regime=reg, effective_from=ti["effective_from"],
+                  evidence_kind="document", evidence_ref={"doc": "synthetic-account-agreement"})
+        for cur, rates in sorted(ti["tax_rates"].items()):
+            for d, r in sorted(rates.items()):
+                H.cmd(H.owner, "record_fx_quote", base=cur, quote="CAD", as_of=d, rate=r, quality="TAX", source="Synthetic tax rate table")
+        for i in ti["interest"]:
+            ac = H.acs[i["account"]]
+            cat = W2.category(H, "income", f"Interest {i['account']}", ac["currency"])
+            W2.post(H, "interest_income", i["date"], [W2.line(H, ac["ledger_account_id"], ac["currency"], i["amount"]),
+                                                      W2.line(H, cat, ac["currency"], -Decimal(i["amount"]))], "Synthetic interest")
+        for d in ti["distributions"]:
+            ac = H.acs[d["account"]]
+            cat = W2.category(H, "income", f"Distributions {d['account']}", ac["currency"])
+            j = W2.post(H, "investment_income", d["date"], [W2.line(H, ac["ledger_account_id"], ac["currency"], d["amount"]),
+                                                            W2.line(H, cat, ac["currency"], -Decimal(d["amount"]))], "Synthetic dividend")["journal_id"]
+            H.cmd(H.owner, "record_distribution", account_currency_id=ac["account_currency_id"], instrument_id=ti["instruments"][d["instrument"]],
+                  kind=d["kind"], tax_character=d["character"], paid_on=d["date"], amount=d["amount"], journal_id=j,
+                  evidence_ref={"doc": "synthetic-distribution-notice"})
+
+        act, want = {}, {}
+        y = ti["tax_year"]
+        w, w26 = exp["tax_income"], exp["tax_income_2026"]
+        before, _ = _rp16(H, H.owner, names, y)
+        for s in ti["slips"]:
+            H.cmd(H.owner, "record_tax_slip", taxpayer_party_id=party[s["taxpayer"]], tax_year=s["tax_year"], slip_type=s["slip_type"],
+                  account_id=acc_id[s["account"]], currency=s["currency"], amounts=s["amounts"], evidence_ref={"doc": f"synthetic-slip-{s['name']}"})
+        after, rep = _rp16(H, H.owner, names, y)
+        for k in ("taxable", "totals", "unresolved"):
+            act[f"rp16.{k}"] = after[k]; want[f"rp16.{k}"] = w[k]
+        act["rp16.slips_before"] = before["slips"]; want["rp16.slips_before"] = w["slips_before"]
+        act["rp16.slips_after"] = after["slips"]; want["rp16.slips_after"] = w["slips_after"]
+        act["rp16.slip_adds_no_income"] = before["totals"] == after["totals"] and before["taxable"] == after["taxable"]
+        want["rp16.slip_adds_no_income"] = True
+        act["rp16.counts"] = {st: sum(1 for x in after["slips"].values() if x == st) for st in ("DUPLICATE", "MISSING_EVIDENCE")}
+        want["rp16.counts"] = {"DUPLICATE": 1, "MISSING_EVIDENCE": 1}
+        act["rp16.warnings"] = sorted(rep["scope_warnings"]); want["rp16.warnings"] = ["SLIP_RECONCILIATION_OPEN"]
+        n26, r26 = _rp16(H, H.owner, names, 2026)
+        for k in ("taxable", "totals", "unresolved"):
+            act[f"rp16_2026.{k}"] = n26[k]; want[f"rp16_2026.{k}"] = w26[k]
+        act["rp16_2026.slips"] = n26["slips"]; want["rp16_2026.slips"] = w26["slips_after"]
+        act["rp16_2026.warnings"] = sorted(r26["scope_warnings"]); want["rp16_2026.warnings"] = ["ATTRIBUTION_UNRESOLVED"]
+
+        # the tax document index: an assessment and its reassessment both kept; filing posts nothing
+        with H.definer() as cx:
+            nj0 = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0]
+        doc_id, doc_name = {}, {}
+        for d in ti["documents"]:
+            kw = dict(doc_class=d["doc_class"], taxpayer_party_id=party[d["taxpayer"]], tax_year=d["tax_year"], issued_on=d["issued_on"],
+                      evidence_ref={"doc": f"synthetic-{d['name'].lower()}"})
+            if d.get("revision_of"):
+                kw["revision_of"] = doc_id[d["revision_of"]]
+            if d.get("account"):
+                kw["account_id"] = acc_id[d["account"]]
+            r = H.cmd(H.owner, "file_tax_document", **kw)
+            doc_id[d["name"]] = r["tax_document_id"]; doc_name[r["tax_document_id"]] = d["name"]
+        with H.definer() as cx:
+            nj1 = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0]
+        act["documents.posts_nothing"] = nj1 == nj0; want["documents.posts_nothing"] = True
+
+        def _docs(cred, **q):
+            r = H.q(cred, "tax_documents", **q)
+            return {f"{names[x['taxpayer_party_id']]}|{x['tax_year']}|{x['doc_class']}|{doc_name[x['tax_document_id']]}":
+                    {"revision": x["revision"], "state": x["state"]} for x in sorted(r["documents"], key=lambda x: doc_name[x["tax_document_id"]])}, r
+        dd, _ = _docs(H.owner)
+        act["documents"] = dict(sorted(dd.items())); want["documents"] = exp["tax_documents"]
+
+        # an AI host that sees only G
+        _, bearer = C25.ai(H, [H.acs[n]["account_currency_id"] for n in ti["ai_view"]])
+        ai, rai = _rp16(H, bearer, names, y)
+        wa = exp["tax_income_ai"]
+        for k in ("taxable", "totals", "unresolved"):
+            act[f"ai.{k}"] = ai[k]; want[f"ai.{k}"] = wa[k]
+        act["ai.slips"] = ai["slips"]; want["ai.slips"] = wa["slips_after"]
+        act["ai.partial"] = "PARTIAL_SCOPE" in rai["scope_warnings"]; want["ai.partial"] = True
+        da, rda = _docs(bearer)
+        act["ai.documents"] = dict(sorted(da.items())); want["ai.documents"] = exp["tax_documents_ai"]
+        act["ai.documents_of_P2"] = len(H.q(bearer, "tax_documents", taxpayer_party_id=party["P2"])["documents"])
+        want["ai.documents_of_P2"] = 0
+
+        neg = {}
+        neg["reassessment of another taxpayer"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "file_tax_document", doc_class="NOR",
+            taxpayer_party_id=party["P2"], tax_year=y, revision_of=doc_id["NOA1"], evidence_ref={"doc": "synthetic-x"})
+        neg["reassessment of another year"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "file_tax_document", doc_class="NOR",
+            taxpayer_party_id=party["P1"], tax_year=2026, revision_of=doc_id["NOA1"], evidence_ref={"doc": "synthetic-x"})
+        neg["document without evidence"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "file_tax_document", doc_class="NOA",
+            taxpayer_party_id=party["P1"], tax_year=y)
+        neg["document class in lower case"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "file_tax_document", doc_class="noa",
+            taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
+        neg["filing from an AI host"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "file_tax_document", doc_class="NOA",
+            taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
+        neg["filing by a member"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "file_tax_document", doc_class="NOA",
+            taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
+        keys = sorted(want)
+        R.compare(want, act, keys)
+        return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()

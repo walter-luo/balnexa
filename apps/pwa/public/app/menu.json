@@ -71,6 +71,9 @@
     "bnx.cmd_record_valuation",
     "bnx.cmd_record_investment_lot",
     "bnx.cmd_record_lot_disposal",
+    "bnx.cmd_record_distribution",
+    "bnx.cmd_record_tax_slip",
+    "bnx.cmd_file_tax_document",
     "bnx.cmd_declare_loan",
     "bnx.cmd_declare_loan_terms",
     "bnx.cmd_link_loan_payment",
@@ -166,7 +169,9 @@
     "bnx.q_rp01_net_worth",
     "bnx.q_rp01_ownership",
     "bnx.q_rp13_currency_position",
-    "bnx.q_rp15_unresolved_funds"
+    "bnx.q_rp15_unresolved_funds",
+    "bnx.q_rp16_tax_income",
+    "bnx.q_tax_documents"
    ]
   },
   {
