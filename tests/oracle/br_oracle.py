@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.14"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.15"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -33,6 +33,8 @@ ORACLE_VERSION = "br-oracle/1.14"            # 1.1: dated item legs, transfer si
                                             # 1.14: tax income of a calendar year by taxpayer, regime and character; return
                                             #       of capital reduces the pool; slips reconciled, never added (AT-BR-S27);
                                             #       allocation periods, unresolved shares, tax FX basis, duplicate slips, tax document index (AT-BR-S10)
+                                            # 1.15: filing on arrival by the printed name, held when unknown or ambiguous; the
+                                            #       tax package index and missing-slip list as CSV with SHA-256 (AT-BR-S36)
 ZERO = Decimal("0")
 
 
@@ -251,6 +253,8 @@ def expected(fixture):
             out["tax_documents"] = tax_documents(fixture)
             if fixture["tax_income"].get("ai_view"):
                 out["tax_documents_ai"] = tax_documents(fixture, fixture["tax_income"]["ai_view"])
+    if "tax_filing" in fixture:
+        out["tax_filing"] = tax_filing(fixture)
     if "ownership_view" in fixture:
         out["ownership"] = ownership_view(fixture)
         out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
@@ -1023,6 +1027,72 @@ def tax_documents(fixture, visible=None):
         key = f"{d.get('taxpayer') or '-'}|{d.get('tax_year') or '-'}|{d['doc_class']}|{d['name']}"
         out[key] = {"revision": revision(d), "state": "HELD_FOR_REVIEW" if held else "FILED"}
     return dict(sorted(out.items()))
+
+
+TAX_SLIP_CLASSES = {"T3", "T4", "T4A", "T4A_P", "T4A_OAS", "T4E", "T4RSP", "T4RIF", "T4FHSA", "T5", "T5007", "T5008", "T5013", "NR4", "RC62"}
+
+
+def _person_key(name):
+    """A printed name in comparison form (= bnx.name_key, 9074): compatibility decomposition, accents (U+0300..U+036F)
+    dropped, ASCII letters in lower case, every run of ASCII punctuation or space one space; other scripts as written."""
+    import unicodedata
+    n = "".join(c for c in unicodedata.normalize("NFKD", name) if not "\u0300" <= c <= "\u036f")
+    n = "".join(c.lower() if c < "\x80" else c for c in n)
+    n = "".join(" " if c < "\x80" and not c.isalnum() else c for c in n)
+    return " ".join(w for w in n.split(" ") if w)
+
+
+def tax_filing(fixture):
+    """BR-TAX-4 filing on arrival, BR-TAX-8 package (AT-BR-S36). A document is filed to the recorded person whose name or
+    alias is printed on it, and to each person named on a joint slip; a name that matches nobody or more than one person
+    holds the document for review, never guessed. The package of one taxpayer-year: an index of exactly its documents
+    (document type, issuer, tax year, revision, amount, currency, original file name, SHA-256 of the original) and the
+    expected but missing slips (a slip class received from an issuer in the previous year and not this year), both as
+    RFC 4180 CSV with CRLF; its digest is SHA-256(SHA-256(index) || SHA-256(missing)). Unchanged inputs give the same bytes."""
+    import csv
+    import io
+    tf = fixture["tax_filing"]
+    by = {d["name"]: d for d in tf["documents"]}
+    who = defaultdict(set)
+    for p, x in tf["parties"].items():
+        for n in [x["display_name"]] + x.get("aliases", []):
+            who[_person_key(n)].add(p)
+    filed, held = {}, {}
+    for name in tf["arrival_order"]:
+        d = by[name]
+        hits = [who.get(_person_key(n), set()) for n in d["printed_names"]]
+        if not hits or any(len(h) == 0 for h in hits):
+            held[name] = "TAXPAYER_UNKNOWN"
+        elif any(len(h) > 1 for h in hits):
+            held[name] = "TAXPAYER_AMBIGUOUS"
+        elif d.get("tax_year") is None:
+            held[name] = "TAX_YEAR_UNKNOWN"
+        else:
+            for p in sorted(set().union(*hits)):
+                filed[f"{name}|{p}"] = f"{p}|{d['tax_year']}|{d['doc_class']}"
+    pk = tf["package"]
+    p, y = pk["taxpayer"], pk["tax_year"]
+    mine = lambda yy: [by[k.split("|")[0]] for k, v in filed.items() if v.startswith(f"{p}|{yy}|")]  # noqa: E731
+    rows = sorted(((d["doc_class"], tf["issuers"][d["issuer"]], 1, d["file"], d["sha256"], f"{D(d['amount']):.2f}", d["currency"])
+                   for d in mine(y)), key=lambda r: (r[0], r[1], r[2], r[3], r[4]))
+
+    def csv_text(header, body):
+        b = io.StringIO()
+        w = csv.writer(b, lineterminator="\r\n")
+        w.writerow(header)
+        w.writerows(body)
+        return b.getvalue()
+    index = csv_text(["document_type", "issuer", "tax_year", "revision", "amount", "currency", "original_name", "sha256"],
+                     [[r[0], r[1], y, r[2], r[5], r[6], r[3], r[4]] for r in rows])
+    prev = {(d["doc_class"], d["issuer"]) for d in mine(y - 1) if d["doc_class"] in TAX_SLIP_CLASSES}
+    cur = {(d["doc_class"], d["issuer"]) for d in mine(y)}
+    miss = sorted((c, tf["issuers"][i]) for c, i in prev - cur)
+    missing = csv_text(["basis", "document_type", "issuer", "account", "tax_year"], [["PREVIOUS_YEAR_SLIP", c, i, "", y] for c, i in miss])
+    ih, mh = hashlib.sha256(index.encode()).digest(), hashlib.sha256(missing.encode()).digest()
+    return {"filed": dict(sorted(filed.items())), "held": sorted(held), "held_reasons": dict(sorted(held.items())),
+            "package": {"documents": len(rows), "missing_rows": len(miss), "index_csv": index, "missing_csv": missing,
+                        "index_sha256": ih.hex(), "missing_sha256": mh.hex(), "package_sha256": hashlib.sha256(ih + mh).hexdigest(),
+                        "files": sorted(r[4] for r in rows)}}
 
 
 def file_hash(f):

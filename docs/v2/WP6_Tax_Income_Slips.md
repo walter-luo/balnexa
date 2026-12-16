@@ -1,7 +1,7 @@
-# WP6 tax: distributions, return of capital, slips, RP-16 (9072) and the tax document index (9073)
+# WP6 tax: distributions, return of capital, slips, RP-16 (9072), the tax document index (9073), filing on arrival and the tax package (9074)
 
-Status: AT-BR-S27 and AT-BR-S10 built (2026-12-16). AT-BR-S36 (filing on arrival and the tax package) follows in this
-work package; two of its usage choices are with the Owner (who a document belongs to; the package index format). Tax facts stay apart from the
+Status: AT-BR-S27 and AT-BR-S10 built (2026-12-16); AT-BR-S36 (filing on arrival and the tax package) built on the two
+recommended usage options while the Owner's answers are pending (see "S36 usage choices"). Tax facts stay apart from the
 economic ledger: a slip is evidence reconciled to ledger income and never adds income; a tax character, regime or
 allocation that is not recorded stays unknown and goes to review. No member feature is added (D2, D2a).
 
@@ -98,6 +98,66 @@ both kept (revisions 1 and 2), and filing documents posts no journal. An AI host
 on J, only the document tied to G and nothing of P2. Negative cases: a reassessment of another taxpayer or year, a
 document without evidence, a lower-case class, filing from an AI host, filing by a member.
 
+## S36 usage choices (Owner decisions, 2026-12-16)
+
+Two usage questions went to the Owner on decision cards; the Owner chose the recommended option of each on 2026-12-16
+(14:23Z and 14:24Z), and 9074 implements both.
+
+- Who a tax document belongs to: **the name printed on the document**, decided by the Owner 2026-12-16 14:24Z. A document is filed to the recorded
+  person whose name, or one of whose recorded aliases, is printed on it; a slip naming two people is filed to each; a
+  name that matches nobody or more than one person is held (`TAXPAYER_UNKNOWN`, `TAXPAYER_AMBIGUOUS`), never guessed.
+  Alternatives offered: a Drive inbox per person; the Owner confirms each document in the app.
+- Package index format: **CSV**, decided by the Owner 2026-12-16 14:23Z (RFC 4180, CRLF, UTF-8). Alternatives offered:
+  CSV plus a PDF rendering; a Google Sheet.
+
+Internal choices (applied and listed): names are compared in a fixed form (`bnx.name_key`: compatibility decomposition,
+accents dropped, ASCII letters in lower case, ASCII punctuation and spaces as one space; other scripts compared as
+written, the same in every database collation); aliases are append-only events (`set`, `ended`); the Executor's extraction
+rides on the existing DOC_PROCESS verdict of a TAX-module document (key `tax`), so filing on arrival needs no new job or
+staging kind, and a re-scan files nothing again; a document is filed whatever its SIN scan verdict, because the package
+holds originals as issued (D9); the issuer is the registry institution when known, else the printed issuer name; the
+package is a database record (index and missing list as CSV text with SHA-256, the files with their pipeline source
+references), reused while its digest is unchanged; the package digest is SHA-256(SHA-256(index) || SHA-256(missing));
+reading a package is for the app only (no AI connection can be consented to it). Follow-ups: the Executor's extraction
+step that reads the printed fields and sends the `tax` key (a provider step, NOT_TESTED; the test stages synthetic
+extractions), the Executor job that copies
+the originals into a restricted Drive folder (a new job kind; provider step NOT_TESTED), and moving the tax document
+queries to the `tax.read` consent with its taxpayer subset (9009/9055), which partial views would then use instead of
+decision 8's account rule. The legacy 9011 redaction declaration still applies to archiving, not to filing.
+
+## What 9074 adds
+
+| Object | Kind | Notes |
+|---|---|---|
+| `bnx.name_key(text)` | helper | the comparison form of a printed name |
+| `bnx.party_alias`, `cmd_record_party_alias` | table (append-only, class E); command, tier 3, app only | another name a person's documents are printed with; `ended` withdraws it; persons only |
+| `bnx.tax_names_resolve(names)` | helper | every printed name must match exactly one person |
+| `bnx.tax_document` | modified (9073) | `issuer_name`, `printed_names`, `hold_reason`, `recorded_via` (`app` or `executor`) |
+| `bnx.tax_file(...)` | helper | validation, resolution and the filings, shared by the app and the Executor |
+| `cmd_file_tax_document` | modified (9073) | `printed_names` instead of `taxpayer_party_id`; returns every filing |
+| `q_tax_documents` | modified (9073) | the full view also shows `hold_reason`, `printed_names`, `issuer_name`, `recorded_via` |
+| `bnx.wrk_doc_validated` | modified (9011) | an optional `tax` extraction (tax year, printed names, issuer, amount, currency, jurisdiction, issued on) on a TAX-module verdict files the document on arrival |
+| `bnx.tax_slip_class`, `bnx.csv_field` | helpers | information-slip classes; one RFC 4180 field |
+| `bnx.tax_package`, `bnx.tax_package_content` | table (append-only, class E); helper | index CSV (`document_type,issuer,tax_year,revision,amount,currency,original_name,sha256`), missing CSV (`basis,document_type,issuer,account,tax_year`; `PREVIOUS_YEAR_SLIP` and `LEDGER_INCOME` from RP-16 `MISSING_EVIDENCE`), files, digests |
+| `cmd_create_tax_package` | command, tier 3, app only | unchanged inputs give the same package (`reused`); posts and sends nothing |
+| `q_tax_package` | query, app only, full view only | one package |
+
+## AT-BR-S36 (fixture `tests/fixtures/br/S36_tax_filing.json`, oracle `br-oracle/1.15` `tax_filing()`)
+
+Two synthetic taxpayers (P1 has the alias "S. T. One", printed on P1's T5s), tax years 2024 and 2025: a T4, a T5, an RRSP
+contribution receipt, a medical receipt and a donation receipt per taxpayer-year, plus P1's 2024 T5008, and a 2025
+donation receipt printed with an unrecorded name. The 22 documents arrive in shuffled order through the document pipeline
+(discovery, then the DOC_PROCESS verdict carrying the extraction). Expected: 21 filed to the fixture's taxpayer, year and
+class; the unidentified receipt held (`TAXPAYER_UNKNOWN`) and filed nowhere. The package of P1 2025 equals the oracle's
+index and missing list byte for byte (five originals with their SHA-256; one missing slip, the T5008 received in 2024),
+with nothing of P2 or of 2024; re-creating it, also after a P2 filing and after the Owner resolves the held receipt to P2,
+reuses the same package with identical hashes. Also checked: a joint slip is filed to both persons; an alias shared by two
+persons holds (`TAXPAYER_AMBIGUOUS`) until one of them ends it; a document without a tax year is held
+(`TAX_YEAR_UNKNOWN`); a re-scan files nothing again; zero journal entries and zero outbox messages. Negative cases: an
+extraction on a FINANCE-module document or with an unknown key (verdict rejected), printed names together with a
+taxpayer, an alias of an organization, a package created by an AI host (`FORBIDDEN_CHANNEL`), read by an AI host
+consented to `tax.read` for that very taxpayer (`SCOPE_NOT_CONSENTED`), created by a member (`FORBIDDEN_ROLE`).
+
 ## Sources
 
 The rules behind the fixture values are documented CRA treatments, checked 2026-12-16 for the design only; fixture
@@ -111,3 +171,7 @@ is verified when used (BR-TAX-7).
   https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html
 - CRA, "Line 12700 – Special rules and other transactions" (identical properties, average cost):
   https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/special-rules-other-transactions.html
+- CRA, "RRSP contribution receipt" (contributions in the first 60 days of a year are reported for the previous tax year,
+  both periods on line 24500): the tax year of a receipt is the year the receipt states, as extracted; the fixture's
+  receipts state their year:
+  https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/tax-slips/understand-your-tax-slips/rrsp-contribution-receipt-slip-information-individuals.html

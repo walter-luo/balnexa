@@ -43,6 +43,7 @@
     "bnx.cmd_propose_account",
     "bnx.cmd_resolve_account_proposal",
     "bnx.cmd_create_party",
+    "bnx.cmd_record_party_alias",
     "bnx.cmd_record_account_reference",
     "bnx.q_account_resolve"
    ]
@@ -74,6 +75,7 @@
     "bnx.cmd_record_distribution",
     "bnx.cmd_record_tax_slip",
     "bnx.cmd_file_tax_document",
+    "bnx.cmd_create_tax_package",
     "bnx.cmd_declare_loan",
     "bnx.cmd_declare_loan_terms",
     "bnx.cmd_link_loan_payment",
@@ -171,7 +173,8 @@
     "bnx.q_rp13_currency_position",
     "bnx.q_rp15_unresolved_funds",
     "bnx.q_rp16_tax_income",
-    "bnx.q_tax_documents"
+    "bnx.q_tax_documents",
+    "bnx.q_tax_package"
    ]
   },
   {

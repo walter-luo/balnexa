@@ -511,6 +511,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "9e6f2f8b1e4073ee124b35e92afd9ea09a0867c527577c5f9c45d1adee74a43f",
    "version": "9073"
+  },
+  {
+   "file": "9074_v2_tax_package.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "042dbb6ced87200db2777137c4ab0ae54dfa09eb0a407313a9eefabaa1de8172",
+   "version": "9074"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -704,8 +710,8 @@
     "0109"
    ],
    "extension": [
-    "9072",
-    "9073"
+    "9073",
+    "9074"
    ]
   },
   "version": "V2.0-R01",

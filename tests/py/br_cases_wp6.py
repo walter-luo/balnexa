@@ -4,7 +4,8 @@
 registered accounts of one taxpayer, a reinvested distribution and a return of capital (q_tax_cost_pools), RP-16 tax
 income of a calendar year (q_rp16_tax_income, 9072) and a slip that reconciles to ledger income and adds none.
 AT-BR-S10: two taxpayers, a joint account allocated for one year and not the next, two currencies, a duplicate and a
-missing slip, and an assessment with its reassessment in the tax document index (q_tax_documents, 9073).
+missing slip, and an assessment with its reassessment in the tax document index (q_tax_documents, 9073). AT-BR-S36: filing
+on arrival by the printed name and the tax package of one taxpayer-year (9074).
 Expected values come only from tests/oracle/br_oracle.py."""
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,6 +14,8 @@ import run_br_acceptance as R
 import br_cases_wp2 as W2
 import run_s4_core1 as C1
 import run_s4_core25 as C25
+import run_s4_core3 as C3
+import run_s4_core5 as C5
 
 
 def _m(x):
@@ -299,6 +302,163 @@ def s10_two_taxpayers(server, fx, exp):
             taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
         neg["filing by a member"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "file_tax_document", doc_class="NOA",
             taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
+        keys = sorted(want)
+        R.compare(want, act, keys)
+        return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S36", "filing_and_package", "S36_tax_filing.json")
+def s36_tax_filing(server, fx, exp):
+    """Slips and receipts of two taxpayers over two tax years arrive in shuffled order through the document pipeline; the
+    Executor's extraction (tax year, printed names, issuer, amount) rides on the DOC_PROCESS verdict and each document is
+    filed on arrival to the person whose name or recorded alias is printed on it. The receipt printed with an unrecorded
+    name is held for review and filed nowhere. The package of P1 2025 lists exactly its five originals with their
+    SHA-256 and the one slip received in 2024 and not in 2025; re-creating it, also after a filing of the other taxpayer,
+    gives the same package. Nothing is posted or sent. Expected: br_oracle.tax_filing()."""
+    tf, e = fx["tax_filing"], exp["tax_filing"]
+    pk = tf["package"]
+    H = W2.world(server, fx)
+    try:
+        party, names = {}, {}
+        for n, x in sorted(tf["parties"].items()):
+            party[n] = H.cmd(H.owner, "create_party", kind="person", display_name=x["display_name"])["party_id"]
+            names[party[n]] = n
+            for al in x.get("aliases", []):
+                H.cmd(H.owner, "record_party_alias", party_id=party[n], alias=al)
+        with H.definer() as cx:
+            nj0 = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0]
+            no0 = cx.execute("select count(*) from bnx.outbox").fetchone()[0]
+        by = {d["name"]: d for d in tf["documents"]}
+
+        def extraction(d):
+            return {"tax_year": d["tax_year"], "printed_names": d["printed_names"], "issuer_name": tf["issuers"][d["issuer"]],
+                    "amount": d["amount"], "currency": d["currency"], "jurisdiction": "CA"}
+
+        disc, status = {}, {}
+        for i, n in enumerate(tf["arrival_order"]):          # shuffled arrival (fixture order), one discovery and verdict each
+            d = by[n]
+            disc[n] = C5.discover(H, f"synthetic-tax-{i:02d}", name=d["file"], module="TAX")
+            r = C5.verdict(H, disc[n], d["sha256"], cls=d["doc_class"], tax=extraction(d))
+            status[n] = r.get("tax_filing", {}).get("state")
+        dname = {v: k for k, v in disc.items()}
+
+        def current():
+            out = {}
+            for x in H.q(H.owner, "tax_documents")["documents"]:
+                out.setdefault(x.get("discovery_id"), []).append(x)
+            return out
+
+        docs = current()
+        act, want = {}, {}
+        act["filed"] = dict(sorted((f"{dname[did]}|{names[x['taxpayer_party_id']]}", f"{names[x['taxpayer_party_id']]}|{x['tax_year']}|{x['doc_class']}")
+                                   for did, xs in docs.items() if did in dname for x in xs if x["state"] == "FILED"))
+        act["held"] = sorted(dname[did] for did, xs in docs.items() if did in dname for x in xs if x["state"] == "HELD_FOR_REVIEW")
+        act["held_reasons"] = dict(sorted((dname[did], x.get("hold_reason")) for did, xs in docs.items() if did in dname
+                                          for x in xs if x["state"] == "HELD_FOR_REVIEW"))
+        act["arrival_states"] = sorted(set(status.values()))
+        want.update(filed=e["filed"], held=e["held"], held_reasons=e["held_reasons"], arrival_states=["FILED", "HELD_FOR_REVIEW"])
+        act["held_without_taxpayer"] = [x.get("taxpayer_party_id") for n in e["held"] for x in docs[disc[n]]]
+        want["held_without_taxpayer"] = [None] * len(e["held"])
+
+        def package():
+            c = H.cmd(H.owner, "create_tax_package", taxpayer_party_id=party[pk["taxpayer"]], tax_year=pk["tax_year"], jurisdiction=pk["jurisdiction"])
+            return c, H.q(H.owner, "tax_package", package_id=c["package_id"])
+
+        c1, p1 = package()
+        ep = e["package"]
+        for k in ("index_csv", "missing_csv", "index_sha256", "missing_sha256", "package_sha256"):
+            act[f"package.{k}"] = p1[k]; want[f"package.{k}"] = ep[k]
+        act["package.documents"] = c1["documents"]; want["package.documents"] = ep["documents"]
+        act["package.missing_rows"] = c1["missing"]; want["package.missing_rows"] = ep["missing_rows"]
+        act["package.files"] = sorted(f["sha256"] for f in p1["files"]); want["package.files"] = ep["files"]
+        mine = {by[n]["sha256"] for n in by if by[n]["tax_year"] == pk["tax_year"]
+                and n not in e["held"] and f"{n}|{pk['taxpayer']}" in e["filed"]}
+        act["package.other_taxpayer_or_year_files"] = sum(f["sha256"] not in mine for f in p1["files"])
+        want["package.other_taxpayer_or_year_files"] = 0
+        act["package.files_from_pipeline"] = sorted({f["discovery_id"] for f in p1["files"]} - set(disc.values()))
+        want["package.files_from_pipeline"] = []
+        act["package.created_fresh"] = c1["reused"]; want["package.created_fresh"] = False
+
+        c2, p2 = package()                                   # unchanged inputs
+        act["recreate.reused"] = [c2["reused"], c2["package_id"] == c1["package_id"]]; want["recreate.reused"] = [True, True]
+        act["recreate.identical"] = all(p2[k] == p1[k] for k in ("index_csv", "missing_csv", "index_sha256", "missing_sha256", "package_sha256", "files"))
+        want["recreate.identical"] = True
+
+        # a filing of the other taxpayer, and the Owner resolving the held receipt to them, leave P1's package unchanged
+        other = sorted(p for p in tf["parties"] if p != pk["taxpayer"])[0]
+        H.cmd(H.owner, "file_tax_document", doc_class="DONATION_RECEIPT", taxpayer_party_id=party[other], tax_year=pk["tax_year"],
+              evidence_ref={"doc": "synthetic-later-receipt"}, issuer_name="Synthetic Charity, Inc.", amount="10.00", currency="CAD")
+        held_doc = docs[disc[e["held"][0]]][0]
+        rr = H.cmd(H.owner, "file_tax_document", discovery_id=disc[e["held"][0]], doc_class=held_doc["doc_class"],
+                   taxpayer_party_id=party[other], tax_year=pk["tax_year"], supersedes_id=held_doc["tax_document_id"])
+        after = current()
+        act["held.resolved_by_owner"] = [rr["state"], [names[x["taxpayer_party_id"]] for x in after[disc[e["held"][0]]]]]
+        want["held.resolved_by_owner"] = ["FILED", [other]]
+        c3, p3 = package()
+        act["recreate.after_other_taxpayer"] = [c3["reused"], p3["package_sha256"] == p1["package_sha256"]]
+        want["recreate.after_other_taxpayer"] = [True, True]
+
+        # a re-scan files nothing again (the verdict is refused or reports ALREADY_FILED)
+        n0 = sum(len(v) for v in after.values())
+        n_first = tf["arrival_order"][0]
+        try:
+            r = C5.verdict(H, disc[n_first], by[n_first]["sha256"], cls=by[n_first]["doc_class"], tax=extraction(by[n_first]))
+            rescan = r.get("tax_filing", {}).get("state") or r.get("status")
+        except Exception as ex:                              # noqa: BLE001 - a refused re-scan is also "nothing filed again"
+            rescan = type(ex).__name__
+        act["rescan.new_filings"] = sum(len(v) for v in current().values()) - n0; want["rescan.new_filings"] = 0
+
+        # a joint slip names both taxpayers: one filing each; an alias shared by two persons holds, never guesses
+        jd = C5.discover(H, "synthetic-tax-joint", name="T5 2023 joint.pdf", module="TAX")
+        jr = C5.verdict(H, jd, "%064x" % 23, cls="T5", tax={"tax_year": 2023, "printed_names": [tf["parties"][p]["display_name"] for p in sorted(tf["parties"])],
+                                                               "issuer_name": "Synthetic Bank One", "amount": "5.00", "currency": "CAD"})
+        act["joint.filed_to"] = sorted(names[x["taxpayer_party_id"]] for x in current()[jd])
+        want["joint.filed_to"] = sorted(tf["parties"])
+        p3id = H.cmd(H.owner, "create_party", kind="person", display_name="Synthetic Taxpayer Three")["party_id"]
+        shared = tf["parties"][pk["taxpayer"]]["aliases"][0]
+        H.cmd(H.owner, "record_party_alias", party_id=p3id, alias=shared)
+        ad = C5.discover(H, "synthetic-tax-ambiguous", name="T5 2023 alias.pdf", module="TAX")
+        ar = C5.verdict(H, ad, "%064x" % 24, cls="T5", tax={"tax_year": 2023, "printed_names": [shared.upper()], "issuer_name": "Synthetic Bank One"})
+        act["ambiguous"] = [ar["tax_filing"]["state"], ar["tax_filing"].get("hold_reason")]
+        want["ambiguous"] = ["HELD_FOR_REVIEW", "TAXPAYER_AMBIGUOUS"]
+        H.cmd(H.owner, "record_party_alias", party_id=p3id, alias=shared, event="ended")
+        bd = C5.discover(H, "synthetic-tax-alias-ended", name="T5 2023 alias again.pdf", module="TAX")
+        br_ = C5.verdict(H, bd, "%064x" % 25, cls="T5", tax={"tax_year": 2023, "printed_names": [shared], "issuer_name": "Synthetic Bank One"})
+        act["alias_ended"] = [br_["tax_filing"]["state"], [names.get(x["taxpayer_party_id"]) for x in current()[bd]]]
+        want["alias_ended"] = ["FILED", [pk["taxpayer"]]]
+        yd = C5.discover(H, "synthetic-tax-no-year", name="Receipt without year.pdf", module="TAX")
+        yr = C5.verdict(H, yd, "%064x" % 26, cls="MEDICAL_RECEIPT", tax={"printed_names": [tf["parties"][pk["taxpayer"]]["display_name"]]})
+        act["no_year"] = [yr["tax_filing"]["state"], yr["tax_filing"].get("hold_reason"), [names.get(x.get("taxpayer_party_id")) for x in current()[yd]]]
+        want["no_year"] = ["HELD_FOR_REVIEW", "TAX_YEAR_UNKNOWN", [pk["taxpayer"]]]
+
+        with H.definer() as cx:
+            act["journal_entries_added"] = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0] - nj0
+            act["outbox_messages_added"] = cx.execute("select count(*) from bnx.outbox").fetchone()[0] - no0
+        want["journal_entries_added"] = 0
+        want["outbox_messages_added"] = 0
+
+        neg = {}
+        fd = C5.discover(H, "synthetic-finance-doc", name="Statement.pdf", module="FINANCE")
+        neg["tax extraction on a finance document"] = C5.verdict(H, fd, "%064x" % 27, cls="T5", tax={"tax_year": 2025})
+        kd = C5.discover(H, "synthetic-tax-unknown-key", name="T5 unknown key.pdf", module="TAX")
+        neg["unknown extraction key"] = C5.verdict(H, kd, "%064x" % 28, cls="T5", tax={"tax_year": 2025, "note": "synthetic"})
+        neg["printed names with a taxpayer"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "file_tax_document", doc_class="T5",
+            taxpayer_party_id=party[pk["taxpayer"]], printed_names=["Anyone"], tax_year=2025, evidence_ref={"doc": "synthetic-x"})
+        neg["alias of an organization"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_party_alias",
+            party_id=H.cmd(H.owner, "create_party", kind="organization", display_name="Synthetic Org")["party_id"], alias="Org")
+        C3.client(H, cid="host-tax")                         # an AI host consented to tax.read for this very taxpayer
+        rc_, vc_ = C3.consent(H, ["tax.read"], acs=[], cid="host-tax", taxpayer_ids=[party[pk["taxpayer"]]])
+        bearer = {"kind": "bearer", "secret": C3.token(H, rc_, vc_, cid="host-tax")["access_token"]}
+        neg["package from an AI host"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "create_tax_package",
+            taxpayer_party_id=party[pk["taxpayer"]], tax_year=pk["tax_year"])
+        neg["package read by an AI host"] = C1.expect_err(H.q, "SCOPE_NOT_CONSENTED", bearer, "tax_package", package_id=c1["package_id"])
+        neg["package by a member"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "create_tax_package",
+            taxpayer_party_id=party[pk["taxpayer"]], tax_year=pk["tax_year"])
+        act["negatives.extractions_rejected"] = [neg["tax extraction on a finance document"].get("status"), neg["unknown extraction key"].get("status")]
+        want["negatives.extractions_rejected"] = ["REJECTED", "REJECTED"]
+        act["rescan"] = rescan is not None; want["rescan"] = True
         keys = sorted(want)
         R.compare(want, act, keys)
         return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}

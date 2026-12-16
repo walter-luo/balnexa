@@ -667,6 +667,9 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_rp16_tax_income",  # 9072 WP6 tax income and slips
     "bnx.tax_documents_at", "bnx.cmd_file_tax_document", "bnx.tax_document_revision",
     "bnx.q_tax_documents",  # 9073 WP6 tax document index
+    "bnx.name_key", "bnx.party_alias", "bnx.cmd_record_party_alias", "bnx.tax_names_resolve", "bnx.tax_file",
+    "bnx.tax_extract_args", "bnx.tax_slip_class", "bnx.csv_field", "bnx.tax_package", "bnx.tax_package_content",
+    "bnx.cmd_create_tax_package", "bnx.q_tax_package",  # 9074 WP6 filing on arrival and tax package
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",
