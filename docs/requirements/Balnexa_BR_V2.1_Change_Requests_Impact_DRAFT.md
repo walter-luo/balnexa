@@ -50,10 +50,10 @@ Plan: `docs/v2/Draft05_Implementation_Plan.md` §4, WP0–WP14, order WP0 → WP
 - No other FAIL is recorded. 14 of the 47 registered leaves are recorded as PASS (S01, S02, S03, S04, S05, S06, S07a–d, S18, S21, S22, S23). The other 33, including S24 whose statement variants are still open, remain NOT_TESTED.
 - Known open item from WP4 part 1: the member cannot yet accept only the new rows of an overlapping statement file (`docs/v2/WP4_Intake_Identity_Receipts.md`).
 
-### 1.4 Paste-ready project instructions and context (for the Balnexa project, after the Owner decides D1–D9)
+### 1.4 Paste-ready project instructions and context (for the Balnexa project, after the Owner decides the open items in §4.3)
 
 ```
-Balnexa project instructions (draft 2026-12-16; replace the bracketed parts after decisions D1-D9)
+Balnexa project instructions (draft 2026-12-16; replace the bracketed parts after the open decisions)
 
 Repository: walter-luo/balnexa (private, my personal account). Never TambitionGroup.
 Requirements baseline: Business Requirements V2.0 Draft-05 (PR #85, commit 42fc0cb), confirmed by me on 2026-12-12.
@@ -69,7 +69,8 @@ Daily log (CR-02): at the start of every work session read the current daily log
 what happened, current status, open items, unfinished work and next planned items. The log is never stored in the repository.
 Document formats (CR-04): instance documents that change in operation are Google Docs; governance files that do not
 change in operation (requirements, skills, AI-ENTRY, conventions) stay Markdown in the repository.
-Scope (CR-SU, pending D2): single user. Do not build or extend family member accounts, roles or permissions.
+Scope (CR-SU, decided 2026-12-16): single user going forward. Keep the member features already built as they are;
+do not build or extend family member accounts, roles or permissions.
 Tests: Claude implements and runs all acceptance and regression tests; ChatGPT reviews and reruns; I do no routine testing.
 Boundaries: no merge, deployment, production data, paid service or deletion without my explicit approval.
 Work only on branches; draft PRs for my review.
@@ -197,35 +198,32 @@ Unattended jobs (the backup run, BR-BKP-2) could also append to the log; whether
 |---|---|---|
 | New **WP15** (series, matching, RP-20), plus WP12 for the Home "Upcoming" list and, if chosen, the reminder channel | **AT-BR-S37**: twelve monthly charges and one annual renewal produce two proposed series; after confirmation the next dates are right across a month end and a Toronto DST change; a price increase beyond tolerance and a missed month are flagged; an ended series stops reminders; no expected payment creates a journal line; reminder fires once per due item on a simulated clock | None |
 
-### 3.8 CR-SU Single user
+### 3.8 CR-SU Single user — decided 2026-12-16: keep what is built
 
-**Conflict.** This reverses settled Owner decisions recorded in Draft-05: Q2 (household members sign in for read-only queries within grants), Q4 item 5 (members, roles, invitations and per-account grants are kept), and the Owner instruction of 2026-12-12 to preserve Q2 and Q4 items 1–6. The capabilities are DEVELOPED (0106, 0108, 9049, PWA menu item 1) and V1.0-R24 production includes them.
+**Owner decision (D2, 2026-12-16, given by voice and relayed through the Owner's main Claude chat).** The household member features that are already developed stay as they are: they are neither frozen nor removed. Reason given by the Owner: a full version was already developed and V2.1 is an update, so what is already built is not changed. Single user applies **going forward**: no new multi-user work is started.
 
-**Unaffected.** Holder, beneficial owner and taxpayer stay distinct; they are persons in the data, not users. AI connections and their consent (BR-MEM-4) stay, because they scope what an AI host may read, not who may sign in. Federation (BR-INST-2) is between instances and stays.
+**What this means for the baseline.** Q2 and Q4 item 5 are not reopened for built capabilities. Members, roles, invitations and per-account grants (0106, 0108, 9049, PWA menu item 1, in V1.0-R24) remain requirements and keep their regression tests. Holder, beneficial owner and taxpayer stay distinct persons in the data. AI connections and their consent (BR-MEM-4) and federation (BR-INST-2) are unaffected.
 
-| BR sections that change | Change under the recommended option (freeze) |
+| BR sections | Change in V2.1 |
 |---|---|
-| BR-0.3, SR-03, SR-31 | One user, the Owner. Household members do not sign in |
-| BR-MEM-1, BR-MEM-3, BR-MEM-5 | Removed as requirements; the existing code is frozen: hidden from the PWA and MCP, kept in the database, no new work, no retirement migration now |
-| BR-MEM-2, BR-MEM-6 | Kept: backend authorization and the audit trail apply to the Owner and to AI connections |
-| BR-PWA-3, BR-PWA-4 | Offline and Settings for one actor; "members, grants" removed from Settings |
-| BR-RPT-4 | Saved reports still re-check grants of the Owner and AI connections; member revocation cases removed |
-| §4.1 | Invitation and Member removed from the household model; Grant kept as the internal mechanism for the Owner and AI connections |
-| §8 S-14, AT-BR-S14 | Retired; replaced by **AT-BR-SU**: no invitation or member-grant path is reachable from PWA or MCP; the Owner's own grants and AI consent still enforce scope |
+| BR-0.3 | Add: Balnexa is operated by one user, the Owner; the existing member capabilities are kept as built and are not extended |
+| BR-MEM-1…6 | Unchanged for what exists. No new member features, member screens or member-specific workflows are added |
+| BR-PWA-3, BR-PWA-4 | Existing member and grant screens stay. The V2.1 PWA work (CR-03, CR-05) is designed for the Owner; member-specific offline behaviour that is not yet built is not built (Claude's reading of "going forward"; D2a) |
+| §8 S-14, AT-BR-S14 | Kept for the built server-side behaviour: granted read, refused other reads and writes, audit, revocation on the next request. Its member offline-cache variant waits on D2a |
 
 | Absorbed by | Rework of WP0–WP4 |
 |---|---|
-| Reduces WP12 and WP13; WP14 matrices updated | **Small:** WP0 registry retires AT-BR-S14 and adds AT-BR-SU. No built command depends on member invitations |
+| WP12 scope note; WP14 matrices record the decision | **None.** No built feature changes and no test is retired |
 
 ### 3.9 Summary of the impact on completed work
 
 | WP | Effect |
 |---|---|
-| WP0 | Registry: add S31–S37, FIELD, SU; retire S14 if D2 = freeze or retire. Correct the stale S02 note |
+| WP0 | Registry: add S31–S37 and FIELD; S14 stays. Correct the stale S02 note |
 | WP1 | Field-rule alignment only |
 | WP2, WP3, WP7, WP8 | None |
 | WP4 part 1 | Amount-source flag on source facts; OCR receipt variant of S06 |
-| Draft-05 text | About 30 requirement rows change, are added or are removed (§3.1–§3.8); §4.1 gains six entities; §5 gains RP-20; §8 gains seven scenarios and retires one |
+| Draft-05 text | About 25 requirement rows change or are added (§3.1–§3.8); §4.1 gains six entities; §5 gains RP-20; §8 gains seven scenarios and retires none |
 
 No completed migration needs to be undone. All changes are additive or forward migrations.
 
@@ -250,7 +248,7 @@ Recommendation: issue **BR V2.1** as a revision of the single BR document, not a
 | 7 | WP10 federation, consent subsets, CN/HK modules | unchanged |
 | 8 | WP5 read-only mail | unchanged |
 | 9 | WP11 backup, with Google Doc export | CR-04 added |
-| 10 | WP12 PWA: visual reference, field rules (FIELD), any-age text size, risky-action confirmation, logo (S35), single user (SU), Upcoming list | CR-03, CR-05, CR-SU, CR-07 UI added; member screens removed |
+| 10 | WP12 PWA: visual reference, field rules (FIELD), any-age text size, risky-action confirmation, logo (S35), Upcoming list; existing member screens kept, no new member work | CR-03, CR-05, CR-07 UI added |
 | 11 | WP13 host, AI-ENTRY, skills, lifecycle, daily log (S33), document-format checks (S34) | CR-02, CR-04 added |
 | 12 | WP14 matrices, release prep, rollback, NOT_TESTED register | V2.1 rows included |
 
@@ -261,7 +259,8 @@ Items 2, 3 and 7 can start before V2.1 is confirmed only where they do not depen
 | # | Decision | Recommendation |
 |---|---|---|
 | D1 | Confirm or correct the wording of CR-01…CR-07 and CR-SU in §2 (Claude drafted it from your items on 2026-12-15) | Confirm, with corrections if any |
-| D2 | Single user reverses Q2 and Q4 item 5. Choose: **freeze** (hide member features, keep code, no migration), **retire** (forward migration removes them), or **keep** | Freeze: cheapest, reversible, no risk to the posting path |
+| D2 | Single user versus Q2 and Q4 item 5 | **Decided 2026-12-16:** keep the built member features as they are; single user applies going forward (§3.8) |
+| D2a | Draft-05 member behaviour that is not built yet (member offline cache, member query screens on the phone): build it as Draft-05 says, or drop it under single user going forward | Drop it; keep the built server-side checks and their tests |
 | D3 | Amendment form: BR V2.1 revision of the one BR document, or a separate amendment file | BR V2.1 |
 | D4 | OCR and image amounts: confirm per document (all amounts of one scanned statement or receipt in one step), or per amount | Per document, with uncertain readings highlighted |
 | D5 | Reminder channel for CR-07: Home "Upcoming" list only; add web push notifications from the PWA; add Google Calendar events | Home list first; web push later as a separate small item if wanted |
