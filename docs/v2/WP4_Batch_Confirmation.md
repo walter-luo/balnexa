@@ -47,19 +47,25 @@ follows the batch event (`bnx.visible_at`).
 The Worker (`apps/worker/src/dispatch.js`) treats `set_pending`, `set_invalidated` and `awaiting_approval` as finished
 items; a new approval enqueues the drafts again. Release extension range 9065..9066.
 
-## Finding recorded for review (F-INT4-1)
+## Finding F-INT4-1: closed by migration 9069 (Owner decision 2026-12-16)
 
 Statement drafts submitted by an AI host hold **no scope claims** (`posting_scope_claim`), so `bnx.scope_delta_exists` is
 always false for them. Direct entries in their period are refused by COVERED_BY_STATEMENT, but an opening revision between
 approval and activation was not detected. The set path closes this with `bnx.draft_scope_delta`, which reads the draft's own
-account-currency and date range and checks from the approval version. The single-draft path (`cmd_approve_plan` +
-`wrk_activate_plan`) is unchanged in 9066; changing it alters existing behaviour (revalidation loop of the Worker) and is
-left for review.
+account-currency and date range and checks from the approval version. 9066 left the single-draft path (`cmd_approve_plan` +
+`wrk_activate_plan`) unchanged for review.
+
+The Owner decided on 2026-12-16 that a single approval gets the same check. Migration 9069 makes `wrk_activate_plan` and
+`wrk_revalidate_plan` use `bnx.draft_scope_delta`: such a change returns `revalidation_required` with no writes, and the
+Worker's revalidation then makes the draft `stale` (a new approval is needed, TR-13), so the Worker does not loop. A draft
+with claims behaves as before, because `draft_scope_delta` includes `scope_delta_exists`. Test: variant `binding`, section
+`single` below. Run against 9068 alone, the section fails (the draft activates and the balance moves), so it detects the gap.
 
 ## Acceptance (AT-BR-INT-4, `tests/py/br_cases_int4.py`, fixture `INT4_batch.json`, oracle `br-oracle/1.9`)
 
 | Variant | Asserted |
 |---|---|
+| binding, section `single` (9069) | m05 reviewed and approved on its own, sealed; the Owner restates the opening (1003.00); activation `revalidation_required`, revalidation `stale`, retry `stale`; no movement posted |
 | `counted` | 12 monthly statements; May has a line marked for review (REVIEW_QUEUE), December does not add up (BALANCE_CHAIN). Summary: 10 clean, 2 exceptions; the summary's set_hash equals the documented binding; a set that includes a held draft is refused (PLAN_HELD). One set approval; the ten drafts seal one by one with nothing visible (`set_pending`); the last seal activates all ten at one version (balance 1000.00 → 1539.00, 20 movements; the version before shows nothing). Replay returns the same set; second approval and single approval of a set draft refused; retries write nothing. May reviewed then approved, December rejected: 3 decisions, final balance 1594.00, 22 movements |
 | `binding` | Actor (another member's or an AI host's use of the set_hash; AI host summary refused); plan and evidence (replacement refused, withdraw invalidates, re-approval of current versions activates at one version); scope (direct entry refused, opening revision makes all drafts stale); race (activation waits for an uncommitted opening revision, then fails closed); revocation (member approver loses can_post: set and drafts suspended). The ledger is unchanged after every mutation |
 

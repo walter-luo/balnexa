@@ -188,8 +188,8 @@ def _bound(server, fx, approver="owner"):
 @R.case("AT-BR-INT-4", "binding", "INT4_batch.json")
 def int4_binding(server, fx, exp):
     """Each mutation separately, on a fresh three-statement set: actor, plan and evidence, scope, a race after sealing,
-    revocation. Every one leaves the ledger as it was (no partial visibility); a new approval of the current versions
-    activates them at one version."""
+    revocation; and a single exception approved on its own whose scope changes after sealing (F-INT4-1). Every one leaves
+    the ledger as it was (no partial visibility); a new approval of the current versions activates them at one version."""
     act, want, neg = {}, {}, {}
     base = exp["batch"]["visible_before_set"]
     st = {x["name"]: x for x in fx["batch"]["statements"]}
@@ -319,6 +319,32 @@ def int4_binding(server, fx, exp):
         act["revocation.visible"] = visible(H)[0]
         want.update({"revocation.states": ["set_pending", "suspended", "suspended"], "revocation.set_state": "suspended",
                      "revocation.drafts": ["suspended"], "revocation.visible": base})
+    finally:
+        H.close()
+
+    # single (F-INT4-1, Owner decision 2026-12-16): an exception approved on its own gets the same scope check as a set.
+    # A statement draft holds no scope claims; a revision of the account's opening after approval and sealing must stop
+    # its activation: nothing posts, the draft becomes stale and needs a new approval (TR-13).
+    H = _setup(server, fx, ["m05"])
+    try:
+        p = H.int4_plans["m05"]
+        m5 = H.cmd(H.owner, "review_statement_items", plan_id=p["plan_id"], plan_hash=p["plan_hash"],
+                   changes=[{"seq": 2, "reviewed": True}])
+        C4.approve(H, H.owner, m5)
+        sealed = [H.worker.call("wrk_post_plan_chunk", m5["plan_id"])]
+        while sealed[-1] == "executing":
+            sealed.append(H.worker.call("wrk_post_plan_chunk", m5["plan_id"]))
+        b0 = visible(H)
+        H.cmd(H.owner, "set_opening", account_currency_id=H.int4_acid, anchor_date="2024-12-31", amount="1003.00")
+        act["single.sealed"] = sealed[-1]
+        act["single.activation"] = H.worker.call("wrk_activate_plan", m5["plan_id"])
+        act["single.revalidation"] = H.worker.call("wrk_revalidate_plan", m5["plan_id"])
+        act["single.draft"] = plan_state(H, m5["plan_id"])
+        act["single.retry"] = H.worker.call("wrk_activate_plan", m5["plan_id"])
+        b1 = visible(H)
+        act["single.unchanged"] = (b1[1] == b0[1], b1[0])
+        want.update({"single.sealed": "sealed", "single.activation": "revalidation_required", "single.revalidation": "stale",
+                     "single.draft": "stale", "single.retry": "stale", "single.unchanged": (True, "1003.00")})
     finally:
         H.close()
 

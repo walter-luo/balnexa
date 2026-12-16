@@ -54,6 +54,10 @@ null although 2025-12-24 has reference and tax quotes; an Owner run with overrid
 actor and the reason; the next run returns 136.00; `fin.fx.rate` still reads the settlement rate. Refused: override from an
 AI host (FORBIDDEN_CHANNEL), from a member (FORBIDDEN_ROLE), without a reason (VALIDATION_FAILED). Local PG16: PASS.
 
+**Owner decision 2026-12-16 (holiday rule):** kept as built. A date with a quote recorded MISSING (a holiday) shows every
+basis as MISSING with a null rate and amount; no rate is carried over from an earlier day. A valuation that must have a
+figure on such a date uses an Owner override run with a reason (tier 3), which keeps the original MISSING basis beside it.
+
 ## WP7 remainder: what S11 and S26 need (not started)
 
 | Leaf | Built today | Gap |
