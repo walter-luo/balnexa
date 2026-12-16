@@ -1,0 +1,511 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {
+  "A": {
+   "amount": "1000.00",
+   "date": "2023-12-31"
+  }
+ },
+ "description": "AT-BR-S31: one synthetic file per format and channel, plus corrupt, empty, protected, unknown and out-of-scope files and a copy of one file from mail. Real host reading is a provider case.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2023-12-31",
+   "type": "opening"
+  }
+ ],
+ "intake": {
+  "chronological": [
+   "pdf-text",
+   "pdf-scanned",
+   "photo-jpg",
+   "scan-png",
+   "photo-heic",
+   "scan-tiff",
+   "sheet-xlsx",
+   "export-csv",
+   "export-ofx",
+   "word-docx",
+   "mail-html-body",
+   "mail-attachment-pdf",
+   "gdoc",
+   "gsheet",
+   "corrupt-pdf",
+   "empty-file",
+   "protected-pdf",
+   "unknown-type",
+   "other-year",
+   "pdf-text-again"
+  ],
+  "files": [
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE pdf-text",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "990.00",
+      "lines": [
+       {
+        "amount": "-10.00",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-01-10",
+        "description": "Synthetic purchase pdf-text"
+       }
+      ],
+      "opening": "1000.00",
+      "period_from": "2024-01-01",
+      "period_to": "2024-01-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "pdf-text",
+    "origin": "drive-pdf-text",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE pdf-scanned",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "ocr",
+      "closing": "979.99",
+      "lines": [
+       {
+        "amount": "-10.01",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-02-10",
+        "description": "Synthetic purchase pdf-scanned"
+       }
+      ],
+      "opening": "990.00",
+      "period_from": "2024-02-01",
+      "period_to": "2024-02-29"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "pdf-scanned",
+    "origin": "drive-pdf-scanned",
+    "outcome": "read"
+   },
+   {
+    "channel": "chat",
+    "content": "SYNTHETIC BALNEXA TEST FILE photo-jpg",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "ocr",
+      "closing": "969.97",
+      "lines": [
+       {
+        "amount": "-10.02",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-03-10",
+        "description": "Synthetic purchase photo-jpg"
+       }
+      ],
+      "opening": "979.99",
+      "period_from": "2024-03-01",
+      "period_to": "2024-03-31"
+     }
+    ],
+    "media_type": "image/jpeg",
+    "name": "photo-jpg",
+    "origin": "chat-photo-jpg",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE scan-png",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "ocr",
+      "closing": "959.94",
+      "lines": [
+       {
+        "amount": "-10.03",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-04-10",
+        "description": "Synthetic purchase scan-png"
+       }
+      ],
+      "opening": "969.97",
+      "period_from": "2024-04-01",
+      "period_to": "2024-04-30"
+     }
+    ],
+    "media_type": "image/png",
+    "name": "scan-png",
+    "origin": "drive-scan-png",
+    "outcome": "read"
+   },
+   {
+    "channel": "chat",
+    "content": "SYNTHETIC BALNEXA TEST FILE photo-heic",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "ocr",
+      "closing": "949.90",
+      "lines": [
+       {
+        "amount": "-10.04",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-05-10",
+        "description": "Synthetic purchase photo-heic"
+       }
+      ],
+      "opening": "959.94",
+      "period_from": "2024-05-01",
+      "period_to": "2024-05-31"
+     }
+    ],
+    "media_type": "image/heic",
+    "name": "photo-heic",
+    "origin": "chat-photo-heic",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE scan-tiff",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "ocr",
+      "closing": "939.85",
+      "lines": [
+       {
+        "amount": "-10.05",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-06-10",
+        "description": "Synthetic purchase scan-tiff"
+       }
+      ],
+      "opening": "949.90",
+      "period_from": "2024-06-01",
+      "period_to": "2024-06-30"
+     }
+    ],
+    "media_type": "image/tiff",
+    "name": "scan-tiff",
+    "origin": "drive-scan-tiff",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE sheet-xlsx",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "structured",
+      "closing": "929.79",
+      "lines": [
+       {
+        "amount": "-10.06",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-07-10",
+        "description": "Synthetic purchase sheet-xlsx"
+       }
+      ],
+      "opening": "939.85",
+      "period_from": "2024-07-01",
+      "period_to": "2024-07-31"
+     }
+    ],
+    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "name": "sheet-xlsx",
+    "origin": "drive-sheet-xlsx",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE export-csv",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "structured",
+      "closing": "919.72",
+      "lines": [
+       {
+        "amount": "-10.07",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-08-10",
+        "description": "Synthetic purchase export-csv"
+       }
+      ],
+      "opening": "929.79",
+      "period_from": "2024-08-01",
+      "period_to": "2024-08-31"
+     }
+    ],
+    "media_type": "text/csv",
+    "name": "export-csv",
+    "origin": "drive-export-csv",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE export-ofx",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "structured",
+      "closing": "909.64",
+      "lines": [
+       {
+        "amount": "-10.08",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-09-10",
+        "description": "Synthetic purchase export-ofx"
+       }
+      ],
+      "opening": "919.72",
+      "period_from": "2024-09-01",
+      "period_to": "2024-09-30"
+     }
+    ],
+    "media_type": "application/x-ofx",
+    "name": "export-ofx",
+    "origin": "drive-export-ofx",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE word-docx",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "899.55",
+      "lines": [
+       {
+        "amount": "-10.09",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-10-10",
+        "description": "Synthetic purchase word-docx"
+       }
+      ],
+      "opening": "909.64",
+      "period_from": "2024-10-01",
+      "period_to": "2024-10-31"
+     }
+    ],
+    "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "name": "word-docx",
+    "origin": "drive-word-docx",
+    "outcome": "read"
+   },
+   {
+    "channel": "mail",
+    "content": "SYNTHETIC BALNEXA TEST FILE mail-html-body",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "889.45",
+      "lines": [
+       {
+        "amount": "-10.10",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-11-10",
+        "description": "Synthetic purchase mail-html-body"
+       }
+      ],
+      "opening": "899.55",
+      "period_from": "2024-11-01",
+      "period_to": "2024-11-30"
+     }
+    ],
+    "media_type": "text/html",
+    "name": "mail-html-body",
+    "origin": "mail-mail-html-body",
+    "outcome": "read"
+   },
+   {
+    "channel": "mail",
+    "content": "SYNTHETIC BALNEXA TEST FILE mail-attachment-pdf",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "879.34",
+      "lines": [
+       {
+        "amount": "-10.11",
+        "counter": "cat:expense:Shopping",
+        "date": "2024-12-10",
+        "description": "Synthetic purchase mail-attachment-pdf"
+       }
+      ],
+      "opening": "889.45",
+      "period_from": "2024-12-01",
+      "period_to": "2024-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "mail-attachment-pdf",
+    "origin": "mail-mail-attachment-pdf",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE gdoc",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "869.22",
+      "lines": [
+       {
+        "amount": "-10.12",
+        "counter": "cat:expense:Shopping",
+        "date": "2025-01-10",
+        "description": "Synthetic purchase gdoc"
+       }
+      ],
+      "opening": "879.34",
+      "period_from": "2025-01-01",
+      "period_to": "2025-01-31"
+     }
+    ],
+    "media_type": "application/vnd.google-apps.document",
+    "name": "gdoc",
+    "origin": "drive-gdoc",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE gsheet",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "structured",
+      "closing": "859.09",
+      "lines": [
+       {
+        "amount": "-10.13",
+        "counter": "cat:expense:Shopping",
+        "date": "2025-02-10",
+        "description": "Synthetic purchase gsheet"
+       }
+      ],
+      "opening": "869.22",
+      "period_from": "2025-02-01",
+      "period_to": "2025-02-28"
+     }
+    ],
+    "media_type": "application/vnd.google-apps.spreadsheet",
+    "name": "gsheet",
+    "origin": "drive-gsheet",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE corrupt",
+    "media_type": "application/pdf",
+    "name": "corrupt-pdf",
+    "origin": "drive-corrupt",
+    "outcome": "corrupt_or_empty"
+   },
+   {
+    "channel": "drive",
+    "content": "",
+    "media_type": "application/pdf",
+    "name": "empty-file",
+    "origin": "drive-empty",
+    "outcome": "corrupt_or_empty"
+   },
+   {
+    "channel": "mail",
+    "content": "SYNTHETIC BALNEXA TEST FILE protected",
+    "media_type": "application/pdf",
+    "name": "protected-pdf",
+    "origin": "mail-protected",
+    "outcome": "password_protected"
+   },
+   {
+    "channel": "chat",
+    "content": "SYNTHETIC BALNEXA TEST FILE unknown",
+    "media_type": "application/octet-stream",
+    "name": "unknown-type",
+    "origin": "chat-unknown",
+    "outcome": "unsupported_format"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE other-year",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "1000.00",
+      "lines": [],
+      "opening": "1000.00",
+      "period_from": "2023-12-01",
+      "period_to": "2023-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "other-year",
+    "origin": "drive-other-year",
+    "outcome": "out_of_scope"
+   },
+   {
+    "channel": "mail",
+    "content": "SYNTHETIC BALNEXA TEST FILE pdf-text",
+    "media_type": "application/pdf",
+    "name": "pdf-text-again",
+    "origin": "mail-pdf-text-copy",
+    "outcome": "read"
+   }
+  ],
+  "selection": {
+   "years": [
+    2024,
+    2025
+   ]
+  },
+  "shuffled": [
+   "pdf-text",
+   "pdf-scanned",
+   "photo-jpg",
+   "scan-png",
+   "photo-heic",
+   "scan-tiff",
+   "sheet-xlsx",
+   "export-csv",
+   "export-ofx",
+   "word-docx",
+   "mail-html-body",
+   "mail-attachment-pdf",
+   "gdoc",
+   "gsheet",
+   "corrupt-pdf",
+   "empty-file",
+   "protected-pdf",
+   "unknown-type",
+   "other-year",
+   "pdf-text-again"
+  ]
+ },
+ "literal": {
+  "intake.outcomes.corrupt_or_empty": 2,
+  "intake.outcomes.out_of_scope": 1,
+  "intake.outcomes.password_protected": 1,
+  "intake.outcomes.read": 14,
+  "intake.outcomes.unsupported_format": 1,
+  "intake.unique_files": 19,
+  "intake.unread_count": 5
+ }
+}

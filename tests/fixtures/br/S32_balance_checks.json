@@ -1,0 +1,224 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {
+  "A": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  }
+ },
+ "description": "AT-BR-S32: statement balance checks in CAD for one account-currency: (a) verified; (b) opening 860 after a closing of 850; (c) lines that do not add up; (d) a scanned statement with one line misread by OCR, then confirmed per document. Variant 'checks' holds a, b, c; variant 'ocr' holds a, d.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "s32.checks.statements.s32-a.chain.difference": "0.00",
+  "s32.checks.statements.s32-b.continuity.difference": "10.00",
+  "s32.checks.statements.s32-c.chain.computed_closing": "774.50",
+  "s32.checks.statements.s32-c.chain.difference": "5.50",
+  "s32.ocr.statements.s32-d.chain.difference": "50.00",
+  "s32.ocr_confirmed.statements.s32-d.chain.difference": "0.00"
+ },
+ "variants": {
+  "checks": {
+   "intake": {
+    "files": [
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE s32-a",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "text_layer",
+        "closing": "850.00",
+        "lines": [
+         {
+          "amount": "-250.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-01-10",
+          "description": "Synthetic rent share"
+         },
+         {
+          "amount": "100.00",
+          "counter": "cat:income:Salary",
+          "date": "2025-01-20",
+          "description": "Synthetic refund income"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "s32-a",
+      "origin": "drv-s32-a",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE s32-b",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "text_layer",
+        "closing": "850.00",
+        "lines": [
+         {
+          "amount": "-10.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-02-10",
+          "description": "Synthetic fee"
+         }
+        ],
+        "opening": "860.00",
+        "period_from": "2025-02-01",
+        "period_to": "2025-02-28"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "s32-b",
+      "origin": "drv-s32-b",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE s32-c",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "text_layer",
+        "closing": "780.00",
+        "lines": [
+         {
+          "amount": "-40.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-03-05",
+          "description": "Synthetic books"
+         },
+         {
+          "amount": "-35.50",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-03-18",
+          "description": "Synthetic lunch"
+         }
+        ],
+        "opening": "850.00",
+        "period_from": "2025-03-01",
+        "period_to": "2025-03-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "s32-c",
+      "origin": "drv-s32-c",
+      "outcome": "read"
+     }
+    ],
+    "selection": {
+     "years": [
+      2025
+     ]
+    }
+   }
+  },
+  "ocr": {
+   "intake": {
+    "files": [
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE s32-a",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "text_layer",
+        "closing": "850.00",
+        "lines": [
+         {
+          "amount": "-250.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-01-10",
+          "description": "Synthetic rent share"
+         },
+         {
+          "amount": "100.00",
+          "counter": "cat:income:Salary",
+          "date": "2025-01-20",
+          "description": "Synthetic refund income"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "s32-a",
+      "origin": "drv-s32-a",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE s32-d",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "ocr",
+        "closing": "780.00",
+        "lines": [
+         {
+          "amount": "-40.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-02-05",
+          "description": "Synthetic books"
+         },
+         {
+          "amount": "-80.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-02-18",
+          "description": "Synthetic lunch",
+          "uncertain": true
+         }
+        ],
+        "opening": "850.00",
+        "period_from": "2025-02-01",
+        "period_to": "2025-02-28",
+        "true_amounts": {
+         "2": "-30.00"
+        }
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "s32-d",
+      "origin": "drv-s32-d",
+      "outcome": "read"
+     }
+    ],
+    "ocr_confirm": {
+     "s32-d": [
+      {
+       "amount": "-30.00",
+       "extract": 1,
+       "line": 2
+      }
+     ]
+    },
+    "selection": {
+     "years": [
+      2025
+     ]
+    }
+   }
+  }
+ }
+}

@@ -653,6 +653,13 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.plan_set_activate",  # 9066 WP4 batch confirmation
     "bnx.fx_basis_at", "bnx.fx_contexts", "bnx.fx_convert", "bnx.q_fx_contexts", "bnx.fx_valuation_run",
     "bnx.trg_fx_valuation_run_append_only", "bnx.cmd_fx_valuation_run", "bnx.q_fx_valuation_runs",  # 9067 WP8 FX bases
+    "bnx.intake_batch", "bnx.intake_file", "bnx.intake_file_origin", "bnx.intake_file_event", "bnx.intake_extract",
+    "bnx.intake_ocr_confirmation", "bnx.intake_statement", "bnx.intake_transfer_pair", "bnx.trg_intake_file_transition",
+    "bnx.intake_file_state", "bnx.intake_batch_of", "bnx.intake_hash", "bnx.intake_amount", "bnx.intake_effective_lines",
+    "bnx.intake_selected", "bnx.intake_candidates", "bnx.intake_previous_outside", "bnx.intake_latest_statements",
+    "bnx.intake_pair_of", "bnx.intake_set_problem", "bnx.intake_summary", "bnx.cmd_intake_open_batch",
+    "bnx.cmd_intake_register_files", "bnx.cmd_intake_file_result", "bnx.cmd_intake_confirm_document",
+    "bnx.cmd_intake_plan", "bnx.q_intake_batch",  # 9068 WP4 bulk intake
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

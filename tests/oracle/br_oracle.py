@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.10"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.11"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -24,6 +24,8 @@ ORACLE_VERSION = "br-oracle/1.10"            # 1.1: dated item legs, transfer si
                                             #      rows before the baseline (AT-BR-S24 statement variants);
                                             # 1.9: batch confirmation: clean set and exceptions, decisions, one version (AT-BR-INT-4);
                                             # 1.10: settlement, reference and tax FX bases, holiday, one-run override (AT-BR-S25)
+                                            # 1.11: bulk intake: one outcome per file, statements put together from files,
+                                            #       balance checks, OCR confirmation, transfer pairs (AT-BR-S08, S31, S32)
 ZERO = Decimal("0")
 
 
@@ -228,6 +230,14 @@ def expected(fixture):
         out["batch"] = batch_confirmation(fixture)
     if "fx" in fixture:
         out["fx"] = fx_contexts(fixture)
+    if "intake" in fixture:
+        out["intake"] = bulk_intake(fixture, fixture["intake"])
+    if "variants" in fixture:
+        out["s32"] = {}
+        for vn, vx in sorted(fixture["variants"].items()):
+            out["s32"][vn] = bulk_intake(fixture, vx["intake"], confirm=False)
+            if vx["intake"].get("ocr_confirm"):
+                out["s32"][vn + "_confirmed"] = bulk_intake(fixture, vx["intake"], confirm=True)
     return out
 
 
@@ -646,6 +656,132 @@ def fx_contexts(fixture):
                      "original_rate": None if q is None else str(D(q["rate"]).normalize()),
                      "override_rate": run.get("override_rate"), "reason": run.get("reason")})
     return {"queries": out, "runs": runs}
+
+
+def file_hash(f):
+    return hashlib.sha256(f["content"].encode()).hexdigest()
+
+
+def bulk_intake(fixture, ik, confirm=True):
+    """BR-IN-2, BR-IN-3, BR-IN-4, BR-IN-10, BR-IN-11, BR-AI-1 (AT-BR-S08, S31, S32). Files are identified by the SHA-256 of
+    their bytes: the same bytes from two channels are one file with two origins. Every file has exactly one outcome; the
+    unread files are listed. Read files give statements: a whole statement per extract, a split statement from all its
+    parts. Per account, in period order: chain (opening + lines = closing, difference = printed - computed) and
+    continuity (opening - previous closing; a missing period before it is a gap). A statement whose amounts were read by OCR
+    waits for the member's per-document confirmation (corrections replace the reading) and is never in the clean group. A
+    transfer whose two lines are both in clean statements is one movement. Balances: baseline + every line of every
+    statement that has no exception (OCR ones only once confirmed)."""
+    files, order = {}, []
+    for f in ik["files"]:
+        h = file_hash(f)
+        if h in files:
+            if files[h]["outcome"] != f["outcome"]:
+                raise ValueError(f"file {f['name']}: same bytes, different outcome")
+            files[h]["origins"].append((f["channel"], f["origin"]))
+            continue
+        files[h] = dict(f, origins=[(f["channel"], f["origin"])] + [(x["channel"], x["origin"]) for x in f.get("also", [])])
+        order.append(h)
+    outcomes = {}
+    for h in order:
+        outcomes[files[h]["outcome"]] = outcomes.get(files[h]["outcome"], 0) + 1
+    unread = sorted(files[h]["name"] for h in order if files[h]["outcome"] != "read")
+    conf = ik.get("ocr_confirm", {}) if confirm else {}
+    # statements
+    cands, parts = [], {}
+    for h in order:
+        f = files[h]
+        if f["outcome"] != "read":
+            continue
+        for i, e in enumerate(f["extracts"], 1):
+            lines = [dict(x) for x in e["lines"]]
+            confirmed = e["amount_source"] != "ocr" or f["name"] in conf
+            for c in conf.get(f["name"], []):
+                if c["extract"] == i:
+                    lines[c["line"] - 1]["amount"] = c["amount"]
+            unc = [n for n, x in enumerate(e["lines"], 1) if x.get("uncertain")]
+            if "part" in e:
+                parts.setdefault((e["account"], e["part"]["key"]), []).append((e, lines, confirmed, f["name"]))
+                continue
+            cands.append({"account": e["account"], "pf": e["period_from"], "pt": e["period_to"], "opening": D(e["opening"]),
+                          "closing": D(e["closing"]), "lines": lines, "ocr": e["amount_source"] == "ocr", "confirmed": confirmed,
+                          "files": [f["name"]], "findings": [], "uncertain": unc})
+    for (acct, key), ps in sorted(parts.items()):
+        ps.sort(key=lambda x: x[0]["part"]["index"])
+        cnt = ps[0][0]["part"]["count"]
+        idx = sorted({p[0]["part"]["index"] for p in ps})
+        if idx != list(range(1, cnt + 1)):
+            cands.append({"account": acct, "pf": None, "pt": None, "key": f"{acct}:part:{key}", "exceptions": ["SPLIT_INCOMPLETE"],
+                          "files": [p[3] for p in ps], "lines": [], "findings": [], "ocr": False, "confirmed": True})
+            continue
+        cands.append({"account": acct, "pf": min(p[0]["period_from"] for p in ps), "pt": max(p[0]["period_to"] for p in ps),
+                      "opening": D(ps[0][0]["opening"]), "closing": D(ps[-1][0]["closing"]),
+                      "lines": [x for p in ps for x in p[1]], "ocr": any(p[0]["amount_source"] == "ocr" for p in ps),
+                      "confirmed": all(p[2] for p in ps), "files": [p[3] for p in ps], "findings": ["SPLIT_ASSEMBLED"], "uncertain": []})
+    for c in cands:
+        c.setdefault("key", f"{c['account']}:{c['pf']}:{c['pt']}")
+        c.setdefault("exceptions", [])
+    cands.sort(key=lambda c: (c["account"], c["pf"] or "", c["key"]))
+    out = {}
+    for c in cands:
+        if c["pf"] is None:
+            out[c["key"]] = c
+            continue
+        computed = c["opening"] + sum((D(x["amount"]) for x in c["lines"]), ZERO)
+        diff = c["closing"] - computed
+        c["chain"] = {"status": "ok" if diff == 0 else "mismatch", "computed_closing": f"{computed:.2f}", "difference": f"{diff:.2f}"}
+        if diff != 0:
+            c["exceptions"].append("CHAIN")
+        prev = [p for p in cands if p["account"] == c["account"] and p["pt"] and p["pt"] < c["pf"]]
+        if prev:
+            p = max(prev, key=lambda p: p["pt"])
+            d = c["opening"] - p["closing"]
+            c["continuity"] = {"status": "ok" if d == 0 else "mismatch", "difference": f"{d:.2f}"}
+            if (_date(c["pf"]) - _date(p["pt"])).days > 1:
+                c["findings"].append("GAP")
+            if d != 0:
+                c["exceptions"].append("CONTINUITY")
+        else:
+            c["continuity"] = {"status": "first"}
+        if c["ocr"] and not c["confirmed"]:
+            c["exceptions"].append("OCR_UNCONFIRMED")
+        # a statement after one of its account that is not drafted yet waits for it (continuity needs the earlier one)
+        if any(p["account"] == c["account"] and (p["pf"] is None or p["pf"] < c["pf"])
+               and set(p["exceptions"]) & {"OCR_UNCONFIRMED", "SPLIT_INCOMPLETE", "CONFLICT", "OVERLAP", "WAITS_FOR_EARLIER"} for p in cands if p is not c):
+            c["exceptions"].append("WAITS_FOR_EARLIER")
+        out[c["key"]] = c
+    posted = [c for c in cands if c["pf"] and not c["exceptions"]]
+    clean = [c for c in posted if not c["ocr"]]
+    # transfer pairs among clean statements: an outgoing line to another account's ledger and the matching incoming line
+    pairs, used = 0, set()
+    outl = sorted(((x["date"], c["account"], n, c, x) for c in clean for n, x in enumerate(c["lines"])
+                   if x["counter"].startswith("acct:") and D(x["amount"]) < 0), key=lambda t: t[:3])
+    for d, acct, n, c, x in outl:
+        other = x["counter"][5:]
+        cand = sorted(((abs((_date(y["date"]) - _date(d)).days), y["date"], c2["key"], m) for c2 in clean if c2["account"] == other
+                       for m, y in enumerate(c2["lines"]) if y["counter"] == "acct:" + acct and D(y["amount"]) == -D(x["amount"])
+                       and abs((_date(y["date"]) - _date(d)).days) <= 7 and (c2["key"], m) not in used))
+        if cand:
+            used.add((cand[0][2], cand[0][3]))
+            pairs += 1
+    base = {a: D(fixture["baselines"][a]["amount"]) for a in fixture["accounts"]}
+    for c in posted:
+        base[c["account"]] += sum((D(x["amount"]) for x in c["lines"]), ZERO)
+    res = {"unique_files": len(order), "outcomes": outcomes, "unread": unread, "unread_count": len(unread),
+           "origins": sum(len(files[h]["origins"]) for h in order),
+           "statement_count": len([c for c in cands if c["pf"]]),
+           "statements": {(c["files"][0] if len(cands) < 10 else c["key"]): {
+               "key": c["key"], "exceptions": sorted(c["exceptions"]), "findings": sorted(c["findings"]),
+               "chain": c.get("chain"), "continuity": c.get("continuity"), "ocr": c["ocr"], "uncertain_lines": c.get("uncertain", [])}
+               for c in cands},
+           "exceptions": {c["key"]: sorted(c["exceptions"]) for c in cands if c["exceptions"]},
+           "gaps": sorted(c["key"] for c in cands if "GAP" in c["findings"]),
+           "split_assembled": sorted(c["key"] for c in cands if "SPLIT_ASSEMBLED" in c["findings"]),
+           "clean": sorted(c["key"] for c in clean), "clean_count": len(clean),
+           "ocr_statements": sorted(c["key"] for c in cands if c["ocr"]),
+           "transfer_pairs": pairs,
+           "final": {"balances": {a: f"{v:.2f}" for a, v in sorted(base.items())},
+                     "movement_count": sum(len(c["lines"]) for c in posted) - pairs}}
+    return res
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
