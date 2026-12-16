@@ -50,6 +50,9 @@ nav#nav a[aria-current=page] { color: var(--accent); font-weight: 700; box-shado
 .links a { display: block; padding: 10px 4px; min-height: 44px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .toolbar input { width: auto; }
+/* Review: per-series terms of a recurring charge, edited before confirming (Owner decision 2026-12-16) */
+label.term { display: block; white-space: nowrap; margin: 2px 0; }
+input.rc-term { width: 6.5em; }
 .tab { text-decoration: none; display: inline-flex; align-items: center; }
 .tab[aria-current=page] { background: var(--accent); color: var(--accent-fg); }
 .table-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

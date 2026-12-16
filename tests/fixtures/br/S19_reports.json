@@ -124,7 +124,7 @@
     "recurring": {
       "note": "RP-20 state: five series proposed in the app and confirmed in one batch (POWER with a 30-day lead, BISTRO with an expected 70.00), GROCER_B paused and DINER ended between two worker ticks. Instants are UTC; dates are Toronto calendar days. A charge is what left the account (a mortgage payment is the whole payment).",
       "timezone": "America/Toronto",
-      "defaults": {"tolerance_pct": "10", "grace_days": 5, "lead_days": 7},
+      "defaults": {"tolerance_pct": "10", "grace_days": 5, "lead_days": 7, "lead_days_annual": 30},
       "series": {
         "MORT": {"account": "A", "payee": "Synthetic mortgage payment", "cadence": "monthly", "anchor_day": 28, "first_due": "2026-01-28",
                  "expected_amount": "1800.00", "sources": ["J05"]},

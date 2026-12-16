@@ -3,7 +3,7 @@
  "variant": "series_reminders_rp20",
  "name": "Subscriptions and recurring bills on a simulated Toronto clock",
  "source": "BR V2.1 AT-BR-S37 (CR-07, D5); BR-RCR-1..3; RP-20",
- "note": "Synthetic data only. Twelve month-end charges of CAD 15.99 on a card and one annual renewal of CAD 120.00 on a bank account in 2025, plus irregular noise. Defaults of the Owner decision card (standard): tolerance 10 %, grace 5 days, lead 7 days. Instants are UTC; dates are Toronto calendar days (EST until 2026-03-08, EDT until 2026-11-01 02:00).",
+ "note": "Synthetic data only. Twelve month-end charges of CAD 15.99 on a card and one annual renewal of CAD 120.00 on a bank account in 2025, plus irregular noise. Defaults of the Owner decision card (standard option, confirmed 2026-12-16): tolerance 10 %, grace 5 days, lead 7 days, 30 days for an annual series; a candidate needs three charges. Instants are UTC; dates are Toronto calendar days (EST until 2026-03-08, EDT until 2026-11-01 02:00).",
  "institutions": {
   "Synthetic Bank One": {}
  },
@@ -218,7 +218,8 @@
   "defaults": {
    "tolerance_pct": "10",
    "grace_days": 5,
-   "lead_days": 7
+   "lead_days": 7,
+   "lead_days_annual": 30
   },
   "member_accounts": [
    "BANK"
@@ -447,20 +448,20 @@
     "name": "c14_ended_no_reminder_no_missed"
    },
    {
-    "at": "2026-10-25T03:59:00Z",
+    "at": "2026-10-02T03:59:00Z",
     "do": "tick"
    },
    {
     "do": "check",
-    "name": "c15_oct24_late_evening_no_reminder"
+    "name": "c15_oct1_late_evening_no_reminder"
    },
    {
-    "at": "2026-10-25T04:00:00Z",
+    "at": "2026-10-02T04:00:00Z",
     "do": "tick"
    },
    {
     "do": "check",
-    "name": "c16_oct25_annual_reminded"
+    "name": "c16_oct2_annual_reminded_30_days_before"
    },
    {
     "at": "2026-11-01T04:00:00Z",

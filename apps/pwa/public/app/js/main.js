@@ -471,7 +471,8 @@ async function batch(params) {
 
 // Recurring charges to confirm (V2.1 CR-07, BR-RCR-1): series an AI connection or the app proposed from posted charges or bills.
 // The Owner confirms or rejects the ticked ones in one batch (all or nothing in the database); nothing is a series, and no
-// reminder appears, until confirmed here. Terms can be changed later through the series' own task.
+// reminder appears, until confirmed here. The expected amount and the terms (tolerance, grace days, reminder lead days) can be
+// changed per series before confirming (Owner decision 2026-12-16); only the changed ones are sent with the confirmation.
 async function recurringReview() {
   if (!(entry('bnx.q_recurring_series') && entry('bnx.cmd_review_recurring_series') && S.me.role === 'owner')) return [];
   let r;
@@ -479,14 +480,27 @@ async function recurringReview() {
   if (!r.series.length) return [];
   const rows = r.series.map((x) => {
     const cb = h('input', { type: 'checkbox', name: 'series', value: x.series_id, checked: true, 'aria-label': x.payee });
-    return { x, cb, tr: h('tr', { 'data-series': x.series_id },
+    // one input per editable term, keyed by the command's field name, with the proposed value
+    const term = (key, label, value, attrs) => h('input', { class: 'rc-term', 'data-term': key, value: String(value), size: 6,
+      'aria-label': `${t(label)}: ${x.payee}`, ...attrs });
+    const ed = {
+      expected_amount: term('expected_amount', 'recurring.expected', x.expected_amount, { inputmode: 'decimal' }),
+      tolerance_pct: term('tolerance_pct', 'recurring.tolerance', x.tolerance_pct, { inputmode: 'decimal' }),
+      grace_days: term('grace_days', 'recurring.grace', x.grace_days, { type: 'number', min: 0, max: 60, step: 1 }),
+      lead_days: term('lead_days', 'recurring.lead', x.lead_days, { type: 'number', min: 0, max: 60, step: 1 }),
+    };
+    const orig = { expected_amount: x.expected_amount, tolerance_pct: x.tolerance_pct, grace_days: x.grace_days, lead_days: x.lead_days };
+    const changed = () => Object.fromEntries(Object.entries(ed).map(([k, el]) => [k, el.value.trim()]).filter(([k, v]) => v !== String(orig[k])));
+    const lab = (k, el) => h('label', { class: 'term' }, h('span', {}, t(k)), ' ', el);
+    return { x, cb, changed, tr: h('tr', { 'data-series': x.series_id },
       h('td', {}, cb),
       h('td', { 'data-label': t('recurring.payee') }, x.payee),
       h('td', { 'data-label': t('recurring.account') }, `${x.account_label} · ${x.currency}`),
       h('td', { 'data-label': t('recurring.cadence') }, t(`cadence.${x.cadence}`, { n: x.interval_days })),
       h('td', { 'data-label': t('recurring.first_due') }, x.first_due),
-      h('td', { 'data-label': t('recurring.expected'), class: 'n' }, `${x.expected_amount}${x.category ? ` · ${x.category}` : ''}`),
-      h('td', { 'data-label': t('recurring.terms') }, t('recurring.terms_value', { tol: x.tolerance_pct, grace: x.grace_days, lead: x.lead_days })),
+      h('td', { 'data-label': t('recurring.expected'), class: 'n' }, ed.expected_amount, x.category ? ` · ${x.category}` : ''),
+      h('td', { 'data-label': t('recurring.terms') }, lab('recurring.tolerance', ed.tolerance_pct), lab('recurring.grace', ed.grace_days),
+        lab('recurring.lead', ed.lead_days)),
       h('td', { 'data-label': t('recurring.evidence') }, t('recurring.evidence_value', { n: x.source_journal_ids.length, d: x.source_document_count })),
       h('td', { 'data-label': t('recurring.by') }, t(`recurring.by.${x.proposed_by}`))) };
   });
@@ -500,7 +514,8 @@ async function recurringReview() {
     if (!sel.length) return;
     ok.disabled = no.disabled = true;
     try {
-      const res = await api.command('review_recurring_series', { decisions: sel.map((y) => ({ series_id: y.x.series_id, decision })) }, api.newKey());
+      const res = await api.command('review_recurring_series', { decisions: sel.map((y) => ({ ...(decision === 'confirm' ? y.changed() : {}),
+        series_id: y.x.series_id, decision })) }, api.newKey());
       const n = res.results.filter((z) => z.status === 'active').length;
       status(t('recurring.done', { n, r: res.results.length - n }), 'ok');
       review();
@@ -508,7 +523,7 @@ async function recurringReview() {
   };
   ok.addEventListener('click', () => decide('confirm'));
   no.addEventListener('click', () => decide('reject'));
-  return [h('h2', {}, t('recurring.title')), h('p', { class: 'hint' }, t('recurring.explain')),
+  return [h('h2', {}, t('recurring.title')), h('p', { class: 'hint' }, t('recurring.explain')), h('p', { class: 'hint' }, t('recurring.edit')),
     h('div', { class: 'table' }, h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': t('recurring.title') },
       h('table', { class: 'cards', id: 'rc-table' }, h('caption', {}, t('recurring.title')), h('thead', {}, h('tr', {},
         ['recurring.pick', 'recurring.payee', 'recurring.account', 'recurring.cadence', 'recurring.first_due', 'recurring.expected', 'recurring.terms',

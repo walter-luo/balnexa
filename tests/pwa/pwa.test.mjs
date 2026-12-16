@@ -996,7 +996,7 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   assert.deepEqual(p.errors, []);
 });
 
-test('AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal and an app proposal wait on Review; the Owner confirms one and rejects the other in a batch; after the worker tick Home lists the Upcoming charge for the Owner only', async () => {
+test('AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal and an app proposal wait on Review; the Owner changes the terms of one and confirms it, and rejects the other, in batches; after the worker tick Home lists the Upcoming charge for the Owner only', async () => {
   const torontoToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
   const due = new Date(Date.parse(`${torontoToday}T00:00:00Z`) + 3 * 86400000).toISOString().slice(0, 10);
   const pay = async (d, desc, amt) => (await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: d, description: desc,
@@ -1021,14 +1021,30 @@ test('AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal an
   const m = await page(member);
   await open(m, 'review');
   assert.equal(await m.locator('#rc-table').count(), 0, 'member: no recurring confirmation');
+  // accessibility of the confirmation table with its term inputs, and later of the Upcoming list (AT-A11Y-01 rule)
+  const axeSrc = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8');
+  const ax = await page(owner, { bypassCSP: true });          // bypass only to inject the axe-core script
+  const axe = async (route, sel) => {
+    await open(ax, route); await ax.waitForSelector(sel); await ax.evaluate(axeSrc);
+    return ax.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+      .filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.length}`));
+  };
+  assert.deepEqual(await axe('review', '#rc-table'), [], 'Review with recurring proposals: no serious or critical violation');
   const o = await page(owner);
   await open(o, 'review');
   await o.waitForSelector('#rc-table');
   const box = (id) => o.locator(`#rc-table input[value="${id}"]`);
   assert.ok(await box(stream).isChecked() && await box(gym).isChecked(), 'both proposals ticked');
   const row = await o.locator(`#rc-table tr[data-series="${stream}"]`).textContent();
-  assert.match(row, /Synthetic Streaming/); assert.match(row, /15\.99/); assert.match(row, new RegExp(due)); assert.match(row, /AI connection/);
+  assert.match(row, /Synthetic Streaming/); assert.match(row, new RegExp(due)); assert.match(row, /AI connection/);
   assert.match(await o.locator(`#rc-table tr[data-series="${gym}"]`).textContent(), /In the app/);
+  // the proposed terms are shown for editing (defaults of the Owner decision of 2026-12-16 for a monthly series)
+  const term = (id, k) => o.locator(`#rc-table tr[data-series="${id}"] input[data-term="${k}"]`);
+  assert.deepEqual([await term(gym, 'expected_amount').inputValue(), await term(gym, 'tolerance_pct').inputValue(),
+    await term(gym, 'grace_days').inputValue(), await term(gym, 'lead_days').inputValue()], ['40.00', '10', '5', '7']);
+  assert.equal(await term(stream, 'expected_amount').inputValue(), '15.99');
+  await term(stream, 'expected_amount').fill('16.49');
+  await term(stream, 'lead_days').fill('3');
   await box(gym).uncheck();
   assert.match(await o.textContent('#rc-confirm'), /\(1\)/);
   await o.click('#rc-confirm');
@@ -1041,13 +1057,16 @@ test('AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal an
   await o.waitForFunction(() => !document.querySelector('#rc-table'));
   const all = (await S.q(owner, 'recurring_series', {})).series;
   assert.deepEqual(Object.fromEntries(all.map((x) => [x.series_id, x.status])), { [stream]: 'active', [gym]: 'rejected' });
+  const st = all.find((x) => x.series_id === stream);
+  assert.deepEqual([st.expected_amount, st.tolerance_pct, st.grace_days, st.lead_days], ['16.49', '10', 5, 3], 'only the changed terms changed');
   // the worker opens the reminder within the lead time; Home lists it as a forecast, the member (no grant on Savings) sees none
   await tick();
   await open(o, 'home');
   const li = o.locator(`#home-upcoming li[data-series="${stream}"]`);
   assert.equal(await li.count(), 1, 'Owner Home: one Upcoming item');
   const txt = await li.textContent();
-  assert.match(txt, new RegExp(due)); assert.match(txt, /Synthetic Streaming/); assert.match(txt, /Savings/); assert.match(txt, /CAD 15\.99/);
+  assert.match(txt, new RegExp(due)); assert.match(txt, /Synthetic Streaming/); assert.match(txt, /Savings/); assert.match(txt, /CAD 16\.49/);
+  assert.deepEqual(await axe('home', '#home-upcoming'), [], 'Home with Upcoming: no serious or critical violation');
   await open(m, 'home');
   assert.equal(await m.locator('#home-upcoming-none').count(), 1, 'member Home: nothing upcoming');
   assert.deepEqual([...o.errors, ...m.errors], []);

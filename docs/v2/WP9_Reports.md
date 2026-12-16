@@ -1,9 +1,10 @@
-# WP9 reports: saved reports, stale dependencies (9075), the report catalog (9076), R34 (9077) and recurring series with RP-20 (9078)
+# WP9 reports: saved reports, stale dependencies (9075), the report catalog (9076), R34 (9077) and recurring series with RP-20 (9078, 9079)
 
 Status: AT-BR-S28 and AT-BR-INT-5 built (2026-12-16, 9075); AT-BR-S19 report catalog RP-01…RP-18 built (2026-12-16,
 9076); AT-BR-S17 handoff round trip and the optional R34 correlation view built (2026-12-16, 9077); AT-BR-S37 recurring
 series, reminders, Home Upcoming and RP-20 built, and RP-20 added to the AT-BR-S19 catalog (2026-12-16, 9078; V2.1
-CR-07, D5). RP-19 stays deferred. No member feature is added
+CR-07, D5); the Owner's decisions on its defaults and on editing terms in Review applied (2026-12-16, 9079). RP-19 stays
+deferred. No member feature is added
 (D2, D2a): the tests use the member that the household already has, to prove that current grants are applied to every
 viewing of a saved report.
 
@@ -212,7 +213,8 @@ lead days. Its life:
    payee key and cadence, still proposed, active or paused) returns the existing series.
 3. **Confirmation.** `bnx.cmd_review_recurring_series` (Owner, app only) confirms or rejects a batch, all or nothing, with
    optional term changes per series. Nothing is a series, and no reminder exists, before this step. The PWA shows the
-   proposed series on Review as a ticked list with Confirm selected and Reject selected.
+   proposed series on Review as a ticked list with Confirm selected and Reject selected; each row has inputs for the
+   expected amount, the tolerance, the grace days and the reminder lead days, and only the changed values are sent.
 4. **Run.** `bnx.wrk_recurring_tick` (worker, also on a simulated clock) runs on the dispatcher's three-hourly backstop
    tick. On the household's Toronto calendar day it opens a reminder once per occurrence when the due date is within the
    lead days, matches posted charges to occurrences, flags a charge outside the tolerance (`AMOUNT_DIFFERS`) and an
@@ -245,8 +247,17 @@ filters are accounts, currency, category and status.
 7. RP-20 shows each series' current status with matches, flags and reminders as of the report date. A charge whose
    journal the reader cannot see in full (the F3 rule) is left out of the last charge, the drill and the flag amount; the
    series facts and the next due date do not depend on it.
-8. Defaults: tolerance 10 %, grace 5 days, reminder lead 7 days (the recommended option of the Owner's decision card; the
-   Owner can change them per series when confirming).
+8. A candidate needs at least three charges on its schedule, for every cadence (9079; 9078 accepted two annual charges).
+   An explicit proposal from fewer charges or from a bill is still accepted and waits for the Owner, as AT-BR-S37 does with
+   one annual renewal.
+
+### Owner decisions (2026-12-16, 18:17Z, "同意2个决定")
+
+1. Defaults when a proposal names none: tolerance 10 %, grace 5 days, reminder 7 days before, 30 days before for an annual
+   series (decision card, standard option). 9078 had 7 days for every cadence; 9079 sets 30 for annual and the three-charge
+   rule of the same option.
+2. The Owner can change the terms of each series on the Review screen before confirming (expected amount, tolerance,
+   grace days, reminder lead days).
 
 ### Tests (AT-BR-S37, AT-BR-S19 RP-20, PWA)
 
@@ -254,7 +265,7 @@ filters are accounts, currency, category and status.
   `series_reminders_rp20`): twelve month-end charges of CAD 15.99 and one annual CAD 120.00 renewal give exactly two
   candidates and two proposals from an AI connection, none active before the Owner's batch confirmation. Ticks on a
   simulated clock follow month ends (Jan 31, Feb 28, Mar 31 in a non-leap year), remind an annual due date on the November
-  DST change day once, on its Toronto day; a CAD 17.99 charge and a missed month are flagged once each; an ended series
+  DST change day once, on its Toronto day 30 days before (Oct 2, not at 23:59 on Oct 1; br-oracle/1.20); a CAD 17.99 charge and a missed month are flagged once each; an ended series
   raises nothing more. No journal line comes from an expected occurrence; the actual charge posts once by its own event
   type and matches its series. RP-20 and Upcoming equal the oracle for the Owner and for a member with a grant on the
   bank account only. Negatives: member and AI confirmation, a second confirmation, an ended series resumed, a proposal
@@ -262,6 +273,8 @@ filters are accounts, currency, category and status.
 - `AT-BR-S19`: RP-20 joins the catalog with series on four accounts (a mortgage, a utility with a 30-day lead, a
   restaurant with a changed expected amount, a paused and an ended series), unfiltered and with four filters, as the
   member and in zh-Hans.
-- PWA `AT-RCR-UI-01`: an AI proposal and an app proposal on Review; the Owner confirms one and rejects the other; after
-  the worker tick Home lists the Upcoming charge for the Owner, and the member (no grant on that account) sees none.
+- PWA `AT-RCR-UI-01`: an AI proposal and an app proposal on Review with the default terms shown; the Owner changes the
+  expected amount and lead days of one and confirms it (only those two terms change), and rejects the other; after the
+  worker tick Home lists the Upcoming charge with the new amount for the Owner, and the member (no grant on that account)
+  sees none. axe-core finds no serious or critical violation on Review with the term inputs or on Home with Upcoming.
   `UT-DISPATCH-02`: the dispatcher calls the tick on backstop ticks only, and a failing tick does not stop the queue.

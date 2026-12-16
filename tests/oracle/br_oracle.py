@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.19"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.20"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -44,6 +44,8 @@ ORACLE_VERSION = "br-oracle/1.19"            # 1.1: dated item legs, transfer si
                                             # 1.19: recurring series on a simulated clock: candidates, proposals, matching,
                                             #       flags once, reminders once on the local date, RP-20 and Home Upcoming (AT-BR-S37);
                                             #       RP-20 in the report catalog (AT-BR-S19)
+                                            # 1.20: Owner decision 2026-12-16 on the recurring defaults: annual reminder lead 30 days,
+                                            #       a candidate needs three charges on its schedule for every cadence
 ZERO = Decimal("0")
 
 
@@ -1970,16 +1972,15 @@ def _rcr_occ(cad, anchor, first, lo, hi):
 
 def _rcr_cadence(ds):
     """The schedule a list of charge dates follows, or None: weekly (gaps of 7 days, three or more), or monthly, quarterly
-    or annual on one day of the month (31 when every date is a month end; three or more, two for annual)."""
+    or annual on one day of the month (31 when every date is a month end); three dates or more for every cadence (Owner
+    decision 2026-12-16: a candidate needs three regular charges)."""
     n = len(ds)
-    if n < 2:
+    if n < 3:
         return None
-    if n >= 3 and all((b - a).days == 7 for a, b in zip(ds, ds[1:])):
+    if all((b - a).days == 7 for a, b in zip(ds, ds[1:])):
         return ("weekly", None)
     anc = 31 if all(d.day == _rcr_mlen(d.year, d.month) for d in ds) else max(d.day for d in ds)
     for step, cad in ((1, "monthly"), (3, "quarterly"), (12, "annual")):
-        if n < (2 if step == 12 else 3):
-            continue
         if all(d.day == min(anc, _rcr_mlen(d.year, d.month)) for d in ds) and \
            all((b.year - a.year) * 12 + b.month - a.month == step for a, b in zip(ds, ds[1:])):
             return (cad, anc)
@@ -2066,7 +2067,8 @@ class _Rcr:
                 return {"status": x["status"].lower(), "duplicate": True, "same_series_as": n}
         cats = {self.by_name[j]["category"] for j in terms["sources"]}
         self.series[name] = dict(terms, key=key, status="PROPOSED", start_due=terms["first_due"], tol=D(self.dflt["tolerance_pct"]),
-                                 grace=int(self.dflt["grace_days"]), lead=int(self.dflt["lead_days"]), category=cats.pop() if len(cats) == 1 else None)
+                                 grace=int(self.dflt["grace_days"]),
+                                 lead=int(self.dflt["lead_days_annual" if terms["cadence"] == "annual" else "lead_days"]), category=cats.pop() if len(cats) == 1 else None)
         self.order.append(name)
         return {"status": "proposed", "duplicate": False}
 
