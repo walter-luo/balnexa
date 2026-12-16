@@ -1,10 +1,10 @@
 {
  "schema": "bnx-br-acceptance-registry/1",
  "baseline": {
-  "commit": "ed21eec",
-  "version": "V2.1",
+  "commit": "f474ab5",
+  "version": "V2.1 (confirmed 2026-12-16)",
   "document": "docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md",
-  "sha256": "fb37bab56d67f0437a37c76c8e92b3f8672d0515dbc342ffde6cc22f2732d312"
+  "sha256": "f55a3c91f67f8f26bb3d9b1e3fd581390b14014a75d0924bcf8adeb92a50305f"
  },
  "tests": [
   {
