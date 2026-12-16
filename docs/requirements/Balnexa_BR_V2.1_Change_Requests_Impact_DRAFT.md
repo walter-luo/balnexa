@@ -1,6 +1,6 @@
 # Balnexa — BR V2.0 Draft-05 — Change requests CR-01…CR-07 and single-user scope: baseline, impact and plan
 
-`DRAFT — AI-generated` (Claude, 2026-12-16). Report and proposal only. Nothing here changes Draft-05, the code or any instance until the Owner approves the plan in §4. No code was written, nothing was merged, closed or deleted.
+`DRAFT — AI-generated` (Claude, 2026-12-16). Report and proposal. The Owner decided D1–D10 on 2026-12-16 (§4.3). This file still changes neither Draft-05, the code nor any instance; BR V2.1 is the next step. No code was written, nothing was merged, closed or deleted.
 
 | Field | Value |
 |---|---|
@@ -255,6 +255,8 @@ Recommendation: issue **BR V2.1** as a revision of the single BR document, not a
 Items 2, 3 and 7 can start before V2.1 is confirmed only where they do not depend on a CR; item 2's S08 part depends on CR-01 and should wait for V2.1 confirmation.
 
 ### 4.3 Decisions for the Owner
+
+**Owner decisions recorded 2026-12-16** (given by voice and relayed through the Owner's main Claude chat): D2 at 04:08 UTC, keep the built member features (§3.8); all other items, D1, D2a and D3–D10, at 04:12 UTC: "都按建议吧" (all as recommended). The "Recommendation" column below is therefore the decision for each of those items. BR V2.1 is written from these decisions and goes to ChatGPT review and Owner confirmation before it replaces Draft-05 as the baseline.
 
 | # | Decision | Recommendation |
 |---|---|---|
