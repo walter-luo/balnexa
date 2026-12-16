@@ -388,11 +388,12 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   assert.deepEqual([...listed].filter((f) => !pwa.includes(f)), [], 'no menu task without a catalog entry');
   assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection']);
   assert.ok(!menu.items.some((i) => i.tasks.includes('bnx.cmd_approve_ai_connection')), 'consent is not a generic menu task');
-  // a catalog without handoff entries: item 8 disappears instead of becoming a dead end
+  // a catalog without handoff entries: item 8 disappears instead of becoming a dead end (the R34 correlation view of 9077
+  // lines up handoff messages and is listed under item 8, so it goes with them)
   const p = await page(owner);
   await p.route('**/api/v1/catalog', async (route) => {
     const r = await route.fetch(); const j = await r.json();
-    j.entries = j.entries.filter((e) => !e.core_function.includes('handoff'));
+    j.entries = j.entries.filter((e) => !e.core_function.includes('handoff') && e.core_function !== 'bnx.q_r34_correlation');
     await route.fulfill({ response: r, json: j });
   });
   await open(p, 'menu');
@@ -993,6 +994,63 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   await p.waitForLoadState('networkidle');
   assert.equal(asked, 1, 'AI connections read the account list once, fresh');
   assert.deepEqual(p.errors, []);
+});
+
+test('AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal and an app proposal wait on Review; the Owner confirms one and rejects the other in a batch; after the worker tick Home lists the Upcoming charge for the Owner only', async () => {
+  const torontoToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  const due = new Date(Date.parse(`${torontoToday}T00:00:00Z`) + 3 * 86400000).toISOString().slice(0, 10);
+  const pay = async (d, desc, amt) => (await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: d, description: desc,
+    lines: [{ ledger_account_id: ac2.ledger_account_id, currency: 'CAD', amount: `-${amt}` }, { ledger_account_id: groceries, currency: 'CAD', amount: amt }] })).journal_id;
+  const s1 = await pay('2026-10-15', 'SYNTHETIC STREAMING', '15.99');
+  const s2 = await pay('2026-11-15', 'SYNTHETIC STREAMING', '15.99');
+  const g1 = await pay('2026-11-03', 'SYNTHETIC GYM', '40.00');
+  const mcp = await aiConnect([ac2.account_currency_id]);
+  const cand = await mcp('fin_recurring_candidates', { account_currency_id: ac2.account_currency_id });
+  assert.ok(!cand.isError, JSON.stringify(cand));
+  const ai = await mcp('fin_recurring_propose', { account_currency_id: ac2.account_currency_id, payee: 'Synthetic Streaming', cadence: 'monthly', first_due: due,
+    expected_amount: '15.99', source_journal_ids: [s1, s2], idempotency_key: 'pwa-rcr-propose-streaming' });
+  assert.ok(!ai.isError, JSON.stringify(ai));
+  const stream = ai.structuredContent.series_id;
+  const gym = (await S.cmd(owner, 'propose_recurring_series', { account_currency_id: ac2.account_currency_id, payee: 'Synthetic Gym', cadence: 'monthly',
+    first_due: due, expected_amount: '40.00', source_journal_ids: [g1] })).series_id;
+  // nothing is a series before the Owner confirms: no reminder after a tick
+  const tick = () => S.env.db.one('bnx_worker', 'select bnx.wrk_recurring_tick($1::jsonb) r', [{ now: new Date().toISOString() }]);
+  await tick();
+  assert.equal((await S.q(owner, 'upcoming', {})).items.length, 0, 'no Upcoming before confirmation');
+  // a member has no confirmation section on Review
+  const m = await page(member);
+  await open(m, 'review');
+  assert.equal(await m.locator('#rc-table').count(), 0, 'member: no recurring confirmation');
+  const o = await page(owner);
+  await open(o, 'review');
+  await o.waitForSelector('#rc-table');
+  const box = (id) => o.locator(`#rc-table input[value="${id}"]`);
+  assert.ok(await box(stream).isChecked() && await box(gym).isChecked(), 'both proposals ticked');
+  const row = await o.locator(`#rc-table tr[data-series="${stream}"]`).textContent();
+  assert.match(row, /Synthetic Streaming/); assert.match(row, /15\.99/); assert.match(row, new RegExp(due)); assert.match(row, /AI connection/);
+  assert.match(await o.locator(`#rc-table tr[data-series="${gym}"]`).textContent(), /In the app/);
+  await box(gym).uncheck();
+  assert.match(await o.textContent('#rc-confirm'), /\(1\)/);
+  await o.click('#rc-confirm');
+  await o.waitForFunction(() => /1 series confirmed, 0 rejected/.test(document.querySelector('#status')?.textContent || ''));
+  // Review is drawn again: the confirmed series leaves the list, the other one stays
+  await o.waitForFunction((id) => !document.querySelector(`#rc-table tr[data-series="${id}"]`), stream);
+  assert.equal(await o.locator(`#rc-table tr[data-series="${gym}"]`).count(), 1, 'the unticked proposal stays');
+  await o.click('#rc-reject');
+  await o.waitForFunction(() => /0 series confirmed, 1 rejected/.test(document.querySelector('#status')?.textContent || ''));
+  await o.waitForFunction(() => !document.querySelector('#rc-table'));
+  const all = (await S.q(owner, 'recurring_series', {})).series;
+  assert.deepEqual(Object.fromEntries(all.map((x) => [x.series_id, x.status])), { [stream]: 'active', [gym]: 'rejected' });
+  // the worker opens the reminder within the lead time; Home lists it as a forecast, the member (no grant on Savings) sees none
+  await tick();
+  await open(o, 'home');
+  const li = o.locator(`#home-upcoming li[data-series="${stream}"]`);
+  assert.equal(await li.count(), 1, 'Owner Home: one Upcoming item');
+  const txt = await li.textContent();
+  assert.match(txt, new RegExp(due)); assert.match(txt, /Synthetic Streaming/); assert.match(txt, /Savings/); assert.match(txt, /CAD 15\.99/);
+  await open(m, 'home');
+  assert.equal(await m.locator('#home-upcoming-none').count(), 1, 'member Home: nothing upcoming');
+  assert.deepEqual([...o.errors, ...m.errors], []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {

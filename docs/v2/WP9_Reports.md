@@ -1,8 +1,9 @@
-# WP9 reports: saved reports, stale dependencies (9075), the report catalog (9076) and R34 (9077)
+# WP9 reports: saved reports, stale dependencies (9075), the report catalog (9076), R34 (9077) and recurring series with RP-20 (9078)
 
 Status: AT-BR-S28 and AT-BR-INT-5 built (2026-12-16, 9075); AT-BR-S19 report catalog RP-01…RP-18 built (2026-12-16,
-9076); AT-BR-S17 handoff round trip and the optional R34 correlation view built (2026-12-16, 9077). AT-BR-S37 (recurring
-charges and RP-20) follows in a later migration of this work package. No member feature is added
+9076); AT-BR-S17 handoff round trip and the optional R34 correlation view built (2026-12-16, 9077); AT-BR-S37 recurring
+series, reminders, Home Upcoming and RP-20 built, and RP-20 added to the AT-BR-S19 catalog (2026-12-16, 9078; V2.1
+CR-07, D5). RP-19 stays deferred. No member feature is added
 (D2, D2a): the tests use the member that the household already has, to prove that current grants are applied to every
 viewing of a saved report.
 
@@ -152,7 +153,7 @@ recompute uses the same definition version; the recompute keeps the partial-view
 `tests/py/br_cases_wp9.py`, fixture `tests/fixtures/br/S19_reports.json`, oracle `report_catalog()` in
 `tests/oracle/br_oracle.py` (br-oracle/1.17, an independent double-entry model of the fixture).
 
-- `catalog`: 127 runs: each report unfiltered, with three to six filters each, as a member with grants on two accounts,
+- `catalog`: 134 runs (281 checks, with RP-20): each report unfiltered, with three to six filters each, as a member with grants on two accounts,
   and in zh-Hans; keys, amounts, dates, completeness flags and drill sources are compared with the oracle. RP-02 periods
   chain and its last closing equals RP-01 per currency. Drill-downs: RP-03 statements, RP-04 sources, RP-05 income to its
   journal, RP-15 item to its journal, RP-17 document; a member's drill of another account's journal returns nothing of it.
@@ -197,3 +198,70 @@ so it cannot post; the second account's import is a draft that the member cannot
 added and no remote write happens. R34 is compared with the oracle for the owner, the member (grants on one account), a
 connection with consent on that account, another peer project (empty) and a one-week window.
 
+## Subscriptions, recurring bills and RP-20 (9078, V2.1 CR-07, AT-BR-S37)
+
+A recurring series (BR-RCR-1..3) is a payee on one account-currency with a cadence (weekly, monthly, quarterly, annual or
+every N days), an anchor day, an expected amount and three terms: the amount tolerance, the grace days and the reminder
+lead days. Its life:
+
+1. **Candidates.** `bnx.q_recurring_candidates` (MCP `fin.recurring.candidates`, tier 0) reads the posted payments of an
+   account-currency in a window, groups them by payee key and returns the regular ones with their cadence, a steady amount,
+   the next due date and the source journals. It never creates anything.
+2. **Proposal.** `bnx.cmd_propose_recurring_series` (`fin.recurring.propose`, tier 1, AI connection or app) records a
+   series as `proposed` from posted charges or filed bills that the proposer sees. A duplicate (same account-currency,
+   payee key and cadence, still proposed, active or paused) returns the existing series.
+3. **Confirmation.** `bnx.cmd_review_recurring_series` (Owner, app only) confirms or rejects a batch, all or nothing, with
+   optional term changes per series. Nothing is a series, and no reminder exists, before this step. The PWA shows the
+   proposed series on Review as a ticked list with Confirm selected and Reject selected.
+4. **Run.** `bnx.wrk_recurring_tick` (worker, also on a simulated clock) runs on the dispatcher's three-hourly backstop
+   tick. On the household's Toronto calendar day it opens a reminder once per occurrence when the due date is within the
+   lead days, matches posted charges to occurrences, flags a charge outside the tolerance (`AMOUNT_DIFFERS`) and an
+   occurrence with no charge after the grace days (`MISSED`), each once, as Owner notifications, and closes a reminder when
+   its charge is matched.
+5. **Status.** `bnx.cmd_set_recurring_series_status` (Owner) pauses, resumes or ends a series; `ended` and `rejected` are
+   final.
+
+Expected occurrences are forecasts: they never write a journal line. The actual charge posts once, by its own event type,
+through the ordinary posting paths; the tick only links it to its occurrence. `bnx.q_upcoming` (`fin.recurring.upcoming`)
+is the Home Upcoming list (BR-RPT-6, BR-PWA-4): the open reminders of active series the reader sees, by due date, with
+totals per currency. RP-20 (`q_report` with `report_code` `RP-20`) lists each series with its status, terms, next due
+date, last matched charge, open flags and drill-down to the matched journals, with the upcoming reminders and totals; its
+filters are accounts, currency, category and status.
+
+### Internal choices (9078, applied and listed)
+
+1. The AI proposes; the deterministic candidates query gives it the evidence, so a proposal is checked against posted
+   charges rather than trusted.
+2. Confirmation is a batch on the Review screen for the Owner only; a member and an AI connection are refused
+   (`FORBIDDEN_ROLE`, `FORBIDDEN_CHANNEL`), and a series confirmed twice is `PROPOSAL_NOT_OPEN`.
+3. The worker tick runs on the existing three-hourly backstop, so a reminder appears within three hours of the start of
+   its Toronto calendar day; reminders and flags are durable rows, raised once per occurrence.
+4. A paused series is not ticked and is hidden from Upcoming; resuming counts from the next due date after the resume, so
+   paused months are not flagged as missed.
+5. A charge matches the nearest occurrence within the grace days, by transaction date; the payee key is the description
+   without digits and punctuation, in upper case.
+6. A charge's amount is the money that left the account: a mortgage payment counts as the whole payment (principal and
+   interest), not only the expense line.
+7. RP-20 shows each series' current status with matches, flags and reminders as of the report date. A charge whose
+   journal the reader cannot see in full (the F3 rule) is left out of the last charge, the drill and the flag amount; the
+   series facts and the next due date do not depend on it.
+8. Defaults: tolerance 10 %, grace 5 days, reminder lead 7 days (the recommended option of the Owner's decision card; the
+   Owner can change them per series when confirming).
+
+### Tests (AT-BR-S37, AT-BR-S19 RP-20, PWA)
+
+- `AT-BR-S37` (`tests/fixtures/br/S37_recurring.json`, oracle `recurring()`, br-oracle/1.19, case
+  `series_reminders_rp20`): twelve month-end charges of CAD 15.99 and one annual CAD 120.00 renewal give exactly two
+  candidates and two proposals from an AI connection, none active before the Owner's batch confirmation. Ticks on a
+  simulated clock follow month ends (Jan 31, Feb 28, Mar 31 in a non-leap year), remind an annual due date on the November
+  DST change day once, on its Toronto day; a CAD 17.99 charge and a missed month are flagged once each; an ended series
+  raises nothing more. No journal line comes from an expected occurrence; the actual charge posts once by its own event
+  type and matches its series. RP-20 and Upcoming equal the oracle for the Owner and for a member with a grant on the
+  bank account only. Negatives: member and AI confirmation, a second confirmation, an ended series resumed, a proposal
+  from a charge of another payee, a tick with an unknown key and a reversed candidate window.
+- `AT-BR-S19`: RP-20 joins the catalog with series on four accounts (a mortgage, a utility with a 30-day lead, a
+  restaurant with a changed expected amount, a paused and an ended series), unfiltered and with four filters, as the
+  member and in zh-Hans.
+- PWA `AT-RCR-UI-01`: an AI proposal and an app proposal on Review; the Owner confirms one and rejects the other; after
+  the worker tick Home lists the Upcoming charge for the Owner, and the member (no grant on that account) sees none.
+  `UT-DISPATCH-02`: the dispatcher calls the tick on backstop ticks only, and a failing tick does not stop the queue.

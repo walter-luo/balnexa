@@ -124,7 +124,12 @@
     "bnx.cmd_review_statement_items",
     "bnx.cmd_check_statement",
     "bnx.q_account_drafts",
-    "bnx.cmd_review_record"
+    "bnx.cmd_review_record",
+    "bnx.q_recurring_series",
+    "bnx.cmd_review_recurring_series",
+    "bnx.cmd_set_recurring_series_status",
+    "bnx.q_recurring_candidates",
+    "bnx.cmd_propose_recurring_series"
    ]
   },
   {
@@ -176,7 +181,8 @@
     "bnx.q_rp15_unresolved_funds",
     "bnx.q_rp16_tax_income",
     "bnx.q_tax_documents",
-    "bnx.q_tax_package"
+    "bnx.q_tax_package",
+    "bnx.q_upcoming"
    ]
   },
   {

@@ -1,9 +1,9 @@
 {
   "id": "S19",
   "variant": "catalog",
-  "name": "S19 report catalog: RP-01 ... RP-18 through one query, common filters, completeness, drill-down, two languages",
-  "source": "BR V2.1 §5.1 RP-01 ... RP-18, BR-RPT-1, BR-RPT-2, BR-RPT-3, BR-RPT-7 and §8.2 AT-BR-S19",
-  "note": "Synthetic household, January to March 2026. Expected values come only from tests/oracle/br_oracle.py (report_catalog), a date-aware leg model independent of the database. RP-19 is reserved (V2.1) and RP-20 is AT-BR-S37.",
+  "name": "S19 report catalog: RP-01 ... RP-18 and RP-20 through one query, common filters, completeness, drill-down, two languages",
+  "source": "BR V2.1 §5.1 RP-01 ... RP-18 and RP-20 (CR-07), BR-RPT-1, BR-RPT-2, BR-RPT-3, BR-RPT-7 and §8.2 AT-BR-S19",
+  "note": "Synthetic household, January to March 2026. Expected values come only from tests/oracle/br_oracle.py (report_catalog), a date-aware leg model independent of the database. RP-19 is reserved (V2.1); RP-20 runs here over five recurring series and its clock is AT-BR-S37.",
   "as_of": "2026-03-31",
   "parties": {"P1": "Synthetic Holder One", "P2": "Synthetic Holder Two"},
   "institutions": {
@@ -73,7 +73,7 @@
                "RP-12": ["Loans and mortgages", "贷款与按揭"], "RP-13": ["Currency position", "货币头寸"],
                "RP-14": ["Statement coverage and reconciliation", "对账单覆盖与对账"], "RP-15": ["Unresolved Funds", "未明资金"],
                "RP-16": ["Annual banking and investment income for tax", "报税用的年度银行与投资收入"], "RP-17": ["Annual tax summary", "年度税务汇总"],
-               "RP-18": ["Review and evidence trace", "审核与证据追溯"]},
+               "RP-18": ["Review and evidence trace", "审核与证据追溯"], "RP-20": ["Recurring charges and upcoming bills", "定期扣费与即将到期账单"]},
     "categories": {"Groceries": "食品杂货", "Food & Dining": "食品餐饮", "Restaurants": "餐厅", "Salary": "工资", "Electricity": "电费",
                    "Mortgage Interest": "房贷利息", "Interest Income": "利息收入", "Housing": "住房", "Bills & Utilities": "账单水电",
                    "Employment": "职业收入", "Investment Income": "投资收益"}
@@ -95,7 +95,8 @@
       "food": {"category": ["Food & Dining", "CAD"]},
       "salary": {"category": ["Salary", "CAD"]},
       "grocer_text": {"text": "grocer"},
-      "card_types": {"economic_types": ["card_spend", "refund"]}
+      "card_types": {"economic_types": ["card_spend", "refund"]},
+      "status_paused": {"status": "paused"}
     },
     "reports": {
       "RP-01": {"params": {"as_of": "2026-03-31", "reporting_currency": "CAD"}, "filters": ["holder_P2", "bank_one", "accounts_BIM", "usd_us"]},
@@ -117,7 +118,35 @@
       "RP-15": {"params": {"as_of": "2026-03-31"}, "filters": ["bank_one", "holder_P1", "cad", "holder_P2"]},
       "RP-16": {"params": {"tax_year": 2026, "taxpayer_party_id": "P1"}, "filters": ["bank_two", "holder_P2", "cad", "accounts_AC"]},
       "RP-17": {"params": {"tax_year": 2026, "taxpayer_party_id": "P1"}, "filters": ["bank_two", "accounts_AC", "cad"]},
-      "RP-18": {"params": {"date_from": "2026-01-01", "date_to": "2026-03-31"}, "filters": ["bank_one", "holder_P2", "accounts_BIM"]}
+      "RP-18": {"params": {"date_from": "2026-01-01", "date_to": "2026-03-31"}, "filters": ["bank_one", "holder_P2", "accounts_BIM"]},
+      "RP-20": {"params": {"as_of": "2026-03-31"}, "filters": ["accounts_AC", "usd_us", "food", "status_paused"]}
+    },
+    "recurring": {
+      "note": "RP-20 state: five series proposed in the app and confirmed in one batch (POWER with a 30-day lead, BISTRO with an expected 70.00), GROCER_B paused and DINER ended between two worker ticks. Instants are UTC; dates are Toronto calendar days. A charge is what left the account (a mortgage payment is the whole payment).",
+      "timezone": "America/Toronto",
+      "defaults": {"tolerance_pct": "10", "grace_days": 5, "lead_days": 7},
+      "series": {
+        "MORT": {"account": "A", "payee": "Synthetic mortgage payment", "cadence": "monthly", "anchor_day": 28, "first_due": "2026-01-28",
+                 "expected_amount": "1800.00", "sources": ["J05"]},
+        "POWER": {"account": "A", "payee": "Synthetic Power Utility", "cadence": "monthly", "anchor_day": 25, "first_due": "2026-02-25",
+                  "expected_amount": "150.00", "sources": ["J04"]},
+        "BISTRO": {"account": "C", "payee": "Synthetic Bistro", "cadence": "monthly", "anchor_day": 20, "first_due": "2026-01-20",
+                   "expected_amount": "80.00", "sources": ["J03"]},
+        "GROCER_B": {"account": "B", "payee": "Synthetic Grocer", "cadence": "monthly", "anchor_day": 12, "first_due": "2026-04-12",
+                     "expected_amount": "90.00", "sources": ["J18"]},
+        "DINER": {"account": "D", "payee": "Synthetic Diner", "cadence": "monthly", "anchor_day": 8, "first_due": "2026-04-08",
+                  "expected_amount": "40.00", "sources": ["J16"]}
+      },
+      "timeline": [
+        {"do": "propose", "series": "MORT"}, {"do": "propose", "series": "POWER"}, {"do": "propose", "series": "BISTRO"},
+        {"do": "propose", "series": "GROCER_B"}, {"do": "propose", "series": "DINER"},
+        {"do": "confirm", "series": ["MORT", "POWER", "BISTRO", "GROCER_B", "DINER"],
+         "terms": {"POWER": {"lead_days": 30}, "BISTRO": {"expected_amount": "70.00"}}},
+        {"at": "2026-02-01T12:00:00Z", "do": "tick"},
+        {"do": "pause", "series": "GROCER_B"},
+        {"do": "end", "series": "DINER"},
+        {"at": "2026-03-31T16:00:00Z", "do": "tick"}
+      ]
     }
   }
 }

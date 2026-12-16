@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.18"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.19"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -41,6 +41,9 @@ ORACLE_VERSION = "br-oracle/1.18"            # 1.1: dated item legs, transfer si
                                             #       scope by filters and grants, periods, completeness flags (AT-BR-S19)
                                             # 1.18: cross-project handoff round trip, replay guards and the R34 view per
                                             #       reader (AT-BR-S17)
+                                            # 1.19: recurring series on a simulated clock: candidates, proposals, matching,
+                                            #       flags once, reminders once on the local date, RP-20 and Home Upcoming (AT-BR-S37);
+                                            #       RP-20 in the report catalog (AT-BR-S19)
 ZERO = Decimal("0")
 
 
@@ -269,6 +272,8 @@ def expected(fixture):
         out["int5"] = historical_replay(fixture)
     if "handoff" in fixture:
         out["handoff"] = handoff(fixture)
+    if "recurring" in fixture:
+        out["recurring"] = recurring(fixture)
     if "ownership_view" in fixture:
         out["ownership"] = ownership_view(fixture)
         out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
@@ -1491,7 +1496,7 @@ def _scope(L, vis, f, d):
 
 
 def _run(L, code, prm, flt, vis, actor, lang, lab):
-    point = code in ("RP-01", "RP-03", "RP-10", "RP-13", "RP-14", "RP-15")
+    point = code in ("RP-01", "RP-03", "RP-10", "RP-13", "RP-14", "RP-15", "RP-20")
     tax = code in ("RP-16", "RP-17")
     if tax:
         flt.setdefault("taxpayer_party_id", prm["taxpayer_party_id"])
@@ -1921,6 +1926,338 @@ def handoff(fixture):
         views[vn] = out
     return {"imports": imports, "views": views, "drafts_created": drafts, "journals_from_imports": 0, "journals_after_approval": approved,
             "outbound_messages": sum(1 for s in hx["steps"] if s["do"] == "prepare"), "ownership_events_added": 0}
+
+
+# ------------------------------------------------------------------------------------------------ recurring (AT-BR-S37, RP-20)
+RCR_ECONOMIC_TYPE = {"card_purchase": "card_spend", "bank_purchase": "consumption_expense", "mortgage_payment": "loan_principal_repayment"}
+
+
+def _rcr_key(payee):
+    import re
+    return re.sub(r"[\d\W_]+", " ", payee.lower()).strip()
+
+
+def _rcr_mlen(y, m):
+    import calendar
+    return calendar.monthrange(y, m)[1]
+
+
+def _rcr_occ(cad, anchor, first, lo, hi):
+    """Occurrences of a schedule from its first due date, inside [lo, hi]. Month steps fall on the anchor day, or on the
+    month's last day when the month is shorter."""
+    from datetime import date, timedelta
+    out = []
+    if cad == "weekly":
+        d = first
+        while d <= hi:
+            if d >= lo:
+                out.append(d)
+            d += timedelta(days=7)
+        return out
+    step = {"monthly": 1, "quarterly": 3, "annual": 12}[cad]
+    y, m = first.year, first.month
+    while True:
+        d = date(y, m, min(anchor, _rcr_mlen(y, m)))
+        if d > hi:
+            return out
+        if d >= first and d >= lo:
+            out.append(d)
+        m += step
+        while m > 12:
+            m -= 12
+            y += 1
+
+
+def _rcr_cadence(ds):
+    """The schedule a list of charge dates follows, or None: weekly (gaps of 7 days, three or more), or monthly, quarterly
+    or annual on one day of the month (31 when every date is a month end; three or more, two for annual)."""
+    n = len(ds)
+    if n < 2:
+        return None
+    if n >= 3 and all((b - a).days == 7 for a, b in zip(ds, ds[1:])):
+        return ("weekly", None)
+    anc = 31 if all(d.day == _rcr_mlen(d.year, d.month) for d in ds) else max(d.day for d in ds)
+    for step, cad in ((1, "monthly"), (3, "quarterly"), (12, "annual")):
+        if n < (2 if step == 12 else 3):
+            continue
+        if all(d.day == min(anc, _rcr_mlen(d.year, d.month)) for d in ds) and \
+           all((b.year - a.year) * 12 + b.month - a.month == step for a, b in zip(ds, ds[1:])):
+            return (cad, anc)
+    return None
+
+
+class _Rcr:
+    """Recurring series on a simulated clock (BR-RCR-1..3): candidates from the posted history; proposals that stay
+    inactive until the Owner confirms (optionally with changed terms); per worker tick on the household's local date, each
+    charge matched once to the nearest open occurrence within the grace days, a charge beyond the tolerance and an
+    occurrence with no charge by the end of its grace days flagged once each, one reminder per open occurrence from lead
+    days before it, closed when matched, missed or the series ends; a paused series is not ticked. A charge is what left
+    the account-currency in a journal that spends. Expected occurrences never make a journal."""
+
+    def __init__(self, fixture, rc):
+        from zoneinfo import ZoneInfo
+        self.rc, self.tz, self.dflt = rc, ZoneInfo(rc["timezone"]), rc["defaults"]
+        self.cur_of = {n: a["currency"] for n, a in fixture["accounts"].items()}
+        self.charges = [self.charge(e) for e in fixture["events"] if e["type"] in RCR_ECONOMIC_TYPE]
+        self.by_name = {c["name"]: c for c in self.charges}
+        self.series, self.order = {}, []
+        self.matches, self.flags, self.reminders = {}, {}, {}     # (series, due) -> ...; (series, due, kind) -> ...
+        self.notes = defaultdict(int)
+        self.cands = {}
+
+    @staticmethod
+    def charge(e):
+        from datetime import date
+        acc = e["card"] if e["type"] == "card_purchase" else e["account"]
+        amt = D(e["principal"]) + D(e["interest"]) if e["type"] == "mortgage_payment" else D(e["amount"])
+        legs = {acc} | ({e["loan"]} if e["type"] == "mortgage_payment" else set())
+        return {"name": e["name"], "account": acc, "date": date.fromisoformat(e["date"]), "amount": amt, "key": _rcr_key(e["description"]),
+                "category": e["category"], "type": e["type"], "legs": legs}
+
+    def post(self, e):
+        c = self.charge(e)
+        self.charges.append(c)
+        self.by_name[c["name"]] = c
+
+    def local_date(self, at):
+        from datetime import datetime
+        return datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(self.tz).date()
+
+    def candidates(self, w0, w1):
+        from datetime import date, timedelta
+        from statistics import median
+        w0, w1 = date.fromisoformat(w0), date.fromisoformat(w1)
+        groups = defaultdict(list)
+        for c in self.charges:
+            if w0 <= c["date"] <= w1:
+                groups[(c["account"], c["key"])].append(c)
+        out = {}
+        for (acc, key), cs in sorted(groups.items()):
+            cs = sorted(cs, key=lambda c: (c["date"], c["name"]))
+            cd = _rcr_cadence([c["date"] for c in cs])
+            if cd is None:
+                continue
+            med = median([c["amount"] for c in cs])
+            if any(abs(c["amount"] - med) > med * Decimal("0.10") for c in cs):
+                continue
+            last = cs[-1]["date"]
+            nd = _rcr_occ(cd[0], cd[1], cs[0]["date"], last + timedelta(days=1), last + timedelta(days=400))[0]
+            out[key] = {"account": acc, "payee_key": key, "cadence": cd[0], "anchor_day": cd[1], "charges": len(cs),
+                        "first_charge": cs[0]["date"].isoformat(), "last_charge": last.isoformat(), "next_due": nd.isoformat(),
+                        "expected_amount": f"{cs[-1]['amount']:.2f}", "sources": [c["name"] for c in cs]}
+        self.cands = out
+        return sorted(out.values(), key=lambda c: (c["account"], c["payee_key"]))
+
+    def propose(self, name, from_candidate=None):
+        from datetime import date
+        if from_candidate:
+            c = self.cands[_rcr_key(from_candidate)]
+            terms = {"account": c["account"], "payee": from_candidate, "cadence": c["cadence"], "anchor": c["anchor_day"],
+                     "first_due": date.fromisoformat(c["next_due"]), "expected": D(c["expected_amount"]), "sources": c["sources"]}
+        else:
+            sp = self.rc["series"][name]
+            fd = date.fromisoformat(sp["first_due"])
+            terms = {"account": sp["account"], "payee": sp["payee"], "cadence": sp["cadence"], "anchor": sp.get("anchor_day", fd.day),
+                     "first_due": fd, "expected": D(sp["expected_amount"]), "sources": sp["sources"]}
+        key = _rcr_key(terms["payee"])
+        for n in self.order:
+            x = self.series[n]
+            if x["account"] == terms["account"] and x["key"] == key and x["cadence"] == terms["cadence"] and x["status"] in ("PROPOSED", "ACTIVE", "PAUSED"):
+                return {"status": x["status"].lower(), "duplicate": True, "same_series_as": n}
+        cats = {self.by_name[j]["category"] for j in terms["sources"]}
+        self.series[name] = dict(terms, key=key, status="PROPOSED", start_due=terms["first_due"], tol=D(self.dflt["tolerance_pct"]),
+                                 grace=int(self.dflt["grace_days"]), lead=int(self.dflt["lead_days"]), category=cats.pop() if len(cats) == 1 else None)
+        self.order.append(name)
+        return {"status": "proposed", "duplicate": False}
+
+    def confirm(self, names, terms=None):
+        for n in names:
+            s = self.series[n]
+            t = (terms or {}).get(n, {})
+            if "expected_amount" in t:
+                s["expected"] = D(t["expected_amount"])
+            if "tolerance_pct" in t:
+                s["tol"] = D(t["tolerance_pct"])
+            for k in ("grace", "lead"):
+                if k + "_days" in t:
+                    s[k] = int(t[k + "_days"])
+            s["status"] = "ACTIVE"
+
+    def set_status(self, name, status):
+        if status == "active":
+            raise ValueError(f"resume is not modelled by {ORACLE_VERSION}")
+        self.series[name]["status"] = status.upper()
+
+    def tick(self, ld):
+        from datetime import timedelta
+        n_m = n_f = n_o = n_c = 0
+        for n in self.order:
+            s = self.series[n]
+            if s["status"] == "ENDED":
+                for k, r in sorted(self.reminders.items()):
+                    if k[0] == n and r["closed_on"] is None:
+                        r.update(closed_on=ld, reason="ENDED"); n_c += 1
+                continue
+            if s["status"] != "ACTIVE":
+                continue
+            g, tol = timedelta(days=s["grace"]), (s["expected"] * s["tol"] / 100).quantize(Decimal("0.0001"))
+            taken = {m["charge"] for m in self.matches.values()}
+            missed = lambda o: (n, o, "MISSED") in self.flags                                            # noqa: E731
+            for c in sorted((c for c in self.charges if c["account"] == s["account"] and c["key"] == s["key"] and c["date"] <= ld
+                             and c["date"] >= s["start_due"] - g and c["name"] not in taken), key=lambda c: (c["date"], c["name"])):
+                occ = [o for o in _rcr_occ(s["cadence"], s["anchor"], s["first_due"], max(s["start_due"], c["date"] - g), c["date"] + g)
+                       if (n, o) not in self.matches and not missed(o)]
+                if not occ:
+                    continue
+                o = min(occ, key=lambda o: (abs((o - c["date"]).days), o))
+                within = abs(c["amount"] - s["expected"]) <= tol
+                self.matches[(n, o)] = {"charge": c["name"], "date": c["date"], "amount": c["amount"], "within": within, "matched_on": ld}
+                n_m += 1
+                if not within and (n, o, "OUT_OF_TOLERANCE") not in self.flags:
+                    self.flags[(n, o, "OUT_OF_TOLERANCE")] = {"amount": c["amount"], "charge": c["name"], "raised_on": ld}
+                    self.notes["RECURRING_OUT_OF_TOLERANCE"] += 1; n_f += 1
+            for o in _rcr_occ(s["cadence"], s["anchor"], s["first_due"], s["start_due"], ld - g - timedelta(days=1)):
+                if (n, o) not in self.matches and not missed(o):
+                    self.flags[(n, o, "MISSED")] = {"amount": None, "charge": None, "raised_on": ld}
+                    self.notes["RECURRING_MISSED"] += 1; n_f += 1
+            for k, r in sorted(self.reminders.items()):
+                if k[0] == n and r["closed_on"] is None and (k[1] < s["start_due"] or k in self.matches or missed(k[1])):
+                    r.update(closed_on=ld, reason="MATCHED" if k in self.matches else "MISSED" if missed(k[1]) else "PAUSED"); n_c += 1
+            for o in _rcr_occ(s["cadence"], s["anchor"], s["first_due"], max(s["start_due"], ld - g), ld + timedelta(days=s["lead"])):
+                if (n, o) not in self.matches and not missed(o) and (n, o) not in self.reminders:
+                    self.reminders[(n, o)] = {"opened_on": ld, "closed_on": None, "reason": None}; n_o += 1
+        return {"local_date": ld.isoformat(), "matched": n_m, "flagged": n_f, "reminders_opened": n_o, "reminders_closed": n_c, "journals_added": 0}
+
+    def run(self, timeline, on_check=None):
+        """Play a timeline; returns (proposals, ticks, checks) and keeps the clock's local date in self.now."""
+        proposals, ticks, checks = {}, [], {}
+        self.now = None
+        for st in timeline:
+            if st.get("at"):
+                self.now = self.local_date(st["at"])
+            d = st["do"]
+            if d == "candidates":
+                pass
+            elif d == "propose":
+                proposals[st["series"] + ("#" + st["expect"] if st.get("expect") else "")] = self.propose(st["series"], st.get("from_candidate"))
+            elif d == "confirm":
+                self.confirm(st["series"], st.get("terms"))
+            elif d == "end":
+                self.set_status(st["series"], "ended")
+            elif d == "pause":
+                self.set_status(st["series"], "paused")
+            elif d == "post":
+                self.post(st["event"])
+            elif d == "tick":
+                ticks.append(self.tick(self.now))
+            elif d == "check":
+                checks[st["name"]] = on_check(self) if on_check else None
+            else:
+                raise ValueError(f"recurring step {d} is not modelled by {ORACLE_VERSION}")
+        return proposals, ticks, checks
+
+    def rp20(self, accs, d, status=None, cats=None, lab=lambda n: n, vis=None):
+        """RP-20 as of local date d over the account names accs: confirmed series (active, paused, ended) with their status
+        now; next date, last matched charge, flags and open reminders as of d; totals per native currency. A charge whose
+        journal has a leg outside vis (what the reader sees) stays out of the last charge, the drill and the flag amount."""
+        seen = lambda c: vis is None or self.by_name[c]["legs"] <= set(vis)                              # noqa: E731
+        from datetime import timedelta
+        rows, up, tot = {}, {}, {}
+        for n in self.order:
+            s = self.series[n]
+            cur = self.cur_of[s["account"]]
+            if s["status"] not in ("ACTIVE", "PAUSED", "ENDED") or s["account"] not in accs or (status and s["status"].lower() != status):
+                continue
+            if cats is not None and ("expense", s["category"], cur) not in cats:
+                continue
+            ma = {k[1]: m for k, m in self.matches.items() if k[0] == n and m["matched_on"] <= d}
+            mt = {o: m for o, m in ma.items() if seen(m["charge"])}
+            fl = {(k[1], k[2]): f for k, f in self.flags.items() if k[0] == n and f["raised_on"] <= d}
+            nd = None
+            if s["status"] != "ENDED":
+                nd = next(o for o in _rcr_occ(s["cadence"], s["anchor"], s["first_due"], s["start_due"], s["start_due"] + timedelta(days=3700))
+                          if o not in ma and (o, "MISSED") not in fl).isoformat()
+            lc = max(mt.items(), key=lambda kv: (kv[1]["date"], kv[0]), default=None)
+            rows[n] = {"status": s["status"].lower(), "payee": s["payee"], "account": s["account"], "currency": cur,
+                       "category": None if s["category"] is None else lab(s["category"]),
+                       "cadence": s["cadence"], "anchor_day": s["anchor"], "expected_amount": f"{s['expected']:.2f}",
+                       "tolerance_pct": format(s["tol"].normalize(), "f"), "grace_days": s["grace"], "lead_days": s["lead"], "next_date": nd,
+                       "last_charge": None if lc is None else {"charge": lc[1]["charge"], "date": lc[1]["date"].isoformat(),
+                                                               "amount": f"{lc[1]['amount']:.2f}", "due_date": lc[0].isoformat(),
+                                                               "within_tolerance": lc[1]["within"]},
+                       "flags": [[k[1], k[0].isoformat(), f"{f['amount']:.2f}" if f["charge"] and seen(f["charge"]) else None,
+                                  f["charge"] if f["charge"] and seen(f["charge"]) else None, f["raised_on"].isoformat()]
+                                 for k, f in sorted(fl.items(), key=lambda kv: (kv[0][0], kv[0][1]))],
+                       "drill": [m["charge"] for _, m in sorted(mt.items(), key=lambda kv: kv[1]["date"])]}
+            t = tot.setdefault(cur, {"series_active": 0, "series_paused": 0, "series_ended": 0, "upcoming_count": 0, "upcoming_expected": ZERO,
+                                     "flags_out_of_tolerance": 0, "flags_missed": 0})
+            t["series_" + s["status"].lower()] += 1
+            t["flags_out_of_tolerance"] += sum(1 for k in fl if k[1] == "OUT_OF_TOLERANCE")
+            t["flags_missed"] += sum(1 for k in fl if k[1] == "MISSED")
+            if s["status"] == "ACTIVE":
+                for (sn, o), r in sorted(self.reminders.items()):
+                    if sn == n and o >= s["start_due"] and r["opened_on"] <= d and (r["closed_on"] is None or r["closed_on"] > d):
+                        up[f"{n}|{o.isoformat()}"] = {"category": rows[n]["category"], "currency": cur, "expected_amount": f"{s['expected']:.2f}",
+                                                      "reminded_on": r["opened_on"].isoformat()}
+                        t["upcoming_count"] += 1; t["upcoming_expected"] += s["expected"]
+        for t in tot.values():
+            t["upcoming_expected"] = f"{t['upcoming_expected']:.2f}"
+        return {"as_of": d.isoformat(), "rows": rows, "upcoming": up, "totals": tot}
+
+    def home(self, accs):
+        """Home Upcoming: the open reminders of active series, whatever the date."""
+        items, tot = {}, {}
+        for (n, o), r in sorted(self.reminders.items()):
+            s = self.series[n]
+            if r["closed_on"] is None and s["status"] == "ACTIVE" and o >= s["start_due"] and s["account"] in accs:
+                cur = self.cur_of[s["account"]]
+                items[f"{n}|{o.isoformat()}"] = {"category": s["category"], "currency": cur, "expected_amount": f"{s['expected']:.2f}",
+                                                 "reminded_on": r["opened_on"].isoformat()}
+                h = tot.setdefault(cur, {"count": 0, "expected": ZERO})
+                h["count"] += 1; h["expected"] += s["expected"]
+        for h in tot.values():
+            h["expected"] = f"{h['expected']:.2f}"
+        return {"items": items, "totals": tot}
+
+
+def recurring(fixture):
+    """AT-BR-S37: the S37 timeline played on the simulated clock; at each check the series statuses, RP-20 as of the
+    clock's local date and Home Upcoming for the Owner and for the member (fixture member_accounts), and the Owner
+    notifications by kind."""
+    rc = fixture["recurring"]
+    E = _Rcr(fixture, rc)
+    cands = E.candidates(rc["candidate_window"]["date_from"], rc["candidate_window"]["date_to"])
+    owner, member = set(fixture["accounts"]), set(rc["member_accounts"])
+    proposals, ticks, checks = E.run(rc["timeline"], lambda e: {
+        "series": {n: e.series[n]["status"].lower() for n in e.order},
+        "owner": {"rp20": e.rp20(owner, e.now, vis=owner), "home": e.home(owner)},
+        "member": {"rp20": e.rp20(member, e.now, vis=member), "home": e.home(member)},
+        "notifications": dict(sorted(e.notes.items()))})
+    postings = {}
+    for st in rc["timeline"]:
+        if st["do"] == "post":
+            ev = st["event"]
+            hit = [[k[0], k[1].isoformat()] for k, m in E.matches.items() if m["charge"] == ev["name"]]
+            postings[ev["name"]] = {"economic_type": RCR_ECONOMIC_TYPE[ev["type"]], "journals": 1, "matched": hit}
+    return {"candidates": cands, "proposals": proposals, "ticks": ticks, "checks": checks, "postings": postings,
+            "journals_from_expected_occurrences": 0}
+
+
+def _rcr_s19(L):
+    """The RP-20 state of the S19 household: its recurring timeline played once."""
+    if getattr(L, "_rcr", None) is None:
+        E = _Rcr(L.fx, L.fx["s19"]["recurring"])
+        E.run(L.fx["s19"]["recurring"]["timeline"])
+        L._rcr = E
+    return L._rcr
+
+
+def _rp20(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    from datetime import date
+    r = _rcr_s19(L).rp20(set(sc), date.fromisoformat(d1), flt.get("status"), cat, lab, vis=vis)
+    return {"series": r["rows"], "upcoming": {k: {"expected_amount": v["expected_amount"], "reminded_on": v["reminded_on"]}
+                                              for k, v in r["upcoming"].items()}, "totals": r["totals"]}
+
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
     import glob, sys

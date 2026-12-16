@@ -77,5 +77,17 @@ export async function dispatch(env, nowMs = Date.now()) {
   }
   const st = await env.db.one('bnx_worker', 'select bnx.wrk_queue_status() r', []);
   await env.KV.put('bnx:drained', String(st.drained_generation));
-  return { ...decision, neon: true, processed, deferred, status: st };
+  const recurring = decision.backstop ? await recurringTick(env.db, nowMs) : null;
+  return { ...decision, neon: true, processed, deferred, status: st, recurring };
+}
+
+// V2.1 CR-07 (9078): the recurring tick runs on backstop ticks only (every BACKSTOP_HOURS), so a reminder or a missed-charge
+// flag appears within BACKSTOP_HOURS of the household's local midnight and no hinted tick wakes the database for it. Matching,
+// flags and reminders are idempotent (once per occurrence); a failure is logged and retried on the next backstop tick.
+export async function recurringTick(db, nowMs) {
+  try {
+    return await db.one('bnx_worker', 'select bnx.wrk_recurring_tick($1::jsonb) r', [JSON.stringify({ now: new Date(nowMs).toISOString() })]);
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 200) };
+  }
 }

@@ -355,6 +355,36 @@ class World19:
             self.documents.append(H.cmd(H.owner, "file_tax_document", doc_class=d["doc_class"], taxpayer_party_id=self.party[d["taxpayer"]],
                                         tax_year=d["tax_year"], issued_on=d["issued_on"], issuer_name=d["issuer_name"], amount=d["amount"],
                                         currency=d["currency"], evidence_ref=d["evidence_ref"]))
+        self.series = {}
+        self.recurring(fx["s19"]["recurring"], server)
+
+    def recurring(self, rc, server):
+        """RP-20's household state: series proposed in the app and confirmed (some with changed terms), one paused, one
+        ended, and the worker tick at the fixture's instants."""
+        import harness as h
+        H, ids = self.H, {}
+        w = h.Role(server, H.br_db, "bnx_worker")
+        try:
+            for st in rc["timeline"]:
+                d = st["do"]
+                if d == "propose":
+                    sp = rc["series"][st["series"]]
+                    r = H.cmd(H.owner, "propose_recurring_series", account_currency_id=self.ac(sp["account"])["account_currency_id"], payee=sp["payee"],
+                              cadence=sp["cadence"], anchor_day=sp.get("anchor_day"), first_due=sp["first_due"], expected_amount=sp["expected_amount"],
+                              source_journal_ids=[self.names[x] for x in sp["sources"]])
+                    ids[st["series"]] = r["series_id"]
+                    self.series[r["series_id"]] = st["series"]
+                elif d == "confirm":
+                    H.cmd(H.owner, "review_recurring_series", decisions=[dict(st.get("terms", {}).get(n, {}), series_id=ids[n], decision="confirm")
+                                                                          for n in st["series"]])
+                elif d in ("pause", "end"):
+                    H.cmd(H.owner, "set_recurring_series_status", series_id=ids[st["series"]], status="paused" if d == "pause" else "ended")
+                elif d == "tick":
+                    w.call("wrk_recurring_tick", {"now": st["at"]})
+                else:
+                    raise R.Mismatch(f"S19 recurring step {d} has no mapping")
+        finally:
+            w.close()
 
     def ac(self, n):
         return self.H.acs[n]
@@ -511,6 +541,21 @@ def _proj19(W, code, r):
         out["review"] = sorted(f"{x['kind']}|{itn.get(x['ref'], x['ref'])}" for x in rows if x["row_kind"] == "review")
         out["lineage"] = {ac[x["account_currency_id"]]: {k: x[k] for k in ("journals", "with_source", "without_source")}
                           for x in rows if x["row_kind"] == "lineage"}
+    elif code == "RP-20":
+        sn = W.series
+        out["series"] = {sn[x["series_id"]]: {
+            "status": x["status"], "payee": x["payee"], "account": ac[x["account_currency_id"]], "currency": x["currency"], "category": x["category"],
+            "cadence": x["cadence"], "anchor_day": x["anchor_day"], "expected_amount": x["expected_amount"], "tolerance_pct": x["tolerance_pct"],
+            "grace_days": x["grace_days"], "lead_days": x["lead_days"], "next_date": x["next_date"],
+            "last_charge": None if x["last_charge"] is None else dict(x["last_charge"], charge=jn[x["last_charge"]["journal_id"]], journal_id=None),
+            "flags": [[f["kind"], f["due_date"], f["amount"], None if f["journal_id"] is None else jn[f["journal_id"]], f["raised_on"]] for f in x["flags"]],
+            "drill": [jn[j] for j in x["drill"]["journals"]]} for x in rows if x["row_kind"] == "series"}
+        for v in out["series"].values():
+            if v["last_charge"]:
+                v["last_charge"].pop("journal_id")
+        out["upcoming"] = {f"{sn[x['series_id']]}|{x['due_date']}": {"expected_amount": x["expected_amount"], "reminded_on": x["reminded_on"]}
+                           for x in rows if x["row_kind"] == "upcoming"}
+        out["totals"] = r["totals"]
     return out
 
 
@@ -520,7 +565,7 @@ def _js(x):
 
 @R.case("AT-BR-S19", "catalog", "S19_reports.json")
 def s19(server, fx, exp):
-    """RP-01 ... RP-18 through one query on the golden household: each report without a filter, with each of at least three
+    """RP-01 ... RP-18 and RP-20 through one query on the golden household: each report without a filter, with each of at least three
     filters that apply, for the member granted only A and C, and in zh-Hans; titles and category labels in both languages;
     completeness flags; drill-down to journals, source rows, statements and documents; RP-02 movement reconciles to the RP-01
     endpoints; a parameter that does not apply is named and ignored."""
@@ -821,3 +866,187 @@ def s17(server, fx, exp):
         return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
     finally:
         W.close()
+
+
+# ------------------------------------------------------------------------------------------------ AT-BR-S37
+@R.case("AT-BR-S37", "series_reminders_rp20", "S37_recurring.json")
+def s37(server, fx, exp):
+    """BR V2.1 CR-07 (D5): twelve month-end charges of CAD 15.99 and one annual renewal of CAD 120.00 in the posted history.
+    An AI connection finds exactly one candidate and proposes two series (a third proposal returns the first); nothing is
+    active before the Owner confirms both in one batch in the app. A worker tick on a simulated clock then runs on Toronto
+    calendar days across both DST changes: Jan 31 -> Feb 28 -> Mar 31, reminders from seven days before each due date,
+    once; a CAD 17.99 charge flagged once as beyond the tolerance and a missed month once; an ended series raises nothing
+    more; an annual due date on the day of the November DST change is reminded once. Expected occurrences never make a
+    journal; each actual charge posts once by its own event type and is matched to its series. RP-20 and the Home Upcoming
+    list equal the oracle at every check, for the Owner and for a member granted the bank account only."""
+    import harness as h
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    want = exp["recurring"]
+    rc = fx["recurring"]
+    tz = ZoneInfo(rc["timezone"])
+    H = W2.world(server, fx)
+    names, sname = {}, {}
+    act = {"proposals": {}, "ticks": [], "checks": {}, "postings": {}}
+    neg = {}
+    worker = h.Role(server, H.br_db, "bnx_worker")
+
+    def one(q, *p):
+        with H.definer() as cx:
+            return cx.execute(q, p).fetchone()[0]
+
+    def apply(e):
+        t, amt = e["type"], e.get("amount")
+        if t == "opening":
+            r = W2.apply(H, e)
+        elif t in ("card_purchase", "bank_purchase"):
+            a = H.acs[e["card"] if t == "card_purchase" else e["account"]]
+            cat = W2.category(H, "expense", e["category"], a["currency"])
+            r = W2.post(H, "card_spend" if t == "card_purchase" else "consumption_expense", e["date"],
+                        [W2.line(H, cat, a["currency"], amt), W2.line(H, a["ledger_account_id"], a["currency"], -Decimal(amt))], e["description"])
+        else:
+            raise R.Mismatch(f"S37 event {t} has no mapping")
+        if e.get("name"):
+            names[e["name"]] = r["journal_id"]
+        return r
+
+    try:
+        for e in fx["events"]:
+            apply(e)
+        acname = {a["account_currency_id"]: n for n, a in H.acs.items()}
+        jname = lambda j: next((n for n, x in names.items() if x == j), j)                           # noqa: E731
+        with H.definer() as cx:
+            acc_id = {n: str(cx.execute("select account_id from bnx.account_currency where id = %s", (a["account_currency_id"],)).fetchone()[0])
+                      for n, a in H.acs.items()}
+        for n, acc in sorted(acc_id.items()):                     # the member sees the bank account only
+            H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=acc, can_view=n in rc["member_accounts"], can_post=False)
+        ai = C4.bearer(H, ["finance.read", "finance.draft"], acs=[a["account_currency_id"] for a in H.acs.values()])
+        j0 = one("select count(*) from bnx.journal_entry")
+        posts = 0
+        now_ld = None
+        cands = {}
+
+        def rp20(cred, as_of):
+            r = H.q(cred, "report", report_code="RP-20", as_of=as_of, lang="en")
+            rows, up = {}, {}
+            for x in r["rows"]:
+                n = sname[x["series_id"]]
+                if x["row_kind"] == "series":
+                    lc = x["last_charge"]
+                    rows[n] = {"status": x["status"], "payee": x["payee"], "account": acname[x["account_currency_id"]], "currency": x["currency"],
+                               "category": x["category"], "cadence": x["cadence"], "anchor_day": x["anchor_day"],
+                               "expected_amount": _m(x["expected_amount"]), "tolerance_pct": x["tolerance_pct"], "grace_days": x["grace_days"],
+                               "lead_days": x["lead_days"], "next_date": x["next_date"],
+                               "last_charge": None if lc is None else {"charge": jname(lc["journal_id"]), "date": lc["date"], "amount": _m(lc["amount"]),
+                                                                       "due_date": lc["due_date"], "within_tolerance": lc["within_tolerance"]},
+                               "flags": [[f["kind"], f["due_date"], _m(f["amount"]), None if f["journal_id"] is None else jname(f["journal_id"]),
+                                          f["raised_on"]] for f in x["flags"]],
+                               "drill": [jname(j) for j in x["drill"]["journals"]]}
+                else:
+                    up[f"{n}|{x['due_date']}"] = {"category": x["category"], "currency": x["currency"], "expected_amount": _m(x["expected_amount"]),
+                                                  "reminded_on": x["reminded_on"]}
+            tot = {c: dict(t, upcoming_expected=_m(t["upcoming_expected"])) for c, t in r["totals"].items()}
+            if r["report_code"] != "RP-20" or r["params"].get("as_of") != as_of:
+                raise R.Mismatch(f"RP-20 envelope {r['report_code']} {r['params']}")
+            return {"as_of": as_of, "rows": rows, "upcoming": up, "totals": tot}
+
+        def home(cred):
+            r = H.q(cred, "upcoming", lang="en")
+            items = {f"{sname[x['series_id']]}|{x['due_date']}": {"category": x["category"], "currency": x["currency"],
+                                                                 "expected_amount": _m(x["expected_amount"]), "reminded_on": x["reminded_on"]}
+                     for x in r["items"]}
+            return {"items": items, "totals": {c: {"count": t["count"], "expected": _m(t["expected"])} for c, t in r["totals"].items()}}
+
+        for st in rc["timeline"]:
+            if st.get("at"):
+                now_ld = datetime.fromisoformat(st["at"].replace("Z", "+00:00")).astimezone(tz).date().isoformat()
+            d = st["do"]
+            if d == "candidates":
+                r = H.q(ai, "recurring_candidates", **rc["candidate_window"])
+                act["candidates"] = [{"account": acname[c["account_currency_id"]], "payee_key": c["payee_key"], "cadence": c["cadence"],
+                                      "anchor_day": c["anchor_day"], "charges": c["charges"], "first_charge": c["first_charge"],
+                                      "last_charge": c["last_charge"], "next_due": c["next_due"], "expected_amount": _m(c["expected_amount"]),
+                                      "sources": [jname(j) for j in c["source_journal_ids"]]} for c in r["candidates"]]
+                cands = {c["payee"]: c for c in r["candidates"]}
+                # a source that is not a charge to the payee is refused
+                c = cands.get("Synthetic StreamCo")
+                if c:
+                    neg["propose with another payee's charge"] = C1.expect_err(
+                        H.cmd, "VALIDATION_FAILED", ai, "propose_recurring_series", account_currency_id=c["account_currency_id"],
+                        payee=c["payee"], cadence=c["cadence"], first_due=c["next_due"], expected_amount=c["expected_amount"],
+                        source_journal_ids=[names["GR1"]])
+            elif d == "propose":
+                k = st["series"] + ("#" + st["expect"] if st.get("expect") else "")
+                if st.get("from_candidate"):
+                    c = cands[st["from_candidate"]]
+                    r = H.cmd(ai, "propose_recurring_series", account_currency_id=c["account_currency_id"], payee=c["payee"], cadence=c["cadence"],
+                              anchor_day=c["anchor_day"], first_due=c["next_due"], expected_amount=c["expected_amount"],
+                              source_journal_ids=c["source_journal_ids"])
+                else:
+                    sp = rc["series"][st["series"]]
+                    r = H.cmd(ai, "propose_recurring_series", account_currency_id=H.acs[sp["account"]]["account_currency_id"], payee=sp["payee"],
+                              cadence=sp["cadence"], anchor_day=sp.get("anchor_day"), first_due=sp["first_due"], expected_amount=sp["expected_amount"],
+                              source_journal_ids=[names[x] for x in sp["sources"]])
+                rec = {"status": r["status"], "duplicate": r["duplicate"]}
+                if r["duplicate"]:
+                    rec["same_series_as"] = sname[r["series_id"]]
+                else:
+                    sname[r["series_id"]] = st["series"]
+                act["proposals"][k] = rec
+            elif d == "confirm":
+                ids = {n: i for i, n in sname.items()}
+                dec = [{"series_id": ids[n], "decision": "confirm"} for n in st["series"]]
+                neg["member cannot confirm"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "review_recurring_series", decisions=dec)
+                neg["AI connection cannot confirm"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", ai, "review_recurring_series", decisions=dec)
+                r = H.cmd(H.owner, "review_recurring_series", decisions=dec)
+                neg["confirmed in one batch"] = sorted(x["status"] for x in r["results"])
+                neg["confirm again"] = C1.expect_err(H.cmd, "PROPOSAL_NOT_OPEN", H.owner, "review_recurring_series", decisions=dec[:1])
+            elif d == "end":
+                sid = next(i for i, n in sname.items() if n == st["series"])
+                H.cmd(H.owner, "set_recurring_series_status", series_id=sid, status="ended")
+                neg["ended is final"] = C1.expect_err(H.cmd, "SERIES_STATE", H.owner, "set_recurring_series_status", series_id=sid, status="active")
+            elif d == "post":
+                apply(st["event"])
+                posts += 1
+            elif d == "tick":
+                jb = one("select count(*) from bnx.journal_entry")
+                r = worker.call("wrk_recurring_tick", {"now": st["at"]})
+                act["ticks"].append({"local_date": r["local_date"], "matched": r["matched"], "flagged": r["flagged"],
+                                     "reminders_opened": r["reminders_opened"], "reminders_closed": r["reminders_closed"],
+                                     "journals_added": one("select count(*) from bnx.journal_entry") - jb})
+            elif d == "check":
+                with H.definer() as cx:
+                    nts = dict(cx.execute("select minimal_metadata->>'kind', count(*)::int from bnx_intake.notification "
+                                          "where minimal_metadata->>'kind' like 'RECURRING%%' group by 1 order by 1").fetchall())
+                act["checks"][st["name"]] = {
+                    "series": {sname[x["series_id"]]: x["status"] for x in H.q(H.owner, "recurring_series")["series"]},
+                    "owner": {"rp20": rp20(H.owner, now_ld), "home": home(H.owner)},
+                    "member": {"rp20": rp20(H.member, now_ld), "home": home(H.member)},
+                    "notifications": nts}
+            else:
+                raise R.Mismatch(f"S37 step {d} has no mapping")
+        act["journals_from_expected_occurrences"] = one("select count(*) from bnx.journal_entry") - j0 - posts
+        for st in rc["timeline"]:
+            if st["do"] == "post":
+                e = st["event"]
+                j = names[e["name"]]
+                with H.definer() as cx:
+                    et = cx.execute("select economic_type::text from bnx.journal_entry where id = %s", (j,)).fetchone()[0]
+                    nj = cx.execute("select count(*)::int from bnx.journal_entry where description = %s and transaction_date = %s",
+                                    (e["description"], e["date"])).fetchone()[0]
+                    hit = [[sname[str(s)], str(dd)] for s, dd in cx.execute("select series_id, due_date from bnx.recurring_match "
+                                                                            "where journal_id = %s order by 1, 2", (j,)).fetchall()]
+                act["postings"][e["name"]] = {"economic_type": et, "journals": nj, "matched": hit}
+        # the worker's clock override accepts only `now`; the app role cannot run the tick
+        neg["tick refuses other keys"] = C1.expect_err(worker.call, "VALIDATION_FAILED", "wrk_recurring_tick", {"now": "2026-11-03T12:00:00Z", "x": 1})
+        try:
+            H.q(H.owner, "recurring_candidates", date_from="2026-01-01", date_to="2025-01-01")
+            neg["reversed window"] = "accepted"
+        except psycopg.Error as e:
+            neg["reversed window"] = e.diag.message_primary
+        keys = sorted(want)
+        R.compare({k: json.dumps(want[k], sort_keys=True) for k in keys}, {k: json.dumps(act.get(k), sort_keys=True) for k in keys}, keys)
+        return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        worker.close()
+        H.close()

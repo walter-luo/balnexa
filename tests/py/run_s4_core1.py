@@ -679,6 +679,11 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.rpt_jfilter", "bnx.rpt_jholders", "bnx.rpt_journal_row", "bnx.rpt_jset", "bnx.rpt_jvis", "bnx.rpt_m", "bnx.rpt_mfix",
     "bnx.rpt_mkt", "bnx.rpt_nw", "bnx.rpt_periods", "bnx.rpt_scope", "bnx.rpt_sources",  # 9076 WP9 report catalog RP-01..RP-18
     "bnx.q_r34_correlation",  # 9077 WP9 optional R34 correlation view
+    "bnx.recurring_series", "bnx.recurring_series_event", "bnx.recurring_match", "bnx.recurring_flag", "bnx.recurring_reminder",
+    "bnx.rcr_payee_key", "bnx.rcr_dates", "bnx.rcr_current", "bnx.rcr_charges", "bnx.rcr_cadence", "bnx.rcr_today", "bnx.rcr_row",
+    "bnx.rcr_terms", "bnx.q_recurring_candidates", "bnx.cmd_propose_recurring_series", "bnx.q_recurring_series",
+    "bnx.cmd_review_recurring_series", "bnx.cmd_set_recurring_series_status", "bnx.q_upcoming", "bnx.wrk_recurring_tick",
+    "bnx.trg_rcr_reminder_close", "bnx.rpt_b20", "bnx.rpt_b20_series",  # 9078 V2.1 CR-07 recurring series and RP-20
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

@@ -535,6 +535,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "63d4dfd6e7ed09d2dfec7e1945438cca5d539a34c0dfb4b68d86a5b0a25759ff",
    "version": "9077"
+  },
+  {
+   "file": "9078_v2_recurring_series.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "a230928b7e661f76d55b17ebcdb9c1860978a6e98009a64849127346e6614842",
+   "version": "9078"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -728,8 +734,8 @@
     "0109"
    ],
    "extension": [
-    "9076",
-    "9077"
+    "9077",
+    "9078"
    ]
   },
   "version": "V2.0-R01",

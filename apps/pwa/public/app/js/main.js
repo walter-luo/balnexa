@@ -92,14 +92,22 @@ async function home() {
     const v = (r.runs || []).find((x) => x.outcome === 'VERIFIED');
     parts.push(h('p', {}, v ? t('home.backup', { when: i18n.fmtTime(v.started_at) }) : t('home.backup.none')));
   }));
-  let bal = null;
+  let bal = null, up = null;
   if (entry('bnx.q_f1_balances')) tasks.push(api.query('f1_balances', { as_of: today() }).then((r) => { bal = r.rows; }));
+  if (entry('bnx.q_upcoming')) tasks.push(api.query('upcoming', { lang: lng() }).then((r) => { up = r; }));
   try { await Promise.all(tasks); } catch (e) { fail(e); }
   const cols = (r) => ({ account: r.account_label, institution: r.institution, currency: r.currency, balance: r.balance, status: r.status });
   const none = bal && !bal.length && entry('bnx.cmd_create_account') ? h('p', {}, h('a', { href: '#/setup' }, t('setup.start'))) : '';
-  screen('home.title', ...parts, h('h2', {}, t('home.balances')),
+  // Upcoming (BR-PWA-4, BR-RCR-3; V2.1 CR-07): the open reminders of active recurring series, by due date; forecasts only
+  const upcoming = up ? [h('h2', {}, t('home.upcoming')),
+    up.items.length ? h('ul', { id: 'home-upcoming', class: 'upcoming' }, up.items.map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date },
+      h('strong', {}, x.due_date), ` · ${x.payee} · ${x.account_label} · ${x.currency} ${x.expected_amount}${x.category ? ` · ${x.category}` : ''}`)))
+      : h('p', { class: 'empty', id: 'home-upcoming-none' }, t('home.upcoming.none')),
+    h('p', { class: 'hint' }, t('home.upcoming.note'))] : [];
+  screen('home.title', ...parts, ...upcoming, h('h2', {}, t('home.balances')),
     bal && bal.length ? renderTable(bal.map(cols), { name: `balances-${today()}` }) : none);
 }
+const lng = () => (i18n.current() === 'zh' ? 'zh-Hans' : 'en');
 
 // ------------------------------------------------------------------------------------------------------------- add
 // Quick Entry (Draft-04 C1 W-M01/W-M02/W-M03; UA §12.1): a member who can post to the account posts directly
@@ -394,9 +402,10 @@ async function review() {
   }
   const plans = r.plans.map((p) => ({ kind: p.kind, items: p.item_count, origin: p.origin_channel, approvable_by_me: p.approvable_by_me,
     held: (p.hold_reasons || []).join(' '), plan_id: p.plan_id }));
-  screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []),
+  const rec = await recurringReview();
+  screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []), ...rec,
     plans.length ? renderTable(plans, { caption: t('review.title'), name: 'review', onRow: (p) => go(`confirm/${p.plan_id}`) })
-    : (props.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
+    : (props.length || rec.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
     entry('bnx.q_r30_review_queue') ? h('p', {}, h('a', { href: '#/task/bnx.q_r30_review_queue' }, t('task.bnx.q_r30_review_queue'))) : '',
     entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('p', {}, h('a', { href: '#/batch', id: 'rv-batch' }, t('batch.title'))) : '');
 }
@@ -458,6 +467,54 @@ async function batch(params) {
         ['batch.pick', 'batch.period', 'batch.lines', 'batch.balances', 'batch.holds', 'batch.review', 'batch.open'].map((k) => h('th', { scope: 'col' }, t(k))))),
         h('tbody', {}, rows.map((x) => x.tr))))),
     h('p', { class: 'hint' }, t('batch.only_pass')), h('p', { class: 'toolbar' }, btn));
+}
+
+// Recurring charges to confirm (V2.1 CR-07, BR-RCR-1): series an AI connection or the app proposed from posted charges or bills.
+// The Owner confirms or rejects the ticked ones in one batch (all or nothing in the database); nothing is a series, and no
+// reminder appears, until confirmed here. Terms can be changed later through the series' own task.
+async function recurringReview() {
+  if (!(entry('bnx.q_recurring_series') && entry('bnx.cmd_review_recurring_series') && S.me.role === 'owner')) return [];
+  let r;
+  try { r = await api.query('recurring_series', { status: 'proposed', lang: lng() }); } catch (e) { fail(e); return []; }
+  if (!r.series.length) return [];
+  const rows = r.series.map((x) => {
+    const cb = h('input', { type: 'checkbox', name: 'series', value: x.series_id, checked: true, 'aria-label': x.payee });
+    return { x, cb, tr: h('tr', { 'data-series': x.series_id },
+      h('td', {}, cb),
+      h('td', { 'data-label': t('recurring.payee') }, x.payee),
+      h('td', { 'data-label': t('recurring.account') }, `${x.account_label} · ${x.currency}`),
+      h('td', { 'data-label': t('recurring.cadence') }, t(`cadence.${x.cadence}`, { n: x.interval_days })),
+      h('td', { 'data-label': t('recurring.first_due') }, x.first_due),
+      h('td', { 'data-label': t('recurring.expected'), class: 'n' }, `${x.expected_amount}${x.category ? ` · ${x.category}` : ''}`),
+      h('td', { 'data-label': t('recurring.terms') }, t('recurring.terms_value', { tol: x.tolerance_pct, grace: x.grace_days, lead: x.lead_days })),
+      h('td', { 'data-label': t('recurring.evidence') }, t('recurring.evidence_value', { n: x.source_journal_ids.length, d: x.source_document_count })),
+      h('td', { 'data-label': t('recurring.by') }, t(`recurring.by.${x.proposed_by}`))) };
+  });
+  const picked = () => rows.filter((y) => y.cb.checked);
+  const ok = h('button', { type: 'button', id: 'rc-confirm', class: 'primary' }, t('recurring.confirm', { n: rows.length }));
+  const no = h('button', { type: 'button', id: 'rc-reject' }, t('recurring.reject', { n: rows.length }));
+  const relabel = () => { const n = picked().length; ok.textContent = t('recurring.confirm', { n }); no.textContent = t('recurring.reject', { n }); ok.disabled = no.disabled = !n; };
+  rows.forEach((y) => y.cb.addEventListener('change', relabel));
+  const decide = async (decision) => {
+    const sel = picked();
+    if (!sel.length) return;
+    ok.disabled = no.disabled = true;
+    try {
+      const res = await api.command('review_recurring_series', { decisions: sel.map((y) => ({ series_id: y.x.series_id, decision })) }, api.newKey());
+      const n = res.results.filter((z) => z.status === 'active').length;
+      status(t('recurring.done', { n, r: res.results.length - n }), 'ok');
+      review();
+    } catch (e) { relabel(); fail(e); }
+  };
+  ok.addEventListener('click', () => decide('confirm'));
+  no.addEventListener('click', () => decide('reject'));
+  return [h('h2', {}, t('recurring.title')), h('p', { class: 'hint' }, t('recurring.explain')),
+    h('div', { class: 'table' }, h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': t('recurring.title') },
+      h('table', { class: 'cards', id: 'rc-table' }, h('caption', {}, t('recurring.title')), h('thead', {}, h('tr', {},
+        ['recurring.pick', 'recurring.payee', 'recurring.account', 'recurring.cadence', 'recurring.first_due', 'recurring.expected', 'recurring.terms',
+          'recurring.evidence', 'recurring.by'].map((k) => h('th', { scope: 'col' }, t(k))))),
+        h('tbody', {}, rows.map((y) => y.tr))))),
+    h('p', { class: 'toolbar' }, ok, no)];
 }
 
 // An account the AI read from a statement (OD-ACC-1, two-step approval): approving creates the account, sets the opening balance

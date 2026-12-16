@@ -33,9 +33,15 @@
   "q_mail_routes": "Owner: the mail folder routes of every mailbox, newest first (no address)",
   "cmd_review_record": "Record the reviewer AI's verdict on the current version of a draft waiting for approval: verdict PASS, PASS_WITH_FINDINGS, FAIL or NOT_REVIEWABLE, the counts of findings by severity (high, medium, low, info) and note_ref, the https link of the review note. Never on a draft this connection prepared. Approves nothing.",
   "q_account_drafts": "The drafts of one account-currency that wait for a member's approval, oldest period first: kind, statement period and printed balances, line count, holds, plan_hash, and the latest reviewer verdict with whether it is for the current version. Read-only.",
-  "q_report": "Report catalog RP-01 to RP-18 (BR §5.1): one report by report_code with its filters, en or zh-Hans titles, completeness flags and drill keys, at a ledger version",
+  "q_report": "Report catalog RP-01 to RP-18 and RP-20 (BR §5.1): one report by report_code with its filters, en or zh-Hans titles, completeness flags and drill keys, at a ledger version",
   "q_report_drill": "Open a report figure down to its journals, source rows, statements and documents, within the caller's scope",
-  "q_r34_correlation": "R34 cross-project correlation (optional view, not an RP report): the handoff messages of each transfer with the local journal or draft they belong to, only where the caller may see that account"
+  "q_r34_correlation": "R34 cross-project correlation (optional view, not an RP report): the handoff messages of each transfer with the local journal or draft they belong to, only where the caller may see that account",
+  "q_recurring_candidates": "Recurring charges the posted history shows (BR-RCR-1): per account-currency and payee, a regular schedule with steady amounts, the next due date and the source journals; suggestions for a proposal, never a series",
+  "cmd_propose_recurring_series": "Propose a subscription or recurring bill (BR-RCR-1) from posted charges or bills: payee, account-currency, cadence, first due date, expected amount; it stays proposed until the Owner confirms it in the app",
+  "q_recurring_series": "The recurring series the caller sees (proposed, active, paused, ended, rejected) with their terms and evidence",
+  "q_upcoming": "Home Upcoming (BR-RCR-3): the open reminders of active recurring series within their lead time, by due date; expected charges are forecasts and never post",
+  "cmd_review_recurring_series": "The Owner's batch review of proposed recurring series: confirm (optionally with changed terms) or reject, all or nothing",
+  "cmd_set_recurring_series_status": "The Owner pauses, resumes (from a next due date) or ends a recurring series; ended is final"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",

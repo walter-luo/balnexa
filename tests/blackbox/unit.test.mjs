@@ -132,6 +132,27 @@ test('UT-DISPATCH-01 unknown work-item kind is deferred, never completed; known 
   assert.deepEqual(fns.filter(([f]) => f === 'wrk_complete'), [['wrk_complete', 8]], 'the unknown item is never completed');
 });
 
+test('UT-DISPATCH-02 the recurring tick runs on backstop ticks only, with the tick instant; a failure does not stop the dispatcher (CR-07)', async () => {
+  const run = async (iso, fail) => {
+    const db = mockDb([]);
+    const one = db.one;
+    if (fail) db.one = async (role, sql, params) => { if (sql.includes('wrk_recurring_tick')) throw new Error('boom'); return one(role, sql, params); };
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) } };
+    const r = await dispatch(env, new Date(iso).getTime());
+    return { r, ticks: db.calls.filter((c) => c[1] === 'wrk_recurring_tick') };
+  };
+  const quiet = await run('2026-10-30T13:20:00Z');
+  assert.equal(quiet.ticks.length, 0, 'a hinted tick never runs the recurring tick');
+  assert.equal(quiet.r.recurring, null);
+  const back = await run('2026-11-01T06:02:00Z');
+  assert.equal(isBackstopTick(new Date('2026-11-01T06:02:00Z').getTime()), true);
+  assert.deepEqual(back.ticks.map((c) => [c[0], JSON.parse(c[2][0])]), [['bnx_worker', { now: '2026-11-01T06:02:00.000Z' }]]);
+  const failed = await run('2026-11-01T06:02:00Z', true);
+  assert.equal(failed.r.neon, true);
+  assert.match(failed.r.recurring.error, /boom/);
+});
+
 test('UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)', async () => {
   const { EXEC_SCHEMAS, schemaFor } = await import('../../apps/worker/src/exec_schemas.js');
   for (const s of Object.values(EXEC_SCHEMAS)) checkSchema(s);
