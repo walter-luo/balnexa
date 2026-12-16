@@ -551,5 +551,8 @@
  "task.bnx.q_rp13_currency_position": "RP-13 Currency position",
  "task.bnx.q_rp15_unresolved_funds": "RP-15 Unresolved Funds",
  "task.bnx.q_approval_summary": "Drafts waiting for approval (summary)",
- "task.bnx.cmd_approve_plan_set": "Approve the clean drafts together"
+ "task.bnx.cmd_approve_plan_set": "Approve the clean drafts together",
+ "task.bnx.q_fx_contexts": "FX rates by basis (settlement, reference, tax)",
+ "task.bnx.cmd_fx_valuation_run": "Value an amount (one run, optional override)",
+ "task.bnx.q_fx_valuation_runs": "FX valuation runs"
 }

@@ -551,5 +551,8 @@
  "task.bnx.q_rp13_currency_position": "RP-13 货币头寸",
  "task.bnx.q_rp15_unresolved_funds": "RP-15 未明资金",
  "task.bnx.q_approval_summary": "待批准草稿（汇总）",
- "task.bnx.cmd_approve_plan_set": "一次批准全部无异常的草稿"
+ "task.bnx.cmd_approve_plan_set": "一次批准全部无异常的草稿",
+ "task.bnx.q_fx_contexts": "按基准查看汇率（结算、参考、税务）",
+ "task.bnx.cmd_fx_valuation_run": "折算金额（单次，可覆盖汇率）",
+ "task.bnx.q_fx_valuation_runs": "汇率折算记录"
 }

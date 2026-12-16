@@ -469,6 +469,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "c69e8db7ef69c8ad65d84c2f98bdbc9aaea64f5b342d3aaefe40c06aaa1675f1",
    "version": "9066"
+  },
+  {
+   "file": "9067_v2_fx_contexts.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "281be85ff5239bf505e6e417400545c9c71d5aa4dd274c956e00c483394bc95e",
+   "version": "9067"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -662,8 +668,8 @@
     "0109"
    ],
    "extension": [
-    "9065",
-    "9066"
+    "9066",
+    "9067"
    ]
   },
   "version": "V2.0-R01",

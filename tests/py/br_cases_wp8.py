@@ -9,6 +9,7 @@ import br_oracle
 import run_br_acceptance as R
 import br_cases_wp2 as W2
 import run_s4_core1 as C1
+import run_s4_core25 as C25
 
 
 def apply(H, e):
@@ -76,5 +77,66 @@ def s05(server, fx, exp):
         return {"expected": {k: e_flat[k] for k in keys} | {"conversion": want}, "actual": {k: act.get(k) for k in keys} | {"conversion": conv},
                 "negative": {"no_valuation_or_fx_income_journal": other == 0, "refused": refused}, "db": H.br_db,
                 "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S25", "contexts", "S25_fx_contexts.json")
+def s25(server, fx, exp):
+    """Settlement, reference and tax bases of USD/CAD side by side (135/136/137 for USD 100) with rate date, basis and
+    source; a holiday recorded MISSING leaves every basis flagged and null; a valuation run with an authorized override
+    returns 138 for that run only and keeps the original rate, the actor and the reason. Expected: br_oracle.fx_contexts()."""
+    want = exp["fx"]
+    H = W2.world(server, fx)
+    try:
+        for q in fx["fx"]["quotes"]:
+            kw = dict(base=q["base"], quote=q["quote"], as_of=q["as_of"], quality=q["quality"], source=q["source"])
+            if q["quality"] != "MISSING":
+                kw["rate"] = q["rate"]
+            if q["quality"] == "EVIDENCED_SETTLEMENT":
+                kw["evidence_ref"] = {"doc": "synthetic-conversion-advice"}
+            H.cmd(H.owner, "record_fx_quote", **kw)
+        act = {"queries": {}, "runs": {}}
+        for name, qy in fx["fx"]["queries"].items():
+            r = H.q(H.owner, "fx_contexts", base=qy["base"], quote=qy["quote"], date=qy["date"], amount=qy["amount"])["contexts"]
+            act["queries"][name] = {k: {"rate": r[k]["rate"], "amount": r[k]["amount"], "rate_date": r[k]["rate_date"],
+                                        "source": r[k]["source"] if r[k]["rate"] is not None else None, "quality": r[k]["quality"]}
+                                    for k in ("settlement", "reference", "tax")}
+        neg = {}
+        _, bearer = C25.ai(H, [H.acs["A"]["account_currency_id"]])
+        run0 = fx["fx"]["runs"][0]
+        args = {k: run0[k] for k in ("base", "quote", "date", "amount", "basis")}
+        neg["ai host override"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "fx_valuation_run", override_rate="1.38", reason="x", **args)
+        neg["member override"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "fx_valuation_run", override_rate="1.38", reason="x", **args)
+        neg["override without reason"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "fx_valuation_run", override_rate="1.38", **args)
+        for run in fx["fx"]["runs"]:
+            kw = {k: run[k] for k in ("base", "quote", "date", "amount", "basis")}
+            if run.get("override_rate"):
+                kw.update(override_rate=run["override_rate"], reason=run["reason"])
+            res = H.cmd(H.owner, "fx_valuation_run", **kw)
+            act["runs"][run["name"]] = {"result": res["result"], "original_rate": res["original"]["rate"],
+                                        "override_rate": run.get("override_rate") and res["rate"], "reason": None}
+        listed = {r["run_id"]: r for r in H.q(H.owner, "fx_valuation_runs")["runs"]}
+        ov = [r for r in listed.values() if r["override_rate"] is not None]
+        if len(ov) != 1 or ov[0]["actor"] != H.owner_id or ov[0]["original_rate"] != want["runs"]["override"]["original_rate"]:
+            raise R.Mismatch(f"override run not kept with original, actor and reason: {ov}")
+        act["runs"]["override"]["reason"] = ov[0]["reason"]
+        neg["fin.fx.rate unchanged by the run"] = H.q(H.owner, "fx_rate", base="USD", quote="CAD", date="2025-06-30")["quality"]
+        e_flat, a_flat = {}, {}
+        for sect in ("queries", "runs"):
+            for n, w in want[sect].items():
+                for k, v in w.items():
+                    if isinstance(v, dict):
+                        for k2, v2 in v.items():
+                            e_flat[f"{sect}.{n}.{k}.{k2}"] = v2
+                            a_flat[f"{sect}.{n}.{k}.{k2}"] = act[sect][n][k][k2]
+                    else:
+                        e_flat[f"{sect}.{n}.{k}"] = v
+                        a_flat[f"{sect}.{n}.{k}"] = act[sect][n][k]
+        keys = sorted(e_flat)
+        R.compare(e_flat, a_flat, keys)
+        if neg["fin.fx.rate unchanged by the run"] != "EVIDENCED_SETTLEMENT":
+            raise R.Mismatch("a valuation run changed the rate other readers see")
+        return {"expected": e_flat, "actual": a_flat, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
     finally:
         H.close()

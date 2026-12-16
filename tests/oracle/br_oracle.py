@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.9"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.10"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -22,7 +22,8 @@ ORACLE_VERSION = "br-oracle/1.9"            # 1.1: dated item legs, transfer sid
                                             # 1.7: split, refund to a split category, mortgage legs, aggregated settlement (AT-BR-S22);
                                             # 1.8: statements against an approved baseline: gap, overlap, omitted month, break,
                                             #      rows before the baseline (AT-BR-S24 statement variants);
-                                            # 1.9: batch confirmation: clean set and exceptions, decisions, one version (AT-BR-INT-4)
+                                            # 1.9: batch confirmation: clean set and exceptions, decisions, one version (AT-BR-INT-4);
+                                            # 1.10: settlement, reference and tax FX bases, holiday, one-run override (AT-BR-S25)
 ZERO = Decimal("0")
 
 
@@ -225,6 +226,8 @@ def expected(fixture):
         out["statements"] = statement_recon(fixture)
     if "batch" in fixture:
         out["batch"] = batch_confirmation(fixture)
+    if "fx" in fixture:
+        out["fx"] = fx_contexts(fixture)
     return out
 
 
@@ -604,6 +607,45 @@ def batch_confirmation(fixture):
             "set_activation_versions": 1, "visible_before_set": f"{base:.2f}",
             "balance_after_set": f"{after_set:.2f}", "movements_after_set": sum(len(rows[n]) for n in clean),
             "balance_final": f"{final:.2f}", "movements_final": sum(len(rows[n]) for n in clean + approved)}
+
+
+def fx_contexts(fixture):
+    """BR-ACC-7 (AT-BR-S25). Three bases of one pair are kept apart, never mixed: settlement (an evidenced rate of that exact
+    date), reference (the newest reference quote on or before the date) and tax (a tax-basis rate of that exact date).
+    Each converts the amount on its own and names its rate date, basis and source. A quote recorded MISSING for an exact
+    date (a holiday) leaves every basis of that date flagged MISSING with no amount; nothing is filled from another day.
+    A valuation run with an authorized override uses the override for that run only and keeps the original basis rate,
+    the actor and the reason; the next run without an override is back on the basis rate."""
+    from decimal import ROUND_HALF_EVEN
+    fxs = fixture["fx"]
+    minor = {c: D(1).scaleb(-n) for c, n in fxs["minor_units"].items()}
+    quotes = fxs["quotes"]
+
+    def basis(b, c, d, kind):
+        if any(q["quality"] == "MISSING" and q["as_of"] == d and {q["base"], q["quote"]} == {b, c} for q in quotes):
+            return None
+        want = {"settlement": "EVIDENCED_SETTLEMENT", "tax": "TAX", "reference": "REFERENCE"}[kind]
+        cand = [q for q in quotes if q["quality"] == want and q["base"] == b and q["quote"] == c
+                and (q["as_of"] == d if kind != "reference" else q["as_of"] <= d)]
+        return max(cand, key=lambda q: q["as_of"], default=None)
+
+    out = {}
+    for name, qy in fxs["queries"].items():
+        r = {}
+        for kind in ("settlement", "reference", "tax"):
+            q = basis(qy["base"], qy["quote"], qy["date"], kind)
+            r[kind] = {"rate": None, "amount": None, "rate_date": None, "source": None, "quality": "MISSING"} if q is None else {
+                "rate": str(D(q["rate"]).normalize()), "rate_date": q["as_of"], "source": q["source"], "quality": q["quality"],
+                "amount": f"{(D(qy['amount']) * D(q['rate'])).quantize(minor[qy['quote']], ROUND_HALF_EVEN)}"}
+        out[name] = r
+    runs = {}
+    for run in fxs["runs"]:
+        q = basis(run["base"], run["quote"], run["date"], run["basis"])
+        rate = D(run["override_rate"]) if run.get("override_rate") else (D(q["rate"]) if q else None)
+        runs[run["name"]] = ({"result": None if rate is None else f"{(D(run['amount']) * rate).quantize(minor[run['quote']], ROUND_HALF_EVEN)}",
+                     "original_rate": None if q is None else str(D(q["rate"]).normalize()),
+                     "override_rate": run.get("override_rate"), "reason": run.get("reason")})
+    return {"queries": out, "runs": runs}
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold

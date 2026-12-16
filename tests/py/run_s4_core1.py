@@ -651,6 +651,8 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.plan_live_set", "bnx.plan_set_hash", "bnx.approval_set_log", "bnx.plan_set_close", "bnx.trg_posting_plan_leaves_set",
     "bnx.plan_approve", "bnx.q_approval_summary", "bnx.cmd_approve_plan_set", "bnx.draft_scope_delta", "bnx.plan_activate_at",
     "bnx.plan_set_activate",  # 9066 WP4 batch confirmation
+    "bnx.fx_basis_at", "bnx.fx_contexts", "bnx.fx_convert", "bnx.q_fx_contexts", "bnx.fx_valuation_run",
+    "bnx.trg_fx_valuation_run_append_only", "bnx.cmd_fx_valuation_run", "bnx.q_fx_valuation_runs",  # 9067 WP8 FX bases
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

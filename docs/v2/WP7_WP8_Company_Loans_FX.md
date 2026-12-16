@@ -32,3 +32,34 @@ exercised on the statement intake path in WP4.
 
 All implemented AT-BR leaves PASS: S01, S02 x2, S03 x2, S04, S05, S07a-d, S18 x2, S23, S24 worked and never_automatic
 (S24 stayed NOT_TESTED as a leaf until its statement variants ran; see `WP3_Unresolved_Funds.md`). Oracle `br-oracle/1.4`.
+
+## WP8 FX bases: AT-BR-S25 (9067, 2026-12-16)
+
+BR-ACC-7; finding V4-05. `bnx.fx_rate_at` (the one rate other readers use: override, then settlement, then reference) is
+unchanged.
+
+- `fx_quote.quality` gains `TAX`, a rate on the tax basis; `cmd_record_fx_quote` accepts it (a rate is required).
+- `q_fx_contexts` (finance.read): settlement (an evidenced rate of that exact date), reference (newest reference on or
+  before the date, STALE after 7 days) and tax (a TAX quote of that exact date) side by side, each with rate, rate date,
+  basis, quality and source, and with `amount` the amount converted on each basis (half-even to the quote currency's minor
+  units). A quote recorded MISSING for that exact date (a holiday) makes every basis of that date MISSING with a null rate
+  and amount; nothing is filled from another day. An owner override is not a basis and is not shown here.
+- `cmd_fx_valuation_run` (app only; tier 2, tier 3 with `override_rate`, which needs a reason) and `q_fx_valuation_runs`:
+  a valuation of one amount on one basis for one run. The override applies to that run only; the run keeps the original
+  basis rate, quality, source and rate date, the actor and the reason (append-only `fx_valuation_run`).
+
+AT-BR-S25 (`S25_fx_contexts.json`, oracle `br-oracle/1.10`): USD 100 on 2025-06-30 gives CAD 135.00 / 136.00 / 137.00 on
+the settlement / reference / tax bases with their dates and sources; on the holiday 2025-12-25 every basis is MISSING and
+null although 2025-12-24 has reference and tax quotes; an Owner run with override 1.38 returns 138.00 and keeps 1.36, the
+actor and the reason; the next run returns 136.00; `fin.fx.rate` still reads the settlement rate. Refused: override from an
+AI host (FORBIDDEN_CHANNEL), from a member (FORBIDDEN_ROLE), without a reason (VALIDATION_FAILED). Local PG16: PASS.
+
+## WP7 remainder: what S11 and S26 need (not started)
+
+| Leaf | Built today | Gap |
+|---|---|---|
+| AT-BR-S11 identical-property pooling, partial sale, maturity, missing price | Lots, disposals, valuations per account (9012, AT-INVL-01); realized and unrealized split; missing NAV flagged | No pooled adjusted cost per taxpayer and property across accounts; no exclusion by taxpayer and registration regime; maturity expected versus actual with evidenced interest is not one view. Needs a pool table or query keyed by taxpayer, instrument and regime, and RP-10/RP-11 reads |
+| AT-BR-S26 joint 60/40, internal and external loans | Ownership facts with shares (`record_ownership`, `ownership_at`, AT-OWN-05); intra-household loans and R28 consolidation (AT-R28-CONS) | No per-person position that splits a joint balance by beneficial share and keeps unallocated shares unknown; consolidation must eliminate only matched, accessible internal legs (loan 50, interest 5) and keep the external receivable 30 and its income; partial scope shown. Belongs with RP-01 ownership and RP-12 |
+
+Both use the existing persons of the data model (holder, beneficial owner, taxpayer stay distinct persons, D2); neither adds
+a member feature.

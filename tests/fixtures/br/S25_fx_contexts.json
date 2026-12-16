@@ -1,0 +1,111 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "baselines": {},
+ "events": [],
+ "fx": {
+  "minor_units": {
+   "CAD": 2,
+   "USD": 2
+  },
+  "queries": {
+   "holiday": {
+    "amount": "100.00",
+    "base": "USD",
+    "date": "2025-12-25",
+    "quote": "CAD"
+   },
+   "worked": {
+    "amount": "100.00",
+    "base": "USD",
+    "date": "2025-06-30",
+    "quote": "CAD"
+   }
+  },
+  "quotes": [
+   {
+    "as_of": "2025-06-30",
+    "base": "USD",
+    "quality": "EVIDENCED_SETTLEMENT",
+    "quote": "CAD",
+    "rate": "1.35",
+    "source": "Synthetic conversion advice"
+   },
+   {
+    "as_of": "2025-06-30",
+    "base": "USD",
+    "quality": "REFERENCE",
+    "quote": "CAD",
+    "rate": "1.36",
+    "source": "Synthetic reference feed"
+   },
+   {
+    "as_of": "2025-06-30",
+    "base": "USD",
+    "quality": "TAX",
+    "quote": "CAD",
+    "rate": "1.37",
+    "source": "Synthetic tax rate table"
+   },
+   {
+    "as_of": "2025-12-24",
+    "base": "USD",
+    "quality": "REFERENCE",
+    "quote": "CAD",
+    "rate": "1.40",
+    "source": "Synthetic reference feed"
+   },
+   {
+    "as_of": "2025-12-24",
+    "base": "USD",
+    "quality": "TAX",
+    "quote": "CAD",
+    "rate": "1.41",
+    "source": "Synthetic tax rate table"
+   },
+   {
+    "as_of": "2025-12-25",
+    "base": "USD",
+    "quality": "MISSING",
+    "quote": "CAD",
+    "source": "Synthetic reference feed"
+   }
+  ],
+  "runs": [
+   {
+    "amount": "100.00",
+    "base": "USD",
+    "basis": "reference",
+    "date": "2025-06-30",
+    "name": "override",
+    "override_rate": "1.38",
+    "quote": "CAD",
+    "reason": "Synthetic valuation override for one run"
+   },
+   {
+    "amount": "100.00",
+    "base": "USD",
+    "basis": "reference",
+    "date": "2025-06-30",
+    "name": "after",
+    "quote": "CAD"
+   }
+  ]
+ },
+ "literal": {
+  "fx.queries.holiday.tax.amount": "None",
+  "fx.queries.holiday.tax.quality": "MISSING",
+  "fx.queries.worked.reference.amount": "136.00",
+  "fx.queries.worked.settlement.amount": "135.00",
+  "fx.queries.worked.tax.amount": "137.00",
+  "fx.runs.after.result": "136.00",
+  "fx.runs.override.original_rate": "1.36",
+  "fx.runs.override.result": "138.00"
+ },
+ "title": "AT-BR-S25 settlement, reference and tax FX bases kept apart; missing holiday rate; one-run override"
+}
