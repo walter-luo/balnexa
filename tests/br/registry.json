@@ -1,9 +1,10 @@
 {
  "schema": "bnx-br-acceptance-registry/1",
  "baseline": {
-  "commit": "42fc0cb050086438caca36b056480c6befcd9723",
+  "commit": "ed21eec",
+  "version": "V2.1",
   "document": "docs/requirements/Balnexa_Business_Requirements_V2.0_DRAFT.md",
-  "sha256": "e8c5ec68ce059c4889d9da35dfdcd43549b0fb45f35ddd1d6fa4c8414bc2c0dc"
+  "sha256": "fb37bab56d67f0437a37c76c8e92b3f8672d0515dbc342ffde6cc22f2732d312"
  },
  "tests": [
   {
@@ -824,6 +825,113 @@
    ],
    "work_package": "WP13",
    "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S31",
+   "title": "Format matrix: one outcome per file, no silent skip, unread files listed",
+   "br": [
+    "BR-IN-1",
+    "BR-IN-2",
+    "BR-IN-6"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S32",
+   "title": "Statement balance checks; OCR statement waits for per-document confirmation",
+   "br": [
+    "BR-IN-10",
+    "BR-IN-11",
+    "BR-AI-1",
+    "BR-ACC-8"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP4",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S33",
+   "title": "Operating log read at start, written at end; interrupted session; month change",
+   "br": [
+    "BR-AI-7",
+    "BR-BKP-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S34",
+   "title": "Instance document formats; runtime-instructions Google Doc revision check",
+   "br": [
+    "BR-GEN-8",
+    "BR-AI-2"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP13",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S35",
+   "title": "Logo upload and selection",
+   "br": [
+    "BR-PWA-7"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP12",
+   "suite": "pwa",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S36",
+   "title": "Tax slips and receipts filed by taxpayer-year; tax package",
+   "br": [
+    "BR-TAX-8"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP6",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-S37",
+   "title": "Subscriptions and recurring bills; reminders; RP-20",
+   "br": [
+    "BR-RCR-1",
+    "BR-RCR-2",
+    "BR-RCR-3"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP9",
+   "suite": "py",
+   "provider_case": null
+  },
+  {
+   "id": "AT-BR-FIELD",
+   "title": "Field rule table: PWA blocks as typed, backend refuses with pinned error",
+   "br": [
+    "BR-PWA-6",
+    "BR-PWA-2",
+    "BR-INT-3"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "WP12",
+   "suite": "pwa",
    "provider_case": null
   }
  ]
