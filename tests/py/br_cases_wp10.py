@@ -1,11 +1,14 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""WP10 cases: federation and AI consent subsets. AT-BR-S15 (BR-INST-1, BR-INST-2, BR-MEM-4, finding V4-01): two synthetic
+"""WP10 cases: federation, AI consent subsets and the modules. AT-BR-S15 (BR-INST-1, BR-INST-2, BR-MEM-4, finding V4-01): two synthetic
 instances register each other, grant account-currencies and answer signed queries; the federated view shows each instance
 with its own ledger version, dates and FX, pairs the transfer legs as probable and counts them as internal only after the
 Owner confirms; a missing grant, a missing leg and an unreachable peer give a partial view with nothing inferred; no query
 changes either ledger. Then an AI connection consented to one currency of a two-currency account, one taxpayer and one
 document class; a token issued by the other instance and a configuration bound to the other instance are refused.
+AT-BR-S16 (BR-INST-3, BR-TAX-6): an instance with International on imports a mainland CNY statement and a Hong Kong
+HKD statement in their own formats with Chinese text; labels, kept text and jurisdictions are checked; CRA is switched
+off and on and its feature groups per instance; Canada and International filter independently.
 Expected values come only from tests/oracle/br_oracle.py.
 
 The Worker's gateway (apps/worker/src/federation.js) is modelled here in Python with the same steps: the requester signs
@@ -30,7 +33,9 @@ import run_br_acceptance as R
 import br_cases_wp2 as W2
 import br_cases_wp6 as W6
 import run_s4_core1 as C1
+import run_s4_core2 as C2
 import run_s4_core3 as C3
+import run_s4_core4 as C4
 
 
 def b64u(b):
@@ -329,6 +334,234 @@ def s15(server, fx, exp):
             raise R.Mismatch("negative assertions: " + "; ".join(bad))
         e = flat({"views": exp["federation"]["views"], "consent": exp["federation"]["consent"]})
         a = flat({"views": act, "consent": consent})
+        keys = sorted(e)
+        diffs = [k for k in keys if e[k] != a.get(k)]
+        extra = sorted(k for k in a if k not in e)
+        if diffs or extra:
+            raise R.Mismatch("; ".join([f"{k}: expected {e[k]} actual {a.get(k)}" for k in diffs[:12]] +
+                                       [f"unexpected {k} = {a[k]}" for k in extra[:6]]))
+        return {"expected": e, "actual": {k: a[k] for k in keys}, "negative": {k: str(v) for k, v in neg.items()},
+                "db": [i.db for i in inst.values()], "schema_version": R.schema_version(server, A.db)}
+    finally:
+        for i in inst.values():
+            i.close()
+
+
+# ---- AT-BR-S16: International module, CRA switched off and on, CRA groups per instance ----
+POSTED_TABLES = ("journal_entry", "journal_line", "tax_slip", "account_tax_regime_event", "account_ownership_event")
+SOURCE_TABLES = ("statement", "statement_event", "source_txn", "source_link_event", "journal_source")
+
+
+def _digest(H, tables):
+    """Every row of each table, hashed (posted rows and source history: a module switch must change none)."""
+    with H.definer() as cx:
+        return {t: cx.execute(f"select md5(coalesce(string_agg(x::text, E'\\n' order by x::text), '')) from bnx.{t} x").fetchone()[0]
+                for t in tables}
+
+
+def _strip(x):
+    """A report or query result without the fields that name when or at which version it was computed."""
+    if isinstance(x, dict):
+        return {k: _strip(v) for k, v in x.items() if k not in ("ledger_version", "generated_at", "computed_at", "as_of_version")}
+    if isinstance(x, list):
+        return [_strip(v) for v in x]
+    return x
+
+
+def _statement_lines(st, cats):
+    """The AI host's reading of one synthetic statement in its own format (normalized lines for draft_statement)."""
+    import re
+    out = []
+    for r in st["rows"]:
+        if st["format"] == "cn_mainland":
+            y, m, d = re.fullmatch(r"(\d{4})年(\d{2})月(\d{2})日", r["交易日期"]).groups()
+            amt = Decimal((r["收入"] or "0").replace(",", "")) - Decimal((r["支出"] or "0").replace(",", ""))
+            text = r["摘要"]
+        elif st["format"] == "hk":
+            d, m, y = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", r["日期"]).groups()
+            amt = Decimal((r["存款"] or "0").replace(",", "")) - Decimal((r["提款"] or "0").replace(",", ""))
+            text = r["交易詳情"]
+        else:
+            (y, m, d), amt, text = r["date"].split("-"), Decimal(r["amount"]), r["description"]
+        out.append({"date": f"{y}-{m}-{d}", "amount": f"{amt:.2f}", "description": text, "counter_ledger_account_id": cats[r["category"]]})
+    return out
+
+
+def _header_balances(st):
+    hd = st["header"]
+    pick = {"cn_mainland": ("期初余额", "期末余额"), "hk": ("承上結餘", "結餘"), "ca": ("opening", "closing")}[st["format"]]
+    return [f"{Decimal(hd[k].replace(',', '')):.2f}" for k in pick]
+
+
+class IntlInstance:
+    """One synthetic instance of S16: modules from the fixture, accounts at registry or synthetic institutions."""
+
+    def __init__(self, server, spec, it):
+        self.db = "bnx_br_" + uuid.uuid4().hex[:8]
+        H = C2.active_household(server, self.db, spec["modules"])
+        H.br_db, H.acs, H.cats = self.db, {}, {}
+        self.H, self.region, self.n_cfg = H, {}, 0
+        for n, a in sorted(spec["accounts"].items()):
+            inst = a["institution"]
+            where = H.inst(inst.split(":", 1)[1]) if inst.startswith("synthetic:") else {"institution_code": inst}
+            r = H.cmd(H.owner, "create_account", kind=a["kind"], label=f"Synthetic {n}", currencies=[a["currency"]], **where)
+            H.acs[n] = dict(r["account_currencies"][0], kind=a["kind"], account_id=r["account_id"])
+            self.region[n] = r.get("region_scope")
+            H.cmd(H.owner, "set_opening", account_currency_id=H.acs[n]["account_currency_id"], anchor_date="2026-01-01", amount=a["opening"])
+        self.names = {x["account_currency_id"]: n for n, x in H.acs.items()}
+
+    def set_modules(self, modules):
+        self.n_cfg += 1
+        return C2.set_modules(self.H, modules, hashlib.sha256(f"{self.db}/{self.n_cfg}".encode()).hexdigest())
+
+    def probe(self, p, party):
+        args = {k: (party[v[1:]] if isinstance(v, str) and v.startswith("$") else v) for k, v in p["args"].items()}
+        kind, name = p["fn"].split("_", 1)
+        try:
+            (self.H.cmd if kind == "cmd" else self.H.q)(self.H.owner, name, **args)
+        except psycopg.Error as e:
+            code = (e.diag.message_primary or str(e)).split()[0]
+            return f"{code}:{e.diag.message_detail}" if code == "SCOPE_DISABLED" else code
+        return "ok"
+
+    def state(self, it, party):
+        """What the app and the AI hosts may see now: features (whoami), the catalog tools hidden by them, the probes,
+        the account-currencies in view and the view's warnings."""
+        H = self.H
+        feat = H.q(H.owner, "whoami")["features"]
+        cat = H.worker.call("wrk_catalog")["entries"]
+        hidden = sorted(e["core_function"] for e in cat if any(feat.get(f) is False for f in e.get("module_flags", [])))
+        bal = H.q(H.owner, "balances", as_of="2026-01-31")
+        return {"features": feat, "hidden": hidden, "probes": {p["name"]: self.probe(p, party) for p in it["probes"]},
+                "visible": sorted(self.names[b["account_currency_id"]] for b in bal["balances"]),
+                "warnings": sorted(bal["scope_warnings"])}
+
+    def common(self):
+        """Common numeric projections: F1 balances, RP-01 in both languages, RP-04 of the period."""
+        H = self.H
+        bal = {self.names[b["account_currency_id"]]: (b["status"], f"{Decimal(b['amount']):.2f}" if b.get("amount") is not None else None)
+               for b in H.q(H.owner, "balances", as_of="2026-01-31")["balances"]}
+        return {"balances": bal,
+                "rp01_en": _strip(H.q(H.owner, "report", report_code="RP-01", as_of="2026-01-31", lang="en")),
+                "rp01_zh": _strip(H.q(H.owner, "report", report_code="RP-01", as_of="2026-01-31", lang="zh-Hans")),
+                "rp04": _strip(H.q(H.owner, "report", report_code="RP-04", date_from="2026-01-01", date_to="2026-01-31"))}
+
+    def config_and_audit(self):
+        with self.H.definer() as cx:
+            return cx.execute("select (select max(config_version) from bnx.config_version_anchor where state = 'ACTIVE'), "
+                              "(select count(*) from bnx.audit_event)").fetchone()
+
+    def close(self):
+        self.H.close()
+
+
+@R.case("AT-BR-S16", "international_cra", "S16_international.json")
+def s16(server, fx, exp):
+    it, want = fx["international"], exp["international"]
+    inst = {}
+    try:
+        for k, spec in sorted(it["instances"].items()):
+            inst[k] = IntlInstance(server, spec, it)
+        A, B = inst["A"], inst["B"]
+        H = A.H
+        act = {"labels": {}, "jurisdiction": {}, "balances": {}, "descriptions": {}, "normalized": {}, "categories": {}, "states": {}}
+        neg = {}
+        cats = {}
+        for c, x in sorted(it["categories"].items()):
+            cats[c] = H.cmd(H.owner, "create_category", kind=x["kind"], currency=x["currency"], name_en=x["name_en"],
+                            name_zh=x["name_zh"])["ledger_account_id"]
+        # the AI host reads each statement in its own format and submits it whole; the Owner approves in the app
+        bearer = C4.bearer(H, ["finance.read", "finance.draft"], acs=sorted(x["account_currency_id"] for x in H.acs.values()))
+        for st in it["statements"]:
+            op, cl = _header_balances(st)
+            p = H.cmd(bearer, "draft_statement", account_currency_id=H.acs[st["account"]]["account_currency_id"], period_from=st["period_from"],
+                      period_to=st["period_to"], opening_balance=op, closing_balance=cl, sign_convention="asset_positive",
+                      lines=_statement_lines(st, cats))
+            if p["hold_reasons"]:
+                raise R.Mismatch(f"statement {st['account']} held {p['hold_reasons']} {p['validation_result']}")
+            C4.approve(H, H.owner, p)
+            if C4.run_plan(H, p["plan_id"])[-1] != "activated":
+                raise R.Mismatch(f"statement {st['account']} not activated")
+        # CRA data of A (taxpayer, allocation, regime, a slip); B has its own taxpayer and settings
+        ti = dict(it["tax"], instruments={})
+        party_a, _, acc_id = W6._setup_tax_world(H, ti)
+        for s_ in ti["slips"]:
+            H.cmd(H.owner, "record_tax_slip", taxpayer_party_id=party_a["P1"], tax_year=fx["tax_year"], slip_type=s_["slip_type"],
+                  account_id=acc_id[s_["account"]], currency=s_["currency"], amounts=s_["amounts"], evidence_ref={"doc": "synthetic-slip"})
+        party = {"A": party_a, "B": {n: B.H.cmd(B.H.owner, "create_party", kind="person", display_name=d)["party_id"]
+                                     for n, d in sorted(ti["parties"].items())}}
+
+        # labels, kept text and jurisdictions (RP-01 in both languages; RP-04 rows and their source rows)
+        for lang in ("zh-Hans", "en"):
+            for r in H.q(H.owner, "report", report_code="RP-01", as_of=fx["as_of"], lang=lang)["rows"]:
+                n = A.names[r["account_currency_id"]]
+                act["labels"].setdefault(n, {})[lang] = r["institution"]
+                act["jurisdiction"][n] = r["jurisdiction"]
+        for n, rg in A.region.items():
+            neg[f"account {n}: region is its institution's jurisdiction"] = rg == act["jurisdiction"][n]
+        by_j = {j: sorted(A.names[r["account_currency_id"]] for r in H.q(H.owner, "report", report_code="RP-01", as_of=fx["as_of"],
+                                                                             jurisdiction=j)["rows"]) for j in ("CN", "HK")}
+        neg["jurisdiction filter CN"], neg["jurisdiction filter HK"] = by_j["CN"] == ["CN1", "CN2"], by_j["HK"] == ["HK1"]
+        with H.definer() as cx:
+            inst_ids = dict(cx.execute("select acc.label, acc.institution_id::text from bnx.account acc").fetchall())
+        neg["HSBC China and HSBC Hong Kong are two institutions"] = inst_ids["Synthetic CN2"] != inst_ids["Synthetic HK1"]
+        for st in it["statements"]:
+            n = st["account"]
+            acid = H.acs[n]["account_currency_id"]
+            for lang in ("zh-Hans", "en"):
+                rows = H.q(H.owner, "report", report_code="RP-04", date_from=fx["date_from"], date_to=fx["as_of"], lang=lang,
+                           account_ids=[H.acs[n]["account_id"]])["rows"]
+                rows = [r for r in rows if r["categories"] and any(x["account_currency_id"] == acid for x in r["amounts"])]
+                act["descriptions"][n] = [r["description"] for r in rows]
+                act["categories"].setdefault(n, {})[lang] = [c["category"] for r in rows for c in r["categories"]]
+            with H.definer() as cx:
+                act["normalized"][n] = [x[0] for x in cx.execute(
+                    "select normalized_description from bnx.source_txn where account_currency_id = %s order by posting_date, amount", (acid,))]
+        act["balances"] = {n: b[1] for n, b in A.common()["balances"].items()}
+
+        # the module steps, each compared with the oracle; posted rows, source rows and common figures never change
+        def cra_figures():
+            return {"rp16": _strip(H.q(H.owner, "rp16_tax_income", tax_year=fx["tax_year"], taxpayer_party_id=party_a["P1"])),
+                    "pools": _strip(H.q(H.owner, "tax_cost_pools", as_of=fx["as_of"])),
+                    "documents": _strip(H.q(H.owner, "tax_documents", tax_year=fx["tax_year"], taxpayer_party_id=party_a["P1"])),
+                    "rp17": _strip(H.q(H.owner, "report", report_code="RP-17", tax_year=fx["tax_year"], taxpayer_party_id=party_a["P1"]))}
+
+        posted0, source0, common0, cra0 = _digest(H, POSTED_TABLES), _digest(H, SOURCE_TABLES), A.common(), cra_figures()
+        for step in it["steps"]:
+            k, name = step.get("instance"), step["name"]
+            before = inst[k].config_and_audit() if k else None
+            if "modules" in step:
+                inst[k].set_modules(step["modules"])
+            if "groups" in step:
+                r = inst[k].H.cmd(inst[k].H.owner, "set_cra_features", **step["groups"])
+                neg[f"{name}: the change is reported"] = r["changed"] == step["groups"]
+            if k:
+                neg[f"{name}: configuration or audit recorded"] = inst[k].config_and_audit() != before
+            act["states"][name] = {}
+            for ik, I in sorted(inst.items()):
+                st = I.state(it, party[ik])
+                st["rp17_slips_hidden"] = (st["features"]["CRA.tax_package"] and "SLIPS_HIDDEN" in I.H.q(
+                    I.H.owner, "report", report_code="RP-17", tax_year=fx["tax_year"], taxpayer_party_id=party[ik]["P1"])["completeness"]["flags"])
+                act["states"][name][ik] = st
+            feat = act["states"][name]["A"]["features"]
+            neg[f"{name}: posted rows unchanged"] = _digest(H, POSTED_TABLES) == posted0
+            neg[f"{name}: source history unchanged"] = _digest(H, SOURCE_TABLES) == source0
+            if feat["Canada"] and feat["International"]:                 # the filters narrow the view only
+                neg[f"{name}: common figures unchanged"] = A.common() == common0
+                if all(feat[f"CRA.{g}"] for g in ("slips", "tax_package", "cost_pools")):
+                    neg[f"{name}: CRA figures identical"] = cra_figures() == cra0
+
+        # the Owner only; booleans only; at least one group
+        want_neg = {"member may not switch CRA groups": "FORBIDDEN_ROLE", "no group named": "VALIDATION_FAILED",
+                    "not a boolean": "VALIDATION_FAILED"}
+        neg["member may not switch CRA groups"] = code_of(H.cmd, H.member, "set_cra_features", slips=False)
+        neg["no group named"] = code_of(H.cmd, H.owner, "set_cra_features")
+        neg["not a boolean"] = code_of(H.cmd, H.owner, "set_cra_features", slips="maybe")
+        bad = [f"{k}: {v}" for k, v in neg.items() if v != want_neg.get(k, True)]
+        if bad:
+            raise R.Mismatch("negative assertions: " + "; ".join(bad))
+        e = flat({k: want[k] for k in act})
+        a = flat(act)
         keys = sorted(e)
         diffs = [k for k in keys if e[k] != a.get(k)]
         extra = sorted(k for k in a if k not in e)

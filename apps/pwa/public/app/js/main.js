@@ -43,7 +43,9 @@ function screen(titleKey, ...kids) {
 const DEDICATED = { 'bnx.q_handoff_status': 'handoff', 'bnx.cmd_handoff_prepare': 'handoff/prepare', 'bnx.cmd_handoff_import': 'handoff/import',
   'bnx.q_ai_connections': 'connections', 'bnx.q_doc_redaction_queue': 'documents',
   'bnx.cmd_register_evidence': 'upload', 'bnx.q_onboarding_jobs': 'onboarding', 'bnx.q_account_drafts': 'batch' };
-const visible = (e) => !!e && e.channels.includes('pwa') && (e.tier === null || e.tier <= S.tier);
+// a task whose module flags (CRA, CRA.<group>; whoami features, 9082) are off is hidden; the Core refuses it anyway
+const moduleOn = (e) => !S.me || !S.me.features || (e.module_flags || []).every((f) => S.me.features[f] !== false);
+const visible = (e) => !!e && e.channels.includes('pwa') && (e.tier === null || e.tier <= S.tier) && moduleOn(e);
 const entry = (fn) => { const e = S.cat.get(fn); return visible(e) ? e : null; };
 
 function nav() {

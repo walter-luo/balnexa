@@ -547,6 +547,24 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "f4d343312197b9e463a975a1700cd40a583944c79af754ac83c6afc42edfb461",
    "version": "9079"
+  },
+  {
+   "file": "9080_v2_ai_consent_subsets.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "335d324f42e4a3df4a8ae536f593344481984a5da6aa418c14b3128eb4651b0c",
+   "version": "9080"
+  },
+  {
+   "file": "9081_v2_federation.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "6f18a69f7903e7605ed01b6cc0830302839ccbe549abaef3c9e037074f9ccee5",
+   "version": "9081"
+  },
+  {
+   "file": "9082_v2_cra_feature_groups.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "75e4087b9647325b86ce81cf3f77df1642b86e15995de727fe6065cd2cc2af90",
+   "version": "9082"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -740,8 +758,8 @@
     "0109"
    ],
    "extension": [
-    "9078",
-    "9079"
+    "9081",
+    "9082"
    ]
   },
   "version": "V2.0-R01",

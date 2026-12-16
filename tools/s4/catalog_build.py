@@ -123,7 +123,9 @@ def derive(cx, ovr):
             "legacy": {"read": bool(fs and fs[1]), "propose": bool(fs and fs[2])},
             "needs_ac_subset": bool(fs and fs[3]),
             "channels": ["pwa"] + (["mcp"] if mcp else []),
-            "module_flags": [],
+            # 9082: a tool behind a CRA feature group names the CRA flag and its group (the app and the MCP list hide it when off)
+            "module_flags": (["CRA"] + sorted({f"CRA.{g}" for g in re.findall(r"bnx\.cra_require\(\s*'([a-z_]+)'\s*\)", src)})
+                             if re.search(r"bnx\.cra_require\(", src) else []),
             "input_schema": {"type": "object", "properties": props, "additionalProperties": True,
                              **({"required": cur["input"]["required"]} if cur and cur["input"].get("required") else {})},
             "output_schema": (cur or {}).get("output") or {"type": "object"},

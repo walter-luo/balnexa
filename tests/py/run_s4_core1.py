@@ -684,6 +684,12 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.rcr_terms", "bnx.q_recurring_candidates", "bnx.cmd_propose_recurring_series", "bnx.q_recurring_series",
     "bnx.cmd_review_recurring_series", "bnx.cmd_set_recurring_series_status", "bnx.q_upcoming", "bnx.wrk_recurring_tick",
     "bnx.trg_rcr_reminder_close", "bnx.rpt_b20", "bnx.rpt_b20_series",  # 9078 V2.1 CR-07 recurring series and RP-20
+    "bnx.ai_subset_values", "bnx.ai_taxpayer_set", "bnx.q_consent_choices",  # 9080 WP10 AI consent subsets
+    "bnx.federation_key_bytes", "bnx.federation_own_key", "bnx.federation_peers", "bnx.federation_granted", "bnx.federation_pairs",
+    "bnx.federation_figures", "bnx.federation_view", "bnx.install_federation_key", "bnx.fed_peer_key", "bnx.fed_query",
+    "bnx.q_fed_setup", "bnx.q_federation_view", "bnx.wrk_federation_view", "bnx.cmd_fed_register_peer", "bnx.cmd_fed_end_peer",
+    "bnx.cmd_fed_confirm_pair", "bnx.cmd_fed_withdraw_pair",  # 9081 WP10 federation between instances (V4-01)
+    "bnx.cra_features", "bnx.cra_require", "bnx.cmd_set_cra_features",  # 9082 WP10 CRA master switch and feature groups
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

@@ -49,6 +49,12 @@ export function covered(e, scopes) {
   return e.scopes.every((s) => scopes.includes(s));
 }
 
+// 9082 (BR-INST-3, BR-TAX-6): a tool whose module flags (CRA, CRA.<group>) are off in this instance is not listed; the
+// Core refuses it anyway (SCOPE_DISABLED). Without features (an older Core) nothing is hidden.
+export function moduleOn(e, features) {
+  return !features || (e.module_flags || []).every((f) => features[f] !== false);
+}
+
 // RV-AIH-03: a command needs the host's own idempotency key, as on REST; a retry with the same key replays instead of
 // creating a second draft
 const withKey = (s) => ({ ...s, properties: { ...(s.properties || {}), idempotency_key: { type: 'string', minLength: 8, maxLength: 80,
@@ -108,7 +114,7 @@ export async function handle(req, env, ctx) {
   if (rpc.method === 'ping') return rpcReply(id, {});
   if (rpc.method === 'tools/list') {
     const scopes = me.scopes || [];
-    return rpcReply(id, { tools: [...tools.values()].filter((e) => covered(e, scopes)).sort((a, b) => (a.name < b.name ? -1 : 1)).map(describe) });
+    return rpcReply(id, { tools: [...tools.values()].filter((e) => covered(e, scopes) && moduleOn(e, me.features)).sort((a, b) => (a.name < b.name ? -1 : 1)).map(describe) });
   }
   // AIH-4: exactly one resource, the confirmation card (AIH §3: tools plus one UI resource; no subscriptions)
   if (rpc.method === 'resources/list') {

@@ -130,7 +130,7 @@ def main():
                 fx = exp = None
                 if fx_name:
                     fx, rec["fixture_sha256"] = br_oracle.load(os.path.join(FIXTURES, fx_name))
-                    exp = br_oracle.expected(fx) if ("events" in fx or "federation" in fx) else None
+                    exp = br_oracle.expected(fx) if ("events" in fx or "federation" in fx or "international" in fx) else None
                     lit = br_oracle.check_literals(fx, exp) if exp else []
                     if lit:
                         raise Mismatch("oracle does not reproduce the BR literal values: " + "; ".join(lit))

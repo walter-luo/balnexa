@@ -363,6 +363,7 @@
  "task.bnx.cmd_revoke_session": "Sign out this session",
  "task.bnx.cmd_run_reconciliation": "Run reconciliation",
  "task.bnx.cmd_set_account_scope": "Set account scope",
+ "task.bnx.cmd_set_cra_features": "CRA features (slips, tax package, cost pools)",
  "task.bnx.cmd_set_card_fee_policy": "Card fee policy",
  "task.bnx.cmd_set_cost_policy": "Cost policy",
  "task.bnx.cmd_set_grant": "Set account grant",

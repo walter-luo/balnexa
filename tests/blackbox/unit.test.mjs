@@ -184,6 +184,13 @@ test('UT-MCP-01 MCP tool set from the catalog: mcp channel and RC-READ/RC-DRAFT 
   assert.deepEqual(names(['read']), ['fin_balances_as_of', 'sys_whoami']);                  // legacy R1 read (CROSS-02)
   assert.deepEqual(names(['propose']), ['fin_draft_create_transaction', 'sys_whoami']);      // legacy R1 propose
   assert.deepEqual(names([]), ['sys_whoami']);
+  // 9082: module flags off in this instance hide the tool; no features (an older Core) hides nothing
+  const slip = { ...e('tax.rp16', 'RC-READ', ['tax.read']), module_flags: ['CRA', 'CRA.slips'] };
+  assert.equal(mcp.moduleOn(slip, { CRA: true, 'CRA.slips': true }), true);
+  assert.equal(mcp.moduleOn(slip, { CRA: true, 'CRA.slips': false }), false);
+  assert.equal(mcp.moduleOn(slip, { CRA: false, 'CRA.slips': false }), false);
+  assert.equal(mcp.moduleOn(slip, undefined), true);
+  assert.equal(mcp.moduleOn(e('fin.balances.as_of', 'RC-READ', []), { CRA: false }), true);
   const d = mcp.describe(tools.get('fin_balances_as_of'));
   assert.deepEqual([d.title, d.annotations.destructiveHint, d.annotations.readOnlyHint, d.annotations.idempotentHint], ['fin.balances.as_of', false, true, true]);
   assert.ok(['TR-01', 'TR-02', 'TR-03', 'TR-04', 'TR-05', 'TR-06', 'TR-07', 'TR-08', 'TR-09', 'TR-10', 'TR-11', 'TR-12', 'TR-13', 'TR-14'].every((x) => mcp.INSTRUCTIONS.includes(x)));

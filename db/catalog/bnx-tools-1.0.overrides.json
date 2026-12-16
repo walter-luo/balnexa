@@ -49,7 +49,8 @@
   "cmd_fed_end_peer": "The Owner ends a peer instance: it can no longer ask or be asked, and its grants are revoked",
   "cmd_fed_grant": "The Owner grants (or with grant false revokes) account-currencies to a peer instance for the read-only federated view",
   "cmd_fed_confirm_pair": "The Owner confirms that an Unresolved Funds leg here and a peer's leg are one transfer between the instances; the federated view then counts it as internal. Nothing posts in either ledger",
-  "cmd_fed_withdraw_pair": "The Owner withdraws a confirmed transfer pair; its legs count as external again"
+  "cmd_fed_withdraw_pair": "The Owner withdraws a confirmed transfer pair; its legs count as external again",
+  "cmd_set_cra_features": "The Owner turns CRA feature groups on or off: slips (Canadian slips and RP-16), tax_package (RP-17, filed tax documents and the tax package), cost_pools (ACB cost pools and registered-account regimes); off hides, deletes nothing (PWA only)"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -6291,6 +6292,10 @@
      "scopes"
     ],
     "properties": {
+     "features": {
+      "type": "object",
+      "description": "Module flags and CRA feature groups in force in this instance (Canada, International, CRA, CRA.slips, CRA.tax_package, CRA.cost_pools; true or false); a tool whose module_flags include one that is false is not listed and is refused SCOPE_DISABLED"
+     },
      "member_id": {
       "type": "string",
       "format": "uuid"

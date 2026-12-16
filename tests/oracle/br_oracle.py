@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.21"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.22"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -50,6 +50,9 @@ ORACLE_VERSION = "br-oracle/1.21"            # 1.1: dated item legs, transfer si
                                             #       version, dates and FX, legs paired as probable and internal only once the
                                             #       Owner confirms (Owner decision 2026-12-16), partial when a peer, grant or leg
                                             #       is missing (AT-BR-S15)
+                                            # 1.22: International module: CN and HK statements in their own formats, localized
+                                            #       institution labels and kept text; CRA master switch and feature groups per
+                                            #       instance (Owner decision 2026-12-16), independent region filters (AT-BR-S16)
 ZERO = Decimal("0")
 
 
@@ -231,6 +234,8 @@ def expected(fixture):
         return {"s19": report_catalog(fixture)}
     if "federation" in fixture:
         return {"federation": federation(fixture)}
+    if "international" in fixture:
+        return {"international": international(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -2403,6 +2408,107 @@ def _rp20(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
     r = _rcr_s19(L).rp20(set(sc), date.fromisoformat(d1), flt.get("status"), cat, lab, vis=vis)
     return {"series": r["rows"], "upcoming": {k: {"expected_amount": v["expected_amount"], "reminded_on": v["reminded_on"]}
                                               for k, v in r["upcoming"].items()}, "totals": r["totals"]}
+
+
+# ---- AT-BR-S16: International module, CN and HK kept apart, CRA switched off and on, CRA groups per instance ----
+def _intl_amount(x):
+    return D(x.replace(",", "")) if x not in (None, "") else ZERO
+
+
+def _intl_rows(st):
+    """One statement in its own format as (date, signed amount, text as written, category). Mainland format: 交易日期
+    YYYY年MM月DD日, 支出 out and 收入 in, 余额 the running balance; Hong Kong format: 日期 DD/MM/YYYY, 提款 out and 存款 in,
+    結餘 the running balance; Canadian rows are already signed. The running balance must follow from the opening."""
+    import re
+    fmt, hd, out = st["format"], st["header"], []
+    if fmt == "cn_mainland":
+        bal, close = _intl_amount(hd["期初余额"]), _intl_amount(hd["期末余额"])
+        for r in st["rows"]:
+            y, m, d = re.fullmatch(r"(\d{4})年(\d{2})月(\d{2})日", r["交易日期"]).groups()
+            amt = _intl_amount(r["收入"]) - _intl_amount(r["支出"])
+            bal += amt
+            if bal != _intl_amount(r["余额"]):
+                raise ValueError(f"running balance of {st['account']} on {r['交易日期']}")
+            out.append((f"{y}-{m}-{d}", amt, r["摘要"], r["category"]))
+    elif fmt == "hk":
+        bal, close = _intl_amount(hd["承上結餘"]), _intl_amount(hd["結餘"])
+        for r in st["rows"]:
+            d, m, y = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", r["日期"]).groups()
+            amt = _intl_amount(r["存款"]) - _intl_amount(r["提款"])
+            bal += amt
+            if bal != _intl_amount(r["結餘"]):
+                raise ValueError(f"running balance of {st['account']} on {r['日期']}")
+            out.append((f"{y}-{m}-{d}", amt, r["交易詳情"], r["category"]))
+    elif fmt == "ca":
+        bal, close = D(hd["opening"]), D(hd["closing"])
+        for r in st["rows"]:
+            bal += D(r["amount"])
+            out.append((r["date"], D(r["amount"]), r["description"], r["category"]))
+    else:
+        raise ValueError(f"statement format {fmt} is not modelled by {ORACLE_VERSION}")
+    if bal != close:
+        raise ValueError(f"closing balance of {st['account']}")
+    return out
+
+
+def international(fixture):
+    """AT-BR-S16 (BR-INST-3, BR-TAX-6). Rules: an account's jurisdiction is its institution's (CN and HK never merged; HSBC
+    China and HSBC Hong Kong are two institutions); the label is the Chinese name for zh-Hans (the English one when there is
+    none) and the English name for en; statement text is kept as written (the source row holds it in lower case with runs
+    of white space made one space). A balance is the opening plus the statement rows. Module flags: an account is in view
+    only while its region's flag (CA: Canada; CN, HK: International) is on; the view names each region flag that is off
+    and excludes accounts. CRA groups (slips, tax_package, cost_pools) are on by default and in force only while the CRA
+    flag is on; a tool of a group not in force is hidden (catalog module flags) and refused SCOPE_DISABLED with the detail
+    CRA (flag off) or CRA.<group> (group off). RP-17 notes SLIPS_HIDDEN while slips are off and the tax package on.
+    Switching flags or groups changes the configuration and the audit trail only: posted rows, source rows and every
+    common figure stay; CRA figures come back identical. Each instance keeps its own groups."""
+    it = fixture["international"]
+    reg = it["registry"]
+    inst_a = it["instances"]["A"]
+    out = {"labels": {}, "jurisdiction": {}, "balances": {}, "descriptions": {}, "normalized": {}, "categories": {}, "states": {}}
+    for n, a in sorted(inst_a["accounts"].items()):
+        r = reg[a["institution"]]
+        out["labels"][n] = {"zh-Hans": r["name_zh"] or r["name_en"], "en": r["name_en"] or r["name_zh"]}
+        out["jurisdiction"][n] = r["jurisdiction"]
+        out["balances"][n] = D(a["opening"])
+    for st in it["statements"]:
+        rows = _intl_rows(st)
+        n = st["account"]
+        for _, amt, _, _ in rows:
+            out["balances"][n] += amt
+        out["descriptions"][n] = [t for _, _, t, _ in rows]
+        out["normalized"][n] = [" ".join(t.strip().split()).lower() for _, _, t, _ in rows]
+        out["categories"][n] = {lang: [it["categories"][c]["name_zh" if lang == "zh-Hans" else "name_en"] or it["categories"][c]["name_en"]
+                                       for _, _, _, c in rows] for lang in ("zh-Hans", "en")}
+    out["balances"] = {k: f"{v:.2f}" for k, v in out["balances"].items()}
+    region_flag = {"CA": "Canada", "CN": "International", "HK": "International"}
+    groups = ("slips", "tax_package", "cost_pools")
+    mods = {k: dict(v["modules"]) for k, v in it["instances"].items()}
+    grp = {k: {g: True for g in groups} for k in it["instances"]}
+    for step in it["steps"]:
+        if "modules" in step:
+            mods[step["instance"]] = dict(step["modules"])
+        for g, on in step.get("groups", {}).items():
+            grp[step["instance"]][g] = on
+        snap = {}
+        for k in sorted(it["instances"]):
+            cra = mods[k]["CRA"] == "YES"
+            feat = {"Canada": mods[k]["Canada"] == "YES", "International": mods[k]["International"] == "YES", "CRA": cra}
+            feat.update({f"CRA.{g}": cra and grp[k][g] for g in groups})
+            hidden = sorted(fn for g in groups if not feat[f"CRA.{g}"] for fn in it["cra_groups"][g])
+            accts = it["instances"][k]["accounts"]
+            visible = sorted(n for n, a in accts.items() if feat[region_flag[reg[a["institution"]]["jurisdiction"]]])
+            regions = {region_flag[reg[a["institution"]]["jurisdiction"]] for a in accts.values()}
+            warnings = sorted(f"EXCLUDED_SCOPE:{f}" for f in regions if not feat[f])
+            probes = {}
+            for p in it["probes"]:                   # a tax package needs the full view (9074): partial while a region is off
+                probes[p["name"]] = ("SCOPE_DISABLED:CRA" if not cra else
+                                     f"SCOPE_DISABLED:CRA.{p['group']}" if not grp[k][p["group"]] else
+                                     p["partial_view"] if warnings and "partial_view" in p else p["on"])
+            snap[k] = {"features": feat, "probes": probes, "hidden": hidden, "visible": visible, "warnings": warnings,
+                       "rp17_slips_hidden": feat["CRA.tax_package"] and not feat["CRA.slips"]}
+        out["states"][step["name"]] = snap
+    return out
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold

@@ -129,10 +129,10 @@ const R_MCP = `${ORIGIN}/mcp`, R_API = `${ORIGIN}/api`;
 const pkce = () => { const v = crypto.randomBytes(40).toString('base64url'); return { v, c: crypto.createHash('sha256').update(v).digest('base64url') }; };
 // consent through the PWA route (session + same origin) and code redemption, as an AI host would do it after the consent screen
 async function consent({ client = 'chatgpt-test', redirect = 'https://host.example/cb', scopes = ['finance.read'], resource = R_MCP,
-                         acs = [S.ac.account_currency_id], cookie = S.owner } = {}) {
+                         acs = [S.ac.account_currency_id], cookie = S.owner, extra = {} } = {}) {
   const k = pkce();
   const az = await call('/oauth/authorize', { body: { client_id: client, redirect_uri: redirect, code_challenge: k.c, code_challenge_method: 'S256',
-    scopes, account_currency_ids: acs, resource, state: 'st-abc' }, cookie, headers: { origin: ORIGIN } });
+    scopes, account_currency_ids: acs, resource, state: 'st-abc', ...extra }, cookie, headers: { origin: ORIGIN } });
   assert.equal(az.status, 200, az.text);
   const u = new URL(az.json.redirect);
   assert.equal(u.searchParams.get('state'), 'st-abc');
@@ -693,6 +693,32 @@ test('AT-AIH-04 tool classes: no RC-POST/RC-ADMIN tool is listed; read-only conn
   assert.deepEqual(bal, bal0, 'nothing posted');
   const bad = await rpcAt(S.bearer, 'tools/call', { name: 'fin_balances_as_of', arguments: [1] });
   assert.deepEqual([bad.json.result.isError, bad.json.result.structuredContent.error], [true, 'VALIDATION_FAILED']);
+});
+
+test('AT-MOD-01 CRA feature groups (9082, BR-INST-3, BR-TAX-6): a group the Owner switches off is named by whoami, left out of the MCP tool list and refused by the Core on both surfaces; switched on, the same tools return', async () => {
+  const party = (await cmd('create_party', { kind: 'person', display_name: 'Synthetic Taxpayer BB', idempotency_key: 'bb-mod-party-one' }, S.owner)).json.party_id;
+  const t = await consent({ scopes: ['finance.read', 'tax.read'], extra: { taxpayer_ids: [party] } });
+  const names = async () => (await rpcAt(t.access_token, 'tools/list')).json.result.tools.map((x) => x.name).sort();
+  const before = await names();
+  assert.ok(['fin_reports_tax_income', 'fin_tax_documents', 'fin_investments_tax_cost_pools'].every((n) => before.includes(n)), before.join());
+  const who0 = (await call('/api/v1/queries/whoami', { body: {}, cookie: S.owner })).json.features;
+  const off = await cmd('set_cra_features', { slips: false, idempotency_key: 'bb-mod-slips-off' }, S.owner);
+  assert.equal(off.status, 200, off.text);
+  assert.deepEqual(off.json.changed, { slips: false });
+  const who = (await call('/api/v1/queries/whoami', { body: {}, cookie: S.owner })).json.features;
+  assert.deepEqual(who, { ...who0, 'CRA.slips': false });
+  const after = await names();
+  assert.deepEqual(before.filter((n) => !after.includes(n)), ['fin_reports_tax_income']);
+  const r = (await rpcAt(t.access_token, 'tools/call', { name: 'fin_reports_tax_income', arguments: { tax_year: 2026, taxpayer_party_id: party } })).json.result;
+  assert.ok(r.isError && JSON.stringify(r).includes('SCOPE_DISABLED'), JSON.stringify(r));
+  const rest = await call('/api/v1/queries/rp16_tax_income', { body: { tax_year: 2026, taxpayer_party_id: party }, cookie: S.owner });
+  assert.deepEqual([rest.status, rest.json.error], [403, 'SCOPE_DISABLED']);
+  const docs = await call('/api/v1/queries/tax_documents', { body: { tax_year: 2026, taxpayer_party_id: party }, cookie: S.owner });
+  assert.equal(docs.status, 200, 'another group stays available');
+  const on = await cmd('set_cra_features', { slips: true, idempotency_key: 'bb-mod-slips-on' }, S.owner);
+  assert.equal(on.status, 200, on.text);
+  assert.deepEqual(await names(), before);
+  assert.deepEqual((await call('/api/v1/queries/whoami', { body: {}, cookie: S.owner })).json.features, who0);
 });
 
 test('AT-AIH-06b CIMD: an allowlisted client-id URL is fetched once and registered; any other URL is never fetched', async () => {

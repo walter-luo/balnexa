@@ -363,6 +363,7 @@
  "task.bnx.cmd_revoke_session": "退出当前会话",
  "task.bnx.cmd_run_reconciliation": "执行对账",
  "task.bnx.cmd_set_account_scope": "设置账户范围",
+ "task.bnx.cmd_set_cra_features": "CRA 功能（税单、报税资料包、成本池）",
  "task.bnx.cmd_set_card_fee_policy": "信用卡年费规则",
  "task.bnx.cmd_set_cost_policy": "费用策略",
  "task.bnx.cmd_set_grant": "设置账户授权",

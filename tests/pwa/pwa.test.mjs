@@ -402,6 +402,32 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   assert.deepEqual(p.errors, []);
 });
 
+test('AT-MOD-02 CRA feature groups (9082): tasks of a group that is off, or of every group while CRA is off, are not in the menu; the others stay', async () => {
+  const shown = async (features) => {
+    const p = await page(owner);
+    if (features) {
+      await p.route('**/api/v1/queries/whoami', async (route) => {
+        const r = await route.fetch(); const j = await r.json();
+        await route.fulfill({ response: r, json: { ...j, features: { ...j.features, ...features } } });
+      });
+    }
+    await open(p, 'menu');
+    const tasks = await p.$$eval('a[data-task]', (as) => as.map((a) => a.dataset.task));
+    assert.deepEqual(p.errors, []);
+    return tasks;
+  };
+  const cra = ['bnx.cmd_record_tax_slip', 'bnx.q_rp16_tax_income', 'bnx.cmd_file_tax_document', 'bnx.cmd_create_tax_package', 'bnx.q_tax_documents',
+    'bnx.q_tax_package', 'bnx.cmd_record_tax_regime', 'bnx.q_tax_cost_pools'];
+  const all = await shown(null);
+  assert.deepEqual(cra.filter((t) => !all.includes(t)), [], 'every CRA task is shown while its group is on');
+  assert.ok(all.includes('bnx.cmd_set_cra_features'));
+  const slipsOff = await shown({ 'CRA.slips': false });
+  assert.deepEqual(all.filter((t) => !slipsOff.includes(t)), ['bnx.cmd_record_tax_slip', 'bnx.q_rp16_tax_income']);
+  const craOff = await shown({ CRA: false, 'CRA.slips': false, 'CRA.tax_package': false, 'CRA.cost_pools': false });
+  assert.deepEqual(all.filter((t) => !craOff.includes(t)).sort(), [...cra].sort());
+  assert.ok(craOff.includes('bnx.cmd_set_cra_features') && craOff.includes('bnx.q_config_status'), 'settings stay to switch them back');
+});
+
 test('AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day in Toronto and Shanghai', async () => {
   const days = {};
   for (const tz of ['America/Toronto', 'Asia/Shanghai', 'Pacific/Honolulu']) {

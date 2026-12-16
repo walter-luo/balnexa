@@ -221,6 +221,7 @@
     "bnx.q_config_status",
     "bnx.cmd_prepare_config_draft",
     "bnx.cmd_accept_instance_config",
+    "bnx.cmd_set_cra_features",
     "bnx.cmd_set_household_setting",
     "bnx.cmd_declare_financial_policy",
     "bnx.cmd_fx_override",
