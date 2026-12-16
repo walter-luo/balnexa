@@ -148,6 +148,7 @@ def s23(server, fx, exp):
 import br_oracle                                                                             # noqa: E402
 import run_s4_core1 as C1                                                                    # noqa: E402
 import run_s4_core25 as C25                                                                  # noqa: E402
+import run_s4_core4 as C4                                                                    # noqa: E402
 
 TZ_INSTANT = "T23:59:59-04:00"                                                               # one instant per observation date
 
@@ -237,9 +238,98 @@ def s24_never_automatic(server, fx, exp):
         H.close()
 
 
-@R.case("AT-BR-S24", "gap_overlap_omitted", "S24_worked.json")
+@R.case("AT-BR-S24", "statements", "S24_statements.json")
 def s24_statements(server, fx, exp):
-    return {"status": "NOT_TESTED",
-            "blocker": "statement gap, overlap, omitted observation and a baseline refused in the batch run on the statement intake "
-                       "and batch approval path (WP4)",
-            "missing_evidence": "fixtures with overlapping and non-contiguous synthetic statements and a refused baseline batch item"}
+    """Statements against an Owner-approved baseline, each submitted whole by an AI host: an omitted month (a gap: accepted
+    with a finding, reconciliation "incomplete history", the month listed as uncovered), an overlapping statement (held
+    COVERAGE), a balance break (held), rows before the baseline (held BEFORE_OPENING). A held statement cannot be approved
+    and posts nothing; no reconciliation ever posts an adjustment. Expected values: br_oracle.statement_recon()."""
+    want = exp["statements"]
+    H = W2.world(server, fx)
+    try:
+        for e in fx["events"]:
+            W2.apply(H, e)
+        acs = {n: x["account_currency_id"] for n, x in H.acs.items()}
+        cat = W2.category(H, "expense", "Synthetic statement rows", "CAD")
+        inc = W2.category(H, "income", "Synthetic statement income", "CAD")
+        B = C4.bearer(H, ["finance.read", "finance.draft"], acs=sorted(acs.values()))
+        act, neg, plans = {}, {}, {}
+        for st in fx["statement_steps"]:
+            lines = [{"date": r["date"], "amount": r["amount"], "description": r["description"],
+                      "counter_ledger_account_id": inc if Decimal(r["amount"]) > 0 else cat} for r in st["rows"]]
+            j0 = journals(H)
+            p = H.cmd(B, "draft_statement", account_currency_id=acs[st["account"]], period_from=st["period_from"], period_to=st["period_to"],
+                      opening_balance=st["opening"], closing_balance=st["closing"], sign_convention="asset_positive", lines=lines)
+            holds = sorted(p["hold_reasons"])
+            r = {"accepted": not holds, "holds": holds, "adjustments": 0}
+            if holds:
+                neg[f"{st['name']}: approval refused"] = C1.expect_err(C4.approve, "PLAN_HELD", H, H.owner, p)
+                H.cmd(B, "draft_withdraw", plan_id=p["plan_id"])
+                r["movements"] = journals(H) - j0
+            else:
+                C4.approve(H, H.owner, p)
+                if C4.run_plan(H, p["plan_id"])[-1] != "activated":
+                    raise R.Mismatch(f"{st['name']} did not activate")
+                r["movements"] = journals(H) - j0
+                r["finding"] = "GAP" if str(p["validation_result"].get("V-11", "")).startswith("FINDING:GAP") else None
+                plans[st["name"]] = p
+            act[st["name"]] = r
+        for name, p in plans.items():
+            with H.definer() as cx:
+                sid = cx.execute("select statement_id from bnx.statement_event where event = 'confirmed' and payload->>'plan_id' = %s",
+                                 (p["plan_id"],)).fetchone()[0]
+            j0 = journals(H)
+            rr = H.cmd(H.owner, "run_reconciliation", statement_id=str(sid))
+            with H.definer() as cx:
+                ledger, diff = cx.execute("select ledger, difference from bnx.reconciliation_run where id = %s", (rr["run_id"],)).fetchone()
+            act[name].update(state=rr["stage2_state"], ledger=None if ledger is None else f"{ledger:.2f}",
+                             difference=None if diff is None else f"{diff:.2f}", adjustments=journals(H) - j0)
+        gaps = {}
+        for n, acid in acs.items():
+            cov = H.q(H.owner, "reconciliation_coverage", account_currency_id=acid)
+            gaps[n] = [f"{g['from']}..{g['to']}" for g in cov["gaps"]]
+        e_flat, a_flat = {}, {}
+        for n, w in want["statements"].items():
+            for k, v in w.items():
+                e_flat[f"statements.{n}.{k}"] = v
+                a_flat[f"statements.{n}.{k}"] = act[n].get(k)
+        for n, g in want["coverage_gaps"].items():
+            e_flat[f"coverage_gaps.{n}"] = g
+            a_flat[f"coverage_gaps.{n}"] = gaps[n]
+        keys = sorted(e_flat)
+        R.compare(e_flat, a_flat, keys)
+        return {"expected": e_flat, "actual": a_flat, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+@R.case("AT-BR-S24", "baseline_refusals", "S24_statements.json")
+def s24_baseline_refusals(server, fx, exp):
+    """Approval refusal for the baseline itself: an AI host cannot set or revise it (FORBIDDEN_CHANNEL); a revision that would
+    leave posted rows before the baseline is refused (ANCHOR_WOULD_EXCLUDE_POSTINGS); every refusal leaves the baseline,
+    the balance and the journal count unchanged."""
+    H = W2.world(server, fx)
+    try:
+        for e in fx["events"]:
+            W2.apply(H, e)
+        a = H.acs["A"]
+        acid = a["account_currency_id"]
+        W2.post(H, "income", "2026-01-10", [W2.line(H, a["ledger_account_id"], "CAD", "10.00"),
+                                             W2.line(H, W2.category(H, "income", "Synthetic interest", "CAD"), "CAD", "-10.00")], "Synthetic interest")
+        _, bearer = C25.ai(H, [acid])
+        j0 = journals(H)
+        bal0 = {b["account_currency_id"]: b for b in H.q(H.owner, "balances", as_of="2026-04-30")["balances"]}[acid]["amount"]
+        got = {"ai_revision": C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "set_opening", account_currency_id=acid,
+                                            anchor_date="2026-01-01", amount="90.00"),
+               "excludes_postings": C1.expect_err(H.cmd, "ANCHOR_WOULD_EXCLUDE_POSTINGS", H.owner, "set_opening", account_currency_id=acid,
+                                                  anchor_date="2026-02-01", amount="110.00")}
+        bal1 = {b["account_currency_id"]: b for b in H.q(H.owner, "balances", as_of="2026-04-30")["balances"]}[acid]["amount"]
+        act = {"refusals": got, "journals_added": journals(H) - j0, "balance": f"{Decimal(bal1):.2f}"}
+        want = {"refusals": {"ai_revision": "FORBIDDEN_CHANNEL", "excludes_postings": "ANCHOR_WOULD_EXCLUDE_POSTINGS"},
+                "journals_added": 0, "balance": f"{Decimal(bal0):.2f}"}
+        R.compare(want, act, sorted(want))
+        if want["balance"] != "110.00":
+            raise R.Mismatch(f"baseline balance {want['balance']}")
+        return {"expected": want, "actual": act, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()

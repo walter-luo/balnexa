@@ -25,7 +25,7 @@ Without `--gate` the run fails on any FAIL or a broken manifest. With `--gate` i
 |---|---|---|---|
 | AT-BR-S01 | worked | PASS | A 700, B 200, C 0, net 900, consumption 100, income 0, three movements, no income journal |
 | AT-BR-S02 | bank_refund | PASS | A 717.50, net 917.50, consumption 80, fee 2.50 (fee posted as its own `Bank fees` expense journal) |
-| AT-BR-S02 | card_refund | **FAIL** | F5/1 reports a card credit balance of CAD 20 as a negative liability (`liabilities` = +20 in ledger sign) instead of an asset with owed 0. Net worth 917.50 is right; the asset/liability presentation is not. Fix planned in WP9 as the RP-01 query; F5/1 is kept unchanged for existing consumers |
+| AT-BR-S02 | card_refund | FAIL, since resolved | At WP0, F5/1 reported a card credit balance of CAD 20 as a negative liability instead of an asset with owed 0. Resolved by the RP-01 net worth query with BR §4.2 presentation (9062, commit `6933263`); the assertion was not changed. PASS locally and in CI from `6933263` on (CI green on `a202716`) |
 | all others | — | NOT_TESTED | case not yet implemented, blocker names its work package |
 
-The S02 failure is a real finding against BR §4.2 (refund row: "no double counting of a credit balance"; credit on a card is an asset). The assertion is not weakened.
+The S02 failure was a real finding against BR §4.2 (refund row: "no double counting of a credit balance"; credit on a card is an asset). It was fixed in the code (RP-01, 9062), not by weakening the assertion. The table above is the WP0 snapshot; current results are in each work-package note.

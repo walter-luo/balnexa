@@ -14,12 +14,14 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.7"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.8"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
                                             # 1.6: receipts matched to statement rows (AT-BR-S06);
-                                            # 1.7: split, refund to a split category, mortgage legs, aggregated settlement (AT-BR-S22)
+                                            # 1.7: split, refund to a split category, mortgage legs, aggregated settlement (AT-BR-S22);
+                                            # 1.8: statements against an approved baseline: gap, overlap, omitted month, break,
+                                            #      rows before the baseline (AT-BR-S24 statement variants)
 ZERO = Decimal("0")
 
 
@@ -218,6 +220,8 @@ def expected(fixture):
         out["receipts"] = receipts(fixture)
     if "allocation_steps" in fixture:
         out["allocation"] = allocations(fixture)
+    if "statement_steps" in fixture:
+        out["statements"] = statement_recon(fixture)
     return out
 
 
@@ -498,6 +502,72 @@ def allocations(fixture):
     return {"history": {k: list(v) for k, v in hist.items()}, "refused": refused,
             "receipt_state": {n: r["state"] for n, r in sorted(rec.items())},
             "allocated": {k: f"{row[k]:.2f}" for k in hist if hist[k] and hist[k][-1] == "linked"}}
+
+
+# ---- BR-ACC-8 statements against an approved baseline (AT-BR-S24 statement variants) ----
+def statement_recon(fixture):
+    """Statements of one or more accounts, each with an Owner-approved baseline (date, amount). A statement is accepted
+    only when its rows add up (opening + rows = closing), no row falls before the baseline, its period overlaps no
+    accepted statement of the account and its opening equals the closing of the nearest earlier accepted statement
+    (a skipped period with equal balances is accepted with a gap finding; unequal balances are a break and held).
+    Reconciling an accepted statement compares the ledger (baseline + accepted rows up to the period end) with the
+    printed closing: "incomplete_history" when any day after the baseline up to the period end is not covered by an
+    accepted statement, else "matched" or "difference_open". Nothing ever posts an adjustment."""
+    from datetime import timedelta
+    base = {a: (_date(b["date"]), D(b["amount"])) for a, b in fixture["baselines"].items()}
+    acc, out, rows = defaultdict(list), {}, defaultdict(list)
+    for st in fixture["statement_steps"]:
+        a, f, t = st["account"], _date(st["period_from"]), _date(st["period_to"])
+        op, cl = D(st["opening"]), D(st["closing"])
+        net = sum((D(r["amount"]) for r in st["rows"]), ZERO)
+        prev = max((x for x in acc[a] if x["to"] < f), key=lambda x: x["to"], default=None)
+        holds, finding = [], None
+        if op + net != cl:
+            holds.append("BALANCE_CHAIN")
+        if any(x["from"] <= t and f <= x["to"] for x in acc[a]):
+            holds.append("COVERAGE")
+        if any(_date(r["date"]) <= base[a][0] for r in st["rows"]):
+            holds.append("BEFORE_OPENING")
+        if prev is not None and prev["closing"] != op:
+            holds.append("BALANCE_BREAK")
+        elif prev is not None and prev["to"] + timedelta(days=1) < f:
+            finding = "GAP"
+        if holds:
+            out[st["name"]] = {"accepted": False, "holds": sorted(holds), "movements": 0, "adjustments": 0}
+            continue
+        acc[a].append({"from": f, "to": t, "closing": cl})
+        rows[a] += [(_date(r["date"]), D(r["amount"])) for r in st["rows"]]
+        out[st["name"]] = {"accepted": True, "holds": [], "finding": finding, "movements": len(st["rows"]), "adjustments": 0}
+    for st in fixture["statement_steps"]:
+        r = out[st["name"]]
+        if not r["accepted"]:
+            continue
+        a, t = st["account"], _date(st["period_to"])
+        d0, amt = base[a]
+        ledger = amt + sum((x for d, x in rows[a] if d <= t), ZERO)
+        day, covered = d0 + timedelta(days=1), True
+        while day <= t:
+            if not any(x["from"] <= day <= x["to"] for x in acc[a]):
+                covered = False
+                break
+            day += timedelta(days=1)
+        diff = D(st["closing"]) - ledger
+        r.update(ledger=f"{ledger:.2f}", difference=f"{diff:.2f}",
+                 state="incomplete_history" if not covered else "matched" if diff == 0 else "difference_open")
+    gaps = {}                         # uncovered days after the baseline up to the last accepted statement (later days are not due)
+    for a, (d0, _) in base.items():
+        g, day = [], d0 + timedelta(days=1)
+        end = max((x["to"] for x in acc[a]), default=d0)
+        while day <= end:
+            if not any(x["from"] <= day <= x["to"] for x in acc[a]):
+                s0 = day
+                while day <= end and not any(x["from"] <= day <= x["to"] for x in acc[a]):
+                    day += timedelta(days=1)
+                g.append(f"{s0.isoformat()}..{(day - timedelta(days=1)).isoformat()}")
+            else:
+                day += timedelta(days=1)
+        gaps[a] = g
+    return {"statements": out, "coverage_gaps": gaps}
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold

@@ -31,4 +31,4 @@ exercised on the statement intake path in WP4.
 ## Evidence (local PG16 16.15)
 
 All implemented AT-BR leaves PASS: S01, S02 x2, S03 x2, S04, S05, S07a-d, S18 x2, S23, S24 worked and never_automatic
-(S24 stays NOT_TESTED as a leaf until its statement variants run in WP4). Oracle `br-oracle/1.4`.
+(S24 stayed NOT_TESTED as a leaf until its statement variants ran; see `WP3_Unresolved_Funds.md`). Oracle `br-oracle/1.4`.

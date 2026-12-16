@@ -28,3 +28,22 @@ BR V2.0 Draft-05: BR-ACC-5, BR-ACC-6, BR-IN-4, BR-RPT-3. Acceptance: AT-BR-S03 (
 ## Evidence (local PG16 16.15)
 
 AT-BR S01, S02 (2), S03 (b_first, a_first), S04, S23: PASS. Oracle `br-oracle/1.1` reproduces every BR literal first (`python3 tests/oracle/br_oracle.py`). S23 also asserts history: events opened, partially_resolved, resolution_reversed and one corrected resolution journal.
+
+## AT-BR-S24 statement variants (2026-12-16)
+
+No schema change. The statement variants run on the built intake and reconciliation path (9043–9051): `draft_statement`,
+`intake_validate` (V-04 BALANCE_CHAIN, V-05 COVERAGE, V-11 continuity, V-12 BEFORE_OPENING), `statement_record`,
+`run_reconciliation` and `q_reconciliation_coverage`.
+
+| Variant | Fixture | Asserted |
+|---|---|---|
+| `worked` | `S24_worked.json` | Opening baseline and observations (BR-ACC-8), from the WP3 pass |
+| `never_automatic` | same | No automatic correction of a difference |
+| `statements` | `S24_statements.json` | Account A baseline 100.00 on 2026-01-01: January matched; March after an omitted February is accepted with finding GAP and reconciles `incomplete_history` with no adjustment; a statement overlapping March is held (COVERAGE); an April statement whose opening breaks the chain is held (BALANCE_BREAK); account B rows dated before its baseline are held (BEFORE_OPENING). Every held plan is refused on approval (PLAN_HELD) and withdrawn. Coverage gaps A `2026-02-01..2026-02-28`, B none |
+| `baseline_refusals` | same | After a posting on 2026-01-10, an AI connection cannot set an opening (FORBIDDEN_CHANNEL) and an Owner revision of the baseline to 2026-02-01 is refused (ANCHOR_WOULD_EXCLUDE_POSTINGS); journals and the balance 110.00 are unchanged |
+
+Oracle `br-oracle/1.8` computes the statement outcomes independently (`statement_recon`): balance chain, overlap with an
+accepted statement, rows on or before the baseline, break against the previous accepted closing, GAP when a period is skipped
+with equal balances, and `incomplete_history` while any day from the baseline to the period end is uncovered. Coverage gaps are
+reported only up to the last accepted statement, as `q_reconciliation_coverage` does. Local PG16 16.15: AT-BR-S24 PASS (4 of 4
+variants).
