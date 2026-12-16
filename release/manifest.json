@@ -479,7 +479,7 @@
   {
    "file": "9068_v2_bulk_intake.sql",
    "min_worker_release": "V2.0-R01",
-   "sha256": "6eeed7f0af0d66ec0fa4c86e5288abe79d5ba50962545aad96431a6d0c467166",
+   "sha256": "2a1942839d96d51328510544052695001bc29a68de07f4a541e4bfc43f5c9dca",
    "version": "9068"
   }
  ],

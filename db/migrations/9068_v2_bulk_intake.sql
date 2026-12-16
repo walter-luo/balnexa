@@ -22,6 +22,8 @@
 --   NEW bnx.intake_transfer_pair (append-only): a transfer between two household accounts whose two statement lines are
 --       both in the batch (BR-IN-4). It is posted once, by whichever side posts first, with the agreed date, description,
 --       type and lines; the other side links to the same journal.
+--       A statement line whose counter is another household account's ledger is drafted as a typed item
+--       (internal_transfer, both accounts' lines); unpaired, V-14 holds it while the other account's statement covers it.
 --   NEW cmd_intake_open_batch, cmd_intake_register_files, cmd_intake_file_result, cmd_intake_plan (tier 1, AI host or
 --       app), cmd_intake_confirm_document (tier 2, app only), q_intake_batch (summary: outcomes, unread files, statements,
 --       checks, exceptions, gaps, the clean group and its set_hash).
@@ -61,7 +63,7 @@ create table bnx.intake_file_event(
   batch_id uuid not null, file_sha256 bytea not null, seq int not null,
   state text not null check (state in ('pending', 'read', 'duplicate', 'unsupported_format', 'password_protected',
                                        'corrupt_or_empty', 'out_of_scope', 'failed')),
-  attempts int not null default 0,
+  attempts int not null default 0,                -- failed reads of this file so far (a read keeps the count)
   detail jsonb,
   actor uuid references bnx.member,
   recorded_version bigint not null,
@@ -596,16 +598,16 @@ begin
   cands := bnx.intake_candidates(b.id);
   -- the same statement from two files is one statement; two different statements with one key conflict; overlapping
   -- periods of one account-currency are both held
-  cands := (select coalesce(jsonb_agg(g.c order by g.c->>'acid', g.c->>'pf', g.c->>'key'), '[]') from (
-              select case when count(distinct x->>'content') = 1
-                          then (array_agg(x order by x->>'sources'))[1] || jsonb_build_object(
-                                 'sources', (select jsonb_agg(s order by s::text) from jsonb_array_elements(jsonb_agg(x)) y, jsonb_array_elements(y->'sources') s),
-                                 'findings', case when count(*) > 1 then ((array_agg(x))[1]->'findings') || '["DUPLICATE_SOURCE"]'::jsonb
-                                                  else (array_agg(x))[1]->'findings' end)
-                          else (array_agg(x order by x->>'sources'))[1] || jsonb_build_object(
-                                 'sources', (select jsonb_agg(s order by s::text) from jsonb_array_elements(jsonb_agg(x)) y, jsonb_array_elements(y->'sources') s),
-                                 'exceptions', '["CONFLICT"]'::jsonb) end c
-                from jsonb_array_elements(cands) x group by x->>'key') g);
+  cands := (select coalesce(jsonb_agg(g.cc order by g.cc->>'acid', g.cc->>'pf', g.cc->>'key'), '[]') from (
+              select case when count(distinct q->>'content') = 1
+                          then (array_agg(q order by q->>'sources'))[1] || jsonb_build_object(
+                                 'sources', (select jsonb_agg(sv order by sv::text) from jsonb_array_elements(jsonb_agg(q)) w, jsonb_array_elements(w->'sources') sv),
+                                 'findings', case when count(*) > 1 then ((array_agg(q))[1]->'findings') || '["DUPLICATE_SOURCE"]'::jsonb
+                                                  else (array_agg(q))[1]->'findings' end)
+                          else (array_agg(q order by q->>'sources'))[1] || jsonb_build_object(
+                                 'sources', (select jsonb_agg(sv order by sv::text) from jsonb_array_elements(jsonb_agg(q)) w, jsonb_array_elements(w->'sources') sv),
+                                 'exceptions', '["CONFLICT"]'::jsonb) end cc
+                from jsonb_array_elements(cands) q group by q->>'key') g);
   for i in 0 .. jsonb_array_length(cands) - 1 loop
     c := cands->i;
     if c->>'pf' is null then continue; end if;
@@ -655,10 +657,10 @@ begin
     end if;
     if c->>'amount_source' = 'ocr' and not (c->>'confirmed')::boolean then ex := ex || '["OCR_UNCONFIRMED"]'; end if;
     -- a statement after one of its account that cannot be drafted yet waits for it: its continuity needs the earlier one
-    if exists (select 1 from jsonb_array_elements(cands) o
-                where o->>'acid' = c->>'acid' and o->>'key' <> c->>'key' and (o->>'pf' is null or (o->>'pf')::date < (c->>'pf')::date)
-                  and ((o->'exceptions') ?| array['SPLIT_INCOMPLETE', 'CONFLICT', 'OVERLAP']
-                       or o->>'amount_source' = 'ocr' and not (o->>'confirmed')::boolean)) then
+    if exists (select 1 from jsonb_array_elements(cands) oo
+                where oo->>'acid' = c->>'acid' and oo->>'key' <> c->>'key' and (oo->>'pf' is null or (oo->>'pf')::date < (c->>'pf')::date)
+                  and ((oo->'exceptions') ?| array['SPLIT_INCOMPLETE', 'CONFLICT', 'OVERLAP']
+                       or oo->>'amount_source' = 'ocr' and not (oo->>'confirmed')::boolean)) then
       ex := ex || '["WAITS_FOR_EARLIER"]';
     end if;
     status := case
@@ -673,13 +675,24 @@ begin
                 then last.plan_id end;
     -- a draft for every statement whose lines are usable: also those with a balance mismatch, which the draft's own checks
     -- hold (V-04, V-11), so they wait as exceptions; never for an incomplete, conflicting, overlapping or unconfirmed one
+    select ac.ledger_account_id, ac.currency into la, cur from bnx.account_currency ac where ac.id = (c->>'acid')::uuid;
     if pid is null and jsonb_array_length(c->'lines') > 0 and not ex ?| array['SPLIT_INCOMPLETE', 'CONFLICT', 'OVERLAP', 'OCR_UNCONFIRMED', 'WAITS_FOR_EARLIER'] then
       dcmd := jsonb_strip_nulls(jsonb_build_object(
         'idempotency_key', 'intake' || translate(md5(b.id::text || '|' || (c->>'key') || '|' || (c->>'content') || '|' || coalesce(last.plan_id::text, '')), '0123456789', 'ghijklmnop'),
         'account_currency_id', c->>'acid', 'period_from', c->>'pf', 'period_to', c->>'pt',
         'opening_balance', c->>'opening', 'closing_balance', c->>'closing', 'sign_convention', c->>'sign',
         'institution', c->>'institution', 'account_last4', c->>'account_last4',
-        'lines', (select jsonb_agg(t.l - 'uncertain' order by t.n) from jsonb_array_elements(c->'lines') with ordinality t(l, n))));
+        -- a line whose counter is another household account is a transfer: a typed item touching both accounts
+        'lines', (select jsonb_agg(case when z.id is null then t.l - 'uncertain'
+                                        else (t.l - 'uncertain' - 'counter_ledger_account_id') || jsonb_build_object(
+                                               'economic_type', coalesce(t.l->>'economic_type', 'internal_transfer'),
+                                               'lines', jsonb_build_array(
+                                                  jsonb_build_object('ledger_account_id', la, 'currency', cur, 'amount', t.l->>'amount'),
+                                                  jsonb_build_object('ledger_account_id', z.ledger_account_id, 'currency', z.currency,
+                                                                     'amount', (-(t.l->>'amount')::numeric)::text))) end
+                                   order by t.n)
+                    from jsonb_array_elements(c->'lines') with ordinality t(l, n)
+                    left join bnx.account_currency z on z.ledger_account_id::text = t.l->>'counter_ledger_account_id')));
       r := bnx.cmd_draft_statement(cred, dcmd);
       pid := (r->>'plan_id')::uuid;
       drafted := drafted + 1;
@@ -699,12 +712,14 @@ begin
   end loop;
   -- transfers between two household accounts whose two lines are both in clean statements of this batch (BR-IN-4): paired,
   -- so the transfer posts once; the outgoing side gives the date, description and type
-  for x in select p.id plan_id, it.seq, it.payload, ac.id acid, ac.ledger_account_id la, ac.currency cur
+  for x in select p.id plan_id, it.seq, it.payload, ac.id acid, ac.ledger_account_id la, ac.currency cur,
+                  (select l->>'ledger_account_id' from jsonb_array_elements(it.payload->'lines') l
+                    where l->>'ledger_account_id' <> ac.ledger_account_id::text limit 1) other
              from bnx.intake_latest_statements(b.id) s join bnx.posting_plan p on p.id = s.plan_id
              join bnx.account_currency ac on ac.id = s.account_currency_id
              join bnx.posting_plan_item it on it.plan_id = p.id
             where s.status = 'drafted' and s.amount_source <> 'ocr' and cardinality(s.exceptions) = 0 and p.state = 'frozen'
-              and it.payload ? 'counter_ledger_account_id' and not it.payload ? 'lines' and not it.payload ? 'matches_journal_id'
+              and it.payload->>'economic_type' = 'internal_transfer' and jsonb_array_length(it.payload->'lines') = 2
               and (it.payload->>'amount')::numeric < 0
               and bnx.intake_pair_of(p.id, it.seq) is null
             order by (it.payload->>'transaction_date')::date, ac.id, p.id, it.seq loop
@@ -713,21 +728,17 @@ begin
       join bnx.account_currency ac on ac.id = s.account_currency_id
       join bnx.posting_plan_item it on it.plan_id = p.id
      where s.status = 'drafted' and s.amount_source <> 'ocr' and cardinality(s.exceptions) = 0 and p.state = 'frozen'
-       and ac.ledger_account_id = (x.payload->>'counter_ledger_account_id')::uuid and ac.currency = x.cur and p.id <> x.plan_id
-       and it.payload->>'counter_ledger_account_id' = x.la::text and not it.payload ? 'lines' and not it.payload ? 'matches_journal_id'
+       and ac.ledger_account_id::text = x.other and ac.currency = x.cur and p.id <> x.plan_id
+       and it.payload->>'economic_type' = 'internal_transfer' and jsonb_array_length(it.payload->'lines') = 2
+       and exists (select 1 from jsonb_array_elements(it.payload->'lines') l where l->>'ledger_account_id' = x.la::text)
        and (it.payload->>'amount')::numeric = -(x.payload->>'amount')::numeric
        and abs((it.payload->>'transaction_date')::date - (x.payload->>'transaction_date')::date) <= 7
        and bnx.intake_pair_of(p.id, it.seq) is null
      order by abs((it.payload->>'transaction_date')::date - (x.payload->>'transaction_date')::date), (it.payload->>'transaction_date')::date, p.id, it.seq
      limit 1;
     if y.plan_id is null then continue; end if;
-    select kind into et from bnx.ledger_account where id = (x.payload->>'counter_ledger_account_id')::uuid;
-    et := coalesce(x.payload->>'economic_type', bnx.plan_item_type(et, (x.payload->>'amount')::numeric));
-    insert into bnx.intake_transfer_pair values (gen_random_uuid(), b.id, x.plan_id, x.seq, y.plan_id, y.seq, et,
-      (x.payload->>'transaction_date')::date, x.payload->>'description',
-      jsonb_build_array(jsonb_build_object('ledger_account_id', x.la, 'currency', x.cur, 'amount', x.payload->>'amount'),
-                        jsonb_build_object('ledger_account_id', x.payload->>'counter_ledger_account_id', 'currency', x.cur,
-                                           'amount', (-(x.payload->>'amount')::numeric)::text)), v);
+    insert into bnx.intake_transfer_pair values (gen_random_uuid(), b.id, x.plan_id, x.seq, y.plan_id, y.seq, 'internal_transfer',
+      (x.payload->>'transaction_date')::date, x.payload->>'description', x.payload->'lines', v);
     perform bnx.intake_validate(x.plan_id);
     perform bnx.intake_validate(y.plan_id);
     paired := paired + 1;

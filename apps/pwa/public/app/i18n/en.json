@@ -552,6 +552,12 @@
  "task.bnx.q_rp15_unresolved_funds": "RP-15 Unresolved Funds",
  "task.bnx.q_approval_summary": "Drafts waiting for approval (summary)",
  "task.bnx.cmd_approve_plan_set": "Approve the clean drafts together",
+ "task.bnx.q_intake_batch": "Bulk intake batch: files, outcomes and statements",
+ "task.bnx.cmd_intake_open_batch": "Open a bulk intake batch",
+ "task.bnx.cmd_intake_register_files": "Register files of a bulk intake batch",
+ "task.bnx.cmd_intake_file_result": "Record what was read from a file",
+ "task.bnx.cmd_intake_plan": "Check and draft the statements of a batch",
+ "task.bnx.cmd_intake_confirm_document": "Confirm the amounts of a scanned document",
  "task.bnx.q_fx_contexts": "FX rates by basis (settlement, reference, tax)",
  "task.bnx.cmd_fx_valuation_run": "Value an amount (one run, optional override)",
  "task.bnx.q_fx_valuation_runs": "FX valuation runs"

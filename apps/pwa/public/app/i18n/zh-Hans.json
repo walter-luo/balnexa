@@ -552,6 +552,12 @@
  "task.bnx.q_rp15_unresolved_funds": "RP-15 未明资金",
  "task.bnx.q_approval_summary": "待批准草稿（汇总）",
  "task.bnx.cmd_approve_plan_set": "一次批准全部无异常的草稿",
+ "task.bnx.q_intake_batch": "批量导入批次：文件、结果与对账单",
+ "task.bnx.cmd_intake_open_batch": "新建批量导入批次",
+ "task.bnx.cmd_intake_register_files": "登记批次中的文件",
+ "task.bnx.cmd_intake_file_result": "记录文件的读取结果",
+ "task.bnx.cmd_intake_plan": "核对并起草批次中的对账单",
+ "task.bnx.cmd_intake_confirm_document": "确认扫描文件的金额",
  "task.bnx.q_fx_contexts": "按基准查看汇率（结算、参考、税务）",
  "task.bnx.cmd_fx_valuation_run": "折算金额（单次，可覆盖汇率）",
  "task.bnx.q_fx_valuation_runs": "汇率折算记录"
