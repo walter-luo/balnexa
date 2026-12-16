@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.15"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.16"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -35,6 +35,8 @@ ORACLE_VERSION = "br-oracle/1.15"            # 1.1: dated item legs, transfer si
                                             #       allocation periods, unresolved shares, tax FX basis, duplicate slips, tax document index (AT-BR-S10)
                                             # 1.15: filing on arrival by the printed name, held when unknown or ambiguous; the
                                             #       tax package index and missing-slip list as CSV with SHA-256 (AT-BR-S36)
+                                            # 1.16: saved reports: the stale reason of each dependency, revocation first, the
+                                            #       saved figures before and after a backdated correction (AT-BR-S28, INT-5)
 ZERO = Decimal("0")
 
 
@@ -255,6 +257,10 @@ def expected(fixture):
                 out["tax_documents_ai"] = tax_documents(fixture, fixture["tax_income"]["ai_view"])
     if "tax_filing" in fixture:
         out["tax_filing"] = tax_filing(fixture)
+    if "saved_reports" in fixture:
+        out["saved_reports"] = saved_reports(fixture)
+    if "int5" in fixture:
+        out["int5"] = historical_replay(fixture)
     if "ownership_view" in fixture:
         out["ownership"] = ownership_view(fixture)
         out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
@@ -1219,6 +1225,53 @@ def bulk_intake(fixture, ik, confirm=True):
            "final": {"balances": {a: f"{v:.2f}" for a, v in sorted(base.items())},
                      "movement_count": sum(len(c["lines"]) for c in posted) - pairs}}
     return res
+
+
+# ---- BR-RPT-4, BR-INT-5: saved reports (AT-BR-S28, AT-BR-INT-5) ----
+# BR-RPT-4 names what a saved report depends on; each dependency gives its own reason (§4.1 Report run <-> Dependency)
+STALE_REASON = {"ledger": "LEDGER_CHANGED_IN_SCOPE", "correction": "BACKDATED_CORRECTION", "opening": "OPENING_REVISED",
+                "ownership": "OWNERSHIP_CHANGED", "tax_allocation": "TAX_ALLOCATION_CHANGED", "coverage": "COVERAGE_CHANGED",
+                "fx": "FX_CHANGED", "price": "PRICE_CHANGED", "definition": "DEFINITION_CHANGED"}
+
+
+def saved_reports(fixture):
+    """Each step: a report saved just before the change is CURRENT, then STALE with the dependency's reason; the saved
+    result re-displays unchanged and recomputes to the same SHA-256. A change outside what the report depends on leaves it
+    CURRENT. Revocation comes first: a member whose grant is withdrawn gets ACCESS_REVOKED for the status, the result and
+    the archived copy, and the list shows only the id and that status (no metadata)."""
+    sr = fixture["saved_reports"]
+    steps = {s["dependency"]: {"before": "CURRENT", "after": "STALE", "reason": STALE_REASON[s["dependency"]],
+                               "replay_unchanged": True, "recompute_matches": True} for s in sr["steps"]}
+    unchanged = {u["name"]: {"before": "CURRENT", "after": "CURRENT"} for u in sr.get("unchanged", [])}
+    rv = sr["revocation"]
+    revocation = {"before_revocation": "STALE", "reason": STALE_REASON["ledger"], "artifact_before": rv["artifact_ref"],
+                  "status_after": "ACCESS_REVOKED", "replay_after": "ACCESS_REVOKED", "artifact_after": "ACCESS_REVOKED",
+                  "list_keys_after": ["snapshot_id", "status"], "status_keys_after": ["snapshot_id", "status"]}
+    return {"steps": steps, "unchanged": unchanged, "revocation": revocation}
+
+
+def historical_replay(fixture):
+    """AT-BR-INT-5: the figures a member saw (its granted accounts) before a backdated correction, the corrected figures,
+    and the figures after one more account is granted. Known position per currency over the visible accounts only."""
+    ix = fixture["int5"]
+
+    def known(events, visible):
+        b = Book(fixture)
+        for e in events:
+            b.apply(e)
+        out = {}
+        for a in sorted(visible):
+            c = b.cur[a]
+            v = b.bal[a] * (-1 if b.liability(a) else 1)
+            out.setdefault(c, ZERO)
+            out[c] += v
+        return {"balances": {a: f"{b.bal[a]:.2f}" for a in sorted(visible)}, "known_net": {c: f"{v:.2f}" for c, v in sorted(out.items())}}
+
+    evs = [e for e in fixture["events"]]
+    corrected = [dict(e, amount=ix["correction"]["amount"]) if e.get("name") == ix["correction"]["target"] else e for e in evs]
+    vis = list(ix["member_accounts"])
+    return {"before": known(evs, vis), "after": known(corrected, vis), "after_widened": known(corrected, vis + [ix["widen"]]),
+            "replay_unchanged": True, "recompute_matches": True, "revoked": "ACCESS_REVOKED"}
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold

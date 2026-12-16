@@ -670,6 +670,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.name_key", "bnx.party_alias", "bnx.cmd_record_party_alias", "bnx.tax_names_resolve", "bnx.tax_file",
     "bnx.tax_extract_args", "bnx.tax_slip_class", "bnx.csv_field", "bnx.tax_package", "bnx.tax_package_content",
     "bnx.cmd_create_tax_package", "bnx.q_tax_package",  # 9074 WP6 filing on arrival and tax package
+    "bnx.report_definition_dependency", "bnx.report_snapshot_result",  # 9075 WP9 saved RP reports and stale dependencies
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

@@ -5830,6 +5830,10 @@
       "format": "uuid",
       "type": "string",
       "description": "A report snapshot (from reports.snapshot.list)"
+     },
+     "recompute": {
+      "type": "boolean",
+      "description": "RP reports: also recompute at the saved ledger version under the saved scope and compare SHA-256 (default false)"
      }
     }
    },
@@ -5890,6 +5894,46 @@
        "null"
       ],
       "description": "True when the replayed rows match the snapshot's recorded digest; if false, say the replay differs"
+     },
+     "report_code": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "definition_version": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "result": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "RP reports: the saved result, byte for byte as it was saved"
+     },
+     "result_sha256": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "recompute_matches": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "True when the recompute gives the saved SHA-256; if false, say the replay differs"
+     },
+     "recomputed_sha256": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
      }
     }
    }
@@ -5954,7 +5998,7 @@
     "type": "object",
     "properties": {
      "report_code": {
-      "description": "Report code, e.g. R-BAL"
+      "description": "Report code, e.g. R-BAL or RP-01; only snapshots the caller may still open are listed under a code"
      }
     }
    },
@@ -5971,7 +6015,6 @@
        "type": "object",
        "required": [
         "snapshot_id",
-        "report_code",
         "status"
        ],
        "properties": {
@@ -5980,7 +6023,8 @@
          "format": "uuid"
         },
         "report_code": {
-         "type": "string"
+         "type": "string",
+         "description": "Absent when status is ACCESS_REVOKED"
         },
         "definition_version": {
          "type": [
@@ -6009,7 +6053,8 @@
           "ACCESS_REVOKED"
          ]
         }
-       }
+       },
+       "description": "A snapshot whose access was revoked shows only snapshot_id and status ACCESS_REVOKED (no metadata)"
       }
      }
     }
