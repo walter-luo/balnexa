@@ -1,7 +1,8 @@
-# WP9 reports: saved reports and stale dependencies (9075)
+# WP9 reports: saved reports, stale dependencies (9075), the report catalog (9076) and R34 (9077)
 
-Status: AT-BR-S28 and AT-BR-INT-5 built (2026-12-16). AT-BR-S19 (report catalog), AT-BR-S17 (handoff and R34) and
-AT-BR-S37 (recurring charges and RP-20) follow in later migrations of this work package. No member feature is added
+Status: AT-BR-S28 and AT-BR-INT-5 built (2026-12-16, 9075); AT-BR-S19 report catalog RP-01…RP-18 built (2026-12-16,
+9076); AT-BR-S17 handoff round trip and the optional R34 correlation view built (2026-12-16, 9077). AT-BR-S37 (recurring
+charges and RP-20) follows in a later migration of this work package. No member feature is added
 (D2, D2a): the tests use the member that the household already has, to prove that current grants are applied to every
 viewing of a saved report.
 
@@ -92,3 +93,107 @@ the saved result; narrower ones refuse it whole.
   and an exact recompute keep the original SHA-256; RP-01 now shows the corrected figures (A 1080.00 → 1075.00,
   CAD 1280.00 → 1275.00); with E granted later the saved result and its recompute are unchanged (RP-01 now 1325.00); with B
   withdrawn both are refused.
+
+## The report catalog RP-01…RP-18 (9076, AT-BR-S19)
+
+One query, `bnx.q_report` (catalog `fin.reports.catalog`), runs every report of BR §5.1 by `report_code`; a second,
+`bnx.q_report_drill` (`fin.reports.drill`), opens any figure down to its journals, source rows, statements and documents
+(BR-RPT-2). Each report has a definition version on `bnx.q_report` (RP-01, RP-10, RP-13, RP-15 and RP-16 get version 2;
+their 9062–9075 queries stay for the callers that use them) and its en / zh-Hans title in `bnx.report_label`.
+
+| Report | Shows | Kind |
+|---|---|---|
+| RP-01 Net worth / balance sheet | assets, liabilities, known net, provisional net with Unresolved Funds, book value with market value beside it, optional reporting currency | as of |
+| RP-02 Net worth trend | RP-01 endpoints per period (month by default) and the change explained by counterpart kind; closings chain to openings and the last closing equals RP-01 | period |
+| RP-03 Account balances | balance or amount owed per account-currency, status, latest statement | as of |
+| RP-04 Transactions | journals with amounts, categories, sources; list or calendar; `date_basis` posting or transaction; text and type filters; at most 500 rows | period |
+| RP-05 Income and expense | operating income and expense by currency and category, optional comparison period | period |
+| RP-06 Income by source | income by source (description) and legal holder | period |
+| RP-07 Spending by category | expense by category with parent roll-up and payee (description) | period |
+| RP-08 Cash flow | cash-basis flows by class with opening and closing that reconcile | period |
+| RP-09 Credit cards | owed, charges, payments, refunds, fees, interest, annual fee per card; `DUE_DATE_UNKNOWN` (not modelled) | period |
+| RP-10 Investment holdings | positions at book value with market value, price quality | as of |
+| RP-11 Investment performance | contributions, withdrawals, income, realized (confirmed or estimated) and unrealized change, maturities | period |
+| RP-12 Loans and mortgages | balance, principal repaid or collected, interest and charges, new borrowing or lending; terms flagged `TERMS_UNVERIFIED` | period |
+| RP-13 Currency position | known, unresolved and provisional per currency; conversions with their legs | as of |
+| RP-14 Statement coverage and reconciliation | statements, gaps, overlaps, unmatched source rows and open exceptions per account-currency | as of |
+| RP-15 Unresolved Funds | open items with age, history, totals | as of |
+| RP-16 Annual banking and investment income for tax | income and slips per taxpayer and year (4-decimal tax precision kept) | tax year |
+| RP-17 Annual tax summary | the year's tax documents per taxpayer, jurisdiction CA by default | tax year |
+| RP-18 Review and evidence trace | review items, corrections and saved reports with their status | period |
+
+Common to every report: filters `holder_party_id`, `institution_id`, `account_ids`, `currency`, `jurisdiction` at the top
+level (a filter a report cannot apply is listed in `filters_not_applicable`, never silently ignored), `lang`, `ledger_version`,
+and the BR-RPT-3 completeness block: statement coverage gaps, open Unresolved Funds, estimated or stale prices and rates,
+accounts excluded (no opening or not opened yet) and a partial view with its reasons (`GRANTS`, `CONSENT`). Money is a
+decimal string in the currency's minor units.
+
+Saved reports: `cmd_create_report_snapshot` keeps `report_code` and `definition_version` in the saved parameters, so a
+recompute uses the same definition version; the recompute keeps the partial-view labels the report was saved with
+(the grants and consent of that moment are not versioned by the ledger) and recomputes every figure.
+
+### Internal choices (9076, applied and listed)
+
+1. One generic query and one drill query instead of eighteen queries: one envelope, one filter set, one completeness block.
+2. Filters sit at the top level of the request; category filters apply to RP-04…RP-07; `compare` applies to RP-02, RP-05,
+   RP-06, RP-07 and RP-08; RP-02 defaults to months; a reporting currency applies to RP-01, RP-03, RP-10, RP-11, RP-13 and
+   RP-16.
+3. A journal is in a report only when every account line is visible to the reader (the F3 rule); the drill shows it with
+   the unseen lines masked. A resolution of Unresolved Funds that touches no account follows its item. Drill ids outside the
+   scope are dropped without saying so.
+4. Opening balances are not flows: they are left out of the card, investment and loan movements (RP-09, RP-11, RP-12).
+5. RP-06 names an income source by its description and its holders by legal ownership; RP-07 names a payee by description.
+6. RP-17 applies no tax rules; tax documents without an account are not shown in a partial view.
+7. Account and institution names are shown as they are now (they are not versioned by the ledger).
+8. The report labels (`bnx.report_label`) are seeded by the migration, like the definitions.
+
+### Tests (AT-BR-S19)
+
+`tests/py/br_cases_wp9.py`, fixture `tests/fixtures/br/S19_reports.json`, oracle `report_catalog()` in
+`tests/oracle/br_oracle.py` (br-oracle/1.17, an independent double-entry model of the fixture).
+
+- `catalog`: 127 runs: each report unfiltered, with three to six filters each, as a member with grants on two accounts,
+  and in zh-Hans; keys, amounts, dates, completeness flags and drill sources are compared with the oracle. RP-02 periods
+  chain and its last closing equals RP-01 per currency. Drill-downs: RP-03 statements, RP-04 sources, RP-05 income to its
+  journal, RP-15 item to its journal, RP-17 document; a member's drill of another account's journal returns nothing of it.
+  RP-01 with a category filter lists it as not applicable; RP-19 and a lower-case currency are refused.
+- `s01_literals` and `s04_literals`: the BR §8 worked values of S01 and S04 read through RP-01, RP-03, RP-04, RP-05 and
+  RP-15, for S04 at the ledger version of each of its three steps.
+
+## R34: the optional handoff correlation view (9077, AT-BR-S17)
+
+`bnx.q_r34_correlation` (MCP tool `handoff.correlation`, scope `handoff.read`, tier 0) lists, for a date window and
+optionally one peer project, each handoff transfer that the reader is allowed to see: one row per peer and transfer id
+and direction, with the date, amount and currency, the message state, and what the transfer is locally (the outbound
+journal, or the inbound draft plan and the journal it was posted as, or nothing). It is a report definition `R34/1`
+beside the catalog, reached by its own function rather than by `bnx.q_report`, which refuses R34. It reads only; it never
+writes, pays or merges ownership.
+
+Who sees a row:
+
+- outbound: the reader must see the journal the message was prepared from, by the same F3 rule as the reports (every
+  account line visible);
+- inbound with a draft: the draft's account-currency must be in the reader's scope;
+- inbound with no local draft (an exception or a payload that could not be used): only the owner using the app, because
+  nothing ties such a message to an account. A member or a connection does not see it.
+
+The messages listed under a row follow the same rule. The envelope carries the ledger version, the parameters and the
+partial-view labels like every report.
+
+### Internal choices (9077, applied and listed)
+
+1. R34 is its own query, not a member of `q_report`, because its rows are handoff messages rather than ledger figures; it
+   keeps the report envelope.
+2. An inbound message without a local draft is shown to the owner in the app only.
+3. A row's status is the state of the lead message of the transfer (outbound proposal; inbound proposal or reversal).
+
+### Tests (AT-BR-S17)
+
+Fixture `tests/fixtures/br/S17_handoff.json`, oracle `handoff()` (br-oracle/1.18), case `round_trip_replay_r34`: one
+versioned JSON import yields one local draft; the replay returns the same id; a changed payload for the same sender and
+message id is a REPLAY_MISMATCH exception and an unsupported schema version is refused, both making nothing; a payload
+that carries extra instructions (approved, post now, merge ownership) becomes an ordinary draft with those keys ignored,
+so it cannot post; the second account's import is a draft that the member cannot see. Approving the first draft posts one journal; no ownership event is
+added and no remote write happens. R34 is compared with the oracle for the owner, the member (grants on one account), a
+connection with consent on that account, another peer project (empty) and a one-week window.
+

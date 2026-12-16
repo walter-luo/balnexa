@@ -168,6 +168,8 @@
     "bnx.q_replay_snapshot",
     "bnx.cmd_audit_replay_snapshot",
     "bnx.q_evidence_trace",
+    "bnx.q_report",
+    "bnx.q_report_drill",
     "bnx.q_rp01_net_worth",
     "bnx.q_rp01_ownership",
     "bnx.q_rp13_currency_position",
@@ -198,7 +200,8 @@
     "bnx.cmd_handoff_prepare",
     "bnx.cmd_handoff_import",
     "bnx.cmd_handoff_mark_sent",
-    "bnx.q_handoff_status"
+    "bnx.q_handoff_status",
+    "bnx.q_r34_correlation"
    ]
   },
   {

@@ -671,6 +671,14 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.tax_extract_args", "bnx.tax_slip_class", "bnx.csv_field", "bnx.tax_package", "bnx.tax_package_content",
     "bnx.cmd_create_tax_package", "bnx.q_tax_package",  # 9074 WP6 filing on arrival and tax package
     "bnx.report_definition_dependency", "bnx.report_snapshot_result",  # 9075 WP9 saved RP reports and stale dependencies
+    "bnx.q_report", "bnx.q_report_drill", "bnx.report_label", "bnx.rpt_acclines", "bnx.rpt_acmeta", "bnx.rpt_b01", "bnx.rpt_b02",
+    "bnx.rpt_b03", "bnx.rpt_b04", "bnx.rpt_b05", "bnx.rpt_b06", "bnx.rpt_b07", "bnx.rpt_b08", "bnx.rpt_b09", "bnx.rpt_b10",
+    "bnx.rpt_b11", "bnx.rpt_b12", "bnx.rpt_b13", "bnx.rpt_b14", "bnx.rpt_b15", "bnx.rpt_b16", "bnx.rpt_b17", "bnx.rpt_b18",
+    "bnx.rpt_call", "bnx.rpt_cat", "bnx.rpt_cat_label", "bnx.rpt_cat_parent", "bnx.rpt_cat_path", "bnx.rpt_cat_tree",
+    "bnx.rpt_catlines", "bnx.rpt_coverage", "bnx.rpt_explines", "bnx.rpt_filters", "bnx.rpt_fxq", "bnx.rpt_inst_label",
+    "bnx.rpt_jfilter", "bnx.rpt_jholders", "bnx.rpt_journal_row", "bnx.rpt_jset", "bnx.rpt_jvis", "bnx.rpt_m", "bnx.rpt_mfix",
+    "bnx.rpt_mkt", "bnx.rpt_nw", "bnx.rpt_periods", "bnx.rpt_scope", "bnx.rpt_sources",  # 9076 WP9 report catalog RP-01..RP-18
+    "bnx.q_r34_correlation",  # 9077 WP9 optional R34 correlation view
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

@@ -39,7 +39,9 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 | `fin.reports.f7` | F7 statement coverage and reconciliation exceptions of one account-currency | Gaps and exceptions are findings for the member |
 | `fin.reports.r09` | R09 cash flow on bank, cash and e-wallet accounts for a period: flows by class, `opening`, `closing`, `reconciles` | See the warning below |
 | `fin.reports.f4`, `fin.investments.holdings`, `fin.loans.position` | Investments and loans | Only when the household has them |
-| `fin.reports.create_snapshot` | A stored, replayable snapshot of the balances (`report_code` `R-BAL`) at a ledger version | The only report Balnexa snapshots today |
+| `fin.reports.catalog` | One report of the catalog RP-01 to RP-18 by `report_code` (for example `RP-01` net worth, `RP-05` income and spending, `RP-09` cards) with its filters, `lang` `en` or `zh-Hans`, `rows`, `totals` and `completeness` | `filters_not_applicable` names a filter the report ignored; `completeness.flags` are warnings to report |
+| `fin.reports.drill` | The journals, source rows, statements and documents behind one figure: pass the figure's `drill` object | Only what the connection may see |
+| `fin.reports.create_snapshot` | A stored, replayable snapshot: the balances (`report_code` `R-BAL`) or a catalog report (`RP-01` to `RP-18`) at a ledger version | |
 | `fin.reports.replay_snapshot`, `reports.snapshot.status` | Replay a snapshot; whether it is still current | |
 | `fin.balances.as_of` | Balances at a date, optionally at an earlier `ledger_version` | Use it to re-check a balance figure later |
 

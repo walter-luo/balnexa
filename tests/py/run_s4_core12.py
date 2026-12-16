@@ -330,9 +330,11 @@ def t_cat(server, ev):
                        "order by 1").fetchall()
         cols = cx.execute("select count(*) from information_schema.columns where table_schema = 'bnx' and table_name = 'report_snapshot'").fetchone()[0]
     # the 12 definitions of 9013 stay exactly as they are; BR V2.0 adds the RP-xx definitions (9062 RP-01, 9063 RP-15, 9064 RP-13,
-    # 9075 RP-10 and RP-16)
-    v2 = ["RP-01/1", "RP-10/1", "RP-13/1", "RP-15/1", "RP-16/1"]
-    check(defs == ["F1/1", "F2/1", "F3/1", "F4/1", "F5/1", "F6/1", "F7/1", "R-BAL/1", "R09/1", "R28/1", "R30/1", "R31/1"] + v2 and fs == 13,
+    # 9075 RP-10 and RP-16); 9076 puts the whole catalog RP-01..RP-18 on bnx.q_report (a new version where one existed);
+    # 9077 adds the optional R34 correlation view (R34/1)
+    v2 = sorted(["RP-01/1", "RP-10/1", "RP-13/1", "RP-15/1", "RP-16/1"] + ["RP-01/2", "RP-10/2", "RP-13/2", "RP-15/2", "RP-16/2"] +
+                [f"RP-{n:02d}/1" for n in range(1, 19) if n not in (1, 10, 13, 15, 16)])
+    check(defs == ["F1/1", "F2/1", "F3/1", "F4/1", "F5/1", "F6/1", "F7/1", "R-BAL/1", "R09/1", "R28/1", "R30/1", "R31/1", "R34/1"] + v2 and fs == 13,
           f"{defs} {fs}")
     check(g == [("q_f5_networth", True, False), ("rpt_envelope", False, False), ("wrk_snapshot_artifact", False, True)], f"{g}")
     return (f"12 versioned report definitions of 9013 (R-BAL/1 kept) plus {v2} of BR V2.0; 13 queries in the function catalog; queries granted to bnx_app, the "

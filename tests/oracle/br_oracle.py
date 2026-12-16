@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.16"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.18"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -37,6 +37,10 @@ ORACLE_VERSION = "br-oracle/1.16"            # 1.1: dated item legs, transfer si
                                             #       tax package index and missing-slip list as CSV with SHA-256 (AT-BR-S36)
                                             # 1.16: saved reports: the stale reason of each dependency, revocation first, the
                                             #       saved figures before and after a backdated correction (AT-BR-S28, INT-5)
+                                            # 1.17: the report catalog RP-01 ... RP-18 from a date-aware double-entry model:
+                                            #       scope by filters and grants, periods, completeness flags (AT-BR-S19)
+                                            # 1.18: cross-project handoff round trip, replay guards and the R34 view per
+                                            #       reader (AT-BR-S17)
 ZERO = Decimal("0")
 
 
@@ -213,7 +217,9 @@ class Book:
 
 def expected(fixture):
     """Run every event of the fixture; return the final projection and, when the fixture names checkpoints, the
-    projection after each named step."""
+    projection after each named step. A report-catalog fixture (AT-BR-S19) has its own date-aware model."""
+    if "s19" in fixture:
+        return {"s19": report_catalog(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -261,6 +267,8 @@ def expected(fixture):
         out["saved_reports"] = saved_reports(fixture)
     if "int5" in fixture:
         out["int5"] = historical_replay(fixture)
+    if "handoff" in fixture:
+        out["handoff"] = handoff(fixture)
     if "ownership_view" in fixture:
         out["ownership"] = ownership_view(fixture)
         out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
@@ -1273,6 +1281,646 @@ def historical_replay(fixture):
     return {"before": known(evs, vis), "after": known(corrected, vis), "after_widened": known(corrected, vis + [ix["widen"]]),
             "replay_unchanged": True, "recompute_matches": True, "revoked": "ACCESS_REVOKED"}
 
+
+# ------------------------------------------------------------------------------------------------ report catalog (1.17)
+# The flow class of each economic type (BR §4.2 and the cash-flow rule of RP-08); the account kinds that hold cash.
+FLOW_CLASS = {"opening_balance": "TRANSFER", "income": "OPERATING", "interest_income": "OPERATING", "card_spend": "OPERATING",
+              "refund": "OPERATING", "consumption_expense": "OPERATING", "card_repayment": "CARD_REPAYMENT",
+              "internal_transfer": "TRANSFER", "investment_subscription": "INVESTING", "loan_principal_repayment": "LOAN_PRINCIPAL",
+              "transfer_to_clearing": "TRANSFER", "fx_conversion": "TRANSFER"}
+LIQUID = ("bank_deposit", "cash", "e_wallet")
+OWED = ("credit_card", "loan_payable")
+CENT = Decimal("0.01")
+
+
+def _m(x):
+    return f"{Decimal(x).quantize(CENT):.2f}"
+
+
+def _days(d, n):
+    from datetime import timedelta
+    return (_date(d) + timedelta(days=n)).isoformat()
+
+
+class Legs:
+    """A date-aware double-entry model of a report fixture. Each event is one journal of signed lines in the ledger sign:
+    an asset line is positive when the asset grows, an account owed negative when the amount owed grows, income lines
+    negative and expense lines positive; every journal balances per currency. A line's target is ("acct", name),
+    ("cat", kind, name, currency), ("clear", item), ("fx",) or ("equity",). An opening of zero sets the opening date
+    without a journal."""
+
+    def __init__(self, fx):
+        self.fx = fx
+        self.cur = {k: v["currency"] for k, v in fx["accounts"].items()}
+        self.kind = {k: v["kind"] for k, v in fx["accounts"].items()}
+        self.parent = fx["s19"]["category_parents"]
+        self.anchor, self.items, self.journals = {}, {}, []
+        for i, e in enumerate(fx["events"]):
+            self._event(i, e)
+
+    def _j(self, i, e, et, lines, desc=None):
+        tot = defaultdict(lambda: ZERO)
+        for _, c, x in lines:
+            tot[c] += x
+        if any(tot.values()):
+            raise ValueError(f"journal {e.get('name')} does not balance")
+        self.journals.append({"name": e.get("name") or f"open:{e['account']}", "seq": i, "date": e["date"], "et": et,
+                              "desc": desc or e.get("description", "Synthetic"), "lines": lines})
+
+    def _event(self, i, e):
+        t, d = e["type"], e["date"]
+        A = lambda n: ("acct", n)                                                  # noqa: E731
+        C = lambda k, n, c: ("cat", k, n, c)                                       # noqa: E731
+        amt = D(e.get("amount", "0"))
+        if t == "opening":
+            a = e["account"]; c = self.cur[a]; self.anchor[a] = d
+            if amt:
+                s = -1 if self.kind[a] in OWED else 1
+                self._j(i, e, "opening_balance", [(A(a), c, s * amt), (("equity",), c, -s * amt)], "Opening")
+        elif t in ("income", "interest_income"):
+            c = self.cur[e["account"]]
+            self._j(i, e, t, [(A(e["account"]), c, amt), (C("income", e["category"], c), c, -amt)])
+        elif t == "card_purchase":
+            c = self.cur[e["card"]]
+            self._j(i, e, "card_spend", [(C("expense", e["category"], c), c, amt), (A(e["card"]), c, -amt)])
+        elif t == "card_refund":
+            c = self.cur[e["card"]]
+            self._j(i, e, "refund", [(A(e["card"]), c, amt), (C("expense", e["category"], c), c, -amt)])
+        elif t == "bank_purchase":
+            c = self.cur[e["account"]]
+            self._j(i, e, "consumption_expense", [(A(e["account"]), c, -amt), (C("expense", e["category"], c), c, amt)])
+        elif t == "card_repayment":
+            c = self.cur[e["card"]]
+            self._j(i, e, "card_repayment", [(A(e["card"]), c, amt), (A(e["from"]), c, -amt)])
+        elif t in ("internal_transfer", "investment_subscription"):
+            c = self.cur[e["from"]]
+            self._j(i, e, t, [(A(e["to"]), c, amt), (A(e["from"]), c, -amt)])
+        elif t == "mortgage_payment":
+            c = self.cur[e["account"]]; pr, it_ = D(e["principal"]), D(e["interest"])
+            self._j(i, e, "loan_principal_repayment", [(A(e["account"]), c, -(pr + it_)), (A(e["loan"]), c, pr),
+                                                       (C("expense", e["category"], c), c, it_)])
+        elif t == "unexplained_out":
+            c = self.cur[e["account"]]
+            self.items[e["item"]] = {"account": e["account"], "currency": c, "opened": d, "amount": amt, "direction": "out"}
+            self._j(i, e, "transfer_to_clearing", [(A(e["account"]), c, -amt), (("clear", e["item"]), c, amt)])
+        elif t == "fx_conversion":
+            x, y = D(e["from_amount"]), D(e["to_amount"]); cf, ct = self.cur[e["from"]], self.cur[e["to"]]
+            self._j(i, e, "fx_conversion", [(A(e["from"]), cf, -x), (("fx",), cf, x), (A(e["to"]), ct, y), (("fx",), ct, -y)])
+        else:
+            raise ValueError(f"event type {t} is not modelled by the report catalog of {ORACLE_VERSION}")
+
+    # ---- primitives
+    def accts(self, j):
+        return {t[1] for t, _, _ in j["lines"] if t[0] == "acct"}
+
+    def bal(self, a, d):
+        """(status, ledger balance) at the end of day d."""
+        if a not in self.anchor or d < self.anchor[a]:
+            return "BEFORE_OPENING", None
+        return "ok", sum((x for j in self.journals if j["date"] <= d for t, _, x in j["lines"] if t == ("acct", a)), ZERO)
+
+    def presented(self, a, d):
+        st, b = self.bal(a, d)
+        if st != "ok":
+            return st, None, None
+        if self.kind[a] in OWED:
+            return st, ("liability" if -b >= 0 else "asset"), abs(b)
+        return st, "asset", b
+
+    def visible(self, j, vis):
+        return self.accts(j) <= set(vis)
+
+    def in_scope(self, j, vis, sc):
+        acc = self.accts(j)
+        if not acc:
+            return any(t[0] == "clear" and self.items[t[1]]["account"] in sc for t, _, _ in j["lines"])
+        return acc <= set(vis) and bool(acc & set(sc))
+
+    def subtree(self, name, cur):
+        names, grew = {name}, True
+        while grew:
+            more = {k for k, p in self.parent.items() if p in names} - names
+            grew = bool(more); names |= more
+        return {(k, n, cur) for k in ("income", "expense") for n in names}
+
+    def path(self, name):
+        out = [name]
+        while out[-1] in self.parent:
+            out.append(self.parent[out[-1]])
+        return out
+
+    def owners(self, a, kind="owners"):
+        return {p for p, s in self.fx["accounts"][a].get(kind, {}).items() if D(s) > 0}
+
+    def items_open(self, sc, d):
+        return {k: it for k, it in sorted(self.items.items()) if it["account"] in sc and it["opened"] <= d}
+
+    def market(self, a, d):
+        """(units, cost, market value) of an investment account at d; a lot counts from its date, at the latest price."""
+        iv = self.fx.get("investments", {})
+        lot = iv.get("lot")
+        if not lot or lot["account"] != a or lot["date"] > d:
+            return ZERO, ZERO, ZERO
+        px = [p for p in iv["prices"] if p["date"] <= d]
+        if not px:
+            return D(lot["units"]), D(lot["cost"]), None
+        return D(lot["units"]), D(lot["cost"]), D(lot["units"]) * D(max(px, key=lambda p: p["date"])["price"])
+
+    def rate(self, c, rc, d):
+        """(rate, quality) of c in rc at d: the latest reference quote on or before d, stale after 7 days."""
+        if c == rc:
+            return Decimal("1"), "IDENTITY"
+        qs = [q for q in self.fx.get("fx_quotes", []) if q["base"] == c and q["quote"] == rc and q["as_of"] <= d]
+        if not qs:
+            return None, "MISSING"
+        q = max(qs, key=lambda q: q["as_of"])
+        return D(q["rate"]), ("STALE" if (_date(d) - _date(q["as_of"])).days > 7 else "REFERENCE")
+
+
+def _periods(d0, d1, cmp):
+    if cmp is None:
+        return [("all", d0, d1)]
+    out, y, m = [], int(d0[:4]), int(d0[5:7])
+    while True:
+        if cmp == "month":
+            p0 = f"{y:04d}-{m:02d}-01"; n = (y + (m == 12), 1 if m == 12 else m + 1)
+            p1 = _days(f"{n[0]:04d}-{n[1]:02d}-01", -1); key = f"{y:04d}-{m:02d}"
+        else:
+            p0, p1, key = f"{y:04d}-01-01", f"{y:04d}-12-31", f"{y:04d}"
+        if p0 > d1:
+            return out
+        out.append((key, max(p0, d0), min(p1, d1)))
+        y, m = (n if cmp == "month" else (y + 1, 1))
+
+
+def report_catalog(fixture):
+    """AT-BR-S19: the expected projection of every run of fixture["s19"]: per report the owner without a filter, with each
+    of its filters, the restricted member (fixture["member_accounts"]) and the owner in zh-Hans. Run key:
+    "<code>|<owner|member>|<en|zh-Hans>|<filter or ->"."""
+    L = Legs(fixture)
+    spec = fixture["s19"]
+    allv = sorted(fixture["accounts"])
+    zh = fixture["labels"]["categories"]
+    runs = {}
+    for code, r in sorted(spec["reports"].items()):
+        variants = [("owner", "en", None)] + [("owner", "en", f) for f in r["filters"]] \
+            + [("member", "en", None), ("owner", "zh-Hans", None)]
+        for actor, lang, fn in variants:
+            vis = allv if actor == "owner" else sorted(fixture["member_accounts"])
+            flt = dict(spec["filters"][fn]) if fn else {}
+            key = f"{code}|{actor}|{lang}|{fn or '-'}"
+            runs[key] = _run(L, code, dict(r["params"]), flt, vis, actor, lang, (lambda n: zh.get(n, n)) if lang == "zh-Hans" else (lambda n: n))
+    return {"runs": runs, "titles": fixture["labels"]["titles"]}
+
+
+def _scope(L, vis, f, d):
+    out = []
+    for a in vis:
+        spec = L.fx["accounts"][a]; inst = L.fx["institutions"][spec["institution"]]
+        if f.get("currency") and spec["currency"] != f["currency"]: continue
+        if f.get("institution_id") and spec["institution"] != f["institution_id"]: continue
+        if f.get("jurisdiction") and inst["jurisdiction"] != f["jurisdiction"]: continue
+        if f.get("account_ids") and a not in f["account_ids"]: continue
+        if d >= L.fx["ownership_from"]:
+            if f.get("holder_party_id") and f["holder_party_id"] not in L.owners(a): continue
+            if f.get("taxpayer_party_id") and f["taxpayer_party_id"] not in L.owners(a, "tax_allocation"): continue
+        elif f.get("holder_party_id") or f.get("taxpayer_party_id"):
+            continue
+        out.append(a)
+    return out
+
+
+def _run(L, code, prm, flt, vis, actor, lang, lab):
+    point = code in ("RP-01", "RP-03", "RP-10", "RP-13", "RP-14", "RP-15")
+    tax = code in ("RP-16", "RP-17")
+    if tax:
+        flt.setdefault("taxpayer_party_id", prm["taxpayer_party_id"])
+        d0, d1 = f"{prm['tax_year']}-01-01", f"{prm['tax_year']}-12-31"
+    elif point:
+        d1 = prm["as_of"]; d0 = prm.get("date_from") if code == "RP-13" else None
+    else:
+        d1 = prm["date_to"]; d0 = prm.get("date_from", d1[:4] + "-01-01")
+    cmp = prm.get("compare", "month" if code == "RP-02" else None)
+    cat = L.subtree(*flt["category"]) if "category" in flt else None
+    sc = _scope(L, vis, flt, d1)
+    prm["partial_view"] = actor != "owner"
+    b = globals()["_rp" + code[3:]](L, prm, flt, sc, vis, d0, d1, cmp, cat, lab)
+    acs = b.pop("acs", sc)
+    # completeness (BR-RPT-3): days no final statement covers, open Unresolved Funds, accounts not open, partial view
+    flags = set(b.pop("flags", []))
+    if any(_gaps(L, a, None if point else d0, d1) for a in acs):
+        flags.add("COVERAGE_GAP")
+    if L.items_open(acs, d1):
+        flags.add("UNRESOLVED_FUNDS_OPEN")
+    if any(L.bal(a, d1)[0] != "ok" for a in acs):
+        flags.add("ACCOUNTS_EXCLUDED")
+    if actor == "member":
+        flags.add("PARTIAL_VIEW")
+    out = {"scope": sorted(sc), "flags": sorted(flags)}
+    out.update(b)
+    return out
+
+
+def _gaps(L, a, d0, d1):
+    if a not in L.anchor:
+        return []
+    f = max(_days(L.anchor[a], 1), d0 or "0000-01-01")
+    if f > d1:
+        return []
+    cover = sorted((s["period_from"], s["period_to"]) for s in L.fx.get("statements", []) if s["account"] == a)
+    out, cur = [], f
+    for s0, s1 in cover:
+        if s1 < cur:
+            continue
+        if s0 > cur:
+            out.append([cur, min(_days(s0, -1), d1)])
+        cur = max(cur, _days(s1, 1))
+        if cur > d1:
+            break
+    if cur <= d1:
+        out.append([cur, d1])
+    return out
+
+
+def _nw(L, sc, d):
+    """RP-01 totals per currency at d over the account-currencies of the scope that are open."""
+    tot = {}
+    for a in sc:
+        st, cl, x = L.presented(a, d)
+        c = L.cur[a]
+        t = tot.setdefault(c, {"assets": ZERO, "liabilities": ZERO, "out": ZERO, "in": ZERO, "madj": ZERO})
+        if st != "ok":
+            continue
+        t["assets" if cl == "asset" else "liabilities"] += x
+        if L.kind[a] == "investment":
+            u, cost, mv = L.market(a, d)
+            t["madj"] += (mv - cost) if mv is not None else ZERO
+    for it in L.items_open(sc, d).values():
+        tot[it["currency"]]["out" if it["direction"] == "out" else "in"] += it["amount"]
+    for t in tot.values():
+        t["known"] = t["assets"] - t["liabilities"]
+    return tot
+
+
+def _rp01(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    rows = {}
+    for a in sc:
+        st, cl, x = L.presented(a, d1)
+        mv = L.market(a, d1)[2] if L.kind[a] == "investment" else None
+        rows[a] = {"class": cl, "amount": _m(x), "market_value": None if mv is None else _m(mv)}
+    tot = _nw(L, sc, d1)
+    totals = {c: {"assets": _m(t["assets"]), "liabilities": _m(t["liabilities"]), "known_net": _m(t["known"]),
+                  "unresolved_out": _m(t["out"]), "unresolved_in": _m(t["in"]), "provisional_net": _m(t["known"] + t["out"] - t["in"]),
+                  "market_adjustment": _m(t["madj"]), "net_at_valuation": _m(t["known"] + t["madj"])} for c, t in sorted(tot.items())}
+    out = {"rows": rows, "totals": totals}
+    rc = prm.get("reporting_currency")
+    if rc:
+        rates = {c: L.rate(c, rc, d1) for c in tot}
+        out["reporting_known_net"] = None if any(r is None for r, _ in rates.values()) else \
+            _m(sum((t["known"] * rates[c][0] for c, t in tot.items()), ZERO))
+    return out
+
+
+def _rp02(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    rows = {}
+    for key, p0, p1 in _periods(d0, d1, cmp):
+        o, c = _nw(L, sc, _days(p0, -1)), _nw(L, sc, p1)
+        eff = [a for a in sc if L.bal(a, p1)[0] == "ok"]
+        for cur in sorted(set(o) | set(c)):
+            parts = defaultdict(lambda: ZERO)
+            for j in L.journals:
+                if not (p0 <= j["date"] <= p1) or not any(t[0] == "acct" and t[1] in eff and cc == cur for t, cc, _ in j["lines"]):
+                    continue
+                for t, cc, x in j["lines"]:
+                    if cc != cur:
+                        continue
+                    part = ("net" if t[0] == "acct" and t[1] in eff else "income" if t[0] == "cat" and t[1] == "income"
+                            else "spending" if t[0] == "cat" else "unresolved" if t[0] == "clear" else "fx_conversion" if t[0] == "fx"
+                            else "opening" if t[0] == "equity" else "transfers")
+                    parts[part] += x
+            ok = o.get(cur, {}).get("known", ZERO); ck = c.get(cur, {}).get("known", ZERO)
+            if ok + parts["net"] != ck:
+                raise ValueError("oracle RP-02 does not reconcile")
+            m0 = o.get(cur, {}).get("madj", ZERO); m1 = c.get(cur, {}).get("madj", ZERO)
+            rows[f"{key}|{cur}"] = {"opening_net": _m(ok), "closing_net": _m(ck), "change": _m(ck - ok), "market": _m(m1 - m0),
+                                    **{k: _m(-parts[k]) for k in ("income", "spending", "unresolved", "fx_conversion", "opening", "transfers")}}
+    return {"rows": rows}
+
+
+def _rp03(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    rows = {}
+    for a in sc:
+        st, b = L.bal(a, d1)
+        stm = [s for s in L.fx.get("statements", []) if s["account"] == a and s["period_to"] <= d1]
+        s = max(stm, key=lambda s: s["period_to"]) if stm else None
+        rows[a] = {"balance": None if b is None else _m(b), "owed": _m(-b) if L.kind[a] in OWED and b is not None else None,
+                   "statement": None if s is None else {"closing_balance": _m(D(s["closing"])), "ledger_at_period_end": _m(L.bal(a, s["period_to"])[1]),
+                                                        "difference": _m(D(s["closing"]) - L.bal(a, s["period_to"])[1])}}
+    return {"rows": rows}
+
+
+def _jsel(L, vis, sc, d0, d1, flt=None, cat=None):
+    flt = flt or {}
+    out = []
+    for j in sorted(L.journals, key=lambda j: (j["date"], j["seq"])):
+        if not ((d0 or "0000") <= j["date"] <= d1) or not L.in_scope(j, vis, sc):
+            continue
+        if flt.get("text") and flt["text"].lower() not in j["desc"].lower():
+            continue
+        if flt.get("economic_types") and j["et"] not in flt["economic_types"]:
+            continue
+        if cat is not None and not any(t[0] == "cat" and t[1:] in cat for t, _, _ in j["lines"]):
+            continue
+        out.append(j)
+    return out
+
+
+def _rp04(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    js = _jsel(L, vis, sc, d0, d1, flt, cat)
+    tot = {}
+    for j in js:
+        for t, c, x in j["lines"]:
+            if t[0] == "acct" and t[1] in sc:
+                z = tot.setdefault(c, {"journals": set(), "in": ZERO, "out": ZERO})
+                z["journals"].add(j["name"]); z["in" if x > 0 else "out"] += abs(x)
+    return {"journals": [j["name"] for j in js],
+            "totals": {c: {"count": len(z["journals"]), "inflow": _m(z["in"]), "outflow": _m(z["out"]), "net": _m(z["in"] - z["out"])}
+                       for c, z in sorted(tot.items())}}
+
+
+def _catlines(L, vis, sc, d0, d1, cat, kinds=("income", "expense")):
+    for j in _jsel(L, vis, sc, d0, d1):
+        for t, c, x in j["lines"]:
+            if t[0] == "cat" and t[1] in kinds and (cat is None or t[1:] in cat):
+                yield j, t[1], t[2], c, (-x if t[1] == "income" else x)
+
+
+def _rp05(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    lines = list(_catlines(L, vis, sc, d0, d1, cat))
+    rows = {}
+    for cur in sorted({c for _, _, _, c, _ in lines}):
+        for key, p0, p1 in _periods(d0, d1, cmp):
+            inc = sum((x for j, k, _, c, x in lines if c == cur and k == "income" and p0 <= j["date"] <= p1), ZERO)
+            exp = sum((x for j, k, _, c, x in lines if c == cur and k == "expense" and p0 <= j["date"] <= p1), ZERO)
+            rows[f"{key}|{cur}"] = {"income": _m(inc), "expense": _m(exp)}
+    return {"rows": rows}
+
+
+def _rp06(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    rows = defaultdict(lambda: ZERO)
+    for key, p0, p1 in _periods(d0, d1, cmp):
+        for j, k, n, c, x in _catlines(L, vis, sc, p0, p1, cat, ("income",)):
+            holders = sorted(set().union(*[L.owners(a) for a in L.accts(j) if a in sc]))
+            rows[f"{key}|{c}|{lab(n)}|{j['desc']}|{','.join(holders)}"] += x
+    return {"rows": {k: _m(v) for k, v in sorted(rows.items())}}
+
+
+def _rp07(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    cats, pay = {}, defaultdict(lambda: ZERO)
+    for key, p0, p1 in _periods(d0, d1, cmp):
+        for j, k, n, c, x in _catlines(L, vis, sc, p0, p1, cat, ("expense",)):
+            for anc in L.path(n):
+                z = cats.setdefault(f"{key}|{c}|{lab(anc)}", {"own": ZERO, "total": ZERO})
+                z["total"] += x
+                if anc == n:
+                    z["own"] += x
+            pay[f"{key}|{c}|{j['desc']}"] += x
+    return {"categories": {k: {"own": _m(v["own"]), "total": _m(v["total"])} for k, v in sorted(cats.items())},
+            "payees": {k: _m(v) for k, v in sorted(pay.items())}}
+
+
+def _rp08(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    liq = [a for a in sc if L.kind[a] in LIQUID]
+    rows, flags = {}, []
+    for key, p0, p1 in _periods(d0, d1, cmp):
+        before = False
+        for cur in sorted({L.cur[a] for a in liq}):
+            acc = [a for a in liq if L.cur[a] == cur]
+            op = sum((L.bal(a, _days(p0, -1))[1] or ZERO for a in acc), ZERO)
+            cl = sum((L.bal(a, p1)[1] or ZERO for a in acc), ZERO)
+            before |= any(L.bal(a, _days(p0, -1))[0] != "ok" or L.bal(a, p1)[0] != "ok" for a in acc)
+            fl = {}
+            for j in L.journals:
+                if p0 <= j["date"] <= p1:
+                    for t, c, x in j["lines"]:
+                        if t[0] == "acct" and t[1] in acc:
+                            z = fl.setdefault(FLOW_CLASS[j["et"]], {"in": ZERO, "out": ZERO})
+                            z["in" if x > 0 else "out"] += abs(x)
+            if op + sum((z["in"] - z["out"] for z in fl.values()), ZERO) != cl:
+                raise ValueError("oracle RP-08 does not reconcile")
+            rows[f"{key}|{cur}"] = {"opening": _m(op), "closing": _m(cl),
+                                    "operating_net": _m(fl["OPERATING"]["in"] - fl["OPERATING"]["out"]) if "OPERATING" in fl else "0.00",
+                                    "flows": {k: {"inflow": _m(z["in"]), "outflow": _m(z["out"]), "net": _m(z["in"] - z["out"])}
+                                              for k, z in sorted(fl.items())}}
+        flags = ["BALANCE_BEFORE_OPENING"] if before else []      # the warning of the last period
+    return {"rows": rows, "acs": liq, "flags": flags}
+
+
+def _acclines(L, vis, accts, d0, d1):
+    for j in _jsel(L, vis, accts, d0, d1):
+        if j["et"] == "opening_balance":
+            continue
+        for t, c, x in j["lines"]:
+            if t[0] == "acct" and t[1] in accts:
+                yield j, t[1], x
+
+
+def _rp09(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    cards = [a for a in sc if L.kind[a] == "credit_card"]
+    rows = {}
+    for a in cards:
+        g = defaultdict(lambda: ZERO)
+        for j, _, x in _acclines(L, vis, [a], d0, d1):
+            k = {"card_spend": "charges", "consumption_expense": "charges", "card_repayment": "payments", "refund": "refunds"}.get(j["et"], "other")
+            g[k] += -x if k == "charges" else x
+        rows[a] = {"owed": _m(-L.bal(a, d1)[1]), **{k: _m(g[k]) for k in ("charges", "payments", "refunds", "other")}}
+    return {"rows": rows, "acs": cards, "flags": ["DUE_DATE_UNKNOWN"] if cards else []}
+
+
+def _rp10(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    inv = [a for a in sc if L.kind[a] == "investment" and L.bal(a, d1)[0] == "ok"]
+    rows = {}
+    for a in inv:
+        u, cost, mv = L.market(a, d1)
+        if u:
+            rows[a] = {"units": f"{u.normalize():f}", "cost": _m(cost), "market_value": _m(mv), "unrealized": _m(mv - cost)}
+    return {"rows": rows, "acs": inv}
+
+
+def _rp11(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    inv = [a for a in sc if L.kind[a] == "investment" and L.bal(a, d1)[0] == "ok"]
+    rows = {}
+    for a in inv:
+        mv = defaultdict(lambda: ZERO)
+        for j, _, x in _acclines(L, vis, [a], d0, d1):
+            mv[j["name"]] += x
+        u0, c0, m0 = L.market(a, _days(d0, -1)); u1, c1, m1 = L.market(a, d1)
+        rows[a] = {"contributions": _m(sum((x for x in mv.values() if x > 0), ZERO)),
+                   "withdrawals": _m(-sum((x for x in mv.values() if x < 0), ZERO)),
+                   "unrealized_change": _m((m1 - c1) - (m0 - c0))}
+    return {"rows": rows, "acs": inv}
+
+
+def _rp12(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    loans = [a for a in sc if L.kind[a] in ("loan_payable", "loan_receivable")]
+    rows = {}
+    for a in loans:
+        up = dn = ZERO; js = set()
+        for j, _, x in _acclines(L, vis, [a], d0, d1):
+            js.add(j["name"])
+            if x > 0: up += x
+            else: dn -= x
+        intr = defaultdict(lambda: ZERO)
+        for j in L.journals:
+            if j["name"] in js:
+                for t, c, x in j["lines"]:
+                    if t[0] == "cat" and t[1] == "expense" and c == L.cur[a]:
+                        intr[lab(t[2])] += x
+        rows[a] = {"balance": _m(-L.bal(a, d1)[1]), "principal_repaid": _m(up), "borrowed": _m(dn),
+                   "interest_and_charges": {k: _m(v) for k, v in sorted(intr.items())}, "terms_status": "TERMS_UNVERIFIED"}
+    return {"rows": rows, "acs": loans, "flags": ["TERMS_UNVERIFIED"] if loans else []}
+
+
+def _rp13(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    rc = prm.get("reporting_currency", "CAD")
+    tot = _nw(L, sc, d1)
+    pos = {}
+    for c, t in sorted(tot.items()):
+        r, q = L.rate(c, rc, d1)
+        pos[c] = {"known_net": _m(t["known"]), "unresolved_out": _m(t["out"]), "unresolved_in": _m(t["in"]),
+                  "rate_quality": q, "value": None if r is None else _m(t["known"] * r)}
+    conv = [j["name"] for j in sorted(L.journals, key=lambda j: (j["date"], j["seq"]))
+            if j["et"] == "fx_conversion" and (d0 or "0000") <= j["date"] <= d1 and L.accts(j) <= set(sc)]
+    return {"positions": pos, "conversions": conv}
+
+
+def _rp14(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    rows = {}
+    for a in sc:
+        st = [s for s in L.fx.get("statements", []) if s["account"] == a and s["period_from"] <= d1]
+        n = sum(len(s["rows"]) for s in st)
+        rows[a] = {"gaps": _gaps(L, a, None, d1), "statements": len(st), "source_rows": n, "unmatched_source_rows": 0}
+    return {"rows": rows}
+
+
+def _rp15(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    return {"rows": {k: {"account": it["account"], "direction": it["direction"], "open_amount": _m(it["amount"]),
+                         "age_days": (_date(d1) - _date(it["opened"])).days} for k, it in L.items_open(sc, d1).items()}}
+
+
+def _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    tp = prm["taxpayer_party_id"]
+    rows, slips = {}, {}
+    for a in sc:
+        share = D(L.fx["accounts"][a].get("tax_allocation", {}).get(tp, "0"))
+        amt = sum((-x for j in L.journals if d0 <= j["date"] <= d1 and j["et"] == "interest_income" and a in L.accts(j)
+                   for t, _, x in j["lines"] if t[0] == "cat"), ZERO)
+        if share and amt:
+            rows[f"{a}|interest"] = f"{(amt * share / 100):.4f}"
+            slips[a] = "MISSING_EVIDENCE"
+    return {"rows": rows, "slips": slips, "flags": ["SLIP_RECONCILIATION_OPEN"] if slips else []}
+
+
+def _rp17(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    tp = prm["taxpayer_party_id"]
+    juris = flt.get("jurisdiction", "CA")
+    # a document of no account belongs to the taxpayer, not to an account a grant can cover: a partial view does not show it
+    docs = [f"{d['doc_class']}|{d['issuer_name']}|{_m(D(d['amount']))}" for d in L.fx.get("tax_documents", [])
+            if d["taxpayer"] == tp and d["tax_year"] == int(d1[:4]) and d.get("jurisdiction", "CA") == juris
+            and (d.get("account") in sc if d.get("account") else not prm["partial_view"])]
+    missing = sorted(f"LEDGER_INCOME|{L.fx['accounts'][a]['institution']}|Synthetic {a}"
+                     for a in _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab)["slips"]) if juris == "CA" else []
+    return {"documents": sorted(docs), "expected_missing": missing, "flags": ["EXPECTED_EVIDENCE_MISSING"] if missing else []}
+
+
+def _rp18(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
+    review = sorted(f"open_clearing_item|{k}" for k in L.items_open(sc, "9999-12-31"))
+    src = {s["account"]: {r["matches"] for r in s["rows"]} for s in L.fx.get("statements", [])}
+    lin = {}
+    for a in sc:
+        js = {j["name"] for j, _, _ in _acclines(L, vis, [a], d0, d1)}
+        if js:
+            ws = len(js & src.get(a, set()))
+            lin[a] = {"journals": len(js), "with_source": ws, "without_source": len(js) - ws}
+    return {"review": review, "lineage": lin}
+
+
+
+# ------------------------------------------------------------------------------------------------ handoff and R34 (1.18)
+def handoff(fixture):
+    """AT-BR-S17 (BR-INST-4, BR-INST-5). Rules: only the one fenced JSON block of a paste is data, whatever else the text
+    says; schema major version 1 only; a (sender, message id) is imported once: the same payload again returns the first
+    result and makes nothing new, another payload under that id is a REPLAY_MISMATCH exception and makes nothing; a
+    proposal becomes one local draft on the named account and moves no money until a member approves it; an
+    acknowledgment whose amount and currency equal the prepared leg matches it; a peer EXCEPTION is kept as an exception
+    with no draft. Nothing is written to the peer, paid, or merged. R34 has one row per transfer and side, shown when
+    the reader sees the local account (outbound: the journal's account; inbound: the draft's account); a row with no
+    local side is shown to the Owner in the app only."""
+    hx = fixture["handoff"]
+    jr = {e["name"]: e for e in fixture["events"] if e.get("name")}
+    cur = {n: a["currency"] for n, a in fixture["accounts"].items()}
+    steps = {s["name"]: s for s in hx["steps"] if "name" in s}
+    imports, seen, rows = {}, {}, {}
+    drafts = approved = 0
+    for s in hx["steps"]:
+        d = s["do"]
+        if d == "prepare":
+            e = jr[s["journal"]]
+            rows[s["name"]] = {"direction": "outbound", "account": e["account"], "amount": _m(D(e["amount"])),
+                               "currency": cur[e["account"]], "occurred": e["date"], "status": "PREPARED", "local": "POSTED",
+                               "messages": [["outbound", "PROPOSAL"]]}
+            imports[s["name"]] = {"source_amount": _m(D(e["amount"])), "blocks": 1}
+        elif d == "mark_sent":
+            if rows[s["of"]]["status"] == "PREPARED":
+                rows[s["of"]]["status"] = "SENT_MANUALLY"
+        elif d == "peer_ack":
+            r = rows[s["of"]]
+            ok = _m(D(s["amount"])) == r["amount"]
+            r["messages"].append(["inbound", "ACKNOWLEDGMENT"])
+            if ok:
+                r["status"] = "MATCHED"
+            imports[s["name"]] = {"status": "IMPORTED" if ok else "EXCEPTION", "matched": ok}
+        elif d == "import":
+            b = dict(steps[s["same_as"]], **{k: v for k, v in s.items() if k not in ("name", "same_as", "do")}) if "same_as" in s else s
+            if (b.get("schema") or "bnx-project-handoff/1.0").split("/")[1].split(".")[0] != "1":
+                imports[s["name"]] = {"error": "UNSUPPORTED_VERSION", "new_draft": False}
+                continue
+            sig = json.dumps({k: b.get(k) for k in ("transfer_id", "amount", "date", "message_type", "extra_keys", "currency")},
+                             sort_keys=True)
+            key = (hx["peer"]["system_code"], b["message_id"])
+            if key in seen:
+                first, fsig = seen[key]
+                imports[s["name"]] = ({"status": imports[first]["status"], "duplicate": True, "same_draft_as": first, "new_draft": False}
+                                      if sig == fsig else {"status": "EXCEPTION", "reason": "REPLAY_MISMATCH", "new_draft": False})
+                continue
+            seen[key] = (s["name"], sig)
+            if b.get("message_type", "PROPOSAL") == "PROPOSAL":
+                drafts += 1
+                imports[s["name"]] = {"status": "IMPORTED", "new_draft": True}
+                rows[s["name"]] = {"direction": "inbound", "account": b["account"], "amount": _m(D(b["amount"])),
+                                   "currency": cur[b["account"]], "occurred": b["date"], "status": "IMPORTED", "local": "DRAFT",
+                                   "messages": [["inbound", "PROPOSAL"]]}
+            else:
+                imports[s["name"]] = {"status": "EXCEPTION", "reason": "PEER_EXCEPTION", "new_draft": False}
+                rows[s["name"]] = {"direction": "inbound", "account": None, "amount": _m(D(b["amount"])), "currency": b["currency"],
+                                   "occurred": b["date"], "status": "EXCEPTION", "local": "NONE", "messages": [["inbound", b["message_type"]]]}
+        elif d == "approve":
+            rows[s["of"]]["local"] = "POSTED"
+            approved += 1
+    sees = {"owner": None, "member": set(hx["member_accounts"]), "connection": set(hx["connection_accounts"])}
+    views = {}
+    for vn, v in sorted(hx["views"].items()):
+        acc = sees[v["actor"]]
+        out = {}
+        for n, r in rows.items():
+            shown = (r["account"] is None and v["actor"] == "owner") or (r["account"] is not None and (acc is None or r["account"] in acc))
+            shown = shown and (v.get("peer_project") in (None, hx["peer"]["system_code"]))
+            shown = shown and (v.get("date_from") is None or r["occurred"] >= v["date_from"]) and (v.get("date_to") is None or r["occurred"] <= v["date_to"])
+            if shown:
+                out[n] = {k: r[k] for k in ("direction", "account", "amount", "currency", "occurred", "status", "local", "messages")}
+        views[vn] = out
+    return {"imports": imports, "views": views, "drafts_created": drafts, "journals_from_imports": 0, "journals_after_approval": approved,
+            "outbound_messages": sum(1 for s in hx["steps"] if s["do"] == "prepare"), "ownership_events_added": 0}
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
     import glob, sys

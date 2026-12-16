@@ -32,7 +32,10 @@
   "cmd_set_mail_route": "Owner: file a mailbox's verified statement mail into a folder, by institution or as the coverage-home catch-all, from a date (append-only)",
   "q_mail_routes": "Owner: the mail folder routes of every mailbox, newest first (no address)",
   "cmd_review_record": "Record the reviewer AI's verdict on the current version of a draft waiting for approval: verdict PASS, PASS_WITH_FINDINGS, FAIL or NOT_REVIEWABLE, the counts of findings by severity (high, medium, low, info) and note_ref, the https link of the review note. Never on a draft this connection prepared. Approves nothing.",
-  "q_account_drafts": "The drafts of one account-currency that wait for a member's approval, oldest period first: kind, statement period and printed balances, line count, holds, plan_hash, and the latest reviewer verdict with whether it is for the current version. Read-only."
+  "q_account_drafts": "The drafts of one account-currency that wait for a member's approval, oldest period first: kind, statement period and printed balances, line count, holds, plan_hash, and the latest reviewer verdict with whether it is for the current version. Read-only.",
+  "q_report": "Report catalog RP-01 to RP-18 (BR §5.1): one report by report_code with its filters, en or zh-Hans titles, completeness flags and drill keys, at a ledger version",
+  "q_report_drill": "Open a report figure down to its journals, source rows, statements and documents, within the caller's scope",
+  "q_r34_correlation": "R34 cross-project correlation (optional view, not an RP report): the handoff messages of each transfer with the local journal or draft they belong to, only where the caller may see that account"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
