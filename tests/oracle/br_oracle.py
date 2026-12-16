@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.11"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.13"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -26,6 +26,10 @@ ORACLE_VERSION = "br-oracle/1.11"            # 1.1: dated item legs, transfer si
                                             # 1.10: settlement, reference and tax FX bases, holiday, one-run override (AT-BR-S25)
                                             # 1.11: bulk intake: one outcome per file, statements put together from files,
                                             #       balance checks, OCR confirmation, transfer pairs (AT-BR-S08, S31, S32)
+                                            # 1.12: identical-property average cost per taxpayer and taxable regime, maturity
+                                            #       expected versus actual with evidenced interest (AT-BR-S11)
+                                            # 1.13: positions per beneficial owner and the consolidated household; matched
+                                            #       internal loans and paired interest eliminated on consolidation (AT-BR-S26)
 ZERO = Decimal("0")
 
 
@@ -232,6 +236,11 @@ def expected(fixture):
         out["fx"] = fx_contexts(fixture)
     if "intake" in fixture:
         out["intake"] = bulk_intake(fixture, fixture["intake"])
+    if "tax_pool" in fixture:
+        out["tax_pool"] = tax_pools(fixture)
+    if "ownership_view" in fixture:
+        out["ownership"] = ownership_view(fixture)
+        out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
     if "variants" in fixture:
         out["s32"] = {}
         for vn, vx in sorted(fixture["variants"].items()):
@@ -656,6 +665,197 @@ def fx_contexts(fixture):
                      "original_rate": None if q is None else str(D(q["rate"]).normalize()),
                      "override_rate": run.get("override_rate"), "reason": run.get("reason")})
     return {"queries": out, "runs": runs}
+
+
+def tax_pools(fixture):
+    """BR-INV-2 / BR-INV-1 (AT-BR-S11). Identical property is pooled per taxpayer (the account's tax allocation, for its
+    share) and instrument, only in the taxable regime, at average cost: an acquisition adds units and cost; a disposal
+    consumes cost x units / units held and gains its capital proceeds (proceeds less the interest they include) minus that
+    cost. Another taxpayer has its own pool; a registered regime is outside the pools. A superseded disposal is replaced
+    by the one that supersedes it. Market value = units held x the latest price on or before as_of; no price, or no cost,
+    leaves the dependent figures unknown (None), never 0. Per account (economic view) a sale consumes the cost of its own
+    lot pro rata. A maturity compares the first expected proceeds with the confirmed proceeds; the difference less the
+    evidenced interest is unexplained."""
+    from decimal import ROUND_HALF_EVEN
+    tp = fixture["tax_pool"]
+    cent = D("0.01")
+    m = lambda x: None if x is None else f"{x.quantize(cent, ROUND_HALF_EVEN)}"  # noqa: E731
+    lots = {l["name"]: l for l in tp["lots"]}
+    superseded = {d["supersedes"] for d in tp["disposals"] if d.get("supersedes")}
+    live = [d for d in tp["disposals"] if d["name"] not in superseded]
+    cut = tp.get("replay_before")
+
+    def pools(disposals):
+        ev = []
+        for l in tp["lots"]:
+            ev.append((l["date"], 0, l["name"], "acq", l))
+        for d in disposals:
+            ev.append((d["date"], 1, d["name"], "disp", d))
+        ev.sort(key=lambda e: (e[0], e[1], e[2]))
+        out, outside = {}, defaultdict(lambda: ZERO)
+        for date, _, _, k, e in ev:
+            lot = lots[e["lot"]] if k == "disp" else e
+            acct, ins = lot["account"], lot["instrument"]
+            sign = 1 if k == "acq" else -1
+            alloc = tp["allocations"].get(acct)
+            regime = tp["regimes"].get(acct)
+            if not alloc:
+                outside[(acct, ins, "TAX_ALLOCATION_UNKNOWN")] += sign * D(e["units"]); continue
+            if regime != "taxable":
+                outside[(acct, ins, "REGIME_UNKNOWN" if regime is None else "NOT_TAXABLE_REGIME:" + regime)] += sign * D(e["units"]); continue
+            for party, share in alloc.items():
+                f = D(share) / 100
+                p = out.setdefault(f"{party}|{ins}", {"units": ZERO, "acb": ZERO, "cost_unknown": False, "consumed": ZERO,
+                                                       "gain_confirmed": ZERO, "gain_estimated": ZERO, "income": ZERO,
+                                                       "accounts": set()})
+                p["accounts"].add(acct)
+                u = D(e["units"]) * f
+                if k == "acq":
+                    if e["cost"] is None:
+                        p["cost_unknown"] = True
+                    else:
+                        p["acb"] += D(e["cost"]) * f
+                    p["units"] += u
+                else:
+                    cap = (D(e["proceeds"]) - D(e.get("income_component") or "0")) * f
+                    cons = p["acb"] * u / p["units"]
+                    p["consumed"] += cons
+                    p["gain_confirmed" if e["quality"] == "CONFIRMED" else "gain_estimated"] += cap - cons
+                    p["income"] += D(e.get("income_component") or "0") * f
+                    p["units"] -= u
+                    p["acb"] -= cons
+        res = {}
+        for key, p in out.items():
+            ins = key.split("|")[1]
+            price = max((x for x in tp["prices"] if x["instrument"] == ins and x["date"] <= fixture["as_of"]),
+                        key=lambda x: x["date"], default=None)
+            mv = ZERO if p["units"] == 0 else (None if price is None else p["units"] * D(price["price"]))
+            known = not p["cost_unknown"]
+            res[key] = {"units_held": f"{p['units'].normalize():f}",
+                        "adjusted_cost_base": m(p["acb"]) if known else None,
+                        "cost_consumed": m(p["consumed"]) if known else None,
+                        "gain_confirmed": m(p["gain_confirmed"]) if known else None,
+                        "gain_estimated": m(p["gain_estimated"]) if known else None,
+                        "income_in_proceeds": m(p["income"]),
+                        "market_value": m(mv),
+                        "unrealized": m(mv - p["acb"]) if known and mv is not None else None,
+                        "status": "COST_UNKNOWN" if not known else "OK",
+                        "valuation_status": "NO_UNITS_HELD" if p["units"] == 0 else ("MISSING_PRICE" if price is None else "OK"),
+                        "accounts": sorted(p["accounts"])}
+        return res, {f"{a}|{i}|{r}": f"{u.normalize():f}" for (a, i, r), u in sorted(outside.items())}
+
+    res, outside = pools(live)
+    before = None
+    if cut:
+        before, _ = pools([d for d in tp["disposals"] if d["date"] < next(x["date"] for x in tp["disposals"] if x["name"] == cut)])
+    econ = defaultdict(lambda: ZERO)
+    for d in live:
+        lot = lots[d["lot"]]
+        if lot["cost"] is not None and d["quality"] == "CONFIRMED":
+            econ[lot["account"]] += D(d["proceeds"]) - D(lot["cost"]) * D(d["units"]) / D(lot["units"])
+    econ = {k: m(x) for k, x in sorted(econ.items())}
+    mats = {}
+    for d in tp["disposals"]:
+        if d["quality"] == "ESTIMATED" and not d.get("supersedes"):
+            chain, cur = [d], d
+            while True:
+                nxt = next((x for x in tp["disposals"] if x.get("supersedes") == cur["name"]), None)
+                if nxt is None:
+                    break
+                chain.append(nxt); cur = nxt
+            conf = next((x for x in chain if x["quality"] == "CONFIRMED"), None)
+            last_est = [x for x in chain if x["quality"] == "ESTIMATED"][-1]
+            diff = None if conf is None else D(conf["proceeds"]) - D(last_est["proceeds"])
+            intr = None if conf is None else D(conf.get("income_component") or "0")
+            mats[d["lot"]] = {"expected": m(D(d["proceeds"])), "actual": None if conf is None else m(D(conf["proceeds"])),
+                              "difference": m(diff), "interest_evidenced": m(intr),
+                              "unexplained_difference": None if conf is None else m(diff - intr),
+                              "principal_returned": None if conf is None else m(D(conf["proceeds"]) - intr),
+                              "status": ("EXPECTED_OVERDUE" if d["date"] <= fixture["as_of"] else "EXPECTED") if conf is None
+                              else ("CONFIRMED_EXPLAINED" if diff == intr else "CONFIRMED_UNEXPLAINED")}
+    return {"pools": res, "outside": outside, "before": before, "economic_realized": econ, "maturities": mats}
+
+
+def ownership_view(fixture, visible=None):
+    """BR-ACC-10 / BR-INV-4 (AT-BR-S26). The household counts every visible account once. A household-internal loan is
+    eliminated only when both sides are visible and the beneficial owners name the lender on the receivable and the
+    borrower on the payable; its paired interest (equal income and expense in journals touching both sides) goes with
+    it. Each beneficial owner gets its recorded share of every balance; a share not recorded stays unallocated, never
+    split. Income is attributed to the owners of the journal's receivable account (expense: payable account) when there
+    is one, else to the owners of its only account. A journal counts only when every account line of it is visible
+    (as in every report), so a partial view never attributes through an account it cannot see. What no owner takes stays unattributed. Nothing is eliminated per
+    person."""
+    from decimal import ROUND_HALF_EVEN
+    ov = fixture["ownership_view"]
+    vis = set(visible or fixture["accounts"])
+    m = lambda x: f"{x.quantize(D('0.01'), ROUND_HALF_EVEN)}"  # noqa: E731
+    kind = {a: s["kind"] for a, s in fixture["accounts"].items()}
+    liab = lambda a: kind[a] in ("credit_card", "loan_payable")  # noqa: E731
+    bal = defaultdict(lambda: ZERO)                               # ledger sign: assets +, amounts owed -
+    for e in fixture["events"]:
+        if e["type"] == "opening":
+            bal[e["account"]] = -D(e["amount"]) if liab(e["account"]) else D(e["amount"])
+    for j in ov["journals"]:
+        for a, x in j["lines"].items():
+            bal[a] += D(x)
+    owners = ov["beneficial"]
+    elim, ejournals = set(), set()
+    for l in ov["loans"]:
+        r, p = l["receivable"], l["payable"]
+        if r is None or p is None or r not in vis or p not in vis:
+            continue
+        if l["lender"] in owners.get(r, {}) and l["borrower"] in owners.get(p, {}):
+            elim |= {r, p}
+            js = [i for i, j in enumerate(ov["journals"]) if r in j["lines"] and p in j["lines"]]
+            if sum(D(ov["journals"][i].get("income", "0")) for i in js) == sum(D(ov["journals"][i].get("expense", "0")) for i in js):
+                ejournals |= set(js)
+    hh = {"assets": ZERO, "liabilities": ZERO, "eliminated_receivables": ZERO, "eliminated_payables": ZERO}
+    per = defaultdict(lambda: {"assets": ZERO, "liabilities": ZERO})
+    un = {"assets": ZERO, "liabilities": ZERO}
+    for a in sorted(vis):
+        b = bal[a]
+        side = "liabilities" if liab(a) else "assets"
+        amt = -b if liab(a) else b
+        if a in elim:
+            hh["eliminated_payables" if liab(a) else "eliminated_receivables"] += amt
+        else:
+            hh[side] += amt
+        shares = owners.get(a, {})
+        for party, sh in shares.items():
+            per[party][side] += amt * D(sh) / 100
+        rest = 100 - sum(D(x) for x in shares.values())
+        if rest:
+            un[side] += amt * rest / 100
+    inc = {"income": ZERO, "expense": ZERO, "eliminated_income": ZERO, "eliminated_expense": ZERO}
+    pinc = defaultdict(lambda: {"income": ZERO, "expense": ZERO})
+    uinc = {"income": ZERO, "expense": ZERO}
+    for i, j in enumerate(ov["journals"]):
+        if not set(j["lines"]) <= vis or not (ov["date_from"] <= j["date"] <= fixture["as_of"]):   # every account line visible
+            continue
+        for k in ("income", "expense"):
+            x = D(j.get(k, "0"))
+            if not x:
+                continue
+            inc[("eliminated_" if i in ejournals else "") + k] += x
+            want = "loan_receivable" if k == "income" else "loan_payable"
+            seen = [a for a in j["lines"] if a in vis]
+            tgt = [a for a in seen if kind[a] == want] or (seen if len(seen) == 1 else [])
+            if len(tgt) == 1:
+                shares = owners.get(tgt[0], {})
+                for party, sh in shares.items():
+                    pinc[party][k] += x * D(sh) / 100
+                uinc[k] += x * (100 - sum((D(s) for s in shares.values()), ZERO)) / 100
+            else:
+                uinc[k] += x
+    return {"household": {"CAD": {k: m(x) for k, x in hh.items()} | {"known_net": m(hh["assets"] - hh["liabilities"])}},
+            "persons": {f"{p}|CAD": {"assets": m(x["assets"]), "liabilities": m(x["liabilities"]), "net": m(x["assets"] - x["liabilities"])}
+                        for p, x in sorted(per.items())},
+            "unallocated": {"CAD": {"assets": m(un["assets"]), "liabilities": m(un["liabilities"]), "net": m(un["assets"] - un["liabilities"])}}
+                           if un["assets"] or un["liabilities"] else {},
+            "household_income": {"CAD": {k: m(x) for k, x in inc.items()}},
+            "person_income": {f"{p}|CAD": {k: m(x) for k, x in v.items()} for p, v in sorted(pinc.items())},
+            "unattributed_income": {"CAD": {k: m(x) for k, x in uinc.items()}} if any(uinc.values()) else {},
+            "eliminated_accounts": sorted(elim)}
 
 
 def file_hash(f):

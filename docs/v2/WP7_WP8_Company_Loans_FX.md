@@ -58,12 +58,56 @@ AI host (FORBIDDEN_CHANNEL), from a member (FORBIDDEN_ROLE), without a reason (V
 basis as MISSING with a null rate and amount; no rate is carried over from an earlier day. A valuation that must have a
 figure on such a date uses an Owner override run with a reason (tier 3), which keeps the original MISSING basis beside it.
 
-## WP7 remainder: what S11 and S26 need (not started)
-
-| Leaf | Built today | Gap |
-|---|---|---|
-| AT-BR-S11 identical-property pooling, partial sale, maturity, missing price | Lots, disposals, valuations per account (9012, AT-INVL-01); realized and unrealized split; missing NAV flagged | No pooled adjusted cost per taxpayer and property across accounts; no exclusion by taxpayer and registration regime; maturity expected versus actual with evidenced interest is not one view. Needs a pool table or query keyed by taxpayer, instrument and regime, and RP-10/RP-11 reads |
-| AT-BR-S26 joint 60/40, internal and external loans | Ownership facts with shares (`record_ownership`, `ownership_at`, AT-OWN-05); intra-household loans and R28 consolidation (AT-R28-CONS) | No per-person position that splits a joint balance by beneficial share and keeps unallocated shares unknown; consolidation must eliminate only matched, accessible internal legs (loan 50, interest 5) and keep the external receivable 30 and its income; partial scope shown. Belongs with RP-01 ownership and RP-12 |
+## WP7 remainder: AT-BR-S11 tax cost pools (9070) and AT-BR-S26 ownership view (9071), 2026-12-16
 
 Both use the existing persons of the data model (holder, beneficial owner, taxpayer stay distinct persons, D2); neither adds
-a member feature.
+a member feature. Owner rule of 2026-12-16 12:24Z ("要我决定的按你的建议做"): the design choices below were taken as
+recommended and are recorded here as Owner decisions. At 13:04Z the Owner confirmed them for this round and refined the rule
+("要我决定的这次按你的建议做，以后还是要列出来。内部结构的问题按你的建议，但功能，使用的问题我要决定。"): from now on
+functional and usage choices go to the Owner first; internal choices are applied and listed. None of this covers merge,
+deploy, real data or paid services.
+
+### AT-BR-S11: identical-property pools, partial sale, maturity, missing price (9070)
+
+- `account_tax_regime_event` (append-only, flag-enforced): regime per investment account (`taxable`, `tfsa`, `rrsp`, `rrif`,
+  `resp`, `fhsa`, `lira`, `other_registered`), effective-dated, with evidence; `cmd_record_tax_regime` (app only, tier 3).
+  `tax_regime_at` returns null when nothing is recorded: never assumed taxable.
+- `account_ownership_event.kind` gains `tax_allocation` (who reports the holding), separate from holder and beneficial owner.
+- `investment_lot.cost` may be unknown (`cost_unknown`); an unknown cost stays null, never 0, and is flagged `COST_UNKNOWN`.
+- `investment_lot_disposal.income_component`: the interest or income inside the proceeds, which must be evidenced by the
+  journal's income lines (`INCOME_NOT_EVIDENCED` otherwise).
+- `q_tax_cost_pools` (`fin.investments.tax_cost_pools`): one pool per taxpayer and instrument across that taxpayer's taxable
+  accounts; holdings outside a pool are listed with their reason (`TAX_ALLOCATION_UNKNOWN`, `UNALLOCATED_SHARE`,
+  `REGIME_UNKNOWN`, `NOT_TAXABLE_REGIME:<regime>`). A partial view shows a pool without figures (`PARTIAL_SCOPE`).
+- `q_investment_maturities` (`fin.investments.maturities`): expected, revised and actual proceeds, the evidenced interest and
+  any unexplained difference, citing the journal.
+- Owner decisions (standing rule): pooling rule `AVERAGE_COST` only (others refused); a tax allocation is required, with no
+  fallback to the beneficial owner; pools for the taxable regime only; capital proceeds are proceeds less the evidenced
+  income component.
+- Oracle `br-oracle/1.12` `tax_pools()`. Worked case: P1 pool of X 15 units, ACB 180.00, cost consumed 60.00, gain 30.00,
+  market value 195.00; maturity expected 100 confirmed 102, interest 2 evidenced, `CONFIRMED_EXPLAINED`.
+- Source checked 2026-12-16: CRA, "Line 12700 – Special rules and other transactions", identical properties: average cost
+  is the total cost of identical properties purchased divided by the total number owned, cost including acquisition
+  expenses (https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/special-rules-other-transactions.html,
+  page dated 2026-02-05). The page does not address registered accounts; keeping registered holdings outside the pools is
+  a design decision recorded above, to be confirmed against CRA guidance before any tax output (RP-16) is relied on.
+  Fixture prices and amounts are synthetic and never establish tax treatment.
+- F4 keeps `MATURITIES_NOT_MODELLED` in its own envelope until WP9 rewires the report family on these reads.
+
+### AT-BR-S26: joint 60/40, internal and external loans (9071)
+
+- `q_rp01_ownership` (`fin.reports.ownership`): household totals with every visible account once; per-person positions by
+  recorded beneficial shares; shares not recorded stay `unallocated` (`SHARES_NOT_RECORDED`), never split.
+- A household-internal loan is eliminated on consolidation only when both sides are visible and `r28_household_internal`
+  holds (owners name the lender on the receivable and the borrower on the payable). Its interest is eliminated only when
+  income equals expense in the loan's journals (`R28_INTEREST_NOT_PAIRED` otherwise). Per-person views keep both.
+- Not eliminated, with the reason on the loan row: `OUTSIDE_PARTY`, `R28_COUNTERPART_NOT_VISIBLE`, `R28_NOT_MATCHED`.
+- Income and expense of the period go to the owners of the journal's receivable (income) or payable (expense) account, else
+  of its only account, else `unattributed_income`. A journal counts only when every account line is visible
+  (`rpt_journal_visible`, as in every report), so a partial view never attributes through an account it cannot see.
+- Oracle `br-oracle/1.13` `ownership_view()`. Worked case: household known net 1,303.00 (receivable and payable 50.00
+  eliminated, paired interest 5.00 eliminated, external receivable 30.00 and its interest 3.00 kept); P1 net 668.00, P2 net
+  555.00, unallocated 80.00; an unmatched loan of 20.00 stays (`R28_NOT_MATCHED`); an AI host without P2's payable sees no
+  elimination and `PARTIAL_SCOPE`.
+- RP-16 (annual banking and investment income for tax, WP6) reads the S11 pools; RP-01 and RP-12 (loans, intra-household
+  elimination) read this view when WP9 rewires the report families.

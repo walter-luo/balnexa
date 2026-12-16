@@ -660,6 +660,9 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.intake_pair_of", "bnx.intake_set_problem", "bnx.intake_summary", "bnx.cmd_intake_open_batch",
     "bnx.cmd_intake_register_files", "bnx.cmd_intake_file_result", "bnx.cmd_intake_confirm_document",
     "bnx.cmd_intake_plan", "bnx.q_intake_batch",  # 9068 WP4 bulk intake
+    "bnx.account_tax_regime_event", "bnx.tax_regime_at", "bnx.cmd_record_tax_regime", "bnx.journal_income_credit",
+    "bnx.q_tax_cost_pools", "bnx.tax_pool_out", "bnx.q_investment_maturities",  # 9070 WP7 tax cost pools
+    "bnx.q_rp01_ownership",  # 9071 WP7 ownership view
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

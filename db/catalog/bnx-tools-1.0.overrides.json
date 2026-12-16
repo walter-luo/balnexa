@@ -2740,7 +2740,10 @@
             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
            },
            "cost_remaining": {
-            "type": "string",
+            "type": [
+             "string",
+             "null"
+            ],
             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
            },
            "realized": {
@@ -2753,11 +2756,17 @@
             ],
             "properties": {
              "confirmed": {
-              "type": "string",
+              "type": [
+               "string",
+               "null"
+              ],
               "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
              },
              "estimated": {
-              "type": "string",
+              "type": [
+               "string",
+               "null"
+              ],
               "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
              },
              "proceeds_confirmed": {
@@ -2819,7 +2828,8 @@
               "MISSING_NAV",
               "NAV_FX_MISSING",
               "NAV_FX_STALE",
-              "STALE_NAV"
+              "STALE_NAV",
+              "COST_UNKNOWN"
              ]
             }
            },
@@ -2923,15 +2933,24 @@
          ],
          "properties": {
           "cost_remaining": {
-           "type": "string",
+           "type": [
+            "string",
+            "null"
+           ],
            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
           "realized_confirmed": {
-           "type": "string",
+           "type": [
+            "string",
+            "null"
+           ],
            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
           "realized_estimated": {
-           "type": "string",
+           "type": [
+            "string",
+            "null"
+           ],
            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
           "market_value": {
@@ -3057,7 +3076,8 @@
            "MISSING_NAV",
            "NAV_FX_MISSING",
            "NAV_FX_STALE",
-           "STALE_NAV"
+           "STALE_NAV",
+           "COST_UNKNOWN"
           ]
          },
          "description": "Report each warning (stale or missing NAV, estimated proceeds)"
@@ -4613,7 +4633,10 @@
          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
         },
         "cost_remaining": {
-         "type": "string",
+         "type": [
+          "string",
+          "null"
+         ],
          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
         },
         "realized": {
@@ -4626,11 +4649,17 @@
          ],
          "properties": {
           "confirmed": {
-           "type": "string",
+           "type": [
+            "string",
+            "null"
+           ],
            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
           "estimated": {
-           "type": "string",
+           "type": [
+            "string",
+            "null"
+           ],
            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
           "proceeds_confirmed": {
@@ -4692,7 +4721,8 @@
            "MISSING_NAV",
            "NAV_FX_MISSING",
            "NAV_FX_STALE",
-           "STALE_NAV"
+           "STALE_NAV",
+           "COST_UNKNOWN"
           ]
          }
         },
@@ -4796,15 +4826,24 @@
       ],
       "properties": {
        "cost_remaining": {
-        "type": "string",
+        "type": [
+         "string",
+         "null"
+        ],
         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
        },
        "realized_confirmed": {
-        "type": "string",
+        "type": [
+         "string",
+         "null"
+        ],
         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
        },
        "realized_estimated": {
-        "type": "string",
+        "type": [
+         "string",
+         "null"
+        ],
         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
        },
        "market_value": {
@@ -4930,7 +4969,8 @@
         "MISSING_NAV",
         "NAV_FX_MISSING",
         "NAV_FX_STALE",
-        "STALE_NAV"
+        "STALE_NAV",
+        "COST_UNKNOWN"
        ]
       },
       "description": "Report each warning (stale or missing NAV, estimated proceeds)"

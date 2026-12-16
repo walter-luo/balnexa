@@ -487,6 +487,18 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "107cbdc63e22b8561d44d49b5bd9e3cb268115e6ca6c833b04b2c31b7408e233",
    "version": "9069"
+  },
+  {
+   "file": "9070_v2_tax_cost_pools.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "69c54b54c99afce8080fa9845f82b326f14a12ada99bde6d17db255e970b5945",
+   "version": "9070"
+  },
+  {
+   "file": "9071_v2_ownership_view.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "bb9cb8aa16b68b06df5bd1015d94f7eb5878b0c9b3f33fae577fef8cb6e380eb",
+   "version": "9071"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -680,8 +692,8 @@
     "0109"
    ],
    "extension": [
-    "9068",
-    "9069"
+    "9070",
+    "9071"
    ]
   },
   "version": "V2.0-R01",

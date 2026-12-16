@@ -1,0 +1,256 @@
+{
+ "accounts": {
+  "B1": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B2": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "J": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "PY": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
+  "PY2": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
+  "RC": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_receivable"
+  },
+  "RC2": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_receivable"
+  },
+  "RC4": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_receivable"
+  },
+  "U": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {},
+ "events": [
+  {
+   "account": "B1",
+   "amount": "500.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "B2",
+   "amount": "500.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "J",
+   "amount": "100.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "PY",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "PY2",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "RC",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "RC2",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "RC4",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "U",
+   "amount": "200.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "ownership.household.CAD.eliminated_receivables": "50.00",
+  "ownership.household.CAD.known_net": "1303.00",
+  "ownership.household_income.CAD.eliminated_income": "5.00",
+  "ownership.household_income.CAD.income": "3.00",
+  "ownership.person_income.P1|CAD.income": "8.00",
+  "ownership.person_income.P2|CAD.expense": "5.00",
+  "ownership.persons.P1|CAD.net": "668.00",
+  "ownership.persons.P2|CAD.net": "555.00",
+  "ownership.unallocated.CAD.net": "80.00"
+ },
+ "ownership_view": {
+  "ai_view": [
+   "J",
+   "B1",
+   "RC"
+  ],
+  "beneficial": {
+   "B1": {
+    "P1": "100"
+   },
+   "B2": {
+    "P2": "100"
+   },
+   "J": {
+    "P1": "60",
+    "P2": "40"
+   },
+   "PY": {
+    "P2": "100"
+   },
+   "PY2": {
+    "P1": "100"
+   },
+   "RC": {
+    "P1": "100"
+   },
+   "RC2": {
+    "P1": "100"
+   },
+   "RC4": {
+    "P1": "100"
+   },
+   "U": {
+    "P1": "60"
+   }
+  },
+  "date_from": "2025-01-01",
+  "effective_from": "2024-01-01",
+  "journals": [
+   {
+    "date": "2025-02-01",
+    "lines": {
+     "B1": "-60.00",
+     "B2": "60.00",
+     "PY": "-60.00",
+     "RC": "60.00"
+    },
+    "note": "P1 lends to P2 from B1 into B2",
+    "type": "intra_household_loan"
+   },
+   {
+    "date": "2025-03-01",
+    "lines": {
+     "B1": "-30.00",
+     "RC2": "30.00"
+    },
+    "note": "P1 lends to the outside party P3 from B1",
+    "type": "loan_lent"
+   },
+   {
+    "date": "2025-04-01",
+    "lines": {
+     "B1": "-20.00",
+     "B2": "20.00",
+     "PY2": "-20.00",
+     "RC4": "20.00"
+    },
+    "note": "a loan whose payable side is P1's own account: not matched as household-internal",
+    "type": "intra_household_loan"
+   },
+   {
+    "date": "2025-06-30",
+    "expense": "5.00",
+    "income": "5.00",
+    "lines": {
+     "B1": "15.00",
+     "B2": "-15.00",
+     "PY": "10.00",
+     "RC": "-10.00"
+    },
+    "note": "P2 repays 10 principal and 5 interest",
+    "type": "intra_household_loan_repayment"
+   },
+   {
+    "date": "2025-09-30",
+    "income": "3.00",
+    "lines": {
+     "B1": "3.00"
+    },
+    "note": "interest received from the outside borrower P3 into B1",
+    "type": "interest_income"
+   }
+  ],
+  "loans": [
+   {
+    "borrower": "P2",
+    "lender": "P1",
+    "name": "internal",
+    "payable": "PY",
+    "principal": "60.00",
+    "receivable": "RC",
+    "start": "2025-02-01"
+   },
+   {
+    "borrower": "P3",
+    "lender": "P1",
+    "name": "outside",
+    "payable": null,
+    "principal": "30.00",
+    "receivable": "RC2",
+    "start": "2025-03-01"
+   },
+   {
+    "borrower": "P2",
+    "lender": "P1",
+    "name": "unmatched",
+    "payable": "PY2",
+    "principal": "20.00",
+    "receivable": "RC4",
+    "start": "2025-04-01"
+   }
+  ],
+  "parties": {
+   "P1": [
+    "person",
+    "Synthetic Person One"
+   ],
+   "P2": [
+    "person",
+    "Synthetic Person Two"
+   ],
+   "P3": [
+    "organization",
+    "Synthetic Outside Borrower"
+   ]
+  }
+ },
+ "title": "AT-BR-S26 joint 60/40 counted once; per-person views; matched internal loan and paired interest eliminated on consolidation only"
+}
