@@ -3,17 +3,11 @@
 # Balnexa CI (S4 INS-1, partial): secret scan + the full database and API test suites on PostgreSQL 16 and 17 (PGDG builds,
 # with pg_dump/pg_restore of the same major). Synthetic data only; no secrets, no cloud resources, no deployment.
 #
-# Cost rule (Owner, 2026-12-16): Actions minutes are limited, so only the cheap secret scan runs on every pull-request
-# push. The database, API, PWA and Executor jobs (most of the minutes) run only when asked for:
-#   - add the label "full-ci" to the pull request (each time it is added), or
-#   - mark the pull request "Ready for review", or
-#   - Actions > ci > Run workflow (needs this file on the default branch), or
-#   - a push to main.
-# The full regression is run locally before each push; its results are in the pull request.
+# Full CI on every pull-request push again since the repository became public on 2026-12-16 (Owner): standard
+# GitHub-hosted runners are free for public repositories. The full-ci label is no longer needed.
 name: ci
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -25,7 +19,6 @@ concurrency:
 
 jobs:
   secret-scan:
-    if: ${{ github.event.action != 'labeled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -59,7 +52,6 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 git /repo --config /repo/.gitleaks.toml --redact --no-banner --verbose --exit-code 1
 
   db-tests:
-    if: ${{ github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && github.event.label.name == 'full-ci') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -149,7 +141,6 @@ jobs:
           retention-days: 30
 
   executor-image:
-    if: ${{ github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && github.event.label.name == 'full-ci') }}
     # M0-A preparation: the Executor image builds, and its tools and package are present (nothing is pushed or deployed)
     runs-on: ubuntu-24.04
     steps:
