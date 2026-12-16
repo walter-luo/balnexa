@@ -1,18 +1,18 @@
-# Balnexa — Business Requirements V2.1 — DRAFT for Owner confirmation
+# Balnexa — Business Requirements V2.1
 
-**V2.1 DRAFT, 2026-12-16.** V2.1 revises the V2.0 Draft-05 baseline in place. It applies the Owner's change requests of 2026-12-15 (CR-01…CR-07 and the single-user scope CR-SU) exactly as the Owner decided them on 2026-12-16 (D1–D10 and D2a, all as recommended in `Balnexa_BR_V2.1_Change_Requests_Impact_DRAFT.md` §4.3). §11 lists every change, the decision behind it and the requirement rows it touches. **Until the Owner confirms V2.1, V2.0 Draft-05 (commit `42fc0cb`, confirmed 2026-12-12) remains the baseline.** The file keeps its V2.0 path so that existing references (crosswalk, finding matrix, implementation plan, acceptance registry) stay valid; its content is V2.1. V2.1 grants no production, real-data, merge or deployment authority.
+**V2.1, confirmed by the Owner on 2026-12-16.** V2.1 revises the V2.0 Draft-05 baseline in place. It applies the Owner's change requests of 2026-12-15 (CR-01…CR-07 and the single-user scope CR-SU) exactly as the Owner decided them on 2026-12-16 (D1–D10 and D2a, all as recommended in `Balnexa_BR_V2.1_Change_Requests_Impact_DRAFT.md` §4.3). §11 lists every change, the decision behind it and the requirement rows it touches. **The Owner confirmed V2.1 on 2026-12-16 at 10:05 UTC, accepting the recommendations and ending the requirements review (§11.4). V2.1 is now the baseline and replaces V2.0 Draft-05 (commit `42fc0cb`, confirmed 2026-12-12), which stays in the history.** The file keeps its V2.0 path so that existing references (crosswalk, finding matrix, implementation plan, acceptance registry) stay valid; its content is V2.1. V2.1 grants no production, real-data, merge or deployment authority.
 
 **Draft-05 note (2026-12-12), retained.** Final requirements handoff for PR #85. Draft-05 incorporates the final Owner decisions on original documents and database backups. These take precedence over conflicting historical text, including Q16 retention and the earlier candidate patch. Document review ends with delivery. Implementation requires separate authorization. This document grants no production or real-data access.
 
 | Field | Value |
 |---|---|
 | Purpose | One versioned Business Requirements baseline, written from household use cases, replacing the scattered requirement record |
-| Version | V2.1 DRAFT (2026-12-16) of the one BR document (Owner decision D3). Previous version: V2.0 Draft-05, `42fc0cb`. Status: written by Claude from the Owner's decisions; independent ChatGPT review and Owner confirmation pending |
+| Version | V2.1 (2026-12-16) of the one BR document (Owner decision D3). Previous version: V2.0 Draft-05, `42fc0cb`. Status: **CONFIRMED** by the Owner on 2026-12-16 10:05 UTC. Written by Claude from the Owner's decisions; the Owner ended the review at confirmation, so no independent ChatGPT review of V2.1 was made (review is on demand, BR-AI-4) |
 | Governing direction, in order | V2.1: the Owner's change requests CR-01…CR-07 and CR-SU as worded on 2026-12-15 and confirmed by decision D1, and the Owner decisions D2, D2a and D3–D10 of 2026-12-16 (§11), first; they supersede conflicting Draft-05 text. Then Draft-05 final amendments, then (0) the Owner instruction of 2026-12-12 (binding: support Chinese banks and their records, no operation from within China; Claude implements and executes automated acceptance and regression tests, ChatGPT independently reviews and verifies them, the Owner performs no routine technical or acceptance testing; GitHub Actions primarily serves development, CI, regression testing and software maintenance, its use for scheduled backups or restore drills is an optional technical decision, and unnecessary operational dependencies are avoided; all previously confirmed decisions preserved) and the latest Owner corrections recorded in review comment 7644073871 §1; (1) Owner Decision Response V2.0 (answers to Q1–Q18, with the Owner's corrections to Q2 and Q4 and the international and CRA scope, later narrowed by correction F02: Chinese institutions and records are supported; operating from inside China is not a requirement); (2) Owner comments on PR #85: 7642830959 (latest clarifications) and 7642607990 (full re-review assignment); (3) the settled Owner decisions those comments list. Earlier decisions that conflict are superseded |
 | Code basis reviewed | `main` `a79e7a9` (V1.0-R24, schema 9060). For V2.1 also the Draft-05 implementation on PR #86 (`v2/draft05-impl`, migrations 9061–9065), as analysed in the impact file |
 | V2.1 change record | §11 of this document; impact analysis and decisions in `Balnexa_BR_V2.1_Change_Requests_Impact_DRAFT.md` (PR #88) |
 | Owner requirement sources | In the repository since 2026-12-12 at the Owner's instruction: `docs/requirements/sources/` (Requirements Book V1.2, Amendment 02 V1.0, Amendment 03 V1.0, Unified Architecture V1.2, with SHA-256). Also reviewed but still outside the repository: Owner Requirements Delta 2026-11-03 V1.0 and Owner Decision Register Addendum 2026-11-05 (Design Inputs B). Plus the Owner-decision files in `docs/s4/` and the private development record |
-| Next stage | V2.1: independent ChatGPT review, then Owner confirmation. Until then implementation continues on Draft-05 under decision D10: AT-BR-INT-4, the AT-BR-S24 statement variants and the WP7/WP8 remainders continue; AT-BR-S08 bulk intake and other intake work wait for V2.1; no new member work. Implement and verify against this reference after separate engineering authorization. Preserve existing controls and all production gates |
+| Next stage | Implement and verify against V2.1, following the revised work-package plan in the impact file §4.2 and the engineering authorization of 2026-12-12. The D10 hold ended with the confirmation: AT-BR-S08 bulk intake and the other intake work now proceed under CR-01. No new member work (CR-SU). Preserve existing controls and all production gates |
 | Privacy | Generic. No household names, member identities, grants, account identifiers, shares, tax years or balances. Those are private instance configuration |
 
 **How to read.** §1 states purpose, users and boundaries. §2 is the self-review record with the Owner's dispositions. §3 is the revised requirement set. §4 is the conceptual data model. §5 is the approved report catalog. §6 is the crosswalk and the Q4 capability inventory; the clause-by-clause crosswalk is in `Balnexa_BR_V2.0_Clause_Crosswalk.md`. §7 closes the PR #85 briefing items. §8 states how acceptance is proven and lists the scenarios with worked expected results. §9 lists what must be verified and what still needs a decision. §10 maps the review findings to their changes; the full per-finding resolution, with evidence, acceptance criteria and limitations, is `Balnexa_BR_V2.0_Finding_Resolution_Matrix.md`. §11 is the V2.1 change log: the change requests CR-01…CR-07 and CR-SU, the Owner decisions D1–D10 and D2a, and the rows each one changed or added. Every Owner decision is cited as "Qn" (Q1–Q18 of 2026-12-11) or "Dn" (D1–D10 of 2026-12-16); change requests are cited as "CR-0n" and "CR-SU"; technical choices are marked as such and are not Owner decisions.
@@ -269,7 +269,7 @@ These outcomes come from the Owner-adopted audit outcomes (Book OR-S-01…11, AU
 |---|---|---|
 | BR-RST-1 | **Clean start (Q17):** designed and tested on a synthetic instance first. Before an authorized real reset: a final encrypted archive, verified recoverable. Cleared: trial business data (accounts, discovered institutions as appropriate, balances, statements, transactions, drafts, reconciliation, report snapshots, import and mail markers, derived business indexes). Kept: originals, approved requirements, generic code, migrations, reference and category seed data, skills, runtime instructions, Issue-Log, historical backups. Old managed derived folders are archived, not destroyed | Dry run: zero old business rows and markers; valid configuration; tools work; fresh intake succeeds |
 | BR-RST-2 | The archive move, the reset, a production deployment and the first real-data intake are four separate Owner authorizations. Approval of a document, a repository push or a test fixture confers none of these | Recorded per action |
-| BR-RST-3 | Go-live = the confirmed baseline (V2.1 once the Owner confirms it) accepted on synthetic data + clean start done + first real intake approved. Until then production stays frozen | Recorded go-live date |
+| BR-RST-3 | Go-live = the confirmed baseline (V2.1) accepted on synthetic data + clean start done + first real intake approved. Until then production stays frozen | Recorded go-live date |
 
 ### 3.13 Operations and releases (BR-OPS)
 
@@ -701,7 +701,6 @@ All other acceptance statements in §3 must have named cases and assertions in t
 | The bounded production-release policy (BR-OPS-2) | Drafted by AI after the design phase, for Owner approval before the first autonomous production upgrade |
 | Retirement of any Q4 item 8 capability | Proposed individually with justification after the design inventory |
 | Private configuration: members and grants, taxpayers and tax years, holders and shares | Given privately when the instance is configured, never in the repository |
-| V2.1 confirmation: the Owner confirms V2.1 as the baseline after the independent ChatGPT review | After that review; until then Draft-05 is the baseline and D10 applies |
 | V2.1 PWA style: choice of one of three sample styles (D8) | Before the PWA redesign is built |
 | V2.1 field rule table review (BR-PWA-6) | Delivered by AI before the PWA redesign is built |
 | V2.1 push or calendar reminders (D5) | Only if the Owner asks later, as a separate small item |
@@ -752,7 +751,7 @@ The earlier dispositions document proposed resolutions. They do not establish im
 
 ## 11. V2.1 change log (2026-12-16)
 
-V2.1 is the first versioned change under BR-GEN-1. It was written by Claude from the Owner's change requests of 2026-12-15 and the Owner's decisions of 2026-12-16, and it serves as the V2.1 section of the crosswalk: the clause crosswalk and the finding-resolution matrix are not edited in this change. Source: `Balnexa_BR_V2.1_Change_Requests_Impact_DRAFT.md` (PR #88), §2 (wording), §3 (impact) and §4.3 (decisions). Status: DRAFT until the independent ChatGPT review and the Owner's confirmation.
+V2.1 is the first versioned change under BR-GEN-1. It was written by Claude from the Owner's change requests of 2026-12-15 and the Owner's decisions of 2026-12-16, and it serves as the V2.1 section of the crosswalk: the clause crosswalk and the finding-resolution matrix are not edited in this change. Source: `Balnexa_BR_V2.1_Change_Requests_Impact_DRAFT.md` (PR #88), §2 (wording), §3 (impact) and §4.3 (decisions). Status: confirmed by the Owner on 2026-12-16 (§11.4).
 
 ### 11.1 Owner decisions applied
 
@@ -770,7 +769,7 @@ The Owner decided D2 on 2026-12-16 at 04:08 UTC and D1, D2a and D3–D10 at 04:1
 | D7 | The runtime-instructions file becomes a Google Doc checked by revision id and export hash; AI-ENTRY and skills stay Markdown | BR-GEN-8, BR-AI-2, S-34, AT-BR-S34 |
 | D8 | PWA look: the Owner approves one of three sample styles before the PWA build; the logo is shown in the app header only | BR-PWA-1, BR-PWA-7, AT-BR-UI, AT-BR-S35, §9.2 |
 | D9 | Tax package: unredacted originals plus index in a restricted Drive folder that the Owner shares; Balnexa never sends it | BR-TAX-8, BR-0.7, BR-0.8, RP-17, S-36, AT-BR-S36 |
-| D10 | Implementation while V2.1 is pending: continue AT-BR-INT-4, the AT-BR-S24 statement variants and the WP7/WP8 remainders; hold AT-BR-S08 and other intake work; no new member work | Not a requirement. Recorded in the header (Next stage) and in the HOLD note of `docs/v2/Draft05_Implementation_Plan.md` (PR #86) |
+| D10 | Implementation while V2.1 is pending: continue AT-BR-INT-4, the AT-BR-S24 statement variants and the WP7/WP8 remainders; hold AT-BR-S08 and other intake work; no new member work | Not a requirement. Recorded in the HOLD note of `docs/v2/Draft05_Implementation_Plan.md` (PR #86). The hold ended with the Owner's confirmation of V2.1 on 2026-12-16; the rule against new member work stays (CR-SU) |
 
 ### 11.2 Change requests and the rows they changed
 
@@ -791,13 +790,13 @@ Header, §3 heading, BR-GEN-1, BR-RST-3, §8 preamble, §8.1, §9.1, §9.2 and �
 
 | Item | Effect |
 |---|---|
-| New leaf ids | AT-BR-S31…S37 and AT-BR-FIELD: eight leaves to add to `tests/br/registry.json` (47 → 55) once V2.1 is confirmed |
+| New leaf ids | AT-BR-S31…S37 and AT-BR-FIELD: eight leaves to add to `tests/br/registry.json` (47 → 55), with the registry baseline moved to this V2.1 document |
 | Narrowed | AT-BR-S14: the member offline-cache steps are removed (D2a); a negative assertion that a member session leaves no ledger data on the device is added |
 | Extended | AT-BR-S06 (OCR receipt variant), AT-BR-S08 (19 report projections), AT-BR-S19 (RP-20), AT-BR-UI (text size, risky-action confirmation, logo, approved style tokens) |
 | Recorded results | AT-BR-S06 was recorded PASS (author-run) at `a202716` against the Draft-05 criteria; its V2.1 OCR variant is NOT_TESTED until implemented. No other recorded PASS is affected |
 | Built code | No migration is undone, no built capability or regression test is retired, and the built member features stay unchanged. All V2.1 work is additive or a forward migration |
 | Retired | No built capability, migration or regression test. D2a removes two Draft-05 member requirements that were never built (member offline cache, member query screens on the phone) |
 
-### 11.4 Changes after review
+### 11.4 Confirmation
 
-Corrections from the ChatGPT review or the Owner are made in this document and listed here before confirmation.
+On 2026-12-16 at 10:05 UTC, in the Balnexa Design & Development project, the Owner accepted the recommendations, ended the requirements review and asked to move to the next step. V2.1 was confirmed without changes to the text proposed in PR #89 and without an independent ChatGPT review (BR-AI-4: review on demand). Later changes follow BR-GEN-1 as V2.2 and onward.
