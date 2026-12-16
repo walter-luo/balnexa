@@ -41,7 +41,15 @@
   "q_recurring_series": "The recurring series the caller sees (proposed, active, paused, ended, rejected) with their terms and evidence",
   "q_upcoming": "Home Upcoming (BR-RCR-3): the open reminders of active recurring series within their lead time, by due date; expected charges are forecasts and never post",
   "cmd_review_recurring_series": "The Owner's batch review of proposed recurring series: confirm (optionally with changed terms) or reject, all or nothing",
-  "cmd_set_recurring_series_status": "The Owner pauses, resumes (from a next due date) or ends a recurring series; ended is final"
+  "cmd_set_recurring_series_status": "The Owner pauses, resumes (from a next due date) or ends a recurring series; ended is final",
+  "q_consent_choices": "The choices the AI-host consent screen offers with tax.read: the household's persons (taxpayers) and the tax document classes on file (PWA only)",
+  "q_federation_view": "Federated view (BR-INST-2): this instance and every peer that answered, each figure with its source instance, ledger version, dates and FX; transfer pairs between instances (probable, or confirmed by the Owner and then internal); partial when a peer did not answer or granted nothing",
+  "q_fed_setup": "Federation setup: this instance's identity and public key, the registered peers with their grants, the confirmed and withdrawn transfer pairs, and the account-currencies that can be granted",
+  "cmd_fed_register_peer": "The Owner registers a peer Balnexa instance (instance id, project, label, public key, https gateway origin) or updates it; nothing is shared until account-currencies are granted",
+  "cmd_fed_end_peer": "The Owner ends a peer instance: it can no longer ask or be asked, and its grants are revoked",
+  "cmd_fed_grant": "The Owner grants (or with grant false revokes) account-currencies to a peer instance for the read-only federated view",
+  "cmd_fed_confirm_pair": "The Owner confirms that an Unresolved Funds leg here and a peer's leg are one transfer between the instances; the federated view then counts it as internal. Nothing posts in either ledger",
+  "cmd_fed_withdraw_pair": "The Owner withdraws a confirmed transfer pair; its legs count as external again"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",

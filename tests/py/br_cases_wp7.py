@@ -12,6 +12,7 @@ import run_br_acceptance as R
 import br_cases_wp2 as W2
 import run_s4_core1 as C1
 import run_s4_core25 as C25
+import br_cases_wp6 as W6
 
 INTERNAL = ("internal_transfer", "interledger_transfer", "intra_household_loan", "intra_household_loan_repayment",
             "transfer_to_clearing", "clearing_resolution")
@@ -179,7 +180,7 @@ def s11_pooled(server, fx, exp):
         want["maturity.journal_cited"] = True
 
         # an AI host that sees only T1 gets the P1 pool without figures (its other account is hidden) and no P2 pool
-        _, bearer = C25.ai(H, [H.acs["T1"]["account_currency_id"]])
+        _, bearer = W6.tax_ai(H, [H.acs["T1"]["account_currency_id"]], party.values())
         ai_pools = H.q(bearer, "tax_cost_pools", as_of=fx["as_of"])["pools"]
         act["ai.pools"] = sorted((f"{names[p['taxpayer_party_id']]}|{names[p['instrument_id']]}", p["status"], "adjusted_cost_base" in p)
                                  for p in ai_pools)

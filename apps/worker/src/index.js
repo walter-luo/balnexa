@@ -7,7 +7,9 @@
 //         OAuth for AI hosts (AIH-1, oauth.js): GET /.well-known/oauth-authorization-server, GET /.well-known/oauth-protected-resource/{mcp,api},
 //         POST /oauth/register, GET|POST /oauth/authorize (PWA consent), POST /oauth/token, POST /oauth/revoke,
 //         POST /mcp (AIH-2, mcp.js: Streamable HTTP MCP server generated from the catalog),
-//         POST /exec/v1/lease, POST /exec/v1/complete, POST /exec/v1/due (Executor lease model, S4 9010/9025; the Executor holds no DB credential).
+//         POST /exec/v1/lease, POST /exec/v1/complete, POST /exec/v1/due (Executor lease model, S4 9010/9025; the Executor holds no DB credential),
+//         POST /fed/v1/query (federation between instances, federation.js; the federated view asks the peers on
+//         POST /api/v1/queries/federation_view).
 // CORE-7 (UA V1.2 §8; OBJ-260, OBJ-263, OBJ-264, OBJ-269, OBJ-270, OBJ-271): binding checks B1/B2/B3/B8 gate every route except /api/v1/health
 // (503, fail closed); B7 audience is passed to bnx.resolve_actor; commands and queries resolve through the bnx-tools/1.0
 // catalog read from the Core (unknown -> 404; schema-qualified dispatch) and the body is validated against its
@@ -23,6 +25,7 @@ import { schemaFor } from './exec_schemas.js';
 import { json, body, letters, letterDigest, KEY_RE } from './http.js';
 import * as oauth from './oauth.js';
 import * as mcp from './mcp.js';
+import * as fed from './federation.js';
 
 // guard C3 (Addendum A1 Rev 1): every log line passes the SIN/ITN scrubber
 const log = (...parts) => console.log(parts.map((x) => scrub(typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
@@ -200,11 +203,14 @@ export default {
         }
         const bad = validate(entry.input_schema, bd);
         if (bad) return json(422, { error: 'VALIDATION_FAILED', field: bad.path });
+        // the federated view asks the peer instances first (WP10, federation.js); without federation it is this instance only
+        if (entry.core_function === 'bnx.q_federation_view' && cred && cred.kind === 'session') return json(200, await fed.view(env, cred, bd));
         const r = await env.db.one('bnx_app', `select ${entry.core_function}($1::jsonb, $2::jsonb) r`, [JSON.stringify(cred), JSON.stringify(bd)]);
         if (r && r.queue_generation !== undefined) await env.KV.put('bnx:hint', String(r.queue_generation));  // after COMMIT
         if (cred && cred.kind === 'bearer' && await refuseSin(env, entry.name, r)) return json(422, { error: 'SIN_CANDIDATE_REFUSED' });
         return json(200, r);
       }
+      if (req.method === 'POST' && p === '/fed/v1/query') return await fed.answer(req, env);   // a peer instance asks (signed; WP10)
       if (req.method === 'GET' && p === '/api/v1/catalog') {           // sys.catalog (RC-READ)
         const cred = credential(req, env);
         if (!cred) return json(401, { error: 'UNAUTHENTICATED' });

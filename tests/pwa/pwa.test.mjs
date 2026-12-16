@@ -386,7 +386,7 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   const pwa = cat.filter((e) => e.channels.includes('pwa') && e.risk_class !== 'RC-PUBLIC').map((e) => e.core_function);
   assert.deepEqual(pwa.filter((f) => !listed.has(f)), [], 'every PWA catalog entry is in the closed menu');
   assert.deepEqual([...listed].filter((f) => !pwa.includes(f)), [], 'no menu task without a catalog entry');
-  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection']);
+  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices']);
   assert.ok(!menu.items.some((i) => i.tasks.includes('bnx.cmd_approve_ai_connection')), 'consent is not a generic menu task');
   // a catalog without handoff entries: item 8 disappears instead of becoming a dead end (the R34 correlation view of 9077
   // lines up handoff messages and is listed under item 8, so it goes with them)
@@ -486,7 +486,7 @@ test('AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes an
   const verifier = crypto.randomBytes(40).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const authorize = (state) => `${S.base}/oauth/authorize?${new URLSearchParams({ response_type: 'code', client_id: cid, redirect_uri: CB, code_challenge: challenge,
-    code_challenge_method: 'S256', state, scope: 'finance.read finance.draft reports.read tax.read offline_access', resource: `${S.base}/mcp` })}`;
+    code_challenge_method: 'S256', state, scope: 'finance.read finance.draft reports.read tax.read documents.read offline_access', resource: `${S.base}/mcp` })}`;
   const ctx = await context(B, S.base, owner, { bypassCSP: true }, { aiPaths: ['/oauth/authorize'], capture: ['https://claude.ai'] });
   aiContexts.push(ctx);
   let p = await ctx.newPage();
@@ -512,9 +512,12 @@ test('AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes an
   await p.waitForSelector('#cs-allow');
   // RV-AIH-09: the verified host comes first; the client's self-chosen name is marked unverified
   assert.match(await p.textContent('#cs-who'), /^Verified host: Claude\. The app calls itself “Claude” — that name is not verified\.$/);
-  assert.match(await p.textContent('#cs-absent'), /Read tax status/);
+  assert.match(await p.textContent('#cs-absent'), /Read masked documents/);
   const ticked = await p.$$eval('input[name=scope]', (xs) => Object.fromEntries(xs.map((x) => [x.value, x.checked])));
-  assert.deepEqual(ticked, { 'finance.read': true, 'finance.draft': false, 'reports.read': true, 'offline_access': true });
+  assert.deepEqual(ticked, { 'finance.read': true, 'finance.draft': false, 'reports.read': true, 'tax.read': false, 'offline_access': true });
+  // 9080 (BR-MEM-4): tax.read comes with its taxpayer and tax document class choices, nothing pre-selected
+  assert.ok(await p.$('#cs-taxpayers') && await p.$('#cs-classes'));
+  assert.equal(await p.locator('input[name=tp]:checked').count(), 0);
   assert.equal(await p.locator('input[name=ac]:checked').count(), 0);
   assert.deepEqual(await a11y(), []);
   await p.click('#cs-allow');

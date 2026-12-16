@@ -2,7 +2,8 @@
  "format": "bnx-pwa-menu/1",
  "note": "Closed V1 menu (OR-U-02 items 1-8) plus Settings (AE §6). Each task names a catalog core function; a task whose function is absent from the catalog or above the caller's tier is not shown (OR-U-01).",
  "reached_elsewhere": {
-  "bnx.cmd_approve_ai_connection": "AI-host consent: GET /oauth/authorize -> #/consent -> POST /oauth/authorize only; the generic command route refuses it (RV-AIH-01)"
+  "bnx.cmd_approve_ai_connection": "AI-host consent: GET /oauth/authorize -> #/consent -> POST /oauth/authorize only; the generic command route refuses it (RV-AIH-01)",
+  "bnx.q_consent_choices": "AI-host consent screen #/consent: the taxpayers and tax document classes offered with tax.read (9080)"
  },
  "items": [
   {
@@ -145,7 +146,9 @@
     "bnx.cmd_match_source_rows",
     "bnx.cmd_cross_source_match",
     "bnx.cmd_match_clearing",
-    "bnx.q_f7_reconciliation"
+    "bnx.q_f7_reconciliation",
+    "bnx.cmd_fed_confirm_pair",
+    "bnx.cmd_fed_withdraw_pair"
    ]
   },
   {
@@ -182,7 +185,8 @@
     "bnx.q_rp16_tax_income",
     "bnx.q_tax_documents",
     "bnx.q_tax_package",
-    "bnx.q_upcoming"
+    "bnx.q_upcoming",
+    "bnx.q_federation_view"
    ]
   },
   {
@@ -231,7 +235,11 @@
     "bnx.cmd_doc_tag_sin_bearing",
     "bnx.q_ai_connections",
     "bnx.cmd_revoke_ai_connection",
-    "bnx.cmd_grant_ai_connection_accounts"
+    "bnx.cmd_grant_ai_connection_accounts",
+    "bnx.q_fed_setup",
+    "bnx.cmd_fed_register_peer",
+    "bnx.cmd_fed_grant",
+    "bnx.cmd_fed_end_peer"
    ]
   }
  ]

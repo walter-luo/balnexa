@@ -15,6 +15,7 @@ import * as mcp from '../../apps/worker/src/mcp.js';
 import * as oauth from '../../apps/worker/src/oauth.js';
 import * as card from '../../apps/worker/src/card.js';
 import * as cf from '../../apps/worker/src/cloudflare.js';
+import * as fed from '../../apps/worker/src/federation.js';
 
 test('UT-PRESIGN-01 SigV4 query-string presigning equals the AWS documented example', async () => {
   // AWS S3 API Reference, "Authenticating Requests: Using Query Parameters (AWS Signature Version 4)", worked example 1.
@@ -197,8 +198,10 @@ test('UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC
     ['https://h.example', 'https://h.example/oauth/register', ['S256'], ['none']]);
   assert.deepEqual(oauth.prMetadata(env, 'api'), { resource: 'https://h.example/api', authorization_servers: ['https://h.example'], scopes_supported: oauth.SCOPES,
     bearer_methods_supported: ['header'], resource_name: 'Balnexa Business API' });
-  assert.ok(oauth.CONSENTABLE.every((s) => oauth.SCOPES.includes(s)) && !oauth.CONSENTABLE.some((s) => s.startsWith('tax.')));
-  assert.equal(oauth.challenge(env, true), 'Bearer resource_metadata="https://h.example/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read handoff.read review.write offline_access", error="invalid_token"');
+  // 9080: tax.read is consentable (the screen offers its taxpayer subset); tax.propose and documents.* are not
+  assert.ok(oauth.CONSENTABLE.every((s) => oauth.SCOPES.includes(s)) && oauth.CONSENTABLE.includes('tax.read')
+            && !oauth.CONSENTABLE.some((s) => s === 'tax.propose' || s.startsWith('documents.')));
+  assert.equal(oauth.challenge(env, true), 'Bearer resource_metadata="https://h.example/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read tax.read handoff.read review.write offline_access", error="invalid_token"');
 });
 
 test('UT-CARD-01 confirmation card (AIH-4): the instance URL cannot break out of its JSON element; the card has no network or tool API; sealed link format', () => {
@@ -223,6 +226,7 @@ test('UT-CF-01 production entry (M0-A): one Neon client per held role from its s
   assert.deepEqual(await db.one('bnx_worker', 'select 2 r'), { ok: 'u-worker' });
   await assert.rejects(db.one('bnx_migrator', 'select 3 r'), /ROLE_NOT_HELD/);
   await assert.rejects(cf.makeNeonDb({}, connect).one('bnx_app', 'select 4 r'), /DB_URL_MISSING/);
+  await assert.rejects(db.one('bnx_fed_reader', 'select 5 r'), /DB_URL_MISSING/);   // only where the installer enabled EXT-FED
   assert.deepEqual(seen.map((s) => s[0]), ['u-app', 'u-worker']);
   assert.equal(cf.platformEnv(env, connect), cf.platformEnv(env, connect), 'same wrapped env for the same binding object');
 });
@@ -265,4 +269,76 @@ test('UT-MCP-OUT-01 output schemas (2.8 part 3): advertised in tools/list; a con
   entry.output_schema = { type: 'object' };
   result = [1, 2];
   assert.deepEqual((await call('tools/call', { name: 'fin_draft_create_transaction', arguments: {} })).structuredContent, { result: [1, 2] });
+});
+
+test('UT-FED-01 federation (WP10): signed peer query answered only for a registered key with a valid signature; the view asks active peers, verifies answers and nonce, maps failures', async () => {
+  const pair = () => { const k = crypto.generateKeyPairSync('ed25519'); const jwk = k.privateKey.export({ format: 'jwk' });
+    return { jwk, x: jwk.x, sha: crypto.createHash('sha256').update(Buffer.from(jwk.x, 'base64url')).digest('hex'), pub: k.publicKey }; };
+  const A = { ...pair(), uid: '00000000-0000-4000-8000-00000000000a' }, B = { ...pair(), uid: '00000000-0000-4000-8000-00000000000b' };
+  const calls = [];
+  const dbB = { async one(role, sql, params) {
+    calls.push([role, sql.match(/bnx\.(\w+)/)[1]]);
+    if (sql.includes('fed_peer_key')) return params[0] === A.uid ? { peer_id: 'p-a', public_key: A.x, key_sha256: A.sha } : null;
+    if (sql.includes('fed_query')) { const q = JSON.parse(params[0]); assert.equal(params[1], A.sha);
+      return { v: 1, instance_uid: B.uid, to: q.from, request_nonce: q.nonce, as_of: q.as_of, date_from: q.date_from, accounts: [], flows: [], legs: [] }; }
+    throw new Error('unexpected ' + sql); } };
+  const envB = { BNX_FED_PRIVATE_KEY: JSON.stringify(B.jwk), DB_URL_BNX_FED_READER: 'u-fed', db: dbB };
+  const signA = (b) => crypto.sign(null, Buffer.from(b), crypto.createPrivateKey({ key: A.jwk, format: 'jwk' })).toString('base64url');
+  const ask = (bodyObj, hdr = {}) => { const b = JSON.stringify(bodyObj);
+    return fed.answer(new Request('https://b.test/fed/v1/query', { method: 'POST', body: b,
+      headers: { 'x-bnx-fed-key': A.sha, 'x-bnx-fed-signature': signA(b), ...hdr } }), envB); };
+  const q0 = { v: 1, from: A.uid, to: B.uid, nonce: 'n'.repeat(22), ts: new Date().toISOString(), as_of: '2026-03-31', date_from: '2026-03-01', reporting_currency: 'CAD' };
+  // answering side
+  assert.equal((await fed.answer(new Request('https://b.test/fed/v1/query', { method: 'POST', body: '{}' }), { db: dbB })).status, 404, 'not configured');
+  let r = await ask({ ...q0, pad: 'x'.repeat(fed.MAX_REQUEST) });
+  assert.equal(r.status, 413);
+  r = await ask({ ...q0, from: '00000000-0000-4000-8000-0000000000ff' });
+  assert.deepEqual([r.status, (await r.json()).error], [403, 'FED_PEER_UNKNOWN']);
+  r = await ask(q0, { 'x-bnx-fed-key': 'f'.repeat(64) });
+  assert.deepEqual([r.status, (await r.json()).error], [403, 'FED_KEY_MISMATCH']);
+  calls.length = 0;
+  r = await ask(q0, { 'x-bnx-fed-signature': signA('{"other":1}') });
+  assert.deepEqual([r.status, (await r.json()).error], [401, 'BAD_SIGNATURE']);
+  assert.ok(!calls.some((c) => c[1] === 'fed_query'), 'no query before the signature holds');
+  r = await ask(q0);
+  assert.equal(r.status, 200);
+  const raw = Buffer.from(await r.arrayBuffer());
+  assert.ok(crypto.verify(null, raw, B.pub, Buffer.from(r.headers.get('x-bnx-fed-signature'), 'base64url')), 'answer signed by B');
+  assert.ok(calls.every((c) => c[0] === 'bnx_fed_reader'), 'answering side uses bnx_fed_reader only');
+  // asking side
+  const setup = { instance_uid: A.uid, enabled: true, public_key: A.x, key_sha256: A.sha, today: '2026-03-31', reporting_currency: 'CAD',
+    peers: [{ instance_uid: B.uid, state: 'active', public_key: B.x, gateway_origin: 'https://b.test' },
+            { instance_uid: '00000000-0000-4000-8000-00000000000c', state: 'active', public_key: B.x, gateway_origin: 'https://c.test' },
+            { instance_uid: '00000000-0000-4000-8000-00000000000d', state: 'ended', public_key: B.x, gateway_origin: 'https://d.test' }] };
+  const seen = [];
+  const dbA = { async one(role, sql, params) {
+    if (sql.includes('q_fed_setup')) { assert.equal(role, 'bnx_app'); return setup; }
+    if (sql.includes('wrk_federation_view')) { assert.equal(role, 'bnx_worker'); return { q: JSON.parse(params[1]), peers: JSON.parse(params[2]) }; }
+    if (sql.includes('q_federation_view')) return { fallback: true };
+    throw new Error('unexpected ' + sql); } };
+  const envA = { BNX_FED_PRIVATE_KEY: JSON.stringify(A.jwk), DB_URL_BNX_FED_READER: 'u-fed', db: dbA };
+  const net = (mode) => async (url, init) => {
+    seen.push(url);
+    if (url.startsWith('https://c.test')) throw new TypeError('fetch failed');
+    if (mode === 'disabled') return new Response('{"error":"FED_DISABLED"}', { status: 404 });
+    const res = await fed.answer(new Request(url, init), envB);
+    if (mode !== 'tamper') return res;
+    const t = Buffer.from(await res.arrayBuffer()).toString().replace('"v":1', '"v":2');
+    return new Response(t, { status: 200, headers: res.headers });
+  };
+  const cred = { kind: 'session', secret: 's' };
+  let v = await fed.view(envA, cred, {}, net('ok'));
+  assert.deepEqual(v.q, { as_of: '2026-03-31', date_from: '2026-01-01', reporting_currency: 'CAD' }, 'defaults resolved before the peers are asked');
+  assert.deepEqual(v.peers.map((x) => [x.instance_uid.slice(-1), x.status]), [['b', 'ok'], ['c', 'UNREACHABLE']], 'ended peer not asked');
+  assert.equal(v.peers[0].response.as_of, '2026-03-31');
+  assert.deepEqual(seen.sort(), ['https://b.test/fed/v1/query', 'https://c.test/fed/v1/query']);
+  v = await fed.view(envA, cred, { as_of: '2026-02-28', date_from: '2026-02-01', ledger_version: 7 }, net('tamper'));
+  assert.deepEqual([v.peers[0].status, v.q.ledger_version], ['BAD_SIGNATURE', 7]);
+  v = await fed.view(envA, cred, {}, net('disabled'));
+  assert.deepEqual(v.peers.map((x) => x.status), ['DISABLED', 'UNREACHABLE']);
+  seen.length = 0;
+  v = await fed.view({ ...envA, BNX_FED_PRIVATE_KEY: JSON.stringify(B.jwk) }, cred, {}, net('ok'));
+  assert.deepEqual([v, seen.length], [{ fallback: true }, 0], 'a secret that is not the installed key asks no peer');
+  v = await fed.view({ db: dbA }, cred, {}, net('ok'));
+  assert.deepEqual([v, seen.length], [{ fallback: true }, 0], 'without federation the view is this instance only');
 });

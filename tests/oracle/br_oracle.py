@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.20"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.21"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -46,6 +46,10 @@ ORACLE_VERSION = "br-oracle/1.20"            # 1.1: dated item legs, transfer si
                                             #       RP-20 in the report catalog (AT-BR-S19)
                                             # 1.20: Owner decision 2026-12-16 on the recurring defaults: annual reminder lead 30 days,
                                             #       a candidate needs three charges on its schedule for every cadence
+                                            # 1.21: federated view of two instances: grants on both sides, peer figures with
+                                            #       version, dates and FX, legs paired as probable and internal only once the
+                                            #       Owner confirms (Owner decision 2026-12-16), partial when a peer, grant or leg
+                                            #       is missing (AT-BR-S15)
 ZERO = Decimal("0")
 
 
@@ -225,6 +229,8 @@ def expected(fixture):
     projection after each named step. A report-catalog fixture (AT-BR-S19) has its own date-aware model."""
     if "s19" in fixture:
         return {"s19": report_catalog(fixture)}
+    if "federation" in fixture:
+        return {"federation": federation(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -1928,6 +1934,144 @@ def handoff(fixture):
         views[vn] = out
     return {"imports": imports, "views": views, "drafts_created": drafts, "journals_from_imports": 0, "journals_after_approval": approved,
             "outbound_messages": sum(1 for s in hx["steps"] if s["do"] == "prepare"), "ownership_events_added": 0}
+
+
+# ------------------------------------------------------------------------------------------------ federation (AT-BR-S15)
+def federation(fixture):
+    """AT-BR-S15 (BR-INST-2, BR-MEM-4). Rules: an instance's own view holds all its accounts; a peer appears only when both
+    sides registered each other, it answered and it granted account-currencies (otherwise its status is UNREACHABLE or
+    NO_GRANT and it adds nothing: no figure is inferred). Opening = balance on the day before date_from, closing = balance on
+    as_of; FX to the reporting currency on as_of (identity, or the fixture's reference quote). Gross external flows per
+    currency: every movement in [date_from, as_of] on the accounts in view except openings. A leg is a transfer to or from
+    another instance in Unresolved Funds; legs of this instance and of a peer pair when their directions are opposite, the
+    currency and amount equal and the dates at most 7 days apart (closest first): "probable"; a pair the Owner of this
+    instance confirmed is "confirmed" while both legs are in view, and only then its amount moves from the external flows
+    to the internal transfers. The view is partial when a peer is not ok, a confirmed pair misses a leg, or a leg is
+    unmatched."""
+    fed = fixture["federation"]
+    d0, d1, rc = _date(fixture["date_from"]), _date(fixture["as_of"]), fixture["reporting_currency"]
+    from datetime import timedelta
+    inst = fed["instances"]
+    cur = {(i, a): x["currency"] for i in inst for a, x in inst[i]["accounts"].items()}
+    rate = {(q["at"], q["base"]): D(q["rate"]) for q in fed.get("fx_quotes", []) if q["quote"] == rc and q["as_of"] == fixture["as_of"]}
+    mv = {i: [] for i in inst}                                     # (account, date, amount, type, name)
+    reg = {i: set() for i in inst}
+    grant = {}
+    conf = {i: [] for i in inst}
+    views = {}
+
+    def bal(i, a, d):
+        rows = [m for m in mv[i] if m[0] == a]
+        op = [m for m in rows if m[3] == "opening"]
+        if not op or op[0][1] > d:
+            return None
+        return sum((m[2] for m in rows if m[1] <= d), ZERO)
+
+    def figures(i, accts):
+        out, flows, legs = {}, {}, []
+        for a in sorted(accts):
+            o, c = bal(i, a, d0 - timedelta(days=1)), bal(i, a, d1)
+            r = D("1") if cur[(i, a)] == rc else rate.get((i, cur[(i, a)]))
+            out[a] = {"opening": None if o is None else _m(o), "closing": None if c is None else _m(c),
+                      "opening_rc": None if o is None or r is None else _m(o * r), "closing_rc": None if c is None or r is None else _m(c * r),
+                      "fx": "1|IDENTITY|" + fixture["as_of"] if cur[(i, a)] == rc else (f"{r.normalize()}|REFERENCE|{fixture['as_of']}" if r else "None|MISSING|None")}
+        for a, d, amt, t, n in mv[i]:
+            if a in accts and t != "opening" and d0 <= d <= d1:
+                f = flows.setdefault(cur[(i, a)], [ZERO, ZERO])
+                f[0 if amt > 0 else 1] += abs(amt)
+                if t in ("leg_out", "leg_in"):
+                    legs.append({"name": n, "inst": i, "currency": cur[(i, a)], "amount": abs(amt), "direction": "out" if amt < 0 else "in", "date": d})
+        return out, flows, legs
+
+    def view(at, unreachable):
+        st, warn = {}, set()
+        acc = {at: set(inst[at]["accounts"])}
+        for p in sorted(reg[at]):
+            if p in unreachable:
+                st[p] = "UNREACHABLE"
+            elif at not in reg[p]:
+                st[p] = "REFUSED"
+            elif not grant.get((p, at)):
+                st[p] = "NO_GRANT"
+            else:
+                st[p] = "ok"; acc[p] = set(grant[(p, at)])
+        fig = {i: figures(i, a) for i, a in acc.items()}
+        for p, s in st.items():
+            if s != "ok":
+                warn.add("PEER_" + s)
+        own_legs = {l["name"]: l for l in fig[at][2]}
+        peer_legs = {l["name"]: l for i in acc if i != at for l in fig[i][2]}
+        used, pairs, internal = set(), [], {}
+        for lo, lp, p in conf[at]:
+            a, b = own_legs.get(lo), peer_legs.get(lp)
+            if a is None and b is None:
+                continue
+            if st.get(p) != "ok":
+                s = "PEER_NOT_AVAILABLE"
+            elif a is None:
+                s = "LOCAL_LEG_MISSING"
+            elif b is None:
+                s = "PEER_LEG_MISSING"
+            elif a["direction"] == b["direction"] or a["currency"] != b["currency"] or a["amount"] != b["amount"]:
+                s = "PEER_LEG_MISMATCH"
+            else:
+                s = "confirmed"
+                internal[a["currency"]] = internal.get(a["currency"], ZERO) + a["amount"]
+            if s != "confirmed":
+                warn.add("PAIR_" + s)
+            used |= {x for x in (lo if a else None, lp if b else None) if x}
+            pairs.append(f"{s}:{lo}:{lp}")
+        cand = sorted((abs((b["date"] - a["date"]).days), a["date"], a["name"], b["name"]) for a in own_legs.values() for b in peer_legs.values()
+                      if a["name"] not in used and b["name"] not in used and a["direction"] != b["direction"]
+                      and a["currency"] == b["currency"] and a["amount"] == b["amount"] and abs((b["date"] - a["date"]).days) <= 7)
+        for _, _, lo, lp in cand:
+            if lo in used or lp in used:
+                continue
+            used |= {lo, lp}
+            pairs.append(f"probable:{lo}:{lp}")
+        unmatched = sorted(n for n in list(own_legs) + list(peer_legs) if n not in used)
+        if unmatched:
+            warn.add("UNMATCHED_LEGS")
+        tot = {}
+        for i, (out, flows, _) in fig.items():
+            for a, x in out.items():
+                t = tot.setdefault(cur[(i, a)], {"opening": ZERO, "closing": ZERO, "in": ZERO, "out": ZERO})
+                t["opening"] += D(x["opening"] or 0); t["closing"] += D(x["closing"] or 0)
+            for c, (fi, fo) in flows.items():
+                t = tot.setdefault(c, {"opening": ZERO, "closing": ZERO, "in": ZERO, "out": ZERO})
+                t["in"] += fi; t["out"] += fo
+        totals = {c: {"opening": _m(t["opening"]), "closing": _m(t["closing"]), "external_inflow": _m(t["in"] - internal.get(c, ZERO)),
+                      "external_outflow": _m(t["out"] - internal.get(c, ZERO)), "internal_transfers": _m(internal.get(c, ZERO))}
+                  for c, t in sorted(tot.items())}
+        rows = [x for out, _, _ in fig.values() for x in out.values()]
+        complete = all(x["closing_rc"] is not None and x["opening_rc"] is not None for x in rows)
+        if not complete:
+            warn.add("FX_OR_BALANCE_INCOMPLETE")
+        rep = {"opening": _m(sum((D(x["opening_rc"]) for x in rows if x["opening_rc"] is not None), ZERO)),
+               "closing": _m(sum((D(x["closing_rc"]) for x in rows if x["closing_rc"] is not None), ZERO)), "complete": complete}
+        return {"status": st, "partial": bool(warn - set()), "warnings": sorted(warn),
+                "balances": {i: {a: {"opening": x["opening"], "closing": x["closing"]} for a, x in out.items()} for i, (out, _, _) in fig.items()},
+                "fx": {i: {a: x["fx"] for a, x in out.items()} for i, (out, _, _) in fig.items() if i != at},
+                "totals": totals, "reporting": rep, "pairs": sorted(pairs), "unmatched": unmatched}
+
+    for s in fed["steps"]:
+        do = s["do"]
+        if do == "event":
+            amt = D(s["amount"]) * (-1 if s["type"] == "leg_out" else 1)
+            mv[s["at"]].append((s["account"], _date(s["date"]), amt, s["type"], s.get("name")))
+        elif do == "register":
+            reg[s["at"]].add(s["peer"])
+        elif do == "grant":
+            grant[(s["at"], s["peer"])] = set(s["accounts"])
+        elif do == "confirm":
+            conf[s["at"]].append((s["local"], s["peer_leg"], s["peer"]))
+        elif do == "view":
+            views[s["name"]] = view(s["at"], set(s.get("unreachable", [])))
+    c = fed["consent"]
+    return {"views": views,
+            "consent": {"visible_balances": {f"{c['account']}.{c['consented_currency']}": _m(D(c["openings"][c["consented_currency"]]))},
+                        "denied": {"taxpayer": "SCOPE_NOT_CONSENTED", "document_class": "SCOPE_NOT_CONSENTED"},
+                        "foreign_token": "UNAUTHENTICATED", "instance_binding": "BNX_BINDING_MISMATCH"}}
 
 
 # ------------------------------------------------------------------------------------------------ recurring (AT-BR-S37, RP-20)

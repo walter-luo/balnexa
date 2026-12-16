@@ -221,7 +221,7 @@ test('BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope', as
   assert.deepEqual([rest.status, rest.json.error], [403, 'FORBIDDEN_CHANNEL']);
   const noBearer = await call('/mcp', { body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, cookie: S.owner });
   assert.equal(noBearer.status, 401);
-  assert.equal(noBearer.headers.get('www-authenticate'), `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read handoff.read review.write offline_access"`);
+  assert.equal(noBearer.headers.get('www-authenticate'), `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read tax.read handoff.read review.write offline_access"`);
 });
 
 test('BB-PLAN-01 import plan approved via REST is activated by the scheduled dispatcher (KV hint path) ', async () => {
@@ -591,14 +591,17 @@ test('AT-AIH-07 a host connects end to end: DCR, authorize -> PWA consent, deny,
   const pwa = (b, o = { origin: ORIGIN }) => call('/oauth/authorize', { body: { client_id: cid, redirect_uri: CB, ...b }, cookie: S.owner, headers: o });
   const d = await pwa({ action: 'describe' });
   assert.deepEqual([d.json.client_name, d.json.host_profile, d.json.resources.mcp], ['Claude', 'claude_remote_mcp', R_MCP]);
-  assert.ok(!d.json.consentable.includes('tax.read') && d.json.consentable.includes('offline_access'));
+  // 9080: tax.read is consentable with its taxpayer subset; documents.read (no AI tool) is not
+  assert.ok(d.json.consentable.includes('tax.read') && !d.json.consentable.includes('documents.read') && d.json.consentable.includes('offline_access'));
   assert.equal((await pwa({ action: 'describe' }, {})).status, 403, 'no Origin: refused (CSRF)');
   assert.equal((await pwa({ action: 'describe', redirect_uri: 'https://evil.example/cb' })).status, 400);
   const du = new URL((await pwa({ action: 'deny', state: 'st-host' })).json.redirect);
   assert.deepEqual([du.origin + du.pathname, du.searchParams.get('error'), du.searchParams.get('state'), du.searchParams.get('code')], [CB, 'access_denied', 'st-host', null]);
   const approve = (b) => pwa({ code_challenge: k.c, code_challenge_method: 'S256', resource: R_MCP, account_currency_ids: [S.ac.account_currency_id], state: 'st-host', ...b });
-  const bs = await approve({ scopes: ['tax.read'] });
+  const bs = await approve({ scopes: ['documents.read'] });
   assert.deepEqual([bs.status, bs.json.error], [400, 'invalid_scope']);
+  const bt = await approve({ scopes: ['tax.read'] });                 // 9080: tax.read needs at least one consented taxpayer
+  assert.deepEqual([bt.status, bt.json.error], [422, 'SUBSET_REQUIRED']);
   const ap = await approve({ scopes: ['finance.read', 'reports.read', 'offline_access'] });
   assert.equal(ap.status, 200, ap.text);
   const au = new URL(ap.json.redirect);

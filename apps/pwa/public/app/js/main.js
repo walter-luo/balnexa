@@ -911,10 +911,18 @@ const READ_SCOPES = ['finance.read', 'reports.read', 'handoff.read', 'offline_ac
 async function consentScreen(params) {
   const p = Object.fromEntries(params);
   const base = { client_id: p.client_id || '', redirect_uri: p.redirect_uri || '' };
-  let d, L;
+  let d, L, C = { taxpayers: [], document_classes: [] };
   try { d = await api.oauth({ action: 'describe', ...base }); L = await ledger(true); } catch (e) { return fail(e); }
   const requested = (p.scope || '').split(' ').filter(Boolean);
   const grantable = requested.filter((x) => d.consentable.includes(x));
+  // 9080 (BR-MEM-4): tax.read is granted for chosen taxpayers and tax document classes only; nothing is pre-selected
+  if (grantable.includes('tax.read')) { try { C = await api.query('consent_choices'); } catch (e) { return fail(e); } }
+  const pick = (name, items, val, label) => items.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name, value: val(x) }), h('span', {}, label(x))));
+  const taxFs = grantable.includes('tax.read') ? [
+    h('fieldset', { id: 'cs-taxpayers' }, h('legend', {}, t('consent.taxpayers')), h('p', { class: 'hint' }, t('consent.taxpayers_hint')),
+      C.taxpayers.length ? pick('tp', C.taxpayers, (x) => x.party_id, (x) => x.display_name) : h('p', { class: 'hint' }, t('consent.no_taxpayers'))),
+    h('fieldset', { id: 'cs-classes' }, h('legend', {}, t('consent.doc_classes')), h('p', { class: 'hint' }, t('consent.doc_classes_hint')),
+      pick('dc', C.document_classes, (x) => x, (x) => x))] : [];
   const absent = requested.filter((x) => !d.consentable.includes(x));
   const surface = p.resource === d.resources.api ? 'api' : 'mcp';
   const f = h('form', { class: 'task-form', novalidate: true },
@@ -927,6 +935,7 @@ async function consentScreen(params) {
     h('fieldset', {}, h('legend', {}, t('consent.accounts')), h('p', { class: 'hint' }, t('consent.accounts_hint')),
       L.accounts.filter((a) => a.state === 'active').map((a) => h('label', { class: 'check' },
         h('input', { type: 'checkbox', name: 'ac', value: a.account_currency_id }), h('span', {}, `${a.label} · ${a.currency}`)))),
+    ...taxFs,
     h('p', { class: 'note', id: 'cs-out' }, t('consent.disclosure')),
     h('p', { class: 'note' }, t('consent.never_posts')),
     h('p', { class: 'toolbar' },
@@ -940,9 +949,13 @@ async function consentScreen(params) {
     const acs = [...f.querySelectorAll('input[name=ac]:checked')].map((x) => x.value);
     if (!scopes.some((x) => x !== 'offline_access')) return status(t('consent.need_scope'), 'error');
     if (scopes.some((x) => ['finance.read', 'finance.draft', 'reports.read', 'review.write'].includes(x)) && !acs.length) return status(t('consent.need_account'), 'error');
+    const tax = scopes.includes('tax.read');
+    const tps = tax ? [...f.querySelectorAll('input[name=tp]:checked')].map((x) => x.value) : [];
+    const dcs = tax ? [...f.querySelectorAll('input[name=dc]:checked')].map((x) => x.value) : [];
+    if (tax && !tps.length) return status(t('consent.need_taxpayer'), 'error');
     try {
       const r = await api.oauth({ ...base, code_challenge: p.code_challenge, code_challenge_method: p.code_challenge_method, resource: p.resource,
-        state: p.state, scopes, account_currency_ids: acs });
+        state: p.state, scopes, account_currency_ids: acs, ...(tax ? { taxpayer_ids: tps, document_classes: dcs } : {}) });
       status(t('consent.leaving'), 'ok');
       location.assign(r.redirect);
     } catch (e) { fail(e); }

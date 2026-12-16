@@ -22,6 +22,15 @@ def _m(x):
     return None if x is None else f"{Decimal(x):.2f}"
 
 
+def tax_ai(H, acs, taxpayers, classes=()):
+    """An AI connection consented to finance.read, finance.draft and tax.read (9080: tax tools need tax.read and answer for the
+    consented taxpayers and document classes only) and its bearer credential."""
+    C3.client(H, cid="host-t")
+    r, v = C3.consent(H, ["finance.read", "finance.draft", "tax.read"], acs=acs, cid="host-t", taxpayer_ids=sorted(taxpayers),
+                      document_classes=sorted(set(classes)))
+    return r["connection_id"], {"kind": "bearer", "secret": C3.token(H, r, v, cid="host-t")["access_token"]}
+
+
 def _setup_tax_world(H, ti):
     """Parties, tax allocations and regimes of the fixture's tax_income block; returns (party, names, acc_id)."""
     party, names = {}, {}
@@ -140,7 +149,7 @@ def s27_regimes(server, fx, exp):
 
         # an AI host that sees only T: the purchase and the return of capital also touch A, so they are out of its view;
         # the slip on T is PARTIAL_SCOPE (no comparison), never a MISMATCH built on a partial ledger
-        _, bearer = C25.ai(H, [H.acs[n]["account_currency_id"] for n in ti["ai_view"]])
+        _, bearer = tax_ai(H, [H.acs[n]["account_currency_id"] for n in ti["ai_view"]], party.values())
         ai, rai = _rp16(H, bearer, names, y)
         want_ai = exp["tax_income_ai"]
         for k in ("taxable", "totals", "roc", "outside", "review"):
@@ -277,7 +286,8 @@ def s10_two_taxpayers(server, fx, exp):
         act["documents"] = dict(sorted(dd.items())); want["documents"] = exp["tax_documents"]
 
         # an AI host that sees only G
-        _, bearer = C25.ai(H, [H.acs[n]["account_currency_id"] for n in ti["ai_view"]])
+        _, bearer = tax_ai(H, [H.acs[n]["account_currency_id"] for n in ti["ai_view"]], party.values(),
+                           classes=[d["doc_class"] for d in ti["documents"]])
         ai, rai = _rp16(H, bearer, names, y)
         wa = exp["tax_income_ai"]
         for k in ("taxable", "totals", "unresolved"):
