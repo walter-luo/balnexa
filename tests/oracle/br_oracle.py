@@ -14,14 +14,15 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.8"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.9"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
                                             # 1.6: receipts matched to statement rows (AT-BR-S06);
                                             # 1.7: split, refund to a split category, mortgage legs, aggregated settlement (AT-BR-S22);
                                             # 1.8: statements against an approved baseline: gap, overlap, omitted month, break,
-                                            #      rows before the baseline (AT-BR-S24 statement variants)
+                                            #      rows before the baseline (AT-BR-S24 statement variants);
+                                            # 1.9: batch confirmation: clean set and exceptions, decisions, one version (AT-BR-INT-4)
 ZERO = Decimal("0")
 
 
@@ -222,6 +223,8 @@ def expected(fixture):
         out["allocation"] = allocations(fixture)
     if "statement_steps" in fixture:
         out["statements"] = statement_recon(fixture)
+    if "batch" in fixture:
+        out["batch"] = batch_confirmation(fixture)
     return out
 
 
@@ -568,6 +571,39 @@ def statement_recon(fixture):
                 day += timedelta(days=1)
         gaps[a] = g
     return {"statements": out, "coverage_gaps": gaps}
+
+
+def batch_confirmation(fixture):
+    """BR-AI-1 / BR-INT-4 (AT-BR-INT-4). A batch of consecutive statements of one account, all submitted before any is
+    approved. A statement is an exception when its rows do not add up (BALANCE_CHAIN), when a row is marked for review
+    (REVIEW_QUEUE), or when its opening is not the closing of the statement before it (BALANCE_BREAK); every other
+    statement is clean. The approver decides the clean set once and each exception once ("approve" after review, or
+    "reject"), so the decisions are 1 + number of exceptions. The clean set becomes visible at one ledger version:
+    nothing of it before, all of it after. Balances: baseline + the rows of every accepted statement."""
+    bt = fixture["batch"]
+    a = bt["account"]
+    base = D(fixture["baselines"][a]["amount"])
+    clean, exc, prev = [], {}, None
+    for st in bt["statements"]:
+        net = sum((D(r["amount"]) for r in st["rows"]), ZERO)
+        holds = []
+        if D(st["opening"]) + net != D(st["closing"]):
+            holds.append("BALANCE_CHAIN")
+        if any(r.get("needs_review") for r in st["rows"]):
+            holds.append("REVIEW_QUEUE")
+        if prev is not None and D(prev["closing"]) != D(st["opening"]):
+            holds.append("BALANCE_BREAK")
+        prev = st
+        (exc.__setitem__(st["name"], sorted(holds)) if holds else clean.append(st["name"]))
+    rows = {st["name"]: st["rows"] for st in bt["statements"]}
+    after_set = base + sum((D(r["amount"]) for n in clean for r in rows[n]), ZERO)
+    approved = [n for n, d in bt["exception_decisions"].items() if d == "approve"]
+    final = after_set + sum((D(r["amount"]) for n in approved for r in rows[n]), ZERO)
+    return {"clean": clean, "exceptions": exc, "clean_count": len(clean), "exception_count": len(exc),
+            "decisions": {"set_approvals": 1, "exception_decisions": len(exc), "total": 1 + len(exc)},
+            "set_activation_versions": 1, "visible_before_set": f"{base:.2f}",
+            "balance_after_set": f"{after_set:.2f}", "movements_after_set": sum(len(rows[n]) for n in clean),
+            "balance_final": f"{final:.2f}", "movements_final": sum(len(rows[n]) for n in clean + approved)}
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold

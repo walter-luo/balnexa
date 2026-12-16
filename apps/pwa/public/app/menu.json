@@ -94,6 +94,8 @@
     "bnx.q_review_queue",
     "bnx.q_draft_get_for_confirmation",
     "bnx.cmd_approve_plan",
+    "bnx.q_approval_summary",
+    "bnx.cmd_approve_plan_set",
     "bnx.cmd_validate_plan",
     "bnx.cmd_withdraw_plan",
     "bnx.cmd_draft_create_transaction",

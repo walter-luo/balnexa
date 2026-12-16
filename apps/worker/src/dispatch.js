@@ -51,7 +51,9 @@ async function executePlan(db, it) {
   }
   if (st === 'sealed') st = await db.one('bnx_worker', 'select bnx.wrk_activate_plan($1::uuid) r', [plan]);
   if (st === 'revalidation_required') st = await db.one('bnx_worker', 'select bnx.wrk_revalidate_plan($1::uuid) r', [plan]);
-  return ['activated', 'stale', 'suspended', 'void', 'not_found'].includes(st);
+  // 9066: a draft of an approval set is activated with its set; 'set_pending' (other drafts of the set not sealed yet),
+  // 'set_invalidated' and 'awaiting_approval' (the set was closed; a new approval enqueues the drafts again) end this item.
+  return ['activated', 'stale', 'suspended', 'void', 'not_found', 'set_pending', 'set_invalidated', 'awaiting_approval'].includes(st);
 }
 
 export async function dispatch(env, nowMs = Date.now()) {

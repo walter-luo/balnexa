@@ -647,6 +647,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.cmd_match_receipt", "bnx.q_receipts", "bnx.trg_receipt_fact_write_once", "bnx.receipt_allocation", "bnx.allocation_event",
     "bnx.trg_allocation_event_rules", "bnx.receipt_mark", "bnx.allocation_append", "bnx.allocation_decide",
     "bnx.cmd_reserve_allocation", "bnx.cmd_link_allocation", "bnx.cmd_release_allocation",  # 9065 WP4 receipts and allocations
+    "bnx.approval_set", "bnx.approval_set_item", "bnx.approval_set_event", "bnx.trg_approval_set_event_append_only",
+    "bnx.plan_live_set", "bnx.plan_set_hash", "bnx.approval_set_log", "bnx.plan_set_close", "bnx.trg_posting_plan_leaves_set",
+    "bnx.plan_approve", "bnx.q_approval_summary", "bnx.cmd_approve_plan_set", "bnx.draft_scope_delta", "bnx.plan_activate_at",
+    "bnx.plan_set_activate",  # 9066 WP4 batch confirmation
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

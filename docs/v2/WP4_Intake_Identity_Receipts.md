@@ -57,4 +57,4 @@ The new app commands and reports are in the closed menu, with `en` and `zh-Hans`
 
 ## Not in this part
 
-S08 onboarding at scale, INT-4 and INT-9 are still open (the S24 statement variants ran on 2026-12-16, see `WP3_Unresolved_Funds.md`). S08 is held until BR V2.1 is approved (Owner decision D10). The Drive and provider parts of S08 and INT-9 will be recorded as NOT_TESTED provider gates.
+S08 onboarding at scale and INT-9 are still open (the S24 statement variants ran on 2026-12-16, see `WP3_Unresolved_Funds.md`; INT-4 batch confirmation is in `WP4_Batch_Confirmation.md`, 9066). S08 is held until BR V2.1 is approved (Owner decision D10). The Drive and provider parts of S08 and INT-9 will be recorded as NOT_TESTED provider gates.

@@ -1,0 +1,288 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {
+  "A": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  }
+ },
+ "batch": {
+  "account": "A",
+  "binding_statements": [
+   "m01",
+   "m02",
+   "m03"
+  ],
+  "exception_decisions": {
+   "m05": "approve",
+   "m12": "reject"
+  },
+  "statements": [
+   {
+    "closing": "1059.00",
+    "name": "m01",
+    "opening": "1000.00",
+    "period_from": "2025-01-01",
+    "period_to": "2025-01-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-01-05",
+      "description": "Synthetic salary 01"
+     },
+     {
+      "amount": "-41.00",
+      "date": "2025-01-20",
+      "description": "Synthetic groceries 01"
+     }
+    ],
+    "source_file_id": "syntheticfile01abcdef"
+   },
+   {
+    "closing": "1117.00",
+    "name": "m02",
+    "opening": "1059.00",
+    "period_from": "2025-02-01",
+    "period_to": "2025-02-28",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-02-05",
+      "description": "Synthetic salary 02"
+     },
+     {
+      "amount": "-42.00",
+      "date": "2025-02-20",
+      "description": "Synthetic groceries 02"
+     }
+    ],
+    "source_file_id": "syntheticfile02abcdef"
+   },
+   {
+    "closing": "1174.00",
+    "name": "m03",
+    "opening": "1117.00",
+    "period_from": "2025-03-01",
+    "period_to": "2025-03-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-03-05",
+      "description": "Synthetic salary 03"
+     },
+     {
+      "amount": "-43.00",
+      "date": "2025-03-20",
+      "description": "Synthetic groceries 03"
+     }
+    ],
+    "source_file_id": "syntheticfile03abcdef"
+   },
+   {
+    "closing": "1230.00",
+    "name": "m04",
+    "opening": "1174.00",
+    "period_from": "2025-04-01",
+    "period_to": "2025-04-30",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-04-05",
+      "description": "Synthetic salary 04"
+     },
+     {
+      "amount": "-44.00",
+      "date": "2025-04-20",
+      "description": "Synthetic groceries 04"
+     }
+    ],
+    "source_file_id": "syntheticfile04abcdef"
+   },
+   {
+    "closing": "1285.00",
+    "name": "m05",
+    "opening": "1230.00",
+    "period_from": "2025-05-01",
+    "period_to": "2025-05-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-05-05",
+      "description": "Synthetic salary 05"
+     },
+     {
+      "amount": "-45.00",
+      "date": "2025-05-20",
+      "description": "Synthetic groceries 05",
+      "needs_review": true
+     }
+    ],
+    "source_file_id": "syntheticfile05abcdef"
+   },
+   {
+    "closing": "1339.00",
+    "name": "m06",
+    "opening": "1285.00",
+    "period_from": "2025-06-01",
+    "period_to": "2025-06-30",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-06-05",
+      "description": "Synthetic salary 06"
+     },
+     {
+      "amount": "-46.00",
+      "date": "2025-06-20",
+      "description": "Synthetic groceries 06"
+     }
+    ],
+    "source_file_id": "syntheticfile06abcdef"
+   },
+   {
+    "closing": "1392.00",
+    "name": "m07",
+    "opening": "1339.00",
+    "period_from": "2025-07-01",
+    "period_to": "2025-07-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-07-05",
+      "description": "Synthetic salary 07"
+     },
+     {
+      "amount": "-47.00",
+      "date": "2025-07-20",
+      "description": "Synthetic groceries 07"
+     }
+    ],
+    "source_file_id": "syntheticfile07abcdef"
+   },
+   {
+    "closing": "1444.00",
+    "name": "m08",
+    "opening": "1392.00",
+    "period_from": "2025-08-01",
+    "period_to": "2025-08-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-08-05",
+      "description": "Synthetic salary 08"
+     },
+     {
+      "amount": "-48.00",
+      "date": "2025-08-20",
+      "description": "Synthetic groceries 08"
+     }
+    ],
+    "source_file_id": "syntheticfile08abcdef"
+   },
+   {
+    "closing": "1495.00",
+    "name": "m09",
+    "opening": "1444.00",
+    "period_from": "2025-09-01",
+    "period_to": "2025-09-30",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-09-05",
+      "description": "Synthetic salary 09"
+     },
+     {
+      "amount": "-49.00",
+      "date": "2025-09-20",
+      "description": "Synthetic groceries 09"
+     }
+    ],
+    "source_file_id": "syntheticfile09abcdef"
+   },
+   {
+    "closing": "1545.00",
+    "name": "m10",
+    "opening": "1495.00",
+    "period_from": "2025-10-01",
+    "period_to": "2025-10-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-10-05",
+      "description": "Synthetic salary 10"
+     },
+     {
+      "amount": "-50.00",
+      "date": "2025-10-20",
+      "description": "Synthetic groceries 10"
+     }
+    ],
+    "source_file_id": "syntheticfile10abcdef"
+   },
+   {
+    "closing": "1594.00",
+    "name": "m11",
+    "opening": "1545.00",
+    "period_from": "2025-11-01",
+    "period_to": "2025-11-30",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-11-05",
+      "description": "Synthetic salary 11"
+     },
+     {
+      "amount": "-51.00",
+      "date": "2025-11-20",
+      "description": "Synthetic groceries 11"
+     }
+    ],
+    "source_file_id": "syntheticfile11abcdef"
+   },
+   {
+    "closing": "1652.00",
+    "name": "m12",
+    "opening": "1594.00",
+    "period_from": "2025-12-01",
+    "period_to": "2025-12-31",
+    "rows": [
+     {
+      "amount": "100.00",
+      "date": "2025-12-05",
+      "description": "Synthetic salary 12"
+     },
+     {
+      "amount": "-52.00",
+      "date": "2025-12-20",
+      "description": "Synthetic groceries 12"
+     }
+    ],
+    "source_file_id": "syntheticfile12abcdef"
+   }
+  ]
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "batch.clean_count": 10,
+  "batch.decisions.total": 3,
+  "batch.exception_count": 2,
+  "batch.exceptions.m05": "['REVIEW_QUEUE']",
+  "batch.exceptions.m12": "['BALANCE_CHAIN']",
+  "batch.set_activation_versions": 1
+ },
+ "title": "AT-BR-INT-4 batch confirmation: twelve statements, two exceptions; approval binding, races, single-version activation"
+}

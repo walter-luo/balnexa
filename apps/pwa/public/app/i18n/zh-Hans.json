@@ -549,5 +549,7 @@
  "task.bnx.cmd_release_allocation": "释放收据分配",
  "task.bnx.q_rp01_net_worth": "RP-01 净资产",
  "task.bnx.q_rp13_currency_position": "RP-13 货币头寸",
- "task.bnx.q_rp15_unresolved_funds": "RP-15 未明资金"
+ "task.bnx.q_rp15_unresolved_funds": "RP-15 未明资金",
+ "task.bnx.q_approval_summary": "待批准草稿（汇总）",
+ "task.bnx.cmd_approve_plan_set": "一次批准全部无异常的草稿"
 }
