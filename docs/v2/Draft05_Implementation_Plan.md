@@ -1,5 +1,12 @@
 # Balnexa Draft-05 implementation plan and gap inventory
 
+> **HOLD — Owner decision D10, 2026-12-16. Read this before continuing any work package.**
+> The Owner approved change requests CR-01…CR-07 for BR V2.1 (PR #88, `docs/requirements/Balnexa_BR_V2.1_Change_Requests_Impact_DRAFT.md`, §4.3). Until BR V2.1 is confirmed:
+> - **Hold** AT-BR-S08 onboarding at scale and any other intake work (file formats, unreadable-file reporting, OCR amounts, statement balance checks), because CR-01 changes it.
+> - **Continue only** work the change requests do not touch: AT-BR-INT-4 and the AT-BR-S24 statement variants, and the WP7/WP8 remainders.
+> - **Do not start** WP6, WP9, WP12, WP13 or any member-related work; single user applies going forward, and the built member features stay as they are (D2, D2a).
+> - The AT-BR-S02 card-refund FAIL noted in `WP0_BR_Acceptance_Harness.md` and in the PR #86 description is resolved (WP7/WP8 note, CI green on `a202716`); correct those notes in the next push.
+
 Date: 2026-12-12 · Author: Claude (implementation lead) · Status: PLAN, read-only phase complete, no code changed or pushed
 
 ## 1. Frozen input (verified)
