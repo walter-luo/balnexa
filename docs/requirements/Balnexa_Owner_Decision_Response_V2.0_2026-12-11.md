@@ -26,6 +26,8 @@ The answers below are business decisions. Claude shall determine implementation 
 - Use private GitHub Issues as the canonical engineering Issue-Log, linked to changes, tests and releases. Keep household-private evidence in its authorized private storage; repository issues contain generic descriptions and safe references only.
 - Do not maintain a redundant engineering issue tracker. Historical records remain available.
 
+> **Amended by the Owner on 2026-12-16.** The repository is made public. "Keep the repository private" and "private" GitHub Issues above are superseded; the Issue-Log is the repository's (now public) GitHub Issues, still with generic descriptions and safe references only. See BR V2.1 §11.5.
+
 ### Q2 — Household members and PWA access
 
 **Decision: Modified A — support household-member sign-in and read-only PWA queries.**

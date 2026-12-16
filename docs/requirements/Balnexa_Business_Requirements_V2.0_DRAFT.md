@@ -67,7 +67,7 @@ This section is the self-review record of 2026-12-11. The right-hand column now 
 | SR-16 | M | Mail intake was designed for an Executor that was later withdrawn (mail sources, routes); no working requirement remains | `9010`, `9025`, `9028`; OD-AI-1 | BR-IN-6 through the AI host's mail connectors (Q14 decided) |
 | SR-17 | D | Backups: designed and drilled, but they need an AI session plus key material staged from the Owner's PC; only manual backups ever ran; historical RET-01 superseded for database retention | `S4_9053_Implementation_Notes.md`; handoffs 2026-12-03/04 | Scheduled backups that run with every device off (BR-BKP) (Q16 as amended) |
 | SR-18 | D | Runtime instructions changed through several Owner steps (new entry-file versions confirmed by renaming, skill publication by the Owner, R0 generations). Routine fixes waited on the Owner | `R0_and_Issue_Log_Design.md`; private handoff 2026-11-20 lessons | One AI-maintained runtime-instructions file with delegation rules (BR-AI-2) (Q8 decided) |
-| SR-19 | C | Two issue logs (private Drive Issue-Log, public GitHub tracker) while the repository is now private | `Issue_and_Release_Process.md`; GitHub API 2026-12-11 | One Issue-Log: private GitHub Issues (BR-AI-3, Q1 decided) |
+| SR-19 | C | Two issue logs (private Drive Issue-Log, public GitHub tracker) while the repository is now private | `Issue_and_Release_Process.md`; GitHub API 2026-12-11 | One Issue-Log: GitHub Issues of the repository (BR-AI-3, Q1 decided; repository made public by the Owner on 2026-12-16, §11.5) |
 | SR-20 | C | Go-live is undefined: real data opened 2026-11-24, R19 proposed as go-live, yet "declare go-live" was still open on 2026-12-04; G1/G3 depended on it | PR #85 Q-1 | Go-live = clean start after V2.0 acceptance (BR-RST, BR-OPS-2) |
 | SR-21 | W | Manual entries inside a statement period were held as duplicates (V-14). Correct for double counting, but a receipt or a cash note entered before the statement arrives should be matched to the statement line and keep its detail, not be refused | 9050 `HOLD:COVERED` | Match-and-enrich rule (BR-IN-5) |
 | SR-22 | M | Investment treatment was not decided: lots and dispositions exist in the schema but no workflow fills them; performance and capital-gain needs were never stated | `9012` `investment_lot`; F4 | BR-INV (Q12 decided): cost basis and capital gains for taxable holdings, maturities and proceeds |
@@ -205,7 +205,7 @@ These outcomes come from the Owner-adopted audit outcomes (Book OR-S-01…11, AU
 |---|---|---|
 | BR-AI-1 | **Batch confirmation (Q5).** AI prepares a batch: matches accounts and sources, detects duplicates, classifies, validates accounting, reconciles coverage and balances. The approver sees a compact summary and approves the clean items together; exceptions are resolved one by one. The clean group never contains a document with OCR-sourced amounts (BR-IN-11) or a statement whose balance verification failed (BR-IN-10); the summary also lists every file not read (BR-IN-2) (V2.1: CR-01). Approval binds to the exact batch version and scope; any change to the approved payload, evidence or scope invalidates it. Posting is atomic, idempotent, deterministic and audited. No unrestricted AI posting | A 12-statement batch with 2 exceptions = 1 approval + 2 decisions; a change after approval forces re-approval; an OCR-sourced document and a statement with a balance mismatch are never in the clean group (S-32) |
 | BR-AI-2 | **Runtime instructions and skills (Q8).** There is one active runtime-instructions file in the household's Drive. **V2.1 (CR-04, D7):** that file is a Google Doc; its active version is identified and checked by Drive revision id plus the SHA-256 of its plain-text export (BR-GEN-8); the AI-ENTRY instance file and the skills stay Markdown and keep their byte SHA-256 checks. The operating log (BR-AI-7) informs a session but never overrides this order. Authority order: Owner decisions and this baseline > runtime instructions > skills > AI host project instructions. Skill copies for each AI host are kept in step with the released skill version, and a mismatch is reported. AI may change routine workflow instructions, skills, format and institution support, issue records and defect fixes within business policy, recording version, reason, issue reference, tests and the end condition of temporary instructions, with rollback and precedence kept; temporary instructions expire by their end condition; useful existing skill capabilities are not removed silently. Changes to business requirements, financial semantics, privacy policy, tax-interpretation policy, destructive operations, costs or production authority need Owner approval | Update, temporary amendment, rollback and conflict tests on both AI hosts |
-| BR-AI-3 | **Issue-Log (Q1).** Private GitHub Issues is the single engineering Issue-Log, linked to changes, tests and releases; generic descriptions and safe references only; household evidence stays in private storage. Historical records stay available; historical issues are closed only with evidence | Issue linked to PR, test and release |
+| BR-AI-3 | **Issue-Log (Q1; amended 2026-12-16, §11.5).** The repository's GitHub Issues (public since the Owner's decision of 2026-12-16) is the single engineering Issue-Log, linked to changes, tests and releases; generic descriptions and safe references only; household evidence stays in private storage. Historical records stay available; historical issues are closed only with evidence | Issue linked to PR, test and release |
 | BR-AI-4 | **Second AI review (Q6)** is optional and on demand: on request, and for significant requirement or design reviews, complex financial cases and important releases. Never a routine posting prerequisite. Automated accounting validation and regression tests stay mandatory. Existing review capability is kept | Review recorded when requested; posting works without it |
 | BR-AI-5 | Claude and ChatGPT return the same deterministic results for the same actor, grants, ledger version and inputs (equivalence) | Cross-host comparison test |
 | BR-AI-6 | AI never requests secrets or standalone sensitive identifiers. Authorized source processing follows BR-IN-8. Never reproduce excluded fields in structured records or responses. AI says "posted", "approved" or "reconciled" only when the system says so (TR rules kept) | Skill tests |
@@ -462,7 +462,7 @@ Every legacy code R01…R34 appears in §5.1 or §5.2.
 | R-10 history entry | CHANGE | BR-IN-2/3/4 |
 | R-11 categories | KEEP, extend | BR-ACC-9, BR-TAX-5 |
 | R-12 backups by AI | CHANGE | BR-BKP |
-| R-13 public issues | CHANGE | BR-AI-3 (private GitHub Issues) |
+| R-13 public issues | CHANGE, then KEEP (repository public, 2026-12-16, §11.5) | BR-AI-3 (GitHub Issues of the public repository) |
 | R-14 R0 | MERGE | BR-AI-2 |
 | R-15 Codex PR review | CHANGE | BR-AI-4 |
 | R-16 Apache-2.0 | KEEP | unchanged |
@@ -541,7 +541,7 @@ No retirement is authorized by this document. A retirement is proposed later onl
 | Q-9 DRAFT confirmations | this baseline is confirmed as one document (Q3) |
 | Q-10 skill copies | BR-AI-2 |
 | I-1 … I-8 | documentation updated after confirmation |
-| I-9 repository visibility | private (Q1) |
+| I-9 repository visibility | public (Owner decision 2026-12-16, §11.5; Q1 "keep the repository private" superseded) |
 
 ---
 
@@ -800,3 +800,14 @@ Header, §3 heading, BR-GEN-1, BR-RST-3, §8 preamble, §8.1, §9.1, §9.2 and �
 ### 11.4 Confirmation
 
 On 2026-12-16 at 10:05 UTC, in the Balnexa Design & Development project, the Owner accepted the recommendations, ended the requirements review and asked to move to the next step. V2.1 was confirmed without changes to the text proposed in PR #89 and without an independent ChatGPT review (BR-AI-4: review on demand). Later changes follow BR-GEN-1 as V2.2 and onward.
+
+### 11.5 Amendment 2026-12-16: repository made public
+
+On 2026-12-16 (about 20:45 UTC, voice call) the Owner decided to make the repository public, so that GitHub Actions runs on standard GitHub-hosted runners without consuming the account's included minutes and the full test suite can run on every push. The Owner stated that keeping the repository private was only his own earlier preference and that the repository holds no household data. This supersedes the "keep the repository private" part of Q1 (Owner Decision Response V2.0) and the word "private" in BR-AI-3.
+
+| Row | Change |
+|---|---|
+| BR-AI-3 | The single engineering Issue-Log is the repository's GitHub Issues, now public. Unchanged: generic descriptions and safe references only; household evidence stays in private storage |
+| SR-19, R-13, I-9 | Visibility updated to public |
+| Unchanged | BR-0.7 and BR-GEN-3: the repository holds only generic code, synthetic test data and Owner-approved requirement sources; household configuration and instance documents stay private. Because issues, pull requests and the full commit history are now readable by anyone, these rules apply to them with no exception |
+
