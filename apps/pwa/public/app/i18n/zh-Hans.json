@@ -369,7 +369,6 @@
  "task.bnx.cmd_record_valuation": "记录估值",
  "task.bnx.cmd_register_evidence": "登记凭证文件",
  "task.bnx.cmd_register_index_source": "索引来源",
- "task.bnx.cmd_register_mail_source": "邮件来源",
  "task.bnx.cmd_resolve_account_proposal": "处理账户提议",
  "task.bnx.cmd_revoke_ai_connection": "撤销 AI 连接",
  "task.bnx.cmd_grant_ai_connection_accounts": "给 AI 连接添加账户",

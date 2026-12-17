@@ -701,6 +701,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.logo_active", "bnx.logo_row", "bnx.cmd_logo_upload", "bnx.cmd_logo_select", "bnx.q_logo_list", "bnx.q_logo_active",
     "bnx.wrk_logo_archived", "bnx.unresolved_note", "bnx.unresolved_note_current", "bnx.cmd_set_unresolved_note",
     "bnx.q_unresolved_notes", "bnx.wrk_audit_access_refusal",  # 9085 WP12 logo (BR-PWA-7), Unresolved Funds notes (BR-PWA-3), refusal audit (BR-MEM-2)
+    "bnx.dispatcher_state", "bnx.wrk_dispatch_watch", "bnx.ai_entry_schemas",  # 9086 WP13 dispatcher watch (BR-QUEUE), AI-ENTRY compatibility (BR-AI-7)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

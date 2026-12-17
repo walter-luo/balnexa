@@ -1,0 +1,84 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  }
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "amount": "15.00",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-03-01",
+   "retries": 2,
+   "type": "card_purchase",
+   "via": "concurrent retries"
+  },
+  {
+   "amount": "7.00",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-03-02",
+   "type": "card_purchase",
+   "via": "owner, key K"
+  },
+  {
+   "amount": "7.00",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-03-02",
+   "type": "card_purchase",
+   "via": "other actor, same key K and body"
+  },
+  {
+   "amount": "99.00",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-03-09",
+   "type": "card_purchase",
+   "via": "retry after a failure before commit"
+  }
+ ],
+ "expect": {
+  "changed_body": "IDEMPOTENCY_CONFLICT",
+  "concurrent": {
+   "first_executions": 1,
+   "journals": 1,
+   "receipts": 1
+  },
+  "failure_before_commit": {
+   "effects": 0,
+   "retry_replayed": false
+  },
+  "gateway": [
+   "AT-BR-INT-3 gateway"
+  ],
+  "other_actor": "own receipt",
+  "other_actor_without_grant": "NOT_POSTABLE"
+ },
+ "id": "INT3",
+ "literal": {
+  "final.balances.C": "128.00",
+  "final.by_currency.CAD.consumption": "128.00"
+ },
+ "source": "BR V2.1 §3.1A BR-INT-3 and §8.2 AT-BR-INT-3"
+}

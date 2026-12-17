@@ -59,6 +59,7 @@ async function executePlan(db, it) {
 export async function dispatch(env, nowMs = Date.now()) {
   const decision = await shouldReadNeon(env.KV, nowMs);
   if (!decision.run) return { ...decision, neon: false, processed: 0 };
+  const watch = await dispatchWatch(env.db, nowMs, decision.backstop);
   let processed = 0, deferred = 0;
   for (let round = 0; round < 4; round++) {               // bounded per tick (Workers CPU budget; M0-A)
     const claim = await env.db.one('bnx_worker', 'select bnx.wrk_claim(10) r', []);
@@ -79,7 +80,19 @@ export async function dispatch(env, nowMs = Date.now()) {
   await env.KV.put('bnx:drained', String(st.drained_generation));
   const recurring = decision.backstop ? await recurringTick(env.db, nowMs) : null;
   const backup = decision.backstop ? await backupWatch(env.db, nowMs) : null;
-  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup };
+  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup, watch };
+}
+
+// WP13 (9086; BR-BKP-2, AT-BR-QUEUE): on every tick that reads the database, before claiming. A backstop tick more than one
+// backstop period plus one tick after the previous one means the scheduler missed a backstop (Owner alert SCHEDULER_GAP, once);
+// a queued item older than that bound is reported once (QUEUE_DELAYED) and processed by this tick (catch-up). A failure is
+// logged and never blocks the work.
+export async function dispatchWatch(db, nowMs, backstop) {
+  try {
+    return await db.one('bnx_worker', 'select bnx.wrk_dispatch_watch($1::jsonb) r', [JSON.stringify({ now: new Date(nowMs).toISOString(), backstop: !!backstop })]);
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 200) };
+  }
 }
 
 // WP11 (9084; BR-BKP-2, BR-BKP-4): missed-run detection independent of the backup job and of any device or session. On backstop

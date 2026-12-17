@@ -5,6 +5,7 @@
   "cmd_revoke_session": "static review: reads no field of its JSON argument",
   "wrk_ack_index_record": "static review: index_ack validates the status and the record version",
   "wrk_audit_sin_refusal": "static review: guards are NULL-safe (coalesce)",
+  "wrk_dispatch_watch": "static review: only keys now/backstop accepted; now absent or null -> transaction time; backstop absent or null -> false (no backstop work); called by the dispatcher only (AT-BR-QUEUE, node)",
   "wrk_onboarding_step": "static review: its jsonb argument is a free detail object"
  },
  "cmd_accept_instance_config": {
@@ -251,12 +252,6 @@
   "enabled": {
    "verdict": "optional",
    "reason": "enabled defaults to true"
-  }
- },
- "cmd_register_mail_source": {
-  "credential_state": {
-   "verdict": "optional",
-   "reason": "credential_state defaults to pending"
   }
  },
  "cmd_run_reconciliation": {

@@ -1,0 +1,249 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  },
+  "U": {
+   "currency": "USD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  }
+ },
+ "after_upgrade": {
+  "amount": "9.99",
+  "card": "C",
+  "category": "Groceries",
+  "date": "2026-04-02",
+  "type": "card_purchase"
+ },
+ "ai_entry": {
+  "active_after_install": "ai-entry/2.1",
+  "code": "AI_ENTRY_INCOMPATIBLE",
+  "refused": [
+   "ai-entry/9.9",
+   "bnx-ai-entry/2.0",
+   "ai-entry/2.0",
+   "AI-ENTRY/2.1",
+   "ai-entry/2.1 "
+  ],
+  "supported": [
+   "ai-entry/2.1",
+   "ai-entry/2.2"
+  ]
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "2000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "U",
+   "amount": "300.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "amount": "85.40",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-02-04",
+   "type": "card_purchase"
+  },
+  {
+   "account": "A",
+   "amount": "3100.00",
+   "category": "Salary",
+   "date": "2026-02-15",
+   "type": "income"
+  },
+  {
+   "amount": "85.40",
+   "card": "C",
+   "date": "2026-02-20",
+   "from": "A",
+   "type": "card_repayment"
+  },
+  {
+   "amount": "42.10",
+   "card": "C",
+   "category": "Dining",
+   "date": "2026-03-02",
+   "type": "card_purchase"
+  },
+  {
+   "account": "U",
+   "amount": "120.00",
+   "category": "Interest",
+   "date": "2026-03-31",
+   "type": "income"
+  }
+ ],
+ "expect": {
+  "gates": [
+   "version",
+   "changelog",
+   "issues",
+   "regression",
+   "manifest",
+   "migrations",
+   "rollback",
+   "tag",
+   "log",
+   "data_class",
+   "authorization"
+  ],
+  "isolation": {
+   "identity_delete": "APPEND_ONLY",
+   "identity_update": "APPEND_ONLY",
+   "installer_functions_runtime": "42501",
+   "installer_rerun_other_class": "MIXED_DATA_CLASS",
+   "rendered_data_class": "synthetic",
+   "worker_b9": "UT-BIND-01"
+  },
+  "legacy_mail": {
+   "after_upgrade": {
+    "executor_mail_item": "ITEM",
+    "executor_mail_jobs": [],
+    "executor_mailbox_provider": false,
+    "fetch_lease": "JOB_RETIRED",
+    "lease_from_before_upgrade": "LEASE_KIND_MISMATCH",
+    "mail_attachment_due": false,
+    "mail_attachment_process_lease": "JOB_RETIRED",
+    "mail_discover_lease": "JOB_RETIRED",
+    "mail_item_unchanged": true,
+    "mail_source_catalog": [],
+    "records_kept": {
+     "mail_attachment_discovery": 1,
+     "mail_item": 1,
+     "mail_source": 1
+    },
+    "refused_leases_left_rows": 0,
+    "register_mail_source": "DROPPED",
+    "staged_before_upgrade": {
+     "reason": "MAIL_FETCH_RETIRED",
+     "status": "REJECTED"
+    }
+   },
+   "before_upgrade": {
+    "fetch_lease": "LEASED",
+    "mail_attachment_due": true,
+    "mail_discover_lease": "LEASED",
+    "register_callable": true
+   },
+   "decision": "Owner 2026-12-17: retire the fetch-by-message-id job and the mailbox registry; keep tables and records (BR-IN-6)"
+  },
+  "upgrade": {
+   "config_compatible": true,
+   "fingerprint_equal": true,
+   "identity_equal": true,
+   "ledger_version_equal": true,
+   "reinstall": "ALREADY_INSTALLED",
+   "rerun_applies": 0
+  }
+ },
+ "id": "LIFE",
+ "literal": {
+  "final.balances.A": "5014.60",
+  "final.balances.C": "42.10",
+  "final.balances.U": "420.00",
+  "final.by_currency.CAD.consumption": "127.50",
+  "final.by_currency.CAD.income": "3100.00",
+  "final.by_currency.USD.income": "120.00"
+ },
+ "production": {
+  "commit": "a79e7a9",
+  "migrations": {
+   "0002_reference_and_accounts.sql": "705660726d0ae9fee82f1777aae7f6b14f3e1eeff6d60613895be8a80c071ed0",
+   "0003_ledger.sql": "0da834f92271feec302abbea7fcb25f3475a28d098c85e99a6dcba31520f9e6b",
+   "0004_evidence.sql": "f0fe79fa984d48c8ccf639ac8809a264e02795c00fbb7bc54ecaa278cc57498b",
+   "0005_matching.sql": "b69a31fe480cde2ffe0b50f5a03b5615c44d0c1612a9d4d3c7b227db3ee73d79",
+   "0006_version_aware_readers.sql": "f4626897b7cf903be23d426aa17acea06f305f920b7ac1b1cd23745fa26f2a53",
+   "0101_grants_r1.sql": "6e215cac6626a2255f92f862363ad164eca7ba2b4ab2c38518ec5cd610b9be01",
+   "0102_journal_completeness.sql": "f9a2d524ad6f3bb907ce7ab91d565e7c3d5acd635830383c2eae171960998c2c",
+   "0103_currency_integrity.sql": "623df431fc8c794ff71c0d17062554d8ccde213848ea0053a7383b58de0eabfd",
+   "0104_ownership_determinism.sql": "958d7443f7c61f0fd2519dae24ed3da09696eba04f2c17c90d6d462397e51c23",
+   "0105_source_link_events.sql": "0c0ae8e1bcc6d36178630183d38c92a51346dbad0148c034a8c01c1bfcaf6fdc",
+   "0106_command_core.sql": "413621fb8e68312c9b77e77508b07eb3910a1248c2e562375453d6b38e059ad0",
+   "0107_snapshot_authz.sql": "c60c02c0ba66183925852545a5c18e3878cb4e5cb9d77a2a55b38d96e202d088",
+   "0108_grants_and_privilege_audit.sql": "4615ba8de2bf8f8fc445cc57efe10c97d677b15788f75e94f356670d735c8b49",
+   "0109_archive_integrity_and_dual_copy_gate.sql": "82ace89c511b9b795efc49421d42a37e6b90bfa299c65eaec56dc3a6c7db4733",
+   "9001_import_draft02_logical_state.sql": "48ef95fc696746873f2193627baa6fa24ad828171ef3c8d18241b8661c9a4773",
+   "9002_s4_bootstrap_assert_and_privileges.sql": "ce2edae8df2e42389e6e587b22484bed4742028a16496cc5180380632645e8eb",
+   "9003_s4_identity_config_release.sql": "87d451c602c04dfd7aaa057362a4db2745e322e62387fbca238def762f4c4711",
+   "9004_s4_constraint_replacements.sql": "bf22de72ad933d362eb7659e627cf6ed8ca0c0798788760c2523743d1f86795b",
+   "9005_s4_audit_chain_v2.sql": "c7cd02f96869cf07a8aa814d138bbb5797da3581e52bf0f5c36cd5abad246a55",
+   "9006_s4_registry_policy_accounts.sql": "baab56222f1699c3c9929a1023d7eb2ca7888665af21e5177bac7a4870012284",
+   "9007_s4_module_flag_enforcement.sql": "db50e24f8d8a4b1a089bbd336e79274fa67248e48105e236f17624d682c05366",
+   "9008_s4_economic_type_rule.sql": "0f7abec7fbd318bea5490f571406834d80a059fd6c31175b42e87c0b8acb39d2",
+   "9009_s4_oauth.sql": "c4230cfa8d9a2aceaeb8763e9d6d1caff0efe1c151c16aaa29e99e329ecf9f8c",
+   "9010_s4_intake_drafts_validation_lease.sql": "eecc2e0a19dbf112a68db65dc913af5258fa04180379fa735ae9f624ec575c7e",
+   "9011_s4_documents_evidence_renditions.sql": "8246b95e88bb0fbd6a0a771059f9afe854c0d7428aeab67b2c507917add2ab1c",
+   "9012_s4_observations_reconciliation_loans.sql": "7b44e68afdd788c56a8655f45f1038559634ea520399aa84475979475851cf06",
+   "9013_s4_report_families_snapshot_status.sql": "544614b749f3c83dda41f95b54704711a085cd40a9c769c96e7b4a6e8cbe113b",
+   "9016_s4_backup_registry_cloud_usage.sql": "6be0cc7ba72ce8ea3e69e25585160ad095ce14711918d66f658c7358fe6d272b",
+   "9017_s4_gateway_catalog_binding.sql": "0b0424bdbe8c9f26292196627c1c641754cda1a06333b02e1e6606e4cba123af",
+   "9018_s4_executor_work_orders.sql": "24278fe7fbcdf1cf8df04cda1e7092977cd2808aa15b3423b0868553a82813ed",
+   "9019_s4_pwa_ledger_accounts.sql": "6df061172d62c5e184fca3f222970df461870e075f9c8fac3fb841062c4dc188",
+   "9020_s4_audit_trail_query.sql": "beab0880059eccdab46850d84a4d5c3c5c2f6a0bc48a138459c1413854947578",
+   "9021_s4_ai_host_oauth.sql": "e9953f3a3c94d972616df7c21bb821c066de53c3040c919cdff023a8b7a45320",
+   "9022_s4_ai_host_cards.sql": "1f341449d913b08475f3674ab26d2a325456277bed6ed968cc6ac29380adad44",
+   "9023_s4_ai_host_review_fixes.sql": "c378580329b347de2d05444deda5628a6791160bf53950c51f34fb175ad7f028",
+   "9024_s4_digitless_generated_ids.sql": "b49cb694a5dec39bdefdc75ad13b7506b3733cc32ef649a371b1f6cd24d905e0",
+   "9025_s4_doc_pipeline_work_orders.sql": "40fc4d7c4de142ccfd36ecc1413d103d5be0d837f94855bd8bee2537a4543c63",
+   "9026_s4_curated_tool_schemas.sql": "a872e3d43eaf79104c422d915611b1aac8d7c4d97cbf3bfc68cc0db118a295e3",
+   "9027_s4_onboarding_jobs_list.sql": "9cfbdf65b77e5d032b7cf9475f752f09af90e800e24c7f95cf69aefaf3bc591b",
+   "9028_s4_mail_routes.sql": "821d95b5b7861e9417156e0ca92a244f066c328f21ba8961f1edcd1b571d6417",
+   "9029_s4_deploy_rule.sql": "88aaf51cedebae14f7d2fcaa2cc86afab407b97279f3697bdddf1b47540b0343",
+   "9030_s4_audit_subject_ids.sql": "3be7e8be5478ad4ada2c6d61b17a6179139bbb95d45bf57ed03dbea3e2784f5b",
+   "9031_s4_curated_read_tools.sql": "08e155a9f46b75ade3d45216a298e074bc7302b85750e91a37604b3e8f4c48d4",
+   "9032_s4_curated_output_schemas.sql": "e450676b46bc9e7ad915a94ff796e68062f95eac751687f174408fbdf41a8819",
+   "9033_s4_output_schemas_read_tools.sql": "a94472e71e2036a6b64052fb8593a38ac12b0c290de338ce1b1d60db4208f600",
+   "9034_s4_output_schemas_remaining.sql": "0404fe13dca18a3a675891df1c60a033b36b384bf35cb704c4d8bef323a07aaf",
+   "9035_s4_output_schemas_fields.sql": "d87efad450a61006f371f9082897d932781526a7c48f9d89994ba2e2aa7d0ec6",
+   "9036_s4_output_schemas_report_rows.sql": "3f8dd073882817c1ab730d1df99b4f0ca68de47c030b75758cd7ede75e023131",
+   "9037_s4_output_schemas_report_rows_2.sql": "5b94b962d0a302e50173d119df94f77639261208941bce3b6d6c04ee81f7bcdb",
+   "9038_s4_collation_independence.sql": "c072fdd7a4ba98e29cb559c4e0e5fa2c0f2378b0a1bde637ef4252f7bb2b8d99",
+   "9039_s4_null_safe_guards.sql": "c7e10671e6b4d5b8fcb0409a6cbef8a5fab68d7551d492a5e36a797e2233e0cb",
+   "9040_s4_null_guard_sweep.sql": "132eb23477a91e4a95298ebfa82ce8683bbf98375ebaec29268c51cc35e980d9",
+   "9041_s4_pan_guard.sql": "176af67cf97295a68d64720728855d2f5b4d78160a556e639b0a8306e25bfa9d",
+   "9042_s4_pan_debit_prefixes.sql": "438afb75835355874382e9e5fa4771c9a24357e4b063085df31e5d6be4ba856c",
+   "9043_s4_statement_drafts.sql": "7ee72862b7529766a577bc68fcdeea37072310bda758e436a256c4b2365a3b5c",
+   "9044_s4_claude_cimd.sql": "3d5cf5ec4534c9983a5d0db50960cc01ee0ee97330c57fbc533044fe217298f5",
+   "9045_s4_default_categories_account_proposals.sql": "b421e2a659bad4b67a2754f443f28e6a6ece3b1305db8ad9aea564baa84f5051",
+   "9046_s4_hold_details_statement_review.sql": "b32a2769ed2311a81454c6d0dea44eedb7fc0c42fb7260701e50b828874aa4e7",
+   "9047_s4_check_statement_merge_audit.sql": "5b36bd9b1bbf07c738ba746ab3feb9924b6cc2a556c5a15cdd338424722fd6b4",
+   "9048_s4_draft_state_meaning.sql": "bbe4a1acf00dd6d5d8fc30116f12e66c7c832feed5f7615d08c6d53c1a888199",
+   "9049_s4_statement_records_matching_grants.sql": "e5e4c8d542315367aeeea47bb6a556109fcb21aeaab729d748db43a105315bb3",
+   "9050_s4_covered_period_cashflow_opening.sql": "ca752a2710dff2a771a1b0c08f244f0d2c04751398593d8b0990d3cc3da79312",
+   "9051_s4_transfer_second_side_correction_links.sql": "69da05150e352ca73ddfd14334017bacb87757ac6736e3d862fdbe073a1ab492",
+   "9052_s4_recon_correction_pairs.sql": "821a4c254a88c2513b3f33833f25ab929d322067daeb11d5235bce2637f5de84",
+   "9053_s4_backup_copy_format.sql": "70665066d41533dc41faed29324348cea4b6c16a6c9261a494d4015ad6313137",
+   "9054_s4_reviewer_reads_drafts.sql": "e6ff87a77dc6d5ca9eabfc851db717b1b0d390d7655c3dd1518f610139fb1cda",
+   "9055_s4_review_verdicts_batch_approval.sql": "b859a3e8b570bf529c1d8ae38dec7790a2cd69661eb6e10b8a0f493e11a8d63c",
+   "9056_s4_review_findings.sql": "395ad6b6da9599f51948b7212d673c18eb6699e68b1f22b809737cf8dc99a726",
+   "9057_s4_one_connection_both_roles.sql": "908cc0fcb0e7482f1c9f22f815aed59fa022f867cddfdca80489676ae7e4363e",
+   "9058_s4_sin_fingerprint_hex_key.sql": "72690ae0e3a7fcbf53bd33abbf8b30d9c7a786ffd5cfd3a46af1506caf6e0f81",
+   "9059_s4_alphanumeric_account_reference.sql": "f6786e62ee04740119b2e5ff136f1e49e62fb0fb77a8138dabeb8b7b940ed0ed",
+   "9060_s4_account_reference_backfill.sql": "ae08f2c3a274faa481913b22294e214e0d10cf00c4c089a8d8f5556d3c8a410e"
+  },
+  "note": "SHA-256 of every migration file as released in V1.0-R24 (git show a79e7a9:db/migrations/<file>). BR-OPS-4: the files a production database applied are never edited; the upgrade test starts from exactly these files.",
+  "release": "V1.0-R24",
+  "schema_head": "9060"
+ },
+ "source": "BR V2.1 BR-INST-1, BR-OPS-3, BR-OPS-4 and §8.2 AT-BR-LIFE"
+}

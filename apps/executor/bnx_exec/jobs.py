@@ -348,7 +348,7 @@ def logo_archive(ctx, lease):
 JOBS = {"REPORT_RENDER": report_render, "BACKUP": backup, "RESTORE_DRILL": restore_drill, "EVIDENCE_VERIFY": evidence_verify,
         "BACKUP_MAINT": backup_maint, "LOGO_ARCHIVE": logo_archive}
 
-from . import docjobs, intjobs  # noqa: E402  (DOC-2 document pipeline; INT-2/3 index and mail)
+from . import docjobs, intjobs  # noqa: E402  (DOC-2 document pipeline; INT-2 shared index)
 JOBS.update(docjobs.JOBS)
 JOBS.update(intjobs.JOBS)
 

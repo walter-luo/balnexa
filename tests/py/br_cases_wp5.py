@@ -475,7 +475,9 @@ def s09_scope(server, fx, exp):
                                                 "'mail_route_folder')").fetchone()[0]
         sys.path.insert(0, os.path.join(R.ROOT, "apps", "executor"))
         from bnx_exec import providers as P                      # noqa: E402 - the Executor package, imported for its classes
-        act["executor_write_methods"] = sorted(n for c in (P.MailProvider, P.MockMailbox) for n in dir(c)
+        # 9086: the Executor has no mailbox provider at all (Owner decision 2026-12-17); none of its classes may write mail
+        mail_classes = [getattr(P, n) for n in dir(P) if "mail" in n.lower() and isinstance(getattr(P, n), type)]
+        act["executor_write_methods"] = sorted(n for c in mail_classes for n in dir(c)
                                                if any(w in n.lower() for w in WRITE_WORDS) and not n.startswith("__"))
         act["connector_write_methods"] = sorted(n for n in vars(Connector) if any(w in n.lower() for w in WRITE_WORDS))
         # an honest, complete run in a second batch, then the content scan over every table

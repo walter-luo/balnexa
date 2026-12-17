@@ -1077,6 +1077,125 @@ test('AT-BR-S14 gateway (BR-MEM-1..3): viewer reads only the granted account (pa
   assert.deepEqual([last[1].member_id, last[1].subject.code], [vid, 'NOT_AVAILABLE'], 'the denied first request after revocation is audited');
 });
 
+// ------------------------------------------------------------------------------------------------ WP13 (9086)
+// BR-INT-3 and BR-BKP-2 through the Gateway and the scheduled dispatcher. Balances are read back through the API; amounts are
+// synthetic. The QUEUE cases drive worker.scheduled with simulated tick times: the lost-hint case uses past ticks (the queue's
+// enqueue times are real), the outage case uses ticks a day ahead of the real clock so that queued work is overdue.
+const balOf = async () => {
+  const q = await call('/api/v1/queries/balances', { body: { as_of: '2026-12-31' }, cookie: S.owner });
+  assert.equal(q.status, 200, q.text);
+  const row = q.json.balances.find((x) => x.account_currency_id === S.ac.account_currency_id);
+  assert.ok(row, 'balance row of the test account');
+  return Number(row.amount);
+};
+const notesOf = async (kind) => (await call('/api/v1/queries/notifications', { body: {}, cookie: S.owner })).json.notifications
+  .filter((x) => x.metadata && x.metadata.kind === kind);
+
+test('AT-BR-INT-3 gateway (BR-INT-3): unknown command, query and tool refused; malformed bodies refused without effect, never 500; concurrent exact retries post once; a changed body conflicts', async () => {
+  const b0 = await balOf();
+  // unknown names: 404 on REST, "Unknown tool" on MCP
+  for (const p of ['/api/v1/commands/no_such_command', '/api/v1/queries/no_such_query']) {
+    const r = await call(p, { body: {}, cookie: S.owner, headers: { origin: ORIGIN, 'idempotency-key': 'bb-int3-unknown-1' } });
+    assert.deepEqual([r.status, r.json.error], [404, 'NOT_FOUND'], p);
+  }
+  const un = await rpcAt(S.bearer, 'tools/call', { name: 'fin_no_such_tool', arguments: {} });
+  assert.deepEqual([un.status, un.json.error.code, un.json.error.message], [200, -32602, 'Unknown tool']);
+  // malformed bodies: a pinned 4xx refusal, nothing posted
+  const raw = async (p, text, hd) => {
+    const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...hd }, body: text });
+    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
+    return { status: r.status, json: j };
+  };
+  const seen = {};
+  for (const t of ['{"economic_type":', 'not json', '[1,2]', '"text"', 'null', '{"lines":"x"}', '{"lines":[{"amount":{}}]}']) {
+    const r = await raw('/api/v1/commands/post_transaction', t, { origin: ORIGIN, cookie: `bnx_session=${S.owner}`, 'idempotency-key': 'bb-int3-malformed' });
+    assert.ok(r.status >= 400 && r.status < 500 && r.json && typeof r.json.error === 'string', `${t} -> ${r.status}`);
+    seen[t] = [r.status, r.json.error];
+  }
+  for (const [t, v] of Object.entries(seen)) assert.deepEqual(v, [422, 'VALIDATION_FAILED'], t);
+  const mp = await raw('/mcp', '{"jsonrpc":"2.0",', { authorization: `Bearer ${S.bearer}` });
+  assert.deepEqual([mp.status, mp.json.error.code], [400, -32700]);
+  assert.equal(await balOf(), b0, 'no refused request changed the ledger');
+  // concurrent exact retries under one key: one journal, one first execution, the same receipt
+  const post = (amt) => ({ economic_type: 'consumption_expense', transaction_date: '2026-02-03', description: 'int3',
+    lines: [{ ledger_account_id: S.ac.ledger_account_id, currency: 'CAD', amount: `-${amt}` }, { ledger_account_id: S.groc, currency: 'CAD', amount: amt }] });
+  const rs = await Promise.all([1, 2, 3].map(() => cmd('post_transaction', post('3.00'), S.owner, { 'idempotency-key': 'bb-int3-concurrent' })));
+  assert.deepEqual(rs.map((r) => r.status), [200, 200, 200], rs.map((r) => r.text).join(' | '));
+  assert.equal(new Set(rs.map((r) => r.json.journal_id)).size, 1, 'one receipt');
+  assert.deepEqual(rs.map((r) => r.json.replayed).sort(), [false, true, true]);
+  assert.equal(await balOf(), b0 - 3, 'posted once');
+  // a changed body under the same key: 409, no effect
+  const c = await cmd('post_transaction', post('4.00'), S.owner, { 'idempotency-key': 'bb-int3-concurrent' });
+  assert.deepEqual([c.status, c.json.error], [409, 'IDEMPOTENCY_CONFLICT']);
+  assert.equal(await balOf(), b0 - 3);
+});
+
+async function approvedPlan(month, amount, key) {
+  const p = await cmd('create_import_plan', { account_currency_id: S.ac.account_currency_id, date_from: `2026-${month}-01`, date_to: `2026-${month}-28`,
+    items: [{ transaction_date: `2026-${month}-07`, amount: `-${amount}`, counter_ledger_account_id: S.groc, description: 'queue' }] }, S.owner,
+    { 'idempotency-key': `${key}-plan` });
+  assert.equal(p.status, 200, p.text);
+  const ap = await cmd('approve_plan', { plan_id: p.json.plan_id, plan_hash: p.json.plan_hash, scope_digest: p.json.scope_digest }, S.owner,
+    { 'idempotency-key': `${key}-appr` });
+  assert.equal(ap.status, 200, ap.text);
+  return ap.json;
+}
+const HOUR = 3600000, MIN = 60000;
+
+test('AT-BR-QUEUE lost hint (BR-BKP-2, 9086): approved work whose hint is lost is processed once by the next backstop scan, within one backstop period plus one tick; quiet ticks never read the database', async () => {
+  const t0 = Date.parse('2026-11-02T00:00:00Z');
+  assert.equal((await worker.scheduled({ scheduledTime: t0 }, env, null)).backstop, true);     // a backstop drains what is queued
+  const b0 = await balOf();
+  await approvedPlan('07', '6.00', 'bb-queue-lost');
+  await env.KV.put('bnx:hint', String(await env.KV.get('bnx:drained')));                       // the producer's hint is lost
+  const real = env.db.one; let calls = 0, quiet = 0;
+  env.db.one = async (...a) => { calls++; return real.apply(env.db, a); };
+  try {
+    for (let t = t0 + 5 * MIN; t < t0 + 3 * HOUR; t += 5 * MIN) {
+      const r = await worker.scheduled({ scheduledTime: t }, env, null);
+      assert.deepEqual([r.neon, r.backstop], [false, false], new Date(t).toISOString());
+      quiet++;
+    }
+  } finally { env.db.one = real; }
+  assert.deepEqual([quiet, calls], [35, 0], 'quiet ticks make no database call');
+  assert.equal(await balOf(), b0, 'not processed before the backstop');
+  const back = await worker.scheduled({ scheduledTime: t0 + 3 * HOUR }, env, null);
+  assert.deepEqual([back.neon, back.backstop, back.watch.gap_alerted], [true, true, false]);
+  assert.ok(back.processed >= 1);
+  assert.equal(await balOf(), b0 - 6, 'processed by the backstop, 180 min after the loss (bound 185 min)');
+  const next = await worker.scheduled({ scheduledTime: t0 + 6 * HOUR }, env, null);
+  assert.equal(next.backstop, true);
+  assert.equal(await balOf(), b0 - 6, 'processed once');
+});
+
+test('AT-BR-QUEUE scheduler outage (BR-BKP-2, 9086): after missed backstops the Owner is alerted once (SCHEDULER_GAP), each overdue item once (QUEUE_DELAYED), and the work is processed once on catch-up', async () => {
+  const t1 = (Math.floor(Date.now() / (3 * HOUR)) + 8) * 3 * HOUR;                             // a backstop tick a day ahead
+  assert.equal((await worker.scheduled({ scheduledTime: t1 }, env, null)).backstop, true);     // the last tick before the outage
+  const gapKey = new Date(t1).toISOString().slice(0, 16) + 'Z';
+  const g0 = (await notesOf('SCHEDULER_GAP')).length, d0 = (await notesOf('QUEUE_DELAYED')).length;
+  const b0 = await balOf();
+  await approvedPlan('08', '7.00', 'bb-queue-outage');
+  // the scheduler is down for two backstop periods: no tick at all until the backstop 6 h later
+  const t2 = t1 + 6 * HOUR;
+  const r = await worker.scheduled({ scheduledTime: t2 }, env, null);
+  assert.deepEqual([r.neon, r.backstop, Number(r.watch.gap_minutes), r.watch.gap_alerted], [true, true, 360, true], JSON.stringify(r.watch));
+  assert.ok(r.watch.delayed_items.length >= 1, 'the approved item is overdue');
+  assert.equal(await balOf(), b0 - 7, 'processed on catch-up');
+  const gap = (await notesOf('SCHEDULER_GAP')).filter((x) => x.metadata.record_key === gapKey);
+  assert.deepEqual([gap.length, Number(gap[0].metadata.count)], [1, 360]);
+  const delayed = await notesOf('QUEUE_DELAYED');
+  assert.equal(delayed.length - d0, r.watch.delayed_items.length);
+  for (const id of r.watch.delayed_items) assert.equal(delayed.filter((x) => x.metadata.record_key === String(id)).length, 1, `item ${id}`);
+  // the same tick delivered twice, then the next backstop on time: no second alert, nothing processed again
+  const dup = await worker.scheduled({ scheduledTime: t2 }, env, null);
+  const t3 = await worker.scheduled({ scheduledTime: t2 + 3 * HOUR }, env, null);
+  assert.deepEqual([dup.watch.gap_alerted, t3.watch.gap_alerted], [false, false]);
+  assert.equal((await notesOf('SCHEDULER_GAP')).length, g0 + 1, 'one alert per gap');
+  const delayed2 = await notesOf('QUEUE_DELAYED');
+  for (const id of new Set(delayed2.map((x) => x.metadata.record_key))) assert.equal(delayed2.filter((x) => x.metadata.record_key === id).length, 1, `item ${id} reported once`);
+  assert.equal(await balOf(), b0 - 7, 'processed once');
+});
+
 test('BB-AUTH-02 logout revokes the session server-side', async () => {
   const out = await call('/auth/logout', { body: {}, cookie: S.owner, headers: { origin: ORIGIN } });
   assert.equal(out.status, 200);

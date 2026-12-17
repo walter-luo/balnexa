@@ -11,7 +11,11 @@ owner, or a local stand-in). Synthetic data only. Steps (each re-runnable):
   3. db/tools/run_migrations.py as bnx_migrator (B003 as the installer when the runner asks for it);
   4. install_household_v2 (Owner placeholder identity until the probe, runbook step 6), install_activate_config and the
      default categories (9045, OD-CAT-1; only missing ones are added);
-  5. apps/worker/wrangler.toml from the template, and the runtime connection strings for `wrangler secret put`.
+  5. apps/worker/wrangler.toml from the template (BNX_DATA_CLASS included, binding B9), and the runtime connection strings for
+     `wrangler secret put`.
+The data class (synthetic, owner_test or real) is written once, at the first install; a re-run keeps the database's class and
+refuses a different --data-class (MIXED_DATA_CLASS, WP13 BR-INST-1), so a test configuration is never rendered for a real
+instance or the reverse.
 Secrets go to --secrets-dir (mode 0600, outside the repository) and are never printed.
 
 Usage:
@@ -69,6 +73,22 @@ def save(path, data):
 MODULES = {"Canada", "International", "CRA"}
 
 
+def installed_data_class(a, st):
+    """The data class of an instance already installed in this database, read as bnx_migrator with the kept password; None for
+    a database not installed yet (or not readable before the first install)."""
+    pw = (st.get("passwords") or {}).get("bnx_migrator")
+    if not pw:
+        return None
+    try:
+        with psycopg.connect(as_role(a.pg, "bnx_migrator", pw), connect_timeout=10) as cx:
+            cx.execute("set role bnx_definer")
+            if not cx.execute("select to_regclass('bnx.instance_identity') is not null and exists (select 1 from bnx.instance_identity)").fetchone()[0]:
+                return None
+            return cx.execute("select coalesce((select value #>> '{}' from bnx.household_setting where key = 'data_class'), 'synthetic')").fetchone()[0]
+    except psycopg.Error:
+        return None
+
+
 def validate(a):
     """INS-2 validator: every input is checked before anything is touched (IL V1.2 §3). Returns a list of problems."""
     p = []
@@ -114,7 +134,8 @@ def validate(a):
 
 def plan(a):
     steps = ["1. B001/B002 as the installer (skipped when applied)", "2. passwords for bnx_migrator, bnx_app, bnx_authn, bnx_worker, bnx_backup",
-             "3. migrations as bnx_migrator (B003 on request)", f"4. install_household_v2 for project {a.project_id} (data_class {a.data_class}), "
+             "3. migrations as bnx_migrator (B003 on request)", f"4. install_household_v2 for project {a.project_id} (data_class {a.data_class or 'synthetic'} "
+             "at the first install; a re-run keeps the installed class and refuses another), "
              "install_activate_config, default categories (only missing ones)", f"5. render apps/worker/wrangler.toml for {a.worker_name} at {a.app_origin}; runtime secrets to "
              f"{a.secrets_dir} (0600)"]
     why, files = release_status(a)
@@ -136,8 +157,11 @@ def main():
     ap.add_argument("--kv-id", required=True)
     ap.add_argument("--google-client-id", required=True)
     ap.add_argument("--install-probe", default="1", choices=["0", "1"])
-    ap.add_argument("--data-class", default="synthetic", choices=["synthetic", "real"],
-                    help="data class written at install (O-8): synthetic for a test instance, real for the household's production instance")
+    ap.add_argument("--data-class", default=None, choices=["synthetic", "owner_test", "real"],
+                    help="data class written at the first install (O-8): synthetic (default) for a test instance, real for the household's "
+                         "production instance; a re-run keeps the installed class and refuses a different one (MIXED_DATA_CLASS)")
+    ap.add_argument("--wrangler-out", default=os.path.join(ROOT, "apps", "worker", "wrangler.toml"),
+                    help="where the rendered Worker configuration is written (default apps/worker/wrangler.toml, not committed)")
     ap.add_argument("--secrets-dir", default=os.path.expanduser("~/.balnexa"))
     ap.add_argument("--bind-owner-sub")
     ap.add_argument("--plan", action="store_true", help="validate the inputs and print the steps; touch nothing (INS-2)")
@@ -154,6 +178,10 @@ def main():
     spath = os.path.join(a.secrets_dir, f"{a.project_id}.secrets.json")
     st = load(spath)
     dbname = conninfo_to_dict(a.pg)["dbname"]
+    dc0 = installed_data_class(a, st)                    # WP13 (BR-INST-1): refuse before anything is touched
+    if dc0 is not None and a.data_class is not None and a.data_class != dc0:
+        sys.exit(f"MIXED_DATA_CLASS: this instance was installed as {dc0}; --data-class {a.data_class} is refused "
+                 "(a test configuration is never rendered for a real instance, nor the reverse)")
 
     if a.bind_owner_sub:
         mig = as_role(a.pg, "bnx_migrator", st["passwords"]["bnx_migrator"])
@@ -210,12 +238,19 @@ def main():
         idt = cx.execute("select instance_uid from bnx.instance_identity").fetchone()
         if idt:
             uid = str(idt[0]); print("skip install (installed)")
+            # WP13 (BR-INST-1): the data class is written once; a re-run renders the installed class and refuses another
+            dc = cx.execute("select coalesce((select value #>> '{}' from bnx.household_setting where key = 'data_class'), 'synthetic')").fetchone()[0]
+            if a.data_class is not None and a.data_class != dc:
+                sys.exit(f"MIXED_DATA_CLASS: this instance was installed as {dc}; --data-class {a.data_class} is refused "
+                         "(a test configuration is never rendered for a real instance, nor the reverse)")
+            a.data_class = dc
             # re-render: keep the digest the database activated (binding B2), not one recomputed from the current HEAD
             act = cx.execute("select coalesce(deployed_digest, config_sha256) from bnx.config_version_anchor "
                              "where state = 'ACTIVE' order by config_version desc limit 1").fetchone()
             if act and act[0]:
                 digest = act[0]
         else:
+            a.data_class = a.data_class or "synthetic"
             uid = str(uuid.uuid4())
             owner = cx.execute("select bnx.install_household_v2(%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)",
                                (a.owner_name, ISS, PLACEHOLDER_SUB, a.project_id, uid, json.dumps(mods),
@@ -246,14 +281,15 @@ def main():
     t = open(os.path.join(ROOT, "apps", "worker", "wrangler.template.toml")).read()
     for k, v in {"WORKER_NAME": a.worker_name, "KV_ID": a.kv_id, "APP_ORIGIN": a.app_origin.rstrip("/"), "GOOGLE_CLIENT_ID": a.google_client_id,
                  "PROJECT_ID": a.project_id, "INSTANCE_UID": uid, "CONFIG_DIGEST": digest, "INSTALL_PROBE": a.install_probe,
+                 "DATA_CLASS": a.data_class,
                  "MOD_CANADA": mods["Canada"], "MOD_INTERNATIONAL": mods["International"], "MOD_CRA": mods["CRA"]}.items():
         t = t.replace(f"@@{k}@@", v)
-    open(os.path.join(ROOT, "apps", "worker", "wrangler.toml"), "w").write(t)
+    open(a.wrangler_out, "w").write(t)
     st["runtime"] = {f"DB_URL_{r.upper()}": f"postgresql://{r}:{pw[r]}@{a.runtime_host}/{dbname}?sslmode=require"
                      for r in ("bnx_app", "bnx_authn", "bnx_worker")}
     st["instance"] = {"project_id": a.project_id, "instance_uid": uid, "config_digest": digest, "modules": mods}
     save(spath, st)
-    print(f"ok apps/worker/wrangler.toml rendered; runtime secrets in {spath} (DB_URL_BNX_APP, DB_URL_BNX_AUTHN, DB_URL_BNX_WORKER)")
+    print(f"ok {os.path.relpath(a.wrangler_out, ROOT)} rendered (BNX_DATA_CLASS {a.data_class}); runtime secrets in {spath} (DB_URL_BNX_APP, DB_URL_BNX_AUTHN, DB_URL_BNX_WORKER)")
 
 
 if __name__ == "__main__":

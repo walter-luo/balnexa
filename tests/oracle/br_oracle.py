@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.23"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.24"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -58,6 +58,11 @@ ORACLE_VERSION = "br-oracle/1.23"            # 1.1: dated item legs, transfer si
                                             #       registered as bulk-intake files; notices are clues and knowledge, never
                                             #       postings; an unsupported connector is a limitation with the manual file path
                                             #       (AT-BR-S09, S29)
+                                            # 1.24: correction of an earlier event by reversal and replacement: the projection is
+                                            #       the history with the replacement in place of the original, which stays in history
+                                            #       (AT-BR-INT-2); bitemporal ownership, holder and scope revisions: accepted or
+                                            #       refused with the pinned reason, read by date and recorded revision, the unknown
+                                            #       residual kept (AT-BR-INT-7)
 ZERO = Decimal("0")
 
 
@@ -85,6 +90,7 @@ class Book:
         self.open_items = {}
         self.legs = defaultdict(list)                 # item -> [(date, signed exposure delta)]: + outgoing, - incoming
         self.resolutions = {}                         # resolution id -> (item, amount, target, kind) for reversal
+        self.history = []                             # 1.24: every applied event, in order (corrections replay it)
 
     def liability(self, a):
         return self.kind[a] in ("credit_card", "loan_payable")
@@ -101,6 +107,20 @@ class Book:
 
     def apply(self, e):
         t, amt = e["type"], D(e.get("amount", "0"))
+        if t == "correct":                                    # 1.24 (BR-INT-2): reversal and replacement of an earlier event
+            hist = list(self.history)
+            at = [i for i, x in enumerate(hist) if x.get("id") == e["target"]]
+            if len(at) != 1:
+                raise ValueError(f"correction target {e['target']} is not one earlier event")
+            if hist[at[0]]["type"] in ("opening", "correct"):
+                raise ValueError("an opening or a correction is not corrected by reversal and replacement")
+            hist[at[0]] = e["replacement"]
+            nb = Book(self.fx)
+            for x in hist:
+                nb.apply(x)
+            self.__dict__.update(nb.__dict__)                 # the original stays in the system's history; the projection
+            return                                            # is the corrected history (no new economic movement)
+        self.history.append(e)
         if t in ("observe", "reconcile", "refused_opening", "reference_quote", "value",   # never move the ledger (BR-ACC-7, -8)
                  "unverified_split"):                                                   # BR-IN-5: unverified stays pending
             return
@@ -294,6 +314,8 @@ def expected(fixture):
         out["handoff"] = handoff(fixture)
     if "recurring" in fixture:
         out["recurring"] = recurring(fixture)
+    if "ownership_history" in fixture:
+        out["ownership_history"] = ownership_history(fixture)
     if "ownership_view" in fixture:
         out["ownership"] = ownership_view(fixture)
         out["ownership_ai"] = ownership_view(fixture, fixture["ownership_view"]["ai_view"])
@@ -396,6 +418,103 @@ def valuations(fixture):
                               "rate_quality": "REFERENCE" if q else "MISSING", "rate_source": q and q["source"],
                               "value": f"{(known * D(q['rate'])).quantize(Decimal('0.01'), rounding=ROUND_HALF_EVEN):.2f}" if q else None}
     return out
+
+
+# ---- BR-INT-7 bitemporal ownership, holder and scope (AT-BR-INT-7) ----
+OWN_KINDS = ("legal_owner", "beneficial_owner")       # the holder of an account is its legal owner (BR-0.3)
+
+
+def _own_refusal(rev, parties):
+    """The refusal of one ownership revision before it is stored, in the order the command checks: each event's fields
+    (VALIDATION_FAILED, naming the field), then a second event for the same party, kind and date in one revision
+    (OWNERSHIP_TIE). None when the fields are valid."""
+    for ev in rev["events"]:
+        if ev.get("kind") not in OWN_KINDS:
+            return "VALIDATION_FAILED:kind"
+        if ev.get("event") not in ("set", "ended"):
+            return "VALIDATION_FAILED:event"
+        if ev.get("party") not in parties:
+            return "VALIDATION_FAILED:party_id"
+        try:
+            _date(ev["effective_from"])
+        except Exception:  # noqa: BLE001 - any malformed date is the same refusal
+            return "VALIDATION_FAILED:effective_from"
+        if ev["event"] == "set":
+            x = D(ev.get("share", "0"))
+            if x <= 0 or x > 100:
+                return "VALIDATION_FAILED:share"
+        elif ev.get("share") is not None:
+            return "VALIDATION_FAILED:share"
+    keys = [(ev["party"], ev["kind"], ev["effective_from"]) for ev in rev["events"]]
+    if len(keys) != len(set(keys)):
+        return "OWNERSHIP_TIE"
+    return None
+
+
+def _own_at(events, account, date, version):
+    """party -> share per kind on a business date at a recorded revision: per (party, kind) the latest applicable event by
+    effective date, then recorded revision, then sequence; an 'ended' event removes the party."""
+    best = {}
+    for x in events:
+        if x["account"] == account and x["version"] <= version and x["effective_from"] <= date:
+            k = (x["party"], x["kind"])
+            if k not in best or (x["effective_from"], x["version"], x["seq"]) > (best[k]["effective_from"], best[k]["version"], best[k]["seq"]):
+                best[k] = x
+    out = {k: {} for k in OWN_KINDS}
+    for (party, kind), x in sorted(best.items()):
+        if x["event"] == "set":
+            out[kind][party] = D(x["share"])
+    return out
+
+
+def ownership_history(fixture):
+    """Revisions in order; each accepted revision is one recorded version. Returns the outcome of every revision and the
+    answer to every query (shares per kind, the unknown residual per kind, the scope; RP-01 unallocated value)."""
+    spec = fixture["ownership_history"]
+    parties = set(spec["parties"])
+    own, scope, outcome, version, seq, at = [], [], {}, 0, 0, {}
+    for rev in spec["revisions"]:
+        if rev.get("scope"):
+            sc = rev["scope"]
+            if sc not in ("individual", "joint", "corporate"):
+                outcome[rev["step"]] = "VALIDATION_FAILED:ownership_scope"; continue
+            if any(x["account"] == rev["account"] and x["effective_from"] == rev["effective_from"] and x["version"] == version + 1 for x in scope):
+                outcome[rev["step"]] = "SCOPE_TIE"; continue
+            version += 1; seq += 1
+            scope.append({"account": rev["account"], "scope": sc, "effective_from": rev["effective_from"], "version": version, "seq": seq})
+            outcome[rev["step"]] = "accepted"; at[rev["step"]] = version
+            continue
+        bad = _own_refusal(rev, parties)
+        if bad:
+            outcome[rev["step"]] = bad; continue
+        trial, v = list(own), version + 1
+        for ev in rev["events"]:
+            seq += 1
+            trial.append({"account": rev["account"], "party": ev["party"], "kind": ev["kind"], "event": ev["event"],
+                          "share": ev.get("share"), "effective_from": ev["effective_from"], "version": v, "seq": seq})
+        over = False
+        for kind in {ev["kind"] for ev in rev["events"]}:
+            for d in sorted({x["effective_from"] for x in trial if x["account"] == rev["account"] and x["kind"] == kind}):
+                if sum(_own_at(trial, rev["account"], d, v)[kind].values(), ZERO) > 100:
+                    over = True
+        if over:
+            outcome[rev["step"]] = "OWNERSHIP_OVER_100"; continue
+        own, version = trial, v
+        outcome[rev["step"]] = "accepted"; at[rev["step"]] = version
+    answers = {}
+    for qy in spec["queries"]:
+        v = at[qy["after"]]
+        sh = _own_at(own, qy["account"], qy["date"], v)
+        cur = [s for s in scope if s["account"] == qy["account"] and s["version"] <= v and s["effective_from"] <= qy["date"]]
+        sc = max(cur, key=lambda s: (s["effective_from"], s["version"], s["seq"]))["scope"] if cur else "individual"
+        a = {"scope": sc}
+        for kind in OWN_KINDS:
+            a[kind] = {p: f"{x:.4f}" for p, x in sorted(sh[kind].items())}
+            a[f"residual_{kind}"] = f"{100 - sum(sh[kind].values(), ZERO):.4f}"
+        if "balance" in qy:                                   # RP-01: the beneficially unallocated part of the balance
+            a["unallocated"] = f"{D(qy['balance']) * (100 - sum(sh['beneficial_owner'].values(), ZERO)) / 100:.2f}"
+        answers[qy["name"]] = a
+    return {"outcome": outcome, "versions": at, "answers": answers}
 
 
 def oracle_sha256():

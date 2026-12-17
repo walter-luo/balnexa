@@ -104,8 +104,9 @@ def observe(H, fx, as_of, d0):
             if k in t:
                 act[f"by_currency.{cur}.{k}"] = f"{Decimal(t[k]):.2f}"
     exp = {}
-    for c in f3["categories"]:
-        exp.setdefault(c["currency"], {}).setdefault((c["kind"], c["category"]), Decimal(c["amount"]))
+    for c in f3["categories"]:          # F3 has one row per category and flow class (a correction has its own); sum them (WP13)
+        k = (c["kind"], c["category"])
+        exp.setdefault(c["currency"], {})[k] = exp.get(c["currency"], {}).get(k, Decimal(0)) + Decimal(c["amount"])
     for cur in {x["currency"] for x in H.acs.values()}:
         cats = exp.get(cur, {})
         fee = sum((v for (k, n), v in cats.items() if k == "expense" and n == "Bank fees"), Decimal(0))

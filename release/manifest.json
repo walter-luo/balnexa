@@ -583,6 +583,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "bbe4acaeb898213c91aebca07484bfeab9dbfe3620d2aeef80469681484f826d",
    "version": "9085"
+  },
+  {
+   "file": "9086_v2_integrity_queue_lifecycle.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "1ac558981fdf5568954acdfe678f6918966727fea142d742bbcf573862ad7bf9",
+   "version": "9086"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R02",
@@ -776,8 +782,8 @@
     "0109"
    ],
    "extension": [
-    "9084",
-    "9085"
+    "9085",
+    "9086"
    ]
   },
   "version": "V2.0-R01",

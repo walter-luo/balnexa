@@ -171,7 +171,6 @@ OVERRIDES = {
     ("cmd_onboarding_create_job", "scope"): "STRUCTURED",     # an object (start_policy, ...) read with cmd->'scope'
     ("cmd_onboarding_history", "coverage"): "STRUCTURED",     # an object read with cmd->'coverage'
     ("cmd_declare_financial_policy", "policy"): "STRUCTURED", # an object read with cmd->'policy'
-    ("cmd_register_mail_source", "coverage_home"): "SWITCH",  # read as a boolean
 }
 
 # PWA fields that are not a catalog parameter; the PWA marks each with data-field="ui.<name>"

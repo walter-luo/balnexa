@@ -369,7 +369,6 @@
  "task.bnx.cmd_record_valuation": "Record valuation",
  "task.bnx.cmd_register_evidence": "Register evidence file",
  "task.bnx.cmd_register_index_source": "Index source",
- "task.bnx.cmd_register_mail_source": "Mail source",
  "task.bnx.cmd_resolve_account_proposal": "Resolve account proposal",
  "task.bnx.cmd_revoke_ai_connection": "Revoke AI connection",
  "task.bnx.cmd_grant_ai_connection_accounts": "Add accounts to an AI connection",

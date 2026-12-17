@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
 import { evaluate } from '../../apps/worker/src/binding.js';
@@ -58,7 +59,7 @@ test('UT-SCHEMA-01 JSON Schema subset: types, formats, patterns, required, addit
   assert.throws(() => checkSchema({ type: 'string', pattern: '(' }));
 });
 
-test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8 flags; codes', () => {
+test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8 flags, B9 data class; codes', () => {
   // the database head this release serves and the next one, from the release's own range (not a literal per release)
   const head = RELEASE.supports_schema.extension[1], next = String(Number(head) + 1).padStart(4, '0');
   const env = { BNX_PROJECT_ID: 'p1', BNX_INSTANCE_UID: 'u1', BNX_CONFIG_DIGEST: 'd'.repeat(64), BNX_MODULES: '{"Canada":"YES","International":"NO","CRA":"YES"}' };
@@ -74,7 +75,13 @@ test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8
     [{ ...env, BNX_MODULES: '{"Canada":"YES","International":"YES","CRA":"YES"}' }, facts, ['B8'], 'BNX_FLAG_BINDING_MISMATCH'],
     [{ ...env, BNX_MODULES: 'not json' }, facts, ['B8'], 'BNX_FLAG_BINDING_MISMATCH'],
     [{}, null, ['B1', 'B2', 'B3', 'B8'], 'BNX_BINDING_MISMATCH'],
+    // B9 (9086, AT-BR-LIFE): mixed test and production resources fail closed; unset means synthetic on both sides
+    [{ ...env, BNX_DATA_CLASS: 'real' }, facts, ['B9'], 'BNX_BINDING_MISMATCH'],
+    [env, { ...facts, data_class: 'real' }, ['B9'], 'BNX_BINDING_MISMATCH'],
+    [{ ...env, BNX_DATA_CLASS: 'owner_test' }, { ...facts, data_class: 'real' }, ['B9'], 'BNX_BINDING_MISMATCH'],
   ];
+  assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'real' }, { ...facts, data_class: 'real' }), { ok: true, failed: [], error: null });
+  assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'synthetic' }, facts), { ok: true, failed: [], error: null });
   for (const [e, f, failed, error] of cases) assert.deepEqual(evaluate(e, f), { ok: false, failed, error }, JSON.stringify(e));
 });
 
@@ -152,6 +159,27 @@ test('UT-DISPATCH-02 the recurring tick runs on backstop ticks only, with the ti
   const failed = await run('2026-11-01T06:02:00Z', true);
   assert.equal(failed.r.neon, true);
   assert.match(failed.r.recurring.error, /boom/);
+});
+
+test('UT-DISPATCH-03 the dispatch watch runs before any claim on every tick that reads the database, with the backstop flag (9086)', async () => {
+  const run = async (iso, fail) => {
+    const db = mockDb([]);
+    const one = db.one;
+    if (fail) db.one = async (role, sql, params) => { if (sql.includes('wrk_dispatch_watch')) throw new Error('boom'); return one(role, sql, params); };
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) } };
+    const r = await dispatch(env, new Date(iso).getTime());
+    return { r, names: db.calls.map((c) => c[1]), watch: db.calls.filter((c) => c[1] === 'wrk_dispatch_watch') };
+  };
+  const quiet = await run('2026-10-30T13:20:00Z');
+  assert.ok(quiet.names.indexOf('wrk_dispatch_watch') >= 0 && quiet.names.indexOf('wrk_dispatch_watch') < quiet.names.indexOf('wrk_claim'));
+  assert.deepEqual(quiet.watch.map((c) => [c[0], JSON.parse(c[2][0])]), [['bnx_worker', { now: '2026-10-30T13:20:00.000Z', backstop: false }]]);
+  const back = await run('2026-11-01T06:02:00Z');
+  assert.deepEqual(back.watch.map((c) => JSON.parse(c[2][0]).backstop), [true]);
+  const failed = await run('2026-11-01T06:02:00Z', true);
+  assert.equal(failed.r.neon, true);
+  assert.match(failed.r.watch.error, /boom/);
+  assert.ok(failed.names.includes('wrk_claim'), 'a failed watch never blocks the work');
 });
 
 test('UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)', async () => {
@@ -398,5 +426,7 @@ test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the
   };
   assert.equal((await watch('2026-10-30T13:20:00Z')).length, 0);
   assert.deepEqual((await watch('2026-11-01T06:02:00Z')).map((c) => JSON.parse(c[2][0])), [{ now: '2026-11-01T06:02:00.000Z' }]);
-  assert.deepEqual(RELEASE.supports_schema.extension, ['9084', '9085']);
+  // the range ends at the newest migration and starts one earlier (N-1); derived from db/migrations, not a literal per package
+  const mig = fs.readdirSync(new URL('../../db/migrations/', import.meta.url)).filter((f) => /^9\d{3}_.*\.sql$/.test(f)).map((f) => f.slice(0, 4)).sort();
+  assert.deepEqual(RELEASE.supports_schema.extension, mig.slice(-2));
 });

@@ -235,7 +235,6 @@
     "bnx.cmd_fx_override",
     "bnx.cmd_fx_valuation_run",
     "bnx.q_fx_valuation_runs",
-    "bnx.cmd_register_mail_source",
     "bnx.cmd_register_index_source",
     "bnx.q_doc_redaction_queue",
     "bnx.cmd_doc_declare_redacted",

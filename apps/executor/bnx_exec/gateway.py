@@ -170,7 +170,7 @@ class GatewayClient:
 
 class StagerCompleter:
     """Direct completion as bnx_stager (UA §9.2, when bnx_stager LOGIN is enabled): EXECUTE on bnx.stg_* only."""
-    KINDS = ("doc_discovered", "doc_validated", "doc_archived", "doc_rows", "index_consumed", "mail_fetched", "render_done",
+    KINDS = ("doc_discovered", "doc_validated", "doc_archived", "doc_rows", "index_consumed", "render_done",
              "backup_recorded", "restore_drill_recorded", "tax_artifact")
 
     def __init__(self, dsn):
