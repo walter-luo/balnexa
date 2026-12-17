@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # WP12 PWA: field rules, style B, Owner screens, offline, logo
 
-Status: part 1 Builder-tested 2026-12-17 (commit 4bf9b48); part 2 Builder-tested 2026-12-17 on `v2/draft05-impl` (PR #86,
+Status: part 1 Builder-tested 2026-12-17 (commit 4bf9b48); part 2 Builder-tested 2026-12-17 (commit c20f0ed, test fix f3686b4) on `v2/draft05-impl` (PR #86,
 draft; not independently verified). Plan row: "WP12 | PWA: member queries, offline, calendar, accessibility | S14, S20, UI |
 M"; BR V2.1 adds AT-BR-FIELD (BR-PWA-6) and AT-BR-S35 (logo, BR-PWA-7). Part 1 delivers AT-BR-FIELD and AT-BR-UI without a
 migration. Part 2 delivers the Owner offline cache (AT-BR-S20), the member checks (AT-BR-S14, D2a) and the logo (AT-BR-S35)
@@ -139,6 +139,16 @@ or the packages are missing. CI installs the PWA packages before the BR step and
 Regression at 4bf9b48 (records `EVIDENCE/regression/2026-12-17_4bf9b48_pg16-c`, `_pg17-c`, `_pg17-icu-en-CA`): G0 and all 32 S4
 core suites pass on PG16 C, PG17 C and PG17 ICU; BR acceptance 37 leaves PASS, 0 FAIL, 18 NOT_TESTED of 55 on each; black-box
 44/44; PWA 29/29 plus the two cases in the BR step; dispatch simulation OK. GitHub CI at 4bf9b48: all five jobs green.
+
+Regression at c20f0ed, part 2 (records `EVIDENCE/regression/2026-12-17_c20f0ed_pg16-c`, `_pg17-c`, `_pg17-icu-en-CA`): G0 and
+all 32 S4 core suites pass on PG17 C and PG17 ICU, 348 pass, 0 fail, 15 skip each (skip = BR NOT_TESTED); BR acceptance 40
+leaves PASS, 0 FAIL, 15 NOT_TESTED of 55 on each server (variants 69 PASS, 0 FAIL, 16 NOT_TESTED; new PASS leaves AT-BR-S14,
+AT-BR-S20, AT-BR-S35); black-box 46/46; PWA 28/28 plus the six cases in the BR step; dispatch simulation OK. On PG16 C,
+`run_s4_core29` AT-BKP-COPY-DRILL (WP11) failed once: the test's Drive mirror copied into `inbox/` before the job had made that
+folder, so the mirror thread died and the drill timed out. Test harness only; f3686b4 makes the folder in the mirror, and
+`run_s4_core29` then passed 2/2 on all three servers (record `2026-12-17_f3686b4_core29-rerun`). Two PG16 suites
+(`run_s4_core6`, `run_s4_core7`) were re-run on c20f0ed after a suite started by hand on the same cluster dropped their
+databases; both passed, and the first outputs are kept in the record. GitHub CI at c20f0ed: all five jobs green.
 
 Changed existing tests (intended): the balances table is on Accounts (AT-NOAI-02, AT-UI-01), the menu heading is "More"
 (AT-A11Y-01/02), the reversal and the batch/recurring approvals click the confirmation (AT-NOAI-03, AT-BATCH-UI-01 now also

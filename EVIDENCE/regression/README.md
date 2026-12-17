@@ -87,3 +87,7 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-17 08:10 | `4bf9b48` | `v2/draft05-impl` (pg17-c) | 344 | 0 | 18 | [2026-12-17_4bf9b48_pg17-c](2026-12-17_4bf9b48_pg17-c/INDEX.md) |
 | 2026-12-17 08:12 | `4bf9b48` | `v2/draft05-impl` (pg16-c) | 345 | 0 | 18 | [2026-12-17_4bf9b48_pg16-c](2026-12-17_4bf9b48_pg16-c/INDEX.md) |
 | 2026-12-17 08:19 | `4bf9b48` | `v2/draft05-impl` (pg17-icu-en-CA) | 344 | 0 | 18 | [2026-12-17_4bf9b48_pg17-icu-en-CA](2026-12-17_4bf9b48_pg17-icu-en-CA/INDEX.md) |
+| 2026-12-17 15:34 | `c20f0ed` | `v2/draft05-impl` (pg17-c) | 348 | 0 | 15 | [2026-12-17_c20f0ed_pg17-c](2026-12-17_c20f0ed_pg17-c/INDEX.md) |
+| 2026-12-17 15:35 | `c20f0ed` | `v2/draft05-impl` (pg17-icu-en-CA) | 348 | 0 | 15 | [2026-12-17_c20f0ed_pg17-icu-en-CA](2026-12-17_c20f0ed_pg17-icu-en-CA/INDEX.md) |
+| 2026-12-17 15:37 | `c20f0ed` | `v2/draft05-impl` (pg16-c) | 348 | 1 | 15 | [2026-12-17_c20f0ed_pg16-c](2026-12-17_c20f0ed_pg16-c/INDEX.md) |
+| 2026-12-17 15:40 | `f3686b4` | `v2/draft05-impl` (core29-rerun) | 6 | 0 | 0 | [2026-12-17_f3686b4_core29-rerun](2026-12-17_f3686b4_core29-rerun/INDEX.md) |

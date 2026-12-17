@@ -1,0 +1,24 @@
+PASS AT-BKP-COPY-01 [9053; UA V1.2 §9.3 steps 1-8 in the copy/1 format (COPY inside the exported snapshot; K2 age; Drive round trip; copy check; promoter VERIFIED; lease as ai-runtime)] (18.1s): copy/1 backup: COPY of every registered schema inside the snapshot of the header facts, K2 age, handed off and returned (Drive round trip), decrypted with the drill identity and checked; lease as ai-runtime; promoter VERIFIED (copy/1 psycopg 3.2.3 libpq 170000, anchor MATCH); only ciphertext handed off; refused: copy check false -> NOT_VERIFIED, no client or naming pg_dump -> TOOL_MAJOR
+Exception in thread Thread-3:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core29.py", line 43, in run
+    shutil.copyfile(os.path.join(ob, f), dst)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/shutil.py", line 262, in copyfile
+    with open(dst, 'wb') as fdst:
+         ~~~~^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/bnx-c29-zfflbbh8/t/handoff/inbox/a40c8715-5c7f-4900-ba70-bf565999a049.age'
+Traceback (most recent call last):
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core29.py", line 163, in main
+    msg = fn(a.server, ev); status = "PASS"
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core29.py", line 142, in t_drill
+    check(tres[0]["outcome"] == "FAIL" and t[0] == "FAIL" and "age decrypt failed" in json.dumps(t[1]) and left == 0, f"{tres} {t} {left}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core1.py", line 31, in check
+    raise Fail(msg)
+run_s4_core1.Fail: [{'kind': 'RESTORE_DRILL', 'item_id': 'a40c8715-5c7f-4900-ba70-bf565999a049', 'lease_id': 'b06c6f4a-c8e7-4c22-acf1-2424227e9c48', 'status': 'STAGED', 'staging_id': '339b381e-8d31-4898-a6b3-de63218d9ee0', 'stg_kind': 'restore_drill_recorded', 'outcome': 'FAIL', 'replayed': False}] ('FAIL', ['TimeoutError', 'NO_RESTORED_HEADER']) 0
+FAIL AT-BKP-COPY-DRILL [9053; UA V1.2 §9.3 step 9 (drill of a copy/1 backup: isolated target, generated preamble, header facts equal; a tampered Drive copy fails)] (92.6s): Fail: [{'kind': 'RESTORE_DRILL', 'item_id': 'a40c8715-5c7f-4900-ba70-bf565999a049', 'lease_id': 'b06c6f4a-c8e7-4c22-acf1-2424227e9c48', 'status': 'STAGED', 'staging_id': '339b381e-8d31-4898-a6b3-de63218d9ee0', 'stg_kind': 'restore_drill_recorded', 'outcome': 'FAIL', 'replayed': False}] ('FAIL', ['TimeoutError', 'NO_RESTORED_HEADER']) 0
+== pg16: 1 PASS, 1 FAIL, 0 SKIP in 110.8s
