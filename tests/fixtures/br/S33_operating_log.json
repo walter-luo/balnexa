@@ -1,0 +1,313 @@
+{
+ "id": "S33",
+ "note": "AT-BR-S33 (BR-AI-7, BR-BKP-4; V2.1 CR-02, D6). Simulated sessions of both host adapters (tests/py/host_sim.py) and the unattended runner (tools/s4/scheduled_backup.py) on simulated firings across the turn of the year in America/Toronto, with a mock Google Drive and Docs API; synthetic data only. The excluded-field values of the refused entry are built at run time (none is stored here). The accounts and events are those of S30 (the backup needs a ledger); the balances are the oracle's.",
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  }
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "2000.00",
+   "date": "2026-06-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-06-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "1800.00",
+   "category": "Salary",
+   "checkpoint": "A",
+   "date": "2026-06-05",
+   "type": "income"
+  },
+  {
+   "amount": "120.45",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-06-08",
+   "type": "card_purchase"
+  },
+  {
+   "amount": "100.00",
+   "card": "C",
+   "date": "2026-06-12",
+   "from": "A",
+   "type": "card_repayment"
+  },
+  {
+   "account": "A",
+   "amount": "75.10",
+   "category": "Interest",
+   "checkpoint": "B",
+   "date": "2026-06-15",
+   "type": "income"
+  }
+ ],
+ "as_of": "2026-06-30",
+ "literal": {
+  "steps.A.balances.A": "3800.00",
+  "steps.B.balances.A": "3775.10",
+  "steps.B.balances.C": "20.45"
+ },
+ "source": "BR V2.1 §3.11 BR-BKP-1, BR-BKP-2, BR-BKP-4, BR-BKP-5; Owner decision 2026-12-17 (superseded backup to the Drive trash); AT-BR-S30 (synthetic data only)",
+ "sessions": {
+  "scopes": [
+   "finance.read"
+  ],
+  "as_of": "2026-12-31",
+  "events": [
+   "Reviewed draft 1001 and the statement chain of account A (synthetic)",
+   "Checked the backup status; nothing to do",
+   "Matched one transfer pair (synthetic)",
+   "Read the pending job lines; none"
+  ],
+  "status": [
+   "Synthetic status one: drafts reviewed",
+   "Synthetic status two: backups verified",
+   "Synthetic status three: transfers matched",
+   "Synthetic status four: all quiet"
+  ],
+  "bad_kinds": [
+   "PHONE",
+   "CARD_NUMBER",
+   "ADDRESS"
+  ],
+  "wrong_month": "2020-01"
+ },
+ "job_lines": {
+  "owner_doc_month": "2027-12",
+  "owner_doc": "Balnexa operating log {month}\n\nCurrent status\nSynthetic status written by the Owner\n\nEntries",
+  "boundary_instants": [
+   "2028-01-01T04:59:59Z",
+   "2028-01-01T05:00:00Z"
+  ],
+  "firings": [
+   {
+    "date": "2027-12-31",
+    "time": "23:00"
+   },
+   {
+    "date": "2027-12-31",
+    "time": "23:30",
+    "scope": "drive.file"
+   },
+   {
+    "date": "2028-01-01",
+    "time": "00:30"
+   },
+   {
+    "date": "2028-01-01",
+    "time": "01:30",
+    "lose_result": true
+   },
+   {
+    "date": "2028-01-01",
+    "time": "02:30"
+   },
+   {
+    "date": "2028-01-02",
+    "time": "03:15"
+   },
+   {
+    "date": "2028-01-02",
+    "time": "04:15"
+   }
+  ]
+ },
+ "expect": {
+  "sessions": {
+   "log_read_before_ledger": [
+    true,
+    true,
+    true
+   ],
+   "rogue_detected": true,
+   "docs": [
+    1,
+    true
+   ],
+   "written": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "refused_entry_problems": [
+    "EXCLUDED_FIELD:ACCOUNT_NUMBER",
+    "EXCLUDED_FIELD:ADDRESS",
+    "EXCLUDED_FIELD:CARD_NUMBER",
+    "EXCLUDED_FIELD:PHONE"
+   ],
+   "refused_entry_not_written": true,
+   "end_without_write": "LOG_NOT_WRITTEN",
+   "end_again": true,
+   "end_unfinished": "SESSION_CLOSED",
+   "start_wrong_month": "LOG_MONTH_MISMATCH",
+   "start_by_owner": "FORBIDDEN_CHANNEL",
+   "unfinished_seen": {
+    "s3": [
+     "s2"
+    ],
+    "s6": [],
+    "s7": [
+     "stale13h"
+    ]
+   },
+   "states": {
+    "s1": "ENDED",
+    "s2": "UNFINISHED",
+    "s3": "ENDED",
+    "stale13h": "UNFINISHED",
+    "s6": "ENDED",
+    "s7": "ENDED"
+   },
+   "unfinished_named_in_entry": [
+    true,
+    true
+   ],
+   "entries": [
+    [
+     "s1",
+     "claude_remote_mcp"
+    ],
+    [
+     "s3",
+     "chatgpt_plugin_mcp"
+    ],
+    [
+     "s6",
+     "claude_remote_mcp"
+    ],
+    [
+     "s7",
+     "chatgpt_plugin_mcp"
+    ]
+   ],
+   "parts_per_entry": [
+    5
+   ],
+   "current_status_sections": 1,
+   "log_only_figure": [
+    "REFUSED",
+    [
+     "EVIDENCE_NOT_ACCEPTED",
+     "LEDGER_VERSION_REQUIRED",
+     "RECORD_REQUIRED"
+    ]
+   ]
+  },
+  "job_lines": {
+   "boundary_months": [
+    "2027-12",
+    "2028-01"
+   ],
+   "timezone": "America/Toronto",
+   "runs": [
+    [
+     "2027-12-31",
+     "VERIFIED"
+    ],
+    [
+     "2028-01-01",
+     "VERIFIED"
+    ],
+    [
+     "2028-01-02",
+     "VERIFIED"
+    ]
+   ],
+   "drills": [
+    "PASS"
+   ],
+   "lines": 4,
+   "one_line_per_run": true,
+   "line_format": true,
+   "months": [
+    [
+     "2027-12",
+     "BACKUP"
+    ],
+    [
+     "2027-12",
+     "RESTORE_DRILL"
+    ],
+    [
+     "2028-01",
+     "BACKUP"
+    ]
+   ],
+   "first_run_month": "2027-12",
+   "each_line_once_in_its_month_doc": true,
+   "append_results": [
+    "APPENDED",
+    "APPENDED",
+    "APPENDED",
+    "PRESENT"
+   ],
+   "docs": [
+    [
+     "Balnexa_Daily_Log_2027-12",
+     false
+    ],
+    [
+     "Balnexa_Daily_Log_2028-01",
+     true
+    ]
+   ],
+   "owner_text_kept": true,
+   "pending_after_each_firing": [
+    1,
+    2,
+    1,
+    1,
+    0,
+    1,
+    0
+   ],
+   "oplog_step": [
+    [
+     "NOTHING_TO_DO"
+    ],
+    [
+     "FAILED"
+    ],
+    [
+     "APPENDED"
+    ],
+    [
+     "APPENDED"
+    ],
+    [
+     "PRESENT"
+    ],
+    [
+     "NOTHING_TO_DO"
+    ],
+    [
+     "APPENDED"
+    ]
+   ],
+   "failed_reason": [
+    "DOCS_403_insufficientPermissions"
+   ],
+   "pending_at_end": 0,
+   "job_logs_carry_no_line_text": true,
+   "app_role_bind": "42501"
+  }
+ }
+}

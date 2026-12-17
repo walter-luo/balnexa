@@ -753,5 +753,18 @@
  "task.bnx.cmd_logo_select": "选择标志",
  "task.bnx.q_logo_active": "当前标志",
  "task.bnx.q_unresolved_notes": "未结资金及备注",
- "task.bnx.cmd_set_unresolved_note": "未结资金项目备注"
+ "task.bnx.cmd_set_unresolved_note": "未结资金项目备注",
+ "task.bnx.q_runtime_instructions": "运行说明",
+ "task.bnx.q_runtime_instructions_check": "核对运行说明文档",
+ "task.bnx.cmd_record_runtime_instructions": "登记运行说明新版本",
+ "task.bnx.cmd_decide_runtime_instructions": "批准或拒绝运行说明",
+ "task.bnx.cmd_rollback_runtime_instructions": "回退运行说明",
+ "task.bnx.q_skill_copies": "AI 技能副本",
+ "task.bnx.q_ai_sessions": "AI 工作会话",
+ "task.bnx.q_oplog_lines": "无人值守作业的操作日志行",
+ "task.bnx.q_oplog_entry_check": "检查操作日志条目",
+ "task.bnx.q_citation_check": "检查证据引用",
+ "task.bnx.cmd_ai_session_start": "开始 AI 工作会话",
+ "task.bnx.cmd_ai_session_end": "结束 AI 工作会话",
+ "task.bnx.cmd_report_skill_copies": "报告 AI 技能副本"
 }

@@ -132,7 +132,7 @@ CLASSES = {
 }
 
 RULES = [
-    (r"^(file_hash|plan_hash|set_hash|scope_digest|sha256|sha256_declared|config_sha256|evidence_sha256|photo_sha256|recipient_fingerprint_sha256|number_fingerprint)$", "HASH"),
+    (r"^(file_hash|plan_hash|set_hash|scope_digest|sha256|sha256_declared|config_sha256|evidence_sha256|photo_sha256|recipient_fingerprint_sha256|number_fingerprint|export_sha256|log_export_sha256)$", "HASH"),
     (r"_ids$", "PICK_IDS"),
     (r"(_id|^id)$", "PICK_ID"),
     (r"^(amount|opening_balance|closing_balance|from_amount|to_amount|fee_amount|annual_fee|original_amount|principal|cost|proceeds|price|value|expected_amount)$", "MONEY"),
@@ -141,7 +141,7 @@ RULES = [
     (r"^units$", "UNITS"),
     (r"^tax_year$", "YEAR"),
     (r"^(observed_at|terms_recorded_as_of)$", "DATETIME"),
-    (r"^month$", "MONTH"),
+    (r"^(month|log_month)$", "MONTH"),
     (r"(date|_on|^as_of|_from|_to|^start|_start|^gap_from|^gap_to|^anniversary|^first_due|^next_due)$", "DATE"),
     (r"^(currency|original_currency|reporting_currency|base|quote|pool_currency)$", "CURRENCY"),
     (r"^currencies$", "CURRENCY_LIST"),
@@ -171,6 +171,13 @@ OVERRIDES = {
     ("cmd_onboarding_create_job", "scope"): "STRUCTURED",     # an object (start_policy, ...) read with cmd->'scope'
     ("cmd_onboarding_history", "coverage"): "STRUCTURED",     # an object read with cmd->'coverage'
     ("cmd_declare_financial_policy", "policy"): "STRUCTURED", # an object read with cmd->'policy'
+    ("cmd_decide_runtime_instructions", "version"): "COUNT",  # 9087: a runtime-instructions version number
+    ("cmd_rollback_runtime_instructions", "to_version"): "COUNT",
+    ("cmd_record_runtime_instructions", "change_class"): "CHOICE",   # 9087: ROUTINE or OWNER_APPROVAL
+    ("cmd_record_runtime_instructions", "issue_ref"): "TEXT_SHORT",  # 9087: "#12" or "ABC-12"; the database checks the form
+    ("cmd_record_runtime_instructions", "tests"): "TEXT_LONG",       # 9087: the tests that cover the change, as text
+    ("q_citation_check", "claim_kind"): "CHOICE",             # 9087: figure or tax
+    ("q_oplog_entry_check", "entry"): "PASTE",                # 9087: a whole end-of-session entry, up to 20,000 characters
 }
 
 # PWA fields that are not a catalog parameter; the PWA marks each with data-field="ui.<name>"

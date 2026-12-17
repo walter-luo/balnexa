@@ -276,6 +276,14 @@ def main():
             r = cx.execute("select bnx.install_default_categories()").fetchone()[0]
             cx.commit()
             print(f"ok default categories ({r['currency']}): {r['added']} added, {r['kept']} already present")
+        # WP13 (9087, BR-AI-2): the skills this release ships (release/manifest.json, from skills/INDEX.csv). A host's skill
+        # copy report is compared with them; a changed or removed skill is recorded on every install and upgrade
+        if cx.execute("select to_regprocedure('bnx.install_skill_release(text,jsonb)') is not null").fetchone()[0]:
+            man = load(os.path.join(ROOT, "release", "manifest.json"))
+            cx.execute("set role bnx_definer")
+            r = cx.execute("select bnx.install_skill_release(%s, %s::jsonb)", (man["worker"]["version"], json.dumps(man["skills"]))).fetchone()[0]
+            cx.commit()
+            print(f"ok skills of release {r['release']}: {r['added']} recorded, {r['retired']} retired")
 
     # 5. Worker configuration and runtime secrets
     t = open(os.path.join(ROOT, "apps", "worker", "wrangler.template.toml")).read()

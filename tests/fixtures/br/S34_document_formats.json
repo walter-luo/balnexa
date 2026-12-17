@@ -1,0 +1,292 @@
+{
+ "id": "S34",
+ "note": "AT-BR-S34 (BR-GEN-8, BR-AI-2; V2.1 CR-04, D7). Instance document classes on a mock Google Drive with synthetic names and texts; the runtime-instructions Google Doc edited and checked by revision id and export hash; a backup and restore of the instance's Google files. Hashes are computed from these texts at run time.",
+ "documents": [
+  {
+   "class": "operating_log",
+   "name": "Balnexa_Daily_Log_2027-01",
+   "mime": "application/vnd.google-apps.document",
+   "text": "Balnexa operating log 2027-01"
+  },
+  {
+   "class": "operating_log",
+   "name": "Synthetic log kept as a sheet",
+   "mime": "application/vnd.google-apps.spreadsheet",
+   "text": "a,b"
+  },
+  {
+   "class": "runtime_instructions",
+   "name": "Balnexa runtime instructions",
+   "mime": "application/vnd.google-apps.document",
+   "text": "Synthetic instructions"
+  },
+  {
+   "class": "runtime_instructions",
+   "name": "runtime-instructions.md",
+   "mime": "text/markdown",
+   "text": "# Synthetic instructions"
+  },
+  {
+   "class": "tax_knowledge",
+   "name": "Synthetic tax knowledge v1",
+   "mime": "application/vnd.google-apps.document",
+   "text": "Synthetic tax knowledge"
+  },
+  {
+   "class": "ai_report",
+   "name": "Synthetic AI report 2027-01",
+   "mime": "application/vnd.google-apps.document",
+   "text": "Synthetic report text"
+  },
+  {
+   "class": "index",
+   "name": "Balnexa index",
+   "mime": "application/vnd.google-apps.spreadsheet",
+   "text": "id,kind"
+  },
+  {
+   "class": "index",
+   "name": "Synthetic index kept as a doc",
+   "mime": "application/vnd.google-apps.document",
+   "text": "id kind"
+  },
+  {
+   "class": "instance",
+   "name": "BALNEXA-AI-ENTRY.md",
+   "mime": "text/markdown",
+   "text": "# Synthetic AI-ENTRY"
+  },
+  {
+   "class": "original",
+   "name": "synthetic-statement.pdf",
+   "mime": "application/pdf",
+   "text": "%PDF-1.4 synthetic"
+  },
+  {
+   "class": "report_archive",
+   "name": "synthetic-rp01-2026-12.pdf",
+   "mime": "application/pdf",
+   "text": "%PDF-1.4 synthetic report"
+  },
+  {
+   "class": "tax_package",
+   "name": "synthetic-tax-package-2026-P1.zip",
+   "mime": "application/zip",
+   "text": "PK synthetic"
+  },
+  {
+   "class": "tax_package",
+   "name": "Synthetic tax package kept as a doc",
+   "mime": "application/vnd.google-apps.document",
+   "text": "Synthetic package"
+  },
+  {
+   "class": "backup",
+   "name": "synthetic-run.age",
+   "mime": "application/octet-stream",
+   "text": "age synthetic"
+  }
+ ],
+ "instructions": {
+  "name": "Balnexa runtime instructions",
+  "v1": "Synthetic runtime instructions v1\nStep 1: read the operating log",
+  "edit": "Step 2: check the statement chain (synthetic edit)",
+  "issue_ref": "#201",
+  "tests": "AT-BR-S34 instructions"
+ },
+ "backup_docs": {
+  "date": "2027-03-02",
+  "documents": [
+   {
+    "kind": "runtime_instructions",
+    "name": "Balnexa runtime instructions",
+    "mime": "application/vnd.google-apps.document",
+    "text": "Synthetic runtime instructions\nStep 1 synthetic",
+    "edits": 1
+   },
+   {
+    "kind": "operating_log",
+    "name": "Balnexa_Daily_Log_2027-03",
+    "mime": "application/vnd.google-apps.document",
+    "text": "Balnexa operating log 2027-03\n\nCurrent status\nSynthetic\n\nEntries"
+   },
+   {
+    "kind": "tax_knowledge",
+    "name": "Synthetic tax knowledge v1",
+    "mime": "application/vnd.google-apps.document",
+    "text": "Synthetic tax knowledge"
+   },
+   {
+    "kind": "index",
+    "name": "Balnexa index",
+    "mime": "application/vnd.google-apps.spreadsheet",
+    "text": "id,kind\nsyn-1,statement\n"
+   }
+  ]
+ },
+ "expect": {
+  "formats": {
+   "verdicts": {
+    "operating_log:Balnexa_Daily_Log_2027-01": [
+     "GOOGLE_DOC",
+     "GOOGLE_DOC",
+     true
+    ],
+    "operating_log:Synthetic log kept as a sheet": [
+     "GOOGLE_DOC",
+     "GOOGLE_SHEET",
+     false
+    ],
+    "runtime_instructions:Balnexa runtime instructions": [
+     "GOOGLE_DOC",
+     "GOOGLE_DOC",
+     true
+    ],
+    "runtime_instructions:runtime-instructions.md": [
+     "GOOGLE_DOC",
+     "MARKDOWN",
+     false
+    ],
+    "tax_knowledge:Synthetic tax knowledge v1": [
+     "GOOGLE_DOC",
+     "GOOGLE_DOC",
+     true
+    ],
+    "ai_report:Synthetic AI report 2027-01": [
+     "GOOGLE_DOC",
+     "GOOGLE_DOC",
+     true
+    ],
+    "index:Balnexa index": [
+     "GOOGLE_SHEET",
+     "GOOGLE_SHEET",
+     true
+    ],
+    "index:Synthetic index kept as a doc": [
+     "GOOGLE_SHEET",
+     "GOOGLE_DOC",
+     false
+    ],
+    "instance:BALNEXA-AI-ENTRY.md": [
+     "MARKDOWN",
+     "MARKDOWN",
+     true
+    ],
+    "original:synthetic-statement.pdf": [
+     "IMMUTABLE",
+     "IMMUTABLE",
+     true
+    ],
+    "report_archive:synthetic-rp01-2026-12.pdf": [
+     "IMMUTABLE",
+     "IMMUTABLE",
+     true
+    ],
+    "tax_package:synthetic-tax-package-2026-P1.zip": [
+     "IMMUTABLE",
+     "IMMUTABLE",
+     true
+    ],
+    "tax_package:Synthetic tax package kept as a doc": [
+     "IMMUTABLE",
+     "GOOGLE_DOC",
+     false
+    ],
+    "backup:synthetic-run.age": [
+     "IMMUTABLE",
+     "IMMUTABLE",
+     true
+    ]
+   },
+   "immutable_have_sha256": true,
+   "skills_byte_sha256": true,
+   "ai_entry_template_markdown": true,
+   "release_manifest_pins_skills_and_template": true,
+   "ai_entry_template_schema": "ai-entry/2.2",
+   "changed_template_matches_pin": false,
+   "classes": [
+    "ai_report",
+    "backup",
+    "index",
+    "instance",
+    "operating_log",
+    "original",
+    "report_archive",
+    "runtime_instructions",
+    "tax_knowledge",
+    "tax_package"
+   ],
+   "version_table_refuses_markdown": "23514"
+  },
+  "instructions": {
+   "sequence": [
+    [
+     "none",
+     "NONE_ACTIVE"
+    ],
+    [
+     "recorded",
+     "MATCH",
+     "MATCH"
+    ],
+    [
+     "edited",
+     "STALE",
+     "STALE"
+    ],
+    [
+     "recorded_pending",
+     "PENDING_OWNER"
+    ],
+    [
+     "approved",
+     "MATCH",
+     "MATCH"
+    ],
+    [
+     "rolled_back_old_identity",
+     "MATCH"
+    ],
+    [
+     "rolled_back_current_doc",
+     "STALE"
+    ]
+   ],
+   "rollback_identity": [
+    true,
+    true
+   ],
+   "identity_conflict": "RI_IDENTITY_CONFLICT",
+   "same_identity_again": true,
+   "decide_not_pending": "RI_NOT_PENDING",
+   "decide_by_ai": "FORBIDDEN_CHANNEL"
+  },
+  "backup_docs": {
+   "runtime_instructions": {
+    "export": "text/plain",
+    "revision_equal": true,
+    "restored_export_sha256_equal": true
+   },
+   "operating_log": {
+    "export": "text/plain",
+    "revision_equal": true,
+    "restored_export_sha256_equal": true
+   },
+   "tax_knowledge": {
+    "export": "text/plain",
+    "revision_equal": true,
+    "restored_export_sha256_equal": true
+   },
+   "index": {
+    "export": "text/csv",
+    "revision_equal": true,
+    "restored_export_sha256_equal": true
+   },
+   "restored_db_identity": [
+    true,
+    true
+   ],
+   "backup_complete": true
+  }
+ }
+}

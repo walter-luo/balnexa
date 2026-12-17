@@ -4,7 +4,9 @@
  "tier_helpers": {
   "backup_owner": 3,
   "backup_reader": 0,
-  "logo_owner": 3
+  "logo_owner": 3,
+  "ri_owner_pwa": 3,
+  "ai_session_actor": 0
  },
  "public": [
   "q_health"
@@ -60,7 +62,20 @@
   "q_logo_list": "The uploaded logos with type, size, SHA-256, upload time, Drive copy and which one is active (Owner, PWA only)",
   "q_logo_active": "The active header logo: type, SHA-256 and bytes (base64), or active false; served to the app as GET /app/logo",
   "cmd_set_unresolved_note": "Set the note of an Unresolved Funds item the member may see (BR-PWA-3): note (at most 500 characters) and base_version, the version the edit started from (0 when there was no note). Another version on the server refuses with NOTE_CONFLICT and changes nothing",
-  "q_unresolved_notes": "The Unresolved Funds items open at as_of that the member may see, with account, direction, open amount, opened date and the current note and its version"
+  "q_unresolved_notes": "The Unresolved Funds items open at as_of that the member may see, with account, direction, open amount, opened date and the current note and its version",
+  "cmd_record_runtime_instructions": "Record a new version of the household's runtime-instructions Google Doc (BR-AI-2, BR-GEN-8): drive_file_id, drive_revision_id, export_sha256 (SHA-256 of the plain-text export), kind BASE or TEMPORARY (with expires_on, the date it ends), change_class ROUTINE or OWNER_APPROVAL, reason, issue_ref and tests (both required from an AI host). A ROUTINE version is active at once; an OWNER_APPROVAL version waits for the Owner in the app. Changes no ledger data",
+  "cmd_decide_runtime_instructions": "The Owner approves (activates) or rejects a runtime-instructions version waiting for approval: version, decision APPROVE or REJECT, optional note (PWA only)",
+  "cmd_rollback_runtime_instructions": "Return the runtime instructions to the version active before the current one, or to to_version (a version that was active before); reason is required. The prior revision id and export hash apply again. Changes no ledger data",
+  "q_runtime_instructions": "The active runtime-instructions version (Drive revision id and export SHA-256), every recorded version with its state (ACTIVE, PENDING_OWNER, REJECTED, EXPIRED, INACTIVE), reason, issue and tests, and the latest events",
+  "q_runtime_instructions_check": "Check the runtime-instructions Doc you read before following it: drive_revision_id and export_sha256 of its plain-text export. MATCH only for the active version; STALE means the Doc changed after the active version was recorded (record a new version first); PENDING_OWNER means the Owner has not approved it; NONE_ACTIVE means no version is active",
+  "cmd_report_skill_copies": "Report the Balnexa skill copies this AI host holds: copies [{name, version, sha256 of SKILL.md}]. Each released skill is IN_STEP, STALE or MISSING; other copies CANDIDATE, RETIRED_COPY or UNKNOWN. A mismatch is reported to the Owner. Changes no ledger data",
+  "q_skill_copies": "The released Balnexa skills (name, version, status, SHA-256) and the latest skill-copy report of each AI host with each skill's status",
+  "cmd_ai_session_start": "Start an AI work session after reading the current month's operating log (BR-AI-7): log_month (YYYY-MM in the instance time zone), log_revision_id and log_export_sha256 of the Doc you read. Returns the session id and the earlier sessions that never ended, which you record in the log as unfinished. Changes no ledger data",
+  "cmd_ai_session_end": "End an AI work session after appending its end-of-session entry to the log: session_id, log_revision_id and log_export_sha256 of the log after your entry. An unchanged log is refused (LOG_NOT_WRITTEN). Changes no ledger data",
+  "q_ai_sessions": "The latest AI work sessions with host, start, log month and revision, and state (OPEN, ENDED, UNFINISHED)",
+  "q_oplog_entry_check": "Check an end-of-session entry before you write it to the operating log: entry (text). It must have the parts Operating events, Current status, Open items, Unfinished work and Planned items, and hold no SIN, card or account number, phone number or address. Nothing is stored",
+  "q_oplog_lines": "The result lines of unattended job runs (backup, restore drill) for the operating log, with their month and whether they are already in the month's Doc",
+  "q_citation_check": "Check the citations you mean to give before you state a figure (claim_kind figure: a ledger_version and a Balnexa record) or a tax claim (claim_kind tax: a tax slip or tax document). citations [{kind, id}] with kind ledger_version, statement, report_snapshot, tax_slip or tax_document. The operating log and an index summary are never evidence (REFUSED)"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -7302,6 +7317,263 @@
        "null"
       ],
       "description": "Opening anchor that approval will set (ledger sign)"
+     }
+    }
+   }
+  },
+  "cmd_ai_session_start": {
+   "input": {
+    "type": "object",
+    "required": [
+     "log_month",
+     "log_revision_id",
+     "log_export_sha256"
+    ],
+    "properties": {
+     "log_month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "Month of the log Doc you read (Balnexa_Daily_Log_YYYY-MM), in the instance time zone"
+     },
+     "log_revision_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,200}$",
+      "description": "Drive revision id of the log Doc you read"
+     },
+     "log_export_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the Doc's plain-text export you read"
+     }
+    }
+   }
+  },
+  "cmd_ai_session_end": {
+   "input": {
+    "type": "object",
+    "required": [
+     "session_id",
+     "log_revision_id",
+     "log_export_sha256"
+    ],
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "From sys.session.start"
+     },
+     "log_revision_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,200}$",
+      "description": "Drive revision id of the log Doc after your end-of-session entry"
+     },
+     "log_export_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the Doc's plain-text export after your entry"
+     }
+    }
+   }
+  },
+  "q_runtime_instructions_check": {
+   "input": {
+    "type": "object",
+    "required": [
+     "drive_revision_id",
+     "export_sha256"
+    ],
+    "properties": {
+     "drive_revision_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,200}$",
+      "description": "Drive revision id of the runtime-instructions Doc you read"
+     },
+     "export_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of its plain-text export"
+     }
+    }
+   }
+  },
+  "cmd_record_runtime_instructions": {
+   "input": {
+    "type": "object",
+    "required": [
+     "drive_file_id",
+     "drive_revision_id",
+     "export_sha256",
+     "reason"
+    ],
+    "properties": {
+     "drive_file_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{10,200}$",
+      "description": "Drive file id of the runtime-instructions Doc"
+     },
+     "drive_revision_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,200}$",
+      "description": "Drive revision id of the new version"
+     },
+     "export_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of its plain-text export"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "BASE",
+       "TEMPORARY"
+      ],
+      "description": "Default BASE; a TEMPORARY version needs expires_on"
+     },
+     "expires_on": {
+      "type": "string",
+      "format": "date",
+      "description": "TEMPORARY only: the last day it applies (today to one year ahead)"
+     },
+     "change_class": {
+      "type": "string",
+      "enum": [
+       "ROUTINE",
+       "OWNER_APPROVAL"
+      ],
+      "description": "Default ROUTINE; OWNER_APPROVAL waits for the Owner in the app"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     },
+     "issue_ref": {
+      "type": "string",
+      "pattern": "^(#[0-9]{1,7}|[A-Z][A-Z0-9]{1,15}-[0-9]{1,6})$",
+      "description": "The issue the change answers, e.g. #12; required from an AI host"
+     },
+     "tests": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "The tests that cover the change; required from an AI host"
+     }
+    }
+   }
+  },
+  "cmd_rollback_runtime_instructions": {
+   "input": {
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "to_version": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,9}$",
+      "description": "A version that was active before; default: the one active before the current one"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     }
+    }
+   }
+  },
+  "cmd_report_skill_copies": {
+   "input": {
+    "type": "object",
+    "required": [
+     "copies"
+    ],
+    "properties": {
+     "copies": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "Every Balnexa skill copy this host holds",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "version",
+        "sha256"
+       ],
+       "properties": {
+        "name": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]{1,63}$"
+        },
+        "version": {
+         "type": "string",
+         "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"
+        },
+        "sha256": {
+         "type": "string",
+         "pattern": "^[0-9a-f]{64}$",
+         "description": "SHA-256 of the exact bytes of the copy's SKILL.md"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "q_citation_check": {
+   "input": {
+    "type": "object",
+    "required": [
+     "claim_kind",
+     "citations"
+    ],
+    "properties": {
+     "claim_kind": {
+      "type": "string",
+      "enum": [
+       "figure",
+       "tax"
+      ]
+     },
+     "citations": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "id"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "description": "ledger_version, statement, report_snapshot, tax_slip or tax_document (operating_log and index_summary are refused as evidence)"
+        },
+        "id": {
+         "type": "string",
+         "maxLength": 200,
+         "description": "The ledger version number or the record id"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "q_oplog_entry_check": {
+   "input": {
+    "type": "object",
+    "required": [
+     "entry"
+    ],
+    "properties": {
+     "entry": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "The whole end-of-session entry you mean to append"
      }
     }
    }

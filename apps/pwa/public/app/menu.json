@@ -4,7 +4,10 @@
  "reached_elsewhere": {
   "bnx.cmd_approve_ai_connection": "AI-host consent: GET /oauth/authorize -> #/consent -> POST /oauth/authorize only; the generic command route refuses it (RV-AIH-01)",
   "bnx.q_consent_choices": "AI-host consent screen #/consent: the taxpayers and tax document classes offered with tax.read (9080)",
-  "bnx.q_logo_active": "The header logo: GET /app/logo serves the active logo image (BR-PWA-7, 9085); the generic renderer would only print its base64"
+  "bnx.q_logo_active": "The header logo: GET /app/logo serves the active logo image (BR-PWA-7, 9085); the generic renderer would only print its base64",
+  "bnx.cmd_ai_session_start": "AI host only (MCP sys.session.start, 9087): an AI work session starts after the host reads the month's operating log; the Owner sees sessions in Settings (bnx.q_ai_sessions)",
+  "bnx.cmd_ai_session_end": "AI host only (MCP sys.session.end, 9087): the host ends its session after appending its entry to the log",
+  "bnx.cmd_report_skill_copies": "AI host only (MCP sys.skills.report_copies, 9087): the host reports the skill copies it holds; the Owner sees the result in Settings (bnx.q_skill_copies)"
  },
  "items": [
   {
@@ -208,7 +211,10 @@
     "bnx.cmd_backup_key_register",
     "bnx.cmd_backup_key_mark_compromised",
     "bnx.cmd_authorize_restore",
-    "bnx.cmd_set_cost_policy"
+    "bnx.cmd_set_cost_policy",
+    "bnx.q_oplog_lines",
+    "bnx.q_oplog_entry_check",
+    "bnx.q_citation_check"
    ]
   },
   {
@@ -248,7 +254,14 @@
     "bnx.cmd_fed_end_peer",
     "bnx.q_logo_list",
     "bnx.cmd_logo_upload",
-    "bnx.cmd_logo_select"
+    "bnx.cmd_logo_select",
+    "bnx.q_runtime_instructions",
+    "bnx.q_runtime_instructions_check",
+    "bnx.cmd_record_runtime_instructions",
+    "bnx.cmd_decide_runtime_instructions",
+    "bnx.cmd_rollback_runtime_instructions",
+    "bnx.q_skill_copies",
+    "bnx.q_ai_sessions"
    ]
   }
  ]

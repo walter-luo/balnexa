@@ -8,6 +8,9 @@ docs/v2/WP11_Backup_Restore.md for the scheduler selection record). It needs no 
 its work order from the Gateway with the job's GitHub OIDC token (BNX_TOKEN_SOURCE=github), runs the Executor handler and
 stages the result; the Worker promotes it on its next tick. The database stays the authority on what is due:
 
+  0. OPLOG_APPEND  the operating-log lines of the runs recorded since the last firing (WP13, 9087; BR-BKP-4): one line per
+                   backup run and restore drill in the month Doc of the operating log (a run's own line is appended by the
+                   next firing, after the Worker promoted the run);
   1. BACKUP_MAINT  superseded backup objects to the Drive trash (Owner 2026-12-17) and the Neon copies at 0 / 1;
   2. BACKUP        when wrk_backup_due says due (one verified point per Toronto local date, retries up to max_attempts);
   3. RESTORE_DRILL of the reference when the BACKUP work order says a drill is due (no passing drill within drill_days) and a
@@ -40,7 +43,7 @@ def run(cfg, ctx, gw, completer, out=print):
         seen["order"] = lease.input or {}
         return jobs.backup(c, lease)
 
-    steps = [("BACKUP_MAINT", [None], None), ("BACKUP", [None], {"BACKUP": backup_h})]
+    steps = [("OPLOG_APPEND", [None], None), ("BACKUP_MAINT", [None], None), ("BACKUP", [None], {"BACKUP": backup_h})]
     for kind, items, handlers in steps:
         miss = cfg.missing(kind)
         if miss:

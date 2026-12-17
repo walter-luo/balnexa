@@ -11,7 +11,7 @@ import uuid
 
 import psycopg
 
-from . import agecli, bkp, copydump, drive, pgtools, render, restore
+from . import agecli, bkp, copydump, drive, oplog, pgtools, render, restore
 from .hashing import file_digests, kib, sha256_file
 
 EXECUTOR_RELEASE = "bnx-exec-0.2.0-wp11"
@@ -345,8 +345,24 @@ def logo_archive(ctx, lease):
                                "ended_at": iso(now())}
 
 
+def oplog_append(ctx, lease):
+    """WP13 (9087; BR-BKP-4, BR-AI-7): append the pending job result lines (backup runs, restore drills) to their month Docs of
+    the operating log. One result per line; the Core binds APPENDED and PRESENT lines once and keeps FAILED ones pending."""
+    order = lease.input or {}
+    lines = order.get("lines") or []
+    if not lines:
+        raise JobFailed("NOTHING_TO_DO")
+    docs = getattr(ctx, "oplog", None)
+    if docs is None:
+        raise JobFailed("NO_OPLOG_FOLDER")
+    st = now()
+    res = oplog.append_lines(docs, lines, log=ctx.log)
+    ctx.log("oplog_append", **{k.lower(): sum(1 for r in res if r["result"] == k) for k in ("APPENDED", "PRESENT", "FAILED")})
+    return "backup_recorded", {"started_at": iso(st), "ended_at": iso(now()), "lines": res}
+
+
 JOBS = {"REPORT_RENDER": report_render, "BACKUP": backup, "RESTORE_DRILL": restore_drill, "EVIDENCE_VERIFY": evidence_verify,
-        "BACKUP_MAINT": backup_maint, "LOGO_ARCHIVE": logo_archive}
+        "BACKUP_MAINT": backup_maint, "LOGO_ARCHIVE": logo_archive, "OPLOG_APPEND": oplog_append}
 
 from . import docjobs, intjobs  # noqa: E402  (DOC-2 document pipeline; INT-2 shared index)
 JOBS.update(docjobs.JOBS)

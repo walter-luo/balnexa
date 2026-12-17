@@ -1000,13 +1000,20 @@ def life_isolation(server, fx, exp):
         with psycopg.connect(h.dsn(server, "bnx_migrator", idb)) as cx:
             cx.execute("set role bnx_definer")
             act["installed_class"] = cx.execute("select value #>> '{}' from bnx.household_setting where key = 'data_class'").fetchone()[0]
+            # 9087 (BR-AI-2): the installer records the skills of the release manifest; a re-run records nothing new
+            cur = cx.execute("select coalesce(jsonb_agg(jsonb_build_object('name', name, 'version', version, 'status', status, 'sha256', sha256) "
+                             "order by name collate \"C\"), '[]') from bnx.skill_release_current()").fetchone()[0]
+        man = json.load(open(os.path.join(ROOT, "release", "manifest.json")))
+        act["skills_recorded"] = cur == sorted(man["skills"], key=lambda s: s["name"])
+        m_add = re.search(r"ok skills of release \S+: (\d+) recorded", same.stdout)
+        act["skills_rerun_recorded"] = int(m_add.group(1)) if m_add else "not run"
         # the Worker side of B9 (node unit case; no database)
         r = W12.node_run(server, ROOT, ["tests/blackbox/unit.test.mjs"], "^UT-BIND-01 ", ["apps/worker/node_modules"])
         act["worker_b9"] = "NOT_TESTED" if r.get("status") == "NOT_TESTED" else ",".join(n.split(" ")[0] for n in r["passed"])
         want = {"identity_update": pins["identity_update"], "identity_delete": pins["identity_delete"],
                 "installer_functions_runtime": pins["installer_functions_runtime"], "installer_rerun_other_class": pins["installer_rerun_other_class"],
                 "rerun_touched_nothing": True, "rendered_data_class": pins["rendered_data_class"], "installed_class": pins["rendered_data_class"],
-                "worker_b9": pins["worker_b9"]}
+                "worker_b9": pins["worker_b9"], "skills_recorded": True, "skills_rerun_recorded": 0}
         if act != want:
             raise R.Mismatch(f"expected {want} actual {act}")
         return {"expected": want, "actual": act, "negative": {"identity": [p_upd, p_del], "mixed": (mixed.stdout + mixed.stderr)[-300:]},

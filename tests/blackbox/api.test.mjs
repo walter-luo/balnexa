@@ -481,6 +481,7 @@ test('BB-EXEC-02 Executor end to end over HTTP: lease with work order, render, c
 
 // ------------------------------------------------------------------------------------------------ AIH-1 / AIH-2 (AI hosts)
 let IP = 0;
+const HOST_IDENTITY_FIELDS = ['connection_id'];                 // sys_whoami fields that name the connection (AT-BR-HOST)
 const ip = () => `198.51.100.${++IP}`;                        // one client address per registration: the DCR limit is per address
 
 test('BB-EXEC-03 Executor due list (DOC-2, 9025): pinned job identity; DOC_PROCESS items; other kinds refused', async () => {
@@ -1141,6 +1142,48 @@ async function approvedPlan(month, amount, key) {
   return ap.json;
 }
 const HOUR = 3600000, MIN = 60000;
+
+test('AT-BR-HOST equivalence (BR-AI-1, BR-AI-3, 9087): a Claude and a ChatGPT connection with the same consent see the same tools/list and get the same structuredContent; only the host identity differs', async () => {
+  const CBS = { claude_remote_mcp: 'https://claude.ai/api/mcp/auth_callback', chatgpt_plugin_mcp: 'https://chatgpt.com/connector_platform_oauth_redirect' };
+  const tok = {}, cids = {};
+  for (const [prof, cb] of Object.entries(CBS)) {
+    const reg = await call('/oauth/register', { body: { client_name: 'Synthetic host', redirect_uris: [cb] }, headers: { 'cf-connecting-ip': ip() } });
+    assert.equal(reg.status, 201, reg.text);
+    const d = await call('/oauth/authorize', { body: { action: 'describe', client_id: reg.json.client_id, redirect_uri: cb }, cookie: S.owner, headers: { origin: ORIGIN } });
+    assert.deepEqual([d.status, d.json.host_profile], [200, prof]);
+    tok[prof] = (await consent({ client: reg.json.client_id, redirect: cb, scopes: ['finance.read', 'reports.read'] })).access_token;
+    cids[prof] = reg.json.client_id;
+  }
+  const [a, b] = Object.values(tok);
+  const list = async (t) => { const r = await rpcAt(t, 'tools/list'); assert.equal(r.status, 200, r.text); return r.json.result.tools; };
+  const la = await list(a), lb = await list(b);
+  assert.ok(la.length > 10, `${la.length} tools`);
+  assert.deepEqual(lb, la, 'the same tools, input and output schemas and annotations');
+  const names = la.map((t) => t.name);
+  for (const n of ['sys_session_start', 'sys_session_end', 'sys_instructions_status', 'sys_instructions_check', 'sys_skills_report_copies', 'sys_oplog_check_entry', 'fin_evidence_check']) {
+    assert.ok(names.includes(n), `${n} listed`);
+  }
+  assert.ok(!names.includes('sys_instructions_record') && !names.includes('sys_instructions_rollback'), 'a read-only connection sees no instruction change tool');
+  const same = [['fin_balances_as_of', { as_of: '2026-12-31' }], ['fin_ledger_accounts', {}], ['sys_instructions_status', {}],
+    ['sys_instructions_check', { drive_revision_id: 'SyntheticRev0001', export_sha256: '0'.repeat(64) }],
+    ['fin_evidence_check', { claim_kind: 'figure', citations: [{ kind: 'operating_log', id: '2026-12' }] }],
+    ['sys_oplog_check_entry', { entry: ['Operating events: synthetic review.', 'Current status: synthetic.', 'Open items: none.', 'Unfinished work: none.', 'Planned items: none.'].join('\n') }]];
+  for (const [n, args] of same) {
+    const ra = await rpcAt(a, 'tools/call', { name: n, arguments: args }), rb = await rpcAt(b, 'tools/call', { name: n, arguments: args });
+    assert.ok(ra.status === 200 && !ra.json.result.isError, `${n}: ${ra.text}`);
+    const at = (r) => { const { at: _t, ...rest } = r.json.result.structuredContent; return rest; };     // the time of the call itself
+    assert.deepEqual(at(rb), at(ra), n);
+  }
+  const who = [];
+  for (const t of [a, b]) who.push((await rpcAt(t, 'tools/call', { name: 'sys_whoami', arguments: {} })).json.result.structuredContent);
+  const differ = Object.keys({ ...who[0], ...who[1] }).filter((k) => JSON.stringify(who[0][k]) !== JSON.stringify(who[1][k])).sort();
+  assert.deepEqual(differ, HOST_IDENTITY_FIELDS, 'only the connection identity differs');
+  const conns = (await call('/api/v1/queries/ai_connections', { body: {}, cookie: S.owner })).json.connections;
+  for (const [prof, cid] of Object.entries(cids)) {
+    const row = conns.find((c) => c.client_id === cid);
+    assert.deepEqual([row.state, row.host_profile, row.account_currency_ids], ['active', prof, [S.ac.account_currency_id]], prof);
+  }
+});
 
 test('AT-BR-QUEUE lost hint (BR-BKP-2, 9086): approved work whose hint is lost is processed once by the next backstop scan, within one backstop period plus one tick; quiet ticks never read the database', async () => {
   const t0 = Date.parse('2026-11-02T00:00:00Z');

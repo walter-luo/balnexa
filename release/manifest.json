@@ -1,4 +1,9 @@
 {
+ "ai_entry_template": {
+  "path": "skills/BALNEXA-AI-ENTRY.template.md",
+  "schema": "ai-entry/2.2",
+  "sha256": "50429fa7723eeb27dce1ec1e85f58474caac4e1a0b976d3fa8dd18b39d5836cc"
+ },
  "executor": "bnx-exec-0.2.0-wp11",
  "format": "bnx-release-manifest/1.0",
  "migrations": [
@@ -589,6 +594,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "1ac558981fdf5568954acdfe678f6918966727fea142d742bbcf573862ad7bf9",
    "version": "9086"
+  },
+  {
+   "file": "9087_v2_host_instructions_oplog.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "d31bc731638c169522933284fe23546ef08c3859e7147de39d5a8b0a72a3b133",
+   "version": "9087"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R02",
@@ -775,6 +786,62 @@
    "version": "4.12.2"
   }
  ],
+ "skills": [
+  {
+   "name": "balnexa-entry",
+   "sha256": "9c5d7ee1a7d7b3d22e5d65d55de38bd6bca42b60fce0a1d952cb24fcfe72cafa",
+   "status": "active",
+   "version": "0.2.0"
+  },
+  {
+   "name": "balnexa-filing",
+   "sha256": "eacb5190ad968b206ac7d4c56d17da1ff718809e75f6cb41fb4e03a3f7580f50",
+   "status": "active",
+   "version": "0.1.1"
+  },
+  {
+   "name": "balnexa-history",
+   "sha256": "f3a128709c0e6d42d96e860cb1e98fa8d6f5a8d850c95633b2f27cb717aa4bd8",
+   "status": "active",
+   "version": "0.5.0"
+  },
+  {
+   "name": "balnexa-mail-intake",
+   "sha256": "27b3e845ac7dee4e2a329453078c58dff637743a31f9b86485875c6b647e80ae",
+   "status": "candidate",
+   "version": "0.1.0"
+  },
+  {
+   "name": "balnexa-operating-log",
+   "sha256": "a0f9bf051b9ee0370f7683416fa0a2b38d1a97728e7ae0dbf5f9dc0cb77141ef",
+   "status": "candidate",
+   "version": "0.1.0"
+  },
+  {
+   "name": "balnexa-reconcile",
+   "sha256": "54f829287a83d7e306fb24d9c74e2cdff3ce7e7b1a219190c632cc4b3250158d",
+   "status": "active",
+   "version": "0.1.1"
+  },
+  {
+   "name": "balnexa-reports",
+   "sha256": "c0cf13d67795d3704d158857d8f7880a775f6e140763769bd06a21373aa1875c",
+   "status": "active",
+   "version": "0.1.2"
+  },
+  {
+   "name": "balnexa-review",
+   "sha256": "c46062cfee3fa6d69617b7d75fa4d0b31487dd0c19e641622b49e65de6a6665e",
+   "status": "active",
+   "version": "0.2.3"
+  },
+  {
+   "name": "balnexa-statement-intake",
+   "sha256": "e98c3f74c519f1bf45769e8ad3c0c572cb6642bbff0458827147a63994ae0415",
+   "status": "active",
+   "version": "0.7.0"
+  }
+ ],
  "worker": {
   "supports_schema": {
    "core": [
@@ -782,8 +849,8 @@
     "0109"
    ],
    "extension": [
-    "9085",
-    "9086"
+    "9086",
+    "9087"
    ]
   },
   "version": "V2.0-R01",

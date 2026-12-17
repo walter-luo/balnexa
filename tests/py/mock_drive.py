@@ -8,6 +8,11 @@ export text), GET …/{id}/revisions, GET …/{id}/permissions, POST /upload/dri
 session URL, PATCH /drive/v3/files/{id} {"trashed": true}. Binary files get sha256Checksum and md5Checksum (Drive computes
 them for stored files only, not for Google Docs). Faults: ``fail_next[(method, path_prefix)] = [status, …]`` answers the next
 matching calls with those statuses (throttling 429, 5xx); ``share(file_id, type)`` adds a permission (link sharing).
+WP13 (9087): ``mimeType = '…'`` in q; POST /drive/v3/files (metadata-only create: a Google Doc with an empty body); the Docs
+API POST /v1/documents/{id}:batchUpdate with insertText at endOfSegmentLocation (a model: the body always ends with its final
+paragraph mark and the text goes before it; the plain-text export is a BOM and the body without that final mark; every write
+adds a Drive revision). ``docs_scope = "drive.file"`` allows the Docs write only on files this API created (the real
+drive.file rule); ``"documents"`` (default) on any Doc.
 
 Neon: GET/POST/DELETE /api/v2/projects/{p}/snapshots…, POST …/branches/{b}/snapshot?name&timestamp. ``max_snapshots``
 mirrors the Free plan's one manual snapshot.
@@ -20,6 +25,8 @@ import threading
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+_NO_DIGITS = str.maketrans("0123456789", "ghijklmnop")
 
 GOOGLE = "application/vnd.google-apps."
 FOLDER = GOOGLE + "folder"
@@ -37,10 +44,13 @@ class MockGoogle:
         self.snapshots, self.max_snapshots, self.neon_calls = {}, 1, []
         self.token_refreshes = 0
         self.refresh_ok = True
+        self.docs_scope = "documents"
 
     # ------------------------------------------------------------------ setup helpers (synthetic)
     def _id(self):
-        return "f" + uuid.uuid4().hex[:20] + "_A-z"
+        # letters only in the random part: a hex run can hold nine digits that pass Luhn, which the audit's SIN guard refuses
+        # in an id that is not hex-shaped (real Drive ids are base64url-like, where such a run is vanishingly rare)
+        return "f" + uuid.uuid4().hex[:20].translate(_NO_DIGITS) + "_A-z"
 
     def folder(self, name, parent=None):
         fid = self._id()
@@ -48,16 +58,24 @@ class MockGoogle:
                            "createdTime": _now(), "perms": [{"id": self.owner, "type": "user", "role": "owner"}]}
         return fid
 
-    def add(self, name, parent, content=b"", mime="application/octet-stream", export=None, revisions=("r1",)):
+    def add(self, name, parent, content=b"", mime="application/octet-stream", export=None, revisions=("r1",), body=None):
         fid = self._id()
         f = {"id": fid, "name": name, "mimeType": mime, "parents": [parent], "trashed": False, "createdTime": _now(),
              "modifiedTime": _now(), "revisions": list(revisions), "perms": [{"id": self.owner, "type": "user", "role": "owner"}]}
-        if mime.startswith(GOOGLE):
+        if mime == GOOGLE + "document" and body is not None:
+            f["body"] = body if body.endswith("\n") else body + "\n"
+            f["export"] = b""
+        elif mime.startswith(GOOGLE):
             f["export"] = export if isinstance(export, (bytes, type(None))) else export.encode()
         else:
             f["content"] = content
         self.files[fid] = f
         return fid
+
+    def doc_text(self, fid):
+        """the plain-text export of a modelled Google Doc"""
+        f = self.files[fid]
+        return "\ufeff" + f["body"][:-1] if "body" in f else (f.get("export") or b"").decode()
 
     def share(self, fid, typ="anyone", role="reader"):
         self.files[fid]["perms"].append({"id": "p" + uuid.uuid4().hex[:8], "type": typ, "role": role})
@@ -93,6 +111,9 @@ class MockGoogle:
                 m = re.fullmatch(r"trashed = (true|false)", c)
                 if m:
                     ok = ok and f["trashed"] == (m.group(1) == "true"); continue
+                m = re.fullmatch(r"mimeType = '([^']+)'", c)
+                if m:
+                    ok = ok and f["mimeType"] == m.group(1); continue
                 raise ValueError("unsupported q: " + c)
             if ok:
                 out.append(f)
@@ -159,6 +180,8 @@ def make_handler(g):
                         if "trashed" in j:
                             f["trashed"] = bool(j["trashed"])
                         return self._send(200, {"id": f["id"], "trashed": f["trashed"]})
+                    if sub == "/export" and "body" in f:
+                        return self._send(200, g.doc_text(f["id"]).encode(), ctype=qs.get("mimeType", "text/plain"))
                     if sub == "/export":
                         if "export" not in f:
                             return self._err(403, "fileNotExportable")
@@ -172,6 +195,34 @@ def make_handler(g):
                             return self._err(403, "fileNotDownloadable")
                         return self._send(200, f["content"], ctype="application/octet-stream")
                     return self._send(200, g.meta(f))
+                if method == "POST" and path == "/drive/v3/files":                      # metadata-only create (WP13)
+                    md = json.loads(body or b"{}")
+                    if md.get("mimeType") != GOOGLE + "document" or len(md.get("parents") or []) != 1:
+                        return self._err(400, "badRequest")
+                    fid = g.add(md["name"], md["parents"][0], mime=md["mimeType"], body="\n")
+                    g.files[fid]["app_created"] = True
+                    return self._send(200, g.meta(g.files[fid]))
+                m = re.fullmatch(r"/v1/documents/([^/:]+):batchUpdate", path)
+                if m and method == "POST":                                           # Docs API (WP13)
+                    f = g.files.get(m.group(1))
+                    if not f or f["trashed"]:
+                        return self._err(404)
+                    if "body" not in f:
+                        return self._err(400, "badRequest")
+                    if g.docs_scope == "drive.file" and not f.get("app_created"):
+                        return self._err(403, "insufficientPermissions")
+                    reqs = json.loads(body or b"{}").get("requests") or []
+                    for rq in reqs:
+                        it = rq.get("insertText") or {}
+                        if set(rq) != {"insertText"} or (it.get("endOfSegmentLocation") or {}).get("segmentId", "") != "" \
+                                or "endOfSegmentLocation" not in it or not isinstance(it.get("text"), str):
+                            return self._err(400, "badRequest")
+                    for rq in reqs:
+                        f["body"] = f["body"][:-1] + rq["insertText"]["text"] + "\n"
+                    f["revisions"].append("r" + str(len(f["revisions"]) + 1))
+                    f["modifiedTime"] = _now()
+                    return self._send(200, {"documentId": f["id"], "replies": [{} for _ in reqs],
+                                            "writeControl": {"requiredRevisionId": "docs-" + f["revisions"][-1]}})
                 if method == "POST" and path == "/upload/drive/v3/files" and qs.get("uploadType") == "resumable":
                     sid = uuid.uuid4().hex
                     g.uploads[sid] = json.loads(body or b"{}")
@@ -237,7 +288,7 @@ class MockServer:
         self.httpd.server_close()
 
     def env(self, vault_folder=None, docs=None, neon=False):
-        e = {"BNX_DRIVE_API": self.url, "BNX_DRIVE_TOKEN_URL": self.url + "/token", "BNX_DRIVE_CLIENT_ID": "synthetic-client",
+        e = {"BNX_DRIVE_API": self.url, "BNX_DOCS_API": self.url, "BNX_DRIVE_TOKEN_URL": self.url + "/token", "BNX_DRIVE_CLIENT_ID": "synthetic-client",
              "BNX_DRIVE_CLIENT_SECRET": "synthetic-secret", "BNX_DRIVE_REFRESH_TOKEN": "synthetic-refresh"}
         if vault_folder:
             e.update(BNX_VAULT_KIND="drive", BNX_DRIVE_VAULT_FOLDER_ID=vault_folder)

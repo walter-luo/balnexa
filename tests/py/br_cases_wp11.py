@@ -42,7 +42,7 @@ import mock_drive
 
 sys.path.insert(0, os.path.join(h.ROOT, "apps", "executor"))
 sys.path.insert(0, os.path.join(h.ROOT, "tools", "s4"))
-from bnx_exec import bkp, drive, gateway, jobs, neon, restore, runner, store  # noqa: E402
+from bnx_exec import bkp, drive, gateway, jobs, neon, oplog, restore, runner, store  # noqa: E402
 import scheduled_backup  # noqa: E402
 
 UTC = dt.timezone.utc
@@ -212,6 +212,7 @@ def exec_ctx(server, H, K, root, m, dw, dbdir, neon_on=True):
                          provisioner=restore.LocalProvisioner(cfg.drill_conninfo, "postgres", dbdir.root, cfg.drill_prefix),
                          log=logs.append)
     ctx.originals = ctx.documents = drive.DriveSource(client)
+    ctx.oplog = oplog.OplogDocs(client, cfg.oplog_folder, env.get("BNX_DOCS_API", oplog.DOCS_API)) if cfg.oplog_folder else None   # WP13
     ctx.neon = neon.NeonClient.from_env(env)
     if ctx.neon:
         ctx.neon.backoff = 0.005

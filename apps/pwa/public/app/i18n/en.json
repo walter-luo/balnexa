@@ -753,5 +753,18 @@
  "task.bnx.cmd_logo_select": "Choose the logo",
  "task.bnx.q_logo_active": "Active logo",
  "task.bnx.q_unresolved_notes": "Unresolved Funds and notes",
- "task.bnx.cmd_set_unresolved_note": "Note on an Unresolved Funds item"
+ "task.bnx.cmd_set_unresolved_note": "Note on an Unresolved Funds item",
+ "task.bnx.q_runtime_instructions": "Runtime instructions",
+ "task.bnx.q_runtime_instructions_check": "Check the runtime instructions Doc",
+ "task.bnx.cmd_record_runtime_instructions": "Record a runtime instructions version",
+ "task.bnx.cmd_decide_runtime_instructions": "Approve or reject runtime instructions",
+ "task.bnx.cmd_rollback_runtime_instructions": "Roll back the runtime instructions",
+ "task.bnx.q_skill_copies": "AI skill copies",
+ "task.bnx.q_ai_sessions": "AI work sessions",
+ "task.bnx.q_oplog_lines": "Operating log lines of unattended jobs",
+ "task.bnx.q_oplog_entry_check": "Check an operating log entry",
+ "task.bnx.q_citation_check": "Check evidence citations",
+ "task.bnx.cmd_ai_session_start": "Start an AI work session",
+ "task.bnx.cmd_ai_session_end": "End an AI work session",
+ "task.bnx.cmd_report_skill_copies": "Report AI skill copies"
 }

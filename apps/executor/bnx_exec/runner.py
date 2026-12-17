@@ -36,6 +36,7 @@ class Context:
         self.config, self.artifacts, self.vault, self.evidence, self.provisioner = config, artifacts, vault, evidence, provisioner
         self.originals = self.documents = self.neon = None        # WP11: Drive sources and the Neon client (set by build)
         self.logos = None                                         # WP12: the instance "logos" Drive folder (set by build)
+        self.oplog = None                                         # WP13: the operating-log month Docs (set by build)
         self.stop = threading.Event()
         self.workdir = None
         self._log = log or (lambda rec: print(json.dumps(rec, sort_keys=True), file=sys.stderr, flush=True))
@@ -187,13 +188,24 @@ class Config:
 
     NEEDS = {"REPORT_RENDER": ("artifact_root",), "BACKUP": ("backup_dsn", "vault", "owner_recipient", "drill_recipient", "drill_identity"),
              "RESTORE_DRILL": ("vault", "drill_identity", "drill_key_id", "drill_conninfo"), "EVIDENCE_VERIFY": ("evidence_root",),
-             "BACKUP_MAINT": ("vault",), "LOGO_ARCHIVE": ("logos_folder",)}
+             "BACKUP_MAINT": ("vault",), "LOGO_ARCHIVE": ("logos_folder",), "OPLOG_APPEND": ("oplog_folder",)}
 
     @property
     def logos_folder(self):
         """WP12: the instance "logos" Drive folder of BNX_BACKUP_DOC_FOLDERS, with Drive credentials"""
         try:
             ids = [fid for kind, fid in self.doc_folders if kind == "logos"]
+        except Exception:                       # noqa: BLE001 - reported as doc_folders by missing()
+            return None
+        if len(ids) != 1 or not (self.env.get("BNX_DRIVE_OAUTH_FILE") or self.env.get("BNX_DRIVE_REFRESH_TOKEN")):
+            return None
+        return ids[0]
+
+    @property
+    def oplog_folder(self):
+        """WP13 (9087): the instance "operating_log" Drive folder of BNX_BACKUP_DOC_FOLDERS (the month Docs), with Drive credentials"""
+        try:
+            ids = [fid for kind, fid in self.doc_folders if kind == "operating_log"]
         except Exception:                       # noqa: BLE001 - reported as doc_folders by missing()
             return None
         if len(ids) != 1 or not (self.env.get("BNX_DRIVE_OAUTH_FILE") or self.env.get("BNX_DRIVE_REFRESH_TOKEN")):

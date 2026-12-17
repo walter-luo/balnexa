@@ -8,7 +8,7 @@ Runs one job kind over the given items (no item = one item with item_id null: BA
 import argparse
 import sys
 
-from . import docjobs, drive, gateway, neon, restore, runner, store
+from . import docjobs, drive, gateway, neon, oplog, restore, runner, store
 
 
 def tokens_for(cfg):
@@ -35,6 +35,8 @@ def build(cfg):
                          if cfg.drill_conninfo else None)
     ctx.originals = ctx.documents = drive.DriveSource(client) if client else None
     ctx.logos = drive.DriveStore(client, cfg.logos_folder) if client and cfg.logos_folder else None     # WP12 LOGO_ARCHIVE
+    ctx.oplog = (oplog.OplogDocs(client, cfg.oplog_folder, cfg.env.get("BNX_DOCS_API", oplog.DOCS_API))     # WP13 OPLOG_APPEND
+                 if client and cfg.oplog_folder else None)
     ctx.neon = neon.NeonClient.from_env(cfg.env)
     return ctx, gw, completer
 

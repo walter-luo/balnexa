@@ -5,12 +5,12 @@
 # nothing in this repository. Activation needs the Owner's explicit OK and the steps in docs/v2/WP11_Backup_Restore.md
 # ("Activation"): copy it to .github/workflows/backup.yml on the default branch of a separate PRIVATE ops repository (the code
 # repository is public: its run history would be public and its schedules stop after 60 days without activity), create the
-# secrets and variables below, and set the Worker's EXEC_JOBS pin for BACKUP, BACKUP_MAINT and RESTORE_DRILL to
+# secrets and variables below, and set the Worker's EXEC_JOBS pin for OPLOG_APPEND, BACKUP, BACKUP_MAINT and RESTORE_DRILL to
 # {"issuer": "github", "repository": <ops repository>, "workflow_ref", "ref", "event_names": ["schedule", "workflow_dispatch"]}.
 # The ops repository holds only this workflow; the job checks out the public code at the deployed release commit.
 #
 # What it does: four firings in the Toronto early morning (local time, so DST needs no cron change). Each firing runs
-# tools/s4/scheduled_backup.py once: BACKUP_MAINT, then BACKUP if wrk_backup_due says due (one verified point per local
+# tools/s4/scheduled_backup.py once: OPLOG_APPEND (the operating-log lines of earlier runs), BACKUP_MAINT, then BACKUP if wrk_backup_due says due (one verified point per local
 # date; a firing after the day's verified backup does nothing but maintenance), then the monthly RESTORE_DRILL into the
 # job's own postgres service when the work order says a drill is due. Missed or failed days are detected by the Worker's
 # backstop tick (wrk_backup_watch), not by this workflow. GitHub schedules may be delayed or dropped under load; the later

@@ -867,7 +867,7 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": "Real Drive and Docs writes by each host connector (read the month Doc, replace Current status, append the entry) and by the backup job's OAuth client with the documents scope are a provider case"
   },
   {
    "id": "AT-BR-S34",
@@ -880,7 +880,7 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": "Whether each host connector can read, edit and append to a Google Doc, and the Drive export of a real Doc, is a provider case"
   },
   {
    "id": "AT-BR-S35",

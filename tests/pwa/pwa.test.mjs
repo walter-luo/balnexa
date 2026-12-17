@@ -394,7 +394,8 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   const pwa = cat.filter((e) => e.channels.includes('pwa') && e.risk_class !== 'RC-PUBLIC').map((e) => e.core_function);
   assert.deepEqual(pwa.filter((f) => !listed.has(f)), [], 'every PWA catalog entry is in the closed menu');
   assert.deepEqual([...listed].filter((f) => !pwa.includes(f)), [], 'no menu task without a catalog entry');
-  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices', 'bnx.q_logo_active']);
+  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices', 'bnx.q_logo_active',
+    'bnx.cmd_ai_session_start', 'bnx.cmd_ai_session_end', 'bnx.cmd_report_skill_copies']);   // 9087: AI host only (MCP)
   assert.ok(!menu.items.some((i) => i.tasks.includes('bnx.cmd_approve_ai_connection')), 'consent is not a generic menu task');
   // a catalog without handoff entries: item 8 disappears instead of becoming a dead end (the R34 correlation view of 9077
   // lines up handoff messages and is listed under item 8, so it goes with them)

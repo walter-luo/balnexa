@@ -65,6 +65,17 @@ export const EXEC_SCHEMAS = {
       reason: { type: 'string', maxLength: 120 },
     },
   },
+  // 9087: the operating log's job lines appended to their month Docs (BR-BKP-4, BR-AI-7); wrk_oplog_appended binds each once
+  'OPLOG_APPEND/backup_recorded': {
+    type: 'object', additionalProperties: false, required: ['started_at', 'ended_at', 'lines'],
+    properties: {
+      started_at: TS, ended_at: TS, usage: USAGE,
+      lines: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', additionalProperties: false, required: ['line_id', 'result'],
+        properties: { line_id: UUIDS, result: { enum: ['APPENDED', 'PRESENT', 'FAILED'] },
+          doc_file_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' }, revision_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' },
+          doc_created: { type: 'boolean' }, reason: { type: 'string', maxLength: 120 } } } },
+    },
+  },
   'EVIDENCE_VERIFY/backup_recorded': {
     type: 'object', additionalProperties: false, required: ['items'],
     properties: {
