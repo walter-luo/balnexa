@@ -141,6 +141,16 @@ it to the Drive trash and its keys are never pruned (9088 modifies `backup_trash
 final-archive candidate, the authorizations and the latest events. `PRODUCTION_DEPLOY` is recorded here; its consumer is the
 WP14 deployment procedure.
 
+### Defect found by the regression and fixed in 9088
+
+The first three-cluster regression of part 3 (commit d5ceb1e) failed AT-BR-S10, S11, S16, S19, S27 and S28 on every cluster
+with `VALIDATION_FAILED` `kind`. Cause: the field checks added to `cmd_record_ownership` in 9086 (part 1) accepted only
+`legal_owner` and `beneficial_owner`, while the table also allows `tax_allocation` (9070, WP6), so every tax allocation was
+refused. The part-1 leaves record legal and beneficial ownership only, so they did not show it. 9088 replaces the function
+(forward fix; 9086 is not edited) with the table's three kinds and no other change; the six leaves are its positive cases and
+the part-1 field-check cases its negative ones. The same run found that ten WP13 tools had curated input schemas without
+output schemas (AT-OUT-02); 9088 now carries their output schemas.
+
 ## Tests
 
 | Leaf | Fixture | What it shows |
@@ -215,6 +225,11 @@ after approval one journal and one movement. The real Drive move and the real re
     cleared, so the first real intake registers them again.
 27. The reset waits for running unattended jobs rather than cancelling their leases (conservative; see open items).
 28. The CHANGELOG entry for V2 is written with the release in WP14, as for WP1–WP12.
+29. The ten WP13 tools with curated output schemas (sessions, runtime instructions, skill copies, citation and log-entry checks,
+    Owner authorizations) are called by AT-BR-HOST, S33, S34 and S13, where the harness output contract (AT-OUT-02) validates
+    every call; AT-OUT-01 compares only their catalog entries with the overrides, as for the 9035 and 9043 tools.
+30. AT-BR-S35 `upgrade_9084` expects every committed migration after 9084 and the newest head (head-relative), so a later
+    work package's migration does not break it.
 
 ## Operator actions (for the deployment; none is done)
 

@@ -68,7 +68,7 @@
   "cmd_rollback_runtime_instructions": "Return the runtime instructions to the version active before the current one, or to to_version (a version that was active before); reason is required. The prior revision id and export hash apply again. Changes no ledger data",
   "q_runtime_instructions": "The active runtime-instructions version (Drive revision id and export SHA-256), every recorded version with its state (ACTIVE, PENDING_OWNER, REJECTED, EXPIRED, INACTIVE), reason, issue and tests, and the latest events",
   "q_runtime_instructions_check": "Check the runtime-instructions Doc you read before following it: drive_revision_id and export_sha256 of its plain-text export. MATCH only for the active version; STALE means the Doc changed after the active version was recorded (record a new version first); PENDING_OWNER means the Owner has not approved it; NONE_ACTIVE means no version is active",
-  "cmd_report_skill_copies": "Report the Balnexa skill copies this AI host holds: copies [{name, version, sha256 of SKILL.md}]. Each released skill is IN_STEP, STALE or MISSING; other copies CANDIDATE, RETIRED_COPY or UNKNOWN. A mismatch is reported to the Owner. Changes no ledger data",
+  "cmd_report_skill_copies": "Report the Balnexa skill copies this AI host holds: copies [{name, version, sha256 of SKILL.md}]. An active released skill is IN_STEP, STALE or MISSING; a candidate release CANDIDATE, STALE or NOT_HELD; a copy of a skill not in the release RETIRED_COPY or UNKNOWN. A mismatch is reported to the Owner. Changes no ledger data",
   "q_skill_copies": "The released Balnexa skills (name, version, status, SHA-256) and the latest skill-copy report of each AI host with each skill's status",
   "cmd_ai_session_start": "Start an AI work session after reading the current month's operating log (BR-AI-7): log_month (YYYY-MM in the instance time zone), log_revision_id and log_export_sha256 of the Doc you read. Returns the session id and the earlier sessions that never ended, which you record in the log as unfinished. Changes no ledger data",
   "cmd_ai_session_end": "End an AI work session after appending its end-of-session entry to the log: session_id, log_revision_id and log_export_sha256 of the log after your entry. An unchanged log is refused (LOG_NOT_WRITTEN). Changes no ledger data",
@@ -7349,6 +7349,71 @@
       "description": "SHA-256 of the Doc's plain-text export you read"
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "session_id",
+     "log_month",
+     "timezone",
+     "unfinished",
+     "log_doc_name",
+     "end_entry_parts"
+    ],
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "log_month": {
+      "type": "string",
+      "description": "YYYY-MM in the instance time zone"
+     },
+     "timezone": {
+      "type": "string"
+     },
+     "unfinished": {
+      "type": "array",
+      "description": "Earlier sessions that never wrote their end entry, now recorded as unfinished: write them into the log",
+      "items": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": [
+        "session_id",
+        "started_at",
+        "log_month"
+       ],
+       "properties": {
+        "session_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "host_profile": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "started_at": {
+         "type": "string"
+        },
+        "log_month": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "log_doc_name": {
+      "type": "string"
+     },
+     "end_entry_parts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
    }
   },
   "cmd_ai_session_end": {
@@ -7376,6 +7441,76 @@
       "description": "SHA-256 of the Doc's plain-text export after your entry"
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "session",
+     "already"
+    ],
+    "properties": {
+     "session": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+       "session_id",
+       "log_month",
+       "started_at",
+       "state"
+      ],
+      "properties": {
+       "session_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "host_profile": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "started_at": {
+        "type": "string"
+       },
+       "log_month": {
+        "type": "string"
+       },
+       "log_revision_id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "state": {
+        "type": "string",
+        "description": "OPEN, ENDED or UNFINISHED"
+       },
+       "ended_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "end_revision_id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "unfinished_seen_by": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     "already": {
+      "type": "boolean",
+      "description": "true when the session had already ended (a retry)"
+     }
+    }
    }
   },
   "q_runtime_instructions_check": {
@@ -7395,6 +7530,97 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "description": "SHA-256 of its plain-text export"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "status",
+     "checked",
+     "timezone"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "NONE_ACTIVE",
+       "MATCH",
+       "PENDING_OWNER",
+       "STALE"
+      ]
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "checked": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+       "drive_revision_id",
+       "export_sha256"
+      ],
+      "properties": {
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       }
+      }
+     },
+     "active": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     },
+     "timezone": {
+      "type": "string"
      }
     }
    }
@@ -7462,6 +7688,74 @@
       "description": "The tests that cover the change; required from an AI host"
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "version",
+     "state",
+     "already"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "state": {
+      "type": "string",
+      "description": "ACTIVE, or PENDING_OWNER when the Owner must approve it in the app"
+     },
+     "already": {
+      "type": "boolean",
+      "description": "true when this revision was recorded before"
+     },
+     "active": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
    }
   },
   "cmd_rollback_runtime_instructions": {
@@ -7483,6 +7777,154 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 500
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "from",
+     "to"
+    ],
+    "properties": {
+     "from": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     },
+     "to": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     },
+     "active": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
      }
     }
    }
@@ -7521,6 +7963,73 @@
         }
        }
       }
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "skills",
+     "mismatches",
+     "in_step",
+     "report"
+    ],
+    "properties": {
+     "skills": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": [
+        "name",
+        "status"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "released_version": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "copy_version": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "IN_STEP",
+          "STALE",
+          "MISSING",
+          "NOT_HELD",
+          "CANDIDATE",
+          "RETIRED_COPY",
+          "UNKNOWN"
+         ]
+        }
+       }
+      }
+     },
+     "mismatches": {
+      "type": "integer"
+     },
+     "in_step": {
+      "type": "integer"
+     },
+     "report": {
+      "type": "integer"
+     },
+     "host_profile": {
+      "type": [
+       "string",
+       "null"
+      ]
      }
     }
    }
@@ -7563,6 +8072,66 @@
       }
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "claim_kind",
+     "status",
+     "problems",
+     "rule"
+    ],
+    "properties": {
+     "claim_kind": {
+      "type": "string",
+      "enum": [
+       "figure",
+       "tax"
+      ]
+     },
+     "ledger_version": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "CITED",
+       "UNCITED",
+       "REFUSED"
+      ]
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": [
+        "code"
+       ],
+       "properties": {
+        "index": {
+         "type": "integer"
+        },
+        "kind": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "code": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "rule": {
+      "type": "string"
+     }
+    }
    }
   },
   "q_oplog_entry_check": {
@@ -7577,6 +8146,29 @@
       "minLength": 1,
       "maxLength": 20000,
       "description": "The whole end-of-session entry you mean to append"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "ok",
+     "problems",
+     "rule"
+    ],
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rule": {
+      "type": "string"
      }
     }
    }
@@ -7617,6 +8209,75 @@
       "maxLength": 500
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "auth_id",
+     "action",
+     "authorized_on",
+     "valid_until",
+     "reference",
+     "recorded_at",
+     "state"
+    ],
+    "properties": {
+     "auth_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "ARCHIVE_MOVE",
+       "RESET",
+       "PRODUCTION_DEPLOY",
+       "FIRST_REAL_INTAKE"
+      ]
+     },
+     "authorized_on": {
+      "type": "string",
+      "format": "date"
+     },
+     "valid_until": {
+      "type": "string",
+      "format": "date"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "recorded_at": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "AVAILABLE",
+       "USED",
+       "WITHDRAWN",
+       "EXPIRED"
+      ]
+     },
+     "used_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "purpose": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
    }
   },
   "cmd_withdraw_owner_authorization": {
@@ -7636,6 +8297,75 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 200
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "auth_id",
+     "action",
+     "authorized_on",
+     "valid_until",
+     "reference",
+     "recorded_at",
+     "state"
+    ],
+    "properties": {
+     "auth_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "ARCHIVE_MOVE",
+       "RESET",
+       "PRODUCTION_DEPLOY",
+       "FIRST_REAL_INTAKE"
+      ]
+     },
+     "authorized_on": {
+      "type": "string",
+      "format": "date"
+     },
+     "valid_until": {
+      "type": "string",
+      "format": "date"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "recorded_at": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "AVAILABLE",
+       "USED",
+       "WITHDRAWN",
+       "EXPIRED"
+      ]
+     },
+     "used_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "purpose": {
+      "type": [
+       "string",
+       "null"
+      ]
      }
     }
    }

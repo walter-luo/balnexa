@@ -38,6 +38,11 @@ OUT_9035 = ["q_account_proposals", "q_balance_observations", "q_card_fee_progres
             "q_snapshot_artifact", "q_transfer_matching"]
 # 9043 tools: their output schemas are checked by AT-OUT-04 (run_s4_core20.py)
 OUT_9043 = ["cmd_draft_statement", "q_statement_chain", "q_ledger_accounts"]
+# WP13 tools (9087, 9088): called by AT-BR-HOST, AT-BR-S33, AT-BR-S34 and AT-BR-S13 (br_cases_wp13b.py, br_cases_wp13c.py), each
+# call validated by the harness output contract (AT-OUT-02); here only their catalog entries are compared with the overrides
+OUT_WP13 = ["cmd_ai_session_end", "cmd_ai_session_start", "cmd_record_owner_authorization", "cmd_record_runtime_instructions",
+            "cmd_report_skill_copies", "cmd_rollback_runtime_instructions", "cmd_withdraw_owner_authorization", "q_citation_check",
+            "q_oplog_entry_check", "q_runtime_instructions_check"]
 
 
 def catalog_entry(H, fn):
@@ -54,13 +59,13 @@ def t_output_schemas(server, ev):
     # field-level schemas of 9032/9033 are called here; the 9035 ones (the 9034 tools made field-level) by AT-OUT-03; every
     # suite checks all of them through the harness output contract (AT-OUT-02)
     curated = sorted(k for k, v in ovr["schemas"].items() if "output" in v and v["output"].get("required") and k not in OUT_9035
-                     and k not in OUT_9043)
+                     and k not in OUT_9043 and k not in OUT_WP13)
     H = C4.v2_full(server, "bnx_c19out")
     cad = H.cad["account_currency_id"]
     sav = H.cmd(H.owner, "create_account", kind="bank_deposit", **H.inst("Synthetic Bank"), label="Savings", currencies=["CAD"])["account_currencies"][0]
     H.cmd(H.owner, "set_opening", account_currency_id=sav["account_currency_id"], anchor_date="2026-01-01", amount="50.00")
     B = C4.bearer(H, ["finance.read", "finance.draft", "reports.read", "handoff.read"], acs=[cad, sav["account_currency_id"]])
-    entries = {fn: catalog_entry(H, fn) for fn in curated}
+    entries = {fn: catalog_entry(H, fn) for fn in curated + OUT_WP13}
     calls = []                                       # (who, function, result)
 
     def run(who, cred, fn, key=None, **body):
@@ -135,8 +140,8 @@ def t_output_schemas(server, ev):
     replays = [r["replayed"] for _, fn, r in calls if fn == "cmd_draft_create_transaction"]
     kinds = sorted({r["kind"] for _, fn, r in calls if fn == "cmd_draft_create_transaction"})
     check(bad == [] and covered == curated, f"{bad} {covered} {curated}")
-    check(all(entries[fn]["output_schema"] == ovr["schemas"][fn]["output"] and entries[fn]["provenance"] == "curated" for fn in curated),
-          "catalog output schemas differ from the overrides")
+    check(all(entries[fn]["output_schema"] == ovr["schemas"][fn]["output"] and entries[fn]["provenance"] == "curated"
+              for fn in curated + OUT_WP13), "catalog output schemas differ from the overrides")
     check(replays.count(True) == 2 and kinds == ["ai_draft", "member_draft"], f"{replays} {kinds}")
     # the generator refuses an output schema the Gateway could not enforce
     probs = CB.schema_problems({"type": "object", "required": ["x"], "properties": {"y": {"oneOf": []}}})

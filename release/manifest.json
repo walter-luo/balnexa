@@ -604,7 +604,7 @@
   {
    "file": "9088_v2_clean_start.sql",
    "min_worker_release": "V2.0-R01",
-   "sha256": "478a33e0d3277ccdcb10eb6123b10f4b75e073e10dea6920ae7420cc0a92d8d5",
+   "sha256": "a943e8275bd3565e754d34edf244aaca1f23f61d07b82c9cd7ffa052c3069991",
    "version": "9088"
   }
  ],

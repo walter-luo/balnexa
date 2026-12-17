@@ -496,6 +496,13 @@ def chain_upto(last):
     return d
 
 
+def committed_after(last):
+    """the committed migration files after `last`, in order: what the migrator must apply to a deployment at `last` (the
+    expectation is head-relative, so a later work package's migration does not break the case)"""
+    src = os.path.join(h.ROOT, "db", "migrations")
+    return sorted(f for f in os.listdir(src) if f.endswith(".sql") and f.split("_")[0] > last)
+
+
 def household_on(server, db, mdir):
     """C1.v2_household on a chain that ends before 9085, then the installer's activation"""
     import fixture as F
@@ -516,8 +523,8 @@ def household_on(server, db, mdir):
 
 @R.case("AT-BR-S35", "upgrade_9084", "S35_logos.json")
 def s35_upgrade(server, fx, exp):
-    """a household populated on the 9084 chain (accounts, postings, an open Unresolved Funds item, a draft) upgraded to 9085:
-    the migrator applies 9085 only; ledger, reports, the review queue and the audit chain are unchanged; there is no logo, the
+    """a household populated on the 9084 chain (accounts, postings, an open Unresolved Funds item, a draft) upgraded to the head:
+    the migrator applies 9085 and the later committed migrations only; ledger, reports, the review queue and the audit chain are unchanged; there is no logo, the
     item's note is at version 0, nothing is due for LOGO_ARCHIVE; then a logo and a note work on the upgraded database"""
     mdir = chain_upto("9084")
     db = "bnx_br_s35up_" + uuid.uuid4().hex[:8]
@@ -552,7 +559,8 @@ def s35_upgrade(server, fx, exp):
                   "review_queue": [queue0, queue1], "notes": [[n["clearing_item_id"] == item, n["note_version"]] for n in notes],
                   "logos_after_upgrade": logo0, "logo_archive_due": due, "upload_after_upgrade": [up["sha256"], up["media_type"]],
                   "note_after_upgrade": note["version"], "audit_verify": chain}
-        want = {"head_before": "9084", "applied": ["9085_v2_pwa_logo_offline.sql"], "head_after": "9085", "projections_unchanged": True,
+        later = committed_after("9084")                                                    # 9085 and every later migration
+        want = {"head_before": "9084", "applied": later, "head_after": later[-1].split("_")[0], "projections_unchanged": True,
                 "review_queue": [queue0, queue0], "notes": [[True, 0]], "logos_after_upgrade": [[], False], "logo_archive_due": [],
                 "upload_after_upgrade": [a["sha256"], a["media_type"]], "note_after_upgrade": 1, "audit_verify": 0}
         if actual != want:
