@@ -610,11 +610,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     # 9024 F-M0A-01 digit-free generated ids, not in the V1.2 register (D-M0A-1)
     "bnx.digitless_id",
     # 9025 DOC-2 Executor due list, not in the V1.2 register (D-DOC2-1)
-    "bnx.wrk_exec_due", "bnx.mail_route_folder",
+    "bnx.wrk_exec_due",                                   # bnx.mail_route_folder (9025) dropped by 9083
     # 9027 CORE-9 onboarding job list (D-ONB-1)
     "bnx.q_onboarding_jobs",
-    # 9028 mail routes (D-MRT-1)
-    "bnx.cmd_set_mail_route", "bnx.q_mail_routes",
+    # 9028 mail routes (D-MRT-1): bnx.cmd_set_mail_route and bnx.q_mail_routes dropped by 9083 (mail is read-only, BR-IN-6)
     # 9041 card-number guard (D-PAN-1; register row 9041, docs/s4/S4_PAN_Guard_2026-11-14.md)
     "bnx.pan_luhn", "bnx.pan_scheme_ok", "bnx.pan_is", "bnx.pan_letter", "bnx.pan_spans", "bnx.pan_has", "bnx.pan_mask",
     "bnx.pan_json_has", "bnx.pan_mask_json",
@@ -690,6 +689,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_fed_setup", "bnx.q_federation_view", "bnx.wrk_federation_view", "bnx.cmd_fed_register_peer", "bnx.cmd_fed_end_peer",
     "bnx.cmd_fed_confirm_pair", "bnx.cmd_fed_withdraw_pair",  # 9081 WP10 federation between instances (V4-01)
     "bnx.cra_features", "bnx.cra_require", "bnx.cmd_set_cra_features",  # 9082 WP10 CRA master switch and feature groups
+    "bnx.mail_read", "bnx.mail_read_page", "bnx.mail_message", "bnx.mail_attachment", "bnx.mail_clue", "bnx.mail_knowledge",
+    "bnx.mail_read_end", "bnx.mail_folders", "bnx.mail_message_key", "bnx.mail_read_of", "bnx.mail_read_progress",
+    "bnx.cmd_mail_read_start", "bnx.cmd_mail_record_page", "bnx.cmd_mail_record_message", "bnx.cmd_mail_read_end",
+    "bnx.mail_clue_links", "bnx.intake_mail_summary",  # 9083 WP5 read-only mail (BR-IN-6)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

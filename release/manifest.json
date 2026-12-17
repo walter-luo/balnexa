@@ -565,6 +565,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "75e4087b9647325b86ce81cf3f77df1642b86e15995de727fe6065cd2cc2af90",
    "version": "9082"
+  },
+  {
+   "file": "9083_v2_read_only_mail.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "456f5600593b15ce03f5ff82e413a28b9e1cc25263dfd93e10f555d5302f1f5b",
+   "version": "9083"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -758,8 +764,8 @@
     "0109"
    ],
    "extension": [
-    "9081",
-    "9082"
+    "9082",
+    "9083"
    ]
   },
   "version": "V2.0-R01",

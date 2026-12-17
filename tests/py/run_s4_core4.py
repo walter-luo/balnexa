@@ -537,7 +537,7 @@ def t_burst(server, ev):
 
 
 # ------------------------------------------------------------------------------------------------ exact mail retrieval
-@test("AT-MAIL-02-04", "SI §4, §10 (credential gate, sender validation, no subject/body, incomplete attachments, move)")
+@test("AT-MAIL-02-04", "SI §4, §10 (credential gate, sender validation, no subject/body, incomplete attachments); move retired by 9083 (BR-IN-6)")
 def t_mail(server, ev):
     H = index_household(server, "bnx_s4c4mail")
     H.cmd(H.owner, "register_mail_source", source_ref="mbx-owner-gmail", provider="gmail", address="owner@example.test")
@@ -556,8 +556,16 @@ def t_mail(server, ev):
     spoof = fetch(canonical_key_sha256=k("m2"), sender_domain="synthbank.example.evil.test", message_id="<m2@evil.test>")
     inc1 = fetch(canonical_key_sha256=k("m3"), attachments_expected=2)
     inc2 = fetch(canonical_key_sha256=k("m3"), attachments_expected=2)
-    mv = stage(H, "MAIL_MOVE", "mail_fetched", {"op": "move", "canonical_key_sha256": k("m1"), "folder_ref": "fld-bank-ca", "ok": True})
+    # 9083 (BR-IN-6, Q14; AT-BR-REG BR-R14): the move is retired. No MAIL_MOVE lease is issued; a move result staged under a fetch
+    # lease is rejected and the message stays where it is; a MAIL_MOVE lease left from before 9083 can stage nothing
+    move_lease = err(lease, H, "MAIL_MOVE", k("m1"))[0]
+    mv = stage(H, "MAIL_EXACT_FETCH", "mail_fetched", {"op": "move", "canonical_key_sha256": k("m1"), "folder_ref": "fld-bank-ca", "ok": True})
     H.worker.call("wrk_promote_staged", mv["staging_id"])
+    mv_res = one(H, "select result from bnx_intake.staging_payload where id = %s", (mv["staging_id"],))[0]
+    sql(H, "set role bnx_definer; insert into bnx.exec_lease(job_kind, item_id, job_identity_sub, job_identity_email, job_identity_azp, nonce, "
+           "expires_at) values ('MAIL_MOVE', null, 'old', 'old@example.test', 'old', bnx.h('pre-9083-move-lease'), now() + interval '10 minutes')")
+    old_lease = err(H.worker.call, "wrk_stage_completion", "pre-9083-move-lease", "mail_fetched",
+                    {"op": "move", "canonical_key_sha256": k("m1"), "folder_ref": "fld-bank-ca", "ok": True})[0]
     states = dict((r[0], r[1]) for r in sql(H, "select encode(canonical_key_sha256, 'hex'), state || '/' || sender_validation from bnx_intake.mail_item"))
     excs = sorted(r[0] for r in sql(H, "select class from bnx_intake.intake_exception"))
     cols = [r[0] for r in sql(H, "select column_name from information_schema.columns where table_schema = 'bnx_intake' and table_name = 'mail_item'")]
@@ -565,12 +573,15 @@ def t_mail(server, ev):
     cov_o = H.q(H.owner, "intake_coverage")["mail_sources"]
     H.close()
     check(no_cred["reason"] == "MAIL_CREDENTIAL_NOT_AUTHORIZED" and ok["sender_validation"] == "verified" and spoof["sender_validation"] == "unverified"
-          and inc1["mail_state"] == "EVIDENCE_INCOMPLETE" and inc2["mail_state"] == "EXCEPTION" and states[k("m1")] == "MOVED/verified"
+          and inc1["mail_state"] == "EVIDENCE_INCOMPLETE" and inc2["mail_state"] == "EXCEPTION" and states[k("m1")] == "FETCHED/verified"
+          and move_lease == "JOB_RETIRED" and mv_res == {"status": "REJECTED", "reason": "MAIL_WRITE_RETIRED"} and old_lease == "LEASE_KIND_MISMATCH"
           and "INSTITUTION_UNVERIFIED" in excs and "INCOMPLETE_ATTACHMENTS" in excs and not ({"subject", "body"} & set(cols))
           and "address" not in cov_m[0] and cov_o[0]["address"] == "owner@example.test", f"{no_cred} {ok} {spoof} {inc1} {inc2} {states} {excs} {cov_m}")
     return (f"without the mail credential -> {no_cred['reason']}; subject/body fields refused at staging ({subj}); verified sender -> "
             f"{ok['mail_state']}/verified; look-alike domain -> unverified + INSTITUTION_UNVERIFIED; attachments short twice -> "
-            f"{inc1['mail_state']} then {inc2['mail_state']}; move result -> MOVED; mail_item has no subject/body column; address Owner-only")
+            f"{inc1['mail_state']} then {inc2['mail_state']}; mail is read-only (9083): MAIL_MOVE lease {move_lease}, a staged move result "
+            f"{mv_res['reason']}, an old MAIL_MOVE lease {old_lease}, the message stays {states[k('m1')]}; mail_item has no subject/body "
+            f"column; address Owner-only")
 
 
 # ------------------------------------------------------------------------------------------------ handoff

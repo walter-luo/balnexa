@@ -254,14 +254,11 @@ class GoogleSheetsIndex(IndexProvider):
 
 # ------------------------------------------------------------------------------------------------------------------- mail
 class MailProvider:
-    """Exact retrieval by RFC 5322 Message-ID and the folder move (OR-EML-03…06; Gmail and Microsoft Graph)."""
+    """Exact retrieval by RFC 5322 Message-ID (OR-EML-03…05; Gmail and Microsoft Graph). Read-only: a mail provider has no
+    move, label, flag, send or delete method (BR-IN-6, Q14; the folder move was retired by 9083)."""
 
     def fetch_exact(self, message_id):
         """-> {provider_message_id, raw (bytes of the .eml), folder_ref, received_at} or None when not found"""
-        raise NotImplementedError
-
-    def move(self, provider_message_id, folder_ref):
-        """-> True when the message is now in folder_ref"""
         raise NotImplementedError
 
 
@@ -298,16 +295,6 @@ class MockMailbox(MailProvider):
                 with open(os.path.join(self.root, pid + ".eml"), "rb") as f:
                     return {"provider_message_id": pid, "raw": f.read(), "folder_ref": ent["folder"], "received_at": ent["received_at"]}
         return None
-
-    def move(self, provider_message_id, folder_ref):
-        if not _FOLDER.match(folder_ref or ""):
-            raise ProviderError("BAD_FOLDER")
-        idx = self._idx()
-        if provider_message_id not in idx:
-            return False
-        idx[provider_message_id]["folder"] = folder_ref
-        _write_json(os.path.join(self.root, "index.json"), idx)
-        return True
 
     def folder_of(self, provider_message_id):
         return self._idx().get(provider_message_id, {}).get("folder")

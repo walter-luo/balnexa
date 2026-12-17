@@ -77,16 +77,22 @@ RULES = [
     (r"^account_last4$", "LAST4"),
     (r"^(title|label|name|name_en|name_zh|display_name|masked_display|institution)$", "TEXT_SHORT"),
     (r"^(description|note|reason|text|migration_notes|explanation_kind|terms_recorded_as_of)$", "TEXT_LONG"),
-    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection)$", "SWITCH"),
-    (r"^(limit|before_seq|ledger_version|config_version|observation_event_seq|size|anniversary)$", "COUNT"),
+    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last)$", "SWITCH"),
+    (r"^(limit|before_seq|ledger_version|config_version|observation_event_seq|size|anniversary|page_no)$", "COUNT"),
     (r"^(code|institution_code|report_code)$", "CODE"),
-    (r"^(kind|role|action|decision|outcome|status|state|direction|sign_convention|economic_type|classification|certainty|quality|proceeds_quality|phase|verdict|visibility|handling|lang|mime|payment_method|payment_network|evidence_kind|deployment_mode|jurisdiction|region_scope|tz|household_timezone|basis|purpose|period_rule|ownership_scope|credential_state|resolution_action|setting|provider|adapter|scope|policy|source|target|resource|command|event|coverage|coverage_home|schema|quote|modules|scopes|document_classes)$", "CHOICE"),
-    (r"^(google_sub|client_id|redirect_uri|code_challenge|recipient|key_id|location_secret_ref|folder_ref|note_ref|source_ref|authorization_ref|evidence_ref|managed_reference|identifiers|taxpayer_ids|address|holder_names|evidence)$", "TOKEN"),
+    (r"^(kind|role|action|decision|outcome|status|state|direction|sign_convention|economic_type|classification|certainty|quality|proceeds_quality|phase|verdict|visibility|handling|lang|mime|payment_method|payment_network|evidence_kind|deployment_mode|jurisdiction|region_scope|tz|household_timezone|basis|purpose|period_rule|ownership_scope|credential_state|resolution_action|setting|provider|adapter|scope|policy|source|target|resource|command|event|coverage|coverage_home|schema|quote|modules|scopes|document_classes|folder|folders_absent)$", "CHOICE"),
+    (r"^(google_sub|client_id|redirect_uri|code_challenge|recipient|key_id|location_secret_ref|folder_ref|note_ref|source_ref|authorization_ref|evidence_ref|managed_reference|identifiers|taxpayer_ids|address|holder_names|evidence|mailbox_ref|message_ref|message_refs)$", "TOKEN"),
     (r".", "STRUCTURED"),
 ]
 
 
-def classify(p):
+# a parameter whose name the rules above put in the wrong class for this one command
+OVERRIDES = {("cmd_mail_read_end", "reason"): "CHOICE"}         # 9083: connector_unsupported, label_filter_unsupported, ...
+
+
+def classify(p, fn=None):
+    if (fn, p) in OVERRIDES:
+        return OVERRIDES[(fn, p)]
     for rx, c in RULES:
         if re.search(rx, p):
             return c
@@ -95,8 +101,11 @@ def classify(p):
 def catalog():
     cat = {}
     for f in sorted(glob.glob(os.path.join(ROOT, "db", "migrations", "*.sql"))):
-        for m in re.finditer(r"comment on function (bnx\.\w+)\([^)]*\) is \$c\$(\{.*?\})\$c\$;", open(f).read(), re.S):
+        src = open(f).read()
+        for m in re.finditer(r"comment on function (bnx\.\w+)\([^)]*\) is \$c\$(\{.*?\})\$c\$;", src, re.S):
             cat[m.group(1)] = json.loads(m.group(2))
+        for m in re.finditer(r"^-- retired: (bnx\.\w+)\(", src, re.M):     # 9083: a later block names a dropped function
+            cat.pop(m.group(1), None)
     return cat
 
 
@@ -106,7 +115,7 @@ def main():
     for fn in sorted(cat):
         e = cat[fn]
         for p, sch in sorted((e.get("input_schema") or {}).get("properties", {}).items()):
-            c = classify(p)
+            c = classify(p, fn.replace("bnx.", ""))
             if sch.get("type") in ("array", "object") and c not in ("PICK_IDS", "CURRENCY_LIST", "CHOICE", "TOKEN"):
                 c = "STRUCTURED"
             used[c] = used.get(c, 0) + 1

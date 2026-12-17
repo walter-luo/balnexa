@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.22"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.23"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -53,6 +53,11 @@ ORACLE_VERSION = "br-oracle/1.22"            # 1.1: dated item legs, transfer si
                                             # 1.22: International module: CN and HK statements in their own formats, localized
                                             #       institution labels and kept text; CRA master switch and feature groups per
                                             #       instance (Owner decision 2026-12-16), independent region filters (AT-BR-S16)
+                                            # 1.23: read-only mail intake: only the folders named exactly @Banking and @Banking
+                                            #       International, page by page; attachments archived once per unique bytes and
+                                            #       registered as bulk-intake files; notices are clues and knowledge, never
+                                            #       postings; an unsupported connector is a limitation with the manual file path
+                                            #       (AT-BR-S09, S29)
 ZERO = Decimal("0")
 
 
@@ -265,6 +270,8 @@ def expected(fixture):
         out["fx"] = fx_contexts(fixture)
     if "intake" in fixture:
         out["intake"] = bulk_intake(fixture, fixture["intake"])
+    if "mail" in fixture:
+        out["mail"] = mail_intake(fixture)
     if "tax_pool" in fixture:
         out["tax_pool"] = tax_pools(fixture)
     if "tax_income" in fixture:
@@ -2510,6 +2517,140 @@ def international(fixture):
         out["states"][step["name"]] = snap
     return out
 
+
+
+# ------------------------------------------------------------------------------------------------ read-only mail (AT-BR-S09, S29)
+MAIL_FOLDERS = ("@Banking", "@Banking International")       # BR-IN-6 (Q14): these names exactly, in this order, nothing else
+
+
+def mail_key(mailbox, ref):
+    """A message is known by the SHA-256 of its mailbox label and provider id (no address, subject or body is kept)."""
+    return hashlib.sha256(f"{mailbox}\n{ref}".encode()).hexdigest()
+
+
+def mail_intake(fixture):
+    """BR-IN-6 (AT-BR-S09, S29). Each run is one Owner-started intake (a batch): the Drive files the Owner selected, then each
+    mailbox read page by page in the two folders only, then the files the Owner saves by hand for a mailbox the connector
+    cannot read. A message is read once ever (a later run lists it again and skips it). Every attachment is fetched and
+    hashed; its bytes are archived once (none when the same bytes are already in Drive) and registered as a file of the
+    batch with its mail origin and its archive origin. A transaction notice gives clues: each is linked one to one to a
+    read statement line of the same account with the same amount dated within 3 days, nearest first; a clue never posts.
+    Another notice gives knowledge; a message that is not financial gives nothing."""
+    m = fixture["mail"]
+    files = {f["name"]: f for f in m["files"]}
+    state = {"recorded": {}, "archived": {}, "transient": {}}
+    out = {}
+    for name, run in sorted(m["runs"].items(), key=lambda x: x[1].get("order", 0)):
+        out[name] = _mail_run(fixture, m, files, run, state)
+    return out
+
+
+def _mail_pass(m, files, mailboxes, state, drive):
+    calls = {"list_messages": 0, "get_message": 0, "get_attachment": 0, "archive_writes": 0, "mailbox_writes": 0,
+             "out_of_scope_reads": 0}
+    pages, absent, limitations, read, atts, entries = {}, {}, [], [], [], []
+    for mbn in mailboxes:
+        mb = m["mailboxes"][mbn]
+        if mb.get("unsupported"):
+            calls["list_messages"] += 1                          # the one attempt that tells the host the connector cannot
+            limitations.append({"mailbox_ref": mbn, "provider": mb["provider"], "reason": mb["unsupported"],
+                                "fallback": "manual_file_intake"})
+            continue
+        for fo in MAIL_FOLDERS:
+            pp = mb["folders"].get(fo)
+            calls["list_messages"] += 1 if pp is None else len(pp)
+            if pp is None:
+                absent.setdefault(mbn, []).append(fo)
+                continue
+            tr = mb.get("transient")
+            if tr and tr["folder"] == fo and not state["transient"].get(mbn):
+                calls["list_messages"] += tr["times"]
+                state["transient"][mbn] = True
+            pages[f"{mbn}:{fo}"] = len(pp)
+            for ids in pp:
+                for ref in ids:
+                    if ref in state["recorded"]:
+                        continue
+                    msg = m["messages"][ref]
+                    calls["get_message"] += 1
+                    state["recorded"][ref] = msg["kind"]
+                    read.append((mbn, ref))
+                    for a in msg.get("attachments", []):
+                        f = files[a["file"]]
+                        h = file_hash(f)
+                        calls["get_attachment"] += 1
+                        if h in drive:
+                            ref_ = drive[h]
+                        elif h in state["archived"]:
+                            ref_ = state["archived"][h]
+                        else:
+                            ref_ = state["archived"][h] = "mia-" + h[:20]
+                            calls["archive_writes"] += 1
+                        atts.append((mbn, ref, a["part"], h))
+                        entries.append(dict(f, channel="mail", origin=f"mail:{mbn}:{mail_key(mbn, ref)[:16]}:{a['part']}"))
+                        entries.append(dict(f, channel="drive", origin=ref_))
+    return calls, pages, absent, limitations, read, atts, entries
+
+
+def _mail_run(fixture, m, files, run, state):
+    ik = {"selection": m["selection"], "files": []}
+    drive = {}
+    for n in run.get("drive_files", []):
+        f = files[n]
+        drive.setdefault(file_hash(f), f["drive"])
+        ik["files"].append(dict(f, channel="drive", origin=f["drive"]))
+    calls, pages, absent, limitations, read, atts, entries = _mail_pass(m, files, run["mailboxes"], state, drive)
+    for f in run.get("fallback_files", []):
+        ik["files"].append(dict(files[f], channel="drive", origin=files[f]["drive"]))
+    seen = {(f["channel"], f["origin"]) for f in ik["files"]}
+    for e in entries:                                          # an origin already on record is not added again
+        if (e["channel"], e["origin"]) not in seen:
+            seen.add((e["channel"], e["origin"]))
+            ik["files"].append(e)
+    kinds = {}
+    for _, ref in read:
+        k = m["messages"][ref]["kind"]
+        kinds[k] = kinds.get(k, 0) + 1
+    res = {"pages": pages, "folders_absent": absent, "messages": kinds, "calls": calls, "limitations": limitations,
+           "attachments": len(atts), "unique_attachment_files": len({a[3] for a in atts})}
+    if ik["files"]:
+        bi = bulk_intake(fixture, ik)
+        res["intake"] = bi
+    # clues: linked one to one to read statement lines of this run (same account and amount, within 3 days, nearest first)
+    lines = []
+    for f in [files[n] for n in sorted({x["name"] for x in ik["files"]})]:
+        if f["outcome"] != "read":
+            continue
+        for i, e in enumerate(f["extracts"], 1):
+            for j, ln in enumerate(e["lines"], 1):
+                lines.append((e["account"], ln["date"], D(ln["amount"]), f["name"], i, j))
+    clues, used = [], set()
+    for mbn, ref in sorted(read, key=lambda r: [c["date"] for c in m["messages"][r[1]].get("clues", [])] + [r[1]]):
+        for c in m["messages"][ref].get("clues", []):
+            cand = sorted((abs((_date(d) - _date(c["date"])).days), d, fn, i, j) for a, d, amt, fn, i, j in lines
+                          if a == c["account"] and amt == D(c["amount"]) and abs((_date(d) - _date(c["date"])).days) <= 3
+                          and (fn, i, j) not in used)
+            x = {"message": ref, "account": c["account"], "date": c["date"], "amount": f"{D(c['amount']):.2f}", "status": "unlinked"}
+            if cand:
+                used.add(cand[0][2:])
+                x.update(status="linked", line={"file": cand[0][2], "extract": cand[0][3], "line": cand[0][4]})
+            clues.append(x)
+    res["clues"] = clues
+    res["knowledge"] = [dict(k, message=ref) for _, ref in read for k in m["messages"][ref].get("knowledge", [])]
+    origins = {}
+    for f in ik["files"]:
+        origins.setdefault(f["name"], set()).add(f["channel"])
+    res.update({"clues_linked": sum(1 for c in clues if c["status"] == "linked"), "notice_events": 0, "knowledge_postings": 0,
+                "dedup_both_origins": sum(1 for n in run.get("drive_files", []) if origins.get(n) == {"drive", "mail"}),
+                "protected_exceptions": sum(1 for n in {f["name"] for f in ik["files"]} if files[n]["outcome"] == "password_protected"),
+                "out_of_scope_reads": calls["out_of_scope_reads"], "mailbox_writes": calls["mailbox_writes"],
+                "durable_intakes": len({file_hash(files[n]) for n in {f["name"] for f in ik["files"]}})})
+    if run.get("repeat"):
+        c2, p2, a2, l2, r2, t2, e2 = _mail_pass(m, files, run["mailboxes"], state, {})
+        res["repeat"] = {"pages": p2, "calls": c2, "messages_read": len(r2), "attachments": len(t2),
+                         "already_read": sum(len(ids) for mbn in run["mailboxes"] if not m["mailboxes"][mbn].get("unsupported")
+                                             for fo in MAIL_FOLDERS for ids in m["mailboxes"][mbn]["folders"].get(fo, []))}
+    return res
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
     import glob, sys

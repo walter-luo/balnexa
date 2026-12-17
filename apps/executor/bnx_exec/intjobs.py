@@ -1,8 +1,8 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
 """Intake jobs: shared-index consumer (INT-2) and exact mail retrieval (INT-3). Contracts: migration 9010
-(wrk_consume_shared_index, wrk_mail_evidence_registered, wrk_mail_move_result), 9011 (index payloads are masked at staging)
-and 9026 (work orders and due lists).
+(wrk_consume_shared_index, wrk_mail_evidence_registered), 9011 (index payloads are masked at staging) and 9026 (work orders
+and due lists).
 
 INDEX_CONSUME      item = source_id. Read the upstream index (adapter and location from the work order), keep the 15-column
                    contract, mark records whose File ID is readable in the instance's Drive as FILED_VERIFIED, mask candidates
@@ -10,7 +10,9 @@ INDEX_CONSUME      item = source_id. Read the upstream index (adapter and locati
                    staging size budget; the next run continues (the promoter dedupes record versions).
 MAIL_EXACT_FETCH   item = "<source_ref>|<Message-ID>". Fetch exactly that message, keep the .eml as evidence (content-addressed,
                    never parsed for subject or body), count the attachments and stage mail_fetched (no subject, no body).
-MAIL_MOVE          item = canonical key (hex). Move the message to the folder the work order names; stage the result.
+
+Mail is read-only (BR-IN-6, Q14; migration 9083): there is no move, label, flag, send or delete job, and the mail providers
+have no write method. The former MAIL_MOVE job is retired; the database refuses its lease (JOB_RETIRED).
 
 Nothing here logs an address, subject, body or file name (guard C3)."""
 import hashlib
@@ -120,15 +122,4 @@ def mail_exact_fetch(ctx, lease):
         "attachments_expected": len(parts), "attachments_fetched": sum(1 for p in parts if p[2] > 0), "evidence_sha256": ev_sha}
 
 
-def mail_move(ctx, lease):
-    inp = lease.input or {}
-    if inp.get("kind") != "MAIL_MOVE" or inp.get("canonical_key_sha256") != lease.item_id:
-        raise _failed("WORK_ORDER")
-    if not inp.get("folder_ref"):
-        raise _failed("NO_ROUTE")
-    mb = P.mailbox(ctx.config, inp["source_ref"], inp.get("provider"))
-    ok = bool(mb.move(inp["provider_message_id"], inp["folder_ref"]))
-    return "mail_fetched", {"op": "move", "canonical_key_sha256": inp["canonical_key_sha256"], "folder_ref": inp["folder_ref"], "ok": ok}
-
-
-JOBS = {"INDEX_CONSUME": index_consume, "MAIL_EXACT_FETCH": mail_exact_fetch, "MAIL_MOVE": mail_move}
+JOBS = {"INDEX_CONSUME": index_consume, "MAIL_EXACT_FETCH": mail_exact_fetch}     # 9083: no MAIL_MOVE (mail is read-only)

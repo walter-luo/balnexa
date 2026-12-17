@@ -146,7 +146,7 @@ def t_pipeline(server, ev):
             f"staged; a new revision is a new discovery and the archived one is kept; no value in staging; audit_verify 0")
 
 
-@test("AT-TST5-01", "TST-5 (mock providers: Drive revisions and Processed copies, shared index in JSON/CSV/Markdown, mailbox exact fetch and move)")
+@test("AT-TST5-01", "TST-5 (mock providers: Drive revisions and Processed copies, shared index in JSON/CSV/Markdown, mailbox exact fetch, read-only)")
 def t_mocks(server, ev):    # noqa: ARG001 - no database needed
     E = Env()
     try:
@@ -174,7 +174,10 @@ def t_mocks(server, ev):    # noqa: ARG001 - no database needed
         got = mb.fetch_exact("<s-1@bank.example>")
         parts = docjobs.mail_attachments(got["raw"])
         part_ok = docjobs.mail_part(got["raw"], "1")[0] == DF.pdf_clean()
-        moved = mb.move(pid, "Banking/Synthetic") and mb.folder_of(pid) == "Banking/Synthetic"
+        # 9083 (BR-IN-6): a mailbox provider is read-only: no move, label, flag, send or delete method; the message stays put
+        writes = sorted(m for m in dir(providers.MailProvider) + dir(providers.MockMailbox)
+                        if not m.startswith("_") and any(w in m for w in ("move", "label", "flag", "send", "delete", "trash", "archive")))
+        moved = not writes and mb.folder_of(pid) == "INBOX"
         real = {}
         for name, fn in (("drive", providers.GoogleDrive), ("sheets", providers.GoogleSheetsIndex), ("gmail", providers.GmailMailbox),
                          ("graph", providers.GraphMailbox)):
@@ -189,7 +192,7 @@ def t_mocks(server, ev):    # noqa: ARG001 - no database needed
     check(reads == {"json": "fileA", "csv": "fileA", "md": "fileA"} and got["provider_message_id"] == pid and len(parts) == 1 and part_ok and moved, f"{reads} {parts}")
     check(set(real.values()) == {"NOT_CONFIGURED"} and not any(ch.isdigit() for i in ids for ch in i), f"{real} {ids}")
     return (f"Drive: revisions, head, REVISION_GONE, idempotent Processed copy; index read back from JSON, CSV and Markdown; "
-            f"mailbox: exact fetch by Message-ID, attachment numbering, move; real providers refuse until M0-B ({real}); "
+            f"mailbox: exact fetch by Message-ID, attachment numbering, no write method (9083); real providers refuse until M0-B ({real}); "
             f"generated ids carry no digit")
 
 
@@ -236,7 +239,7 @@ def t_index(server, ev):
             f"acks {ack}; a second run replays without new records")
 
 
-@test("AT-INT-02", "INT-3; SI §4, §10; OR-EML-03…06 (exact fetch by Message-ID, evidence .eml, attachment discovery, route and move)")
+@test("AT-INT-02", "INT-3; SI §4, §10; OR-EML-03…05 (exact fetch by Message-ID, evidence .eml, attachment discovery); move retired by 9083 (BR-IN-6)")
 def t_mail(server, ev):
     E = Env()
     H = C4.index_household(server, "bnx_c18mail")
@@ -263,17 +266,17 @@ def t_mail(server, ev):
         c2, r2 = run(E, shim, "DOC_DISCOVER", ["mail:mbx-owner-gmail|" + mid + "|1"]); C15.promote_all(H)
         due_doc = shim.due("DOC_PROCESS")
         c3, r3 = run(E, shim, "DOC_PROCESS", due_doc); C15.promote_all(H)
-        # route: the bank's institution -> folder; then MAIL_MOVE
-        before_route = shim.due("MAIL_MOVE")
-        inst = H._inst["Synthetic Bank"]
-        route = H.cmd(H.owner, "set_mail_route", source_ref="mbx-owner-gmail", institution_id=inst, folder_ref="Banking/SynthBank",
-                      effective_from="2026-01-01")                                     # 9028: the Owner's command (L-INT-2)
-        route_member = C4.err(H.cmd, H.member, "set_mail_route", source_ref="mbx-owner-gmail", institution_id=inst, folder_ref="X",
-                              effective_from="2026-01-01")[0]
-        routes = H.q(H.owner, "mail_routes")["routes"]
-        due_mv = shim.due("MAIL_MOVE")
-        c4, r4 = run(E, shim, "MAIL_MOVE", due_mv); C15.promote_all(H)
-        after = shim.due("MAIL_MOVE")
+        # 9083 (BR-IN-6, Q14): mail is read-only. The Executor has no move job, the database no move due list, lease or route
+        code_mv, r_mv = run(E, shim, "MAIL_MOVE", ["0" * 64])
+        due_mv = C4.err(shim.due, "MAIL_MOVE")[0]
+        try:
+            shim.lease("MAIL_MOVE", "0" * 64); lease_mv = "LEASED"
+        except gateway.GatewayError as e:
+            lease_mv = str(e)
+        with H.definer() as cx:
+            gone = cx.execute("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'bnx' "
+                              "and p.proname in ('cmd_set_mail_route', 'q_mail_routes', 'mail_route_folder')").fetchone()[0]
+            cat = [r[0] for r in cx.execute("select core_function from bnx.catalog_entries() where core_function like '%mail%' order by 1")]
         with H.definer() as cx:
             item = cx.execute("select state, sender_validation, attachments_expected, attachments_fetched, folder_ref, "
                               "encode(evidence_sha256, 'hex') from bnx_intake.mail_item where source_ref = 'mbx-owner-gmail'").fetchone()
@@ -283,22 +286,22 @@ def t_mail(server, ev):
         ev_ok = os.path.exists(os.path.join(evdir, "bnx-evidence", "mail", item[5] + ".eml"))
         out = {"fetch": [x.get("status") for x in r1], "not_found": [(x.get("status"), x.get("reason")) for x in r_nf],
                "unauthorized_lease": lease_refused, "mail_item": item[:5], "evidence_file": ev_ok, "discoveries": disc,
-               "due_move_before_route": before_route, "due_move": due_mv, "move": [x.get("status") for x in r4], "due_after": after,
-               "folder_now": mb.folder_of(pid), "subject_or_body_staged": ("synthetic statement" in staged.lower()),
-               "route": route.get("kind"), "route_member": route_member, "routes": [(r["kind"], r["folder_ref"]) for r in routes]}
+               "move_job": (code_mv, r_mv), "move_due": due_mv, "move_lease": lease_mv, "route_functions_left": gone, "mail_catalog": cat,
+               "folder_now": mb.folder_of(pid), "subject_or_body_staged": ("synthetic statement" in staged.lower())}
         json.dump(out, open(os.path.join(ev, "AT-INT-02.json"), "w"), indent=1, default=str)
         shutil.rmtree(evdir, ignore_errors=True)
     finally:
         H.close(); E.close()
     check(out["fetch"] == ["STAGED"] and out["not_found"] == [("NOT_STAGED", "MESSAGE_NOT_FOUND")] and lease_refused == "MAIL_CREDENTIAL_NOT_AUTHORIZED", f"{out}")
-    check(item[0] == "MOVED" and item[1] == "verified" and item[2] == 1 and item[3] == 1 and item[4] == "Banking/SynthBank" and ev_ok, f"{out}")
-    check(disc == [("MAIL_ATTACHMENT", "1", "PENDING_DECLARATION")] and before_route == [] and len(due_mv) == 1 and after == [], f"{out}")
-    check(out["folder_now"] == "Banking/SynthBank" and not out["subject_or_body_staged"], f"{out}")
-    check(out["route"] == "institution" and "FORBIDDEN" in str(out["route_member"]) and out["routes"] == [("institution", "Banking/SynthBank")], f"{out}")
+    check(item[0] == "FETCHED" and item[1] == "verified" and item[2] == 1 and item[3] == 1 and item[4] == "INBOX" and ev_ok, f"{out}")
+    check(disc == [("MAIL_ATTACHMENT", "1", "PENDING_DECLARATION")], f"{out}")
+    check(code_mv == runner.EXIT_CONFIG and r_mv == [] and due_mv == "VALIDATION_FAILED" and "JOB_RETIRED" in lease_mv and gone == 0, f"{out}")
+    check(not any("move" in c or "route" in c for c in cat) and out["folder_now"] == "INBOX" and not out["subject_or_body_staged"], f"{out}")
     return (f"exact fetch by Message-ID staged (no subject or body), .eml kept as content-addressed evidence; missing message "
             f"MESSAGE_NOT_FOUND; a mailbox without an authorized credential stages nothing; the PDF attachment is discovered as MAIL_ATTACHMENT part 1 and "
-            f"validated through the mailbox (PENDING_DECLARATION, no classifier); no move before a route; with the institution route the "
-            f"message moves to its folder and the item is MOVED; nothing left due")
+            f"validated through the mailbox (PENDING_DECLARATION, no classifier); mail is read-only (9083): the Executor has no "
+            f"MAIL_MOVE job (exit {code_mv}), its due list is refused ({due_mv}) and so is its lease ({lease_mv}); the route "
+            f"functions are gone and the catalog has no mail move or route ({cat}); the message stays in {out['folder_now']}")
 
 
 @test("AT-TST1-01", "TST-1 (tools/s4/gen_fixtures.py: a generated household runs through discover and validate with the expected verdicts)")

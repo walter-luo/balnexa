@@ -295,12 +295,6 @@
    "reason": "no mapping_id creates a new mapping"
   }
  },
- "cmd_set_mail_route": {
-  "effective_from": {
-   "verdict": "optional",
-   "reason": "effective_from defaults to now"
-  }
- },
  "cmd_set_payment_attribute": {
   "payment_method": {
    "verdict": "optional",

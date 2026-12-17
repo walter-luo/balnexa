@@ -41,9 +41,9 @@ def main(argv=None):
     items = a.item
     if not items and a.kind == "DOC_DISCOVER":
         items = docjobs.plan_discover(ctx)
-    elif not items and a.kind in ("DOC_PROCESS", "INDEX_CONSUME", "MAIL_MOVE"):
+    elif not items and a.kind in ("DOC_PROCESS", "INDEX_CONSUME"):
         items = gw.due(a.kind)
-    if not items and a.kind in ("DOC_DISCOVER", "DOC_PROCESS", "INDEX_CONSUME", "MAIL_MOVE"):
+    if not items and a.kind in ("DOC_DISCOVER", "DOC_PROCESS", "INDEX_CONSUME"):
         ctx.log("nothing_due", kind=a.kind)
         return runner.EXIT_OK
     code, _ = runner.run_items(ctx, gw, completer, a.kind, items or [None])
