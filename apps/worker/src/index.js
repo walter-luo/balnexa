@@ -19,6 +19,7 @@ import { dispatch, shouldReadNeon } from './dispatch.js';
 import { scanJson, scrub } from './sin_detector.js';
 import { bindings } from './binding.js';
 import { validate } from './schema.js';
+import { checkInput } from './field_check.js';
 import { presignR2Put } from './r2presign.js';
 import { RELEASE } from './release.js';
 import { schemaFor } from './exec_schemas.js';
@@ -209,6 +210,9 @@ export default {
         }
         const bad = validate(entry.input_schema, bd);
         if (bad) return json(422, { error: 'VALIDATION_FAILED', field: bad.path });
+        // WP12 (BR-PWA-6, BR-INT-3): the field rule table, whatever the client; the value is never echoed
+        const rule = checkInput(entry.core_function, bd);
+        if (rule) return json(422, { error: 'VALIDATION_FAILED', field: rule.field, rule: rule.rule });
         // the federated view asks the peer instances first (WP10, federation.js); without federation it is this instance only
         if (entry.core_function === 'bnx.q_federation_view' && cred && cred.kind === 'session') return json(200, await fed.view(env, cred, bd));
         const r = await env.db.one('bnx_app', `select ${entry.core_function}($1::jsonb, $2::jsonb) r`, [JSON.stringify(cred), JSON.stringify(bd)]);

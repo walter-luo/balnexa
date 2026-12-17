@@ -103,6 +103,12 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
         working-directory: apps/worker
+      # before the BR step: AT-BR-FIELD (pwa) and AT-BR-UI drive the headless PWA from the BR runner (WP12)
+      - name: PWA dependencies (Playwright Chromium, axe-core)
+        working-directory: tests/pwa
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: R1 suite and S4 suites
         run: |
           set -o pipefail          # a failing suite must fail the job through | tee (found in CORE-8: the default shell has no pipefail)
@@ -125,10 +131,8 @@ jobs:
         run: BNX_PY="$(which python)" node --test tests/blackbox/api.test.mjs tests/blackbox/unit.test.mjs
       - name: PWA headless suite (CORE-9; all AI routes and other hosts blocked)
         working-directory: tests/pwa
-        run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
-          BNX_SERVER="$BNX_SERVER" BNX_PY="$(which python)" node --test --test-concurrency=1 pwa.test.mjs
+        # AT-BR-FIELD PWA and AT-BR-UI ran in the BR step (same code, same server): not run twice
+        run: BNX_SERVER="$BNX_SERVER" BNX_PY="$(which python)" node --test --test-concurrency=1 --test-skip-pattern "^AT-BR-(FIELD PWA|UI) " pwa.test.mjs
       - name: Dispatch simulation
         if: matrix.pg == '16'
         run: node tests/sim/dispatch_sim.mjs

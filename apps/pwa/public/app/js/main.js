@@ -7,6 +7,8 @@ import * as api from './api.js';
 import * as queue from './queue.js';
 import * as i18n from './i18n.js';
 import { h, renderForm, renderTable, renderDetail, renderResult } from './render.js';
+import * as fields from './fields.js';
+import { errorText as ruleText } from './field_check.js';
 
 const { t } = i18n;
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
@@ -29,7 +31,25 @@ function status(msg, kind = 'info') {
     if (over > 0) window.scrollBy(0, over);
   }
 }
-const fail = (e) => { status(i18n.errorText(e), 'error'); if (e && e.code === 'UNAUTHENTICATED') setTimeout(() => boot(), 50); };
+// a field the Gateway refused by its rule (BR-INT-3, 422 VALIDATION_FAILED with field and rule) is named with the rule's text
+const errText = (e) => (e && e.code === 'VALIDATION_FAILED' && e.rule
+  ? `${t('error.VALIDATION_FAILED', { field: i18n.label(e.field || '?') })} ${ruleText(e.rule, i18n.current())}` : i18n.errorText(e));
+const fail = (e) => { status(errText(e), 'error'); if (e && e.code === 'UNAUTHENTICATED') setTimeout(() => boot(), 50); };
+// risky actions ask first (BR-PWA-2): approve a batch, delete a pending entry, correct a posted entry, restore
+const ask = (what, vars = {}) => fields.confirmDialog({ title: t(`confirm.${what}.title`, vars), body: t(`confirm.${what}.body`, vars),
+  confirm: t(`confirm.${what}.ok`, vars), cancel: t('confirm.cancel') });
+
+// text size (BR-PWA-1, V2.1 CR-03): 100 % to 200 %, kept on this device; the whole page scales (app.css --ts)
+const SIZES = [1, 1.25, 1.5, 1.75, 2];
+function textSize(v) {
+  if (v === undefined) { try { v = Number(localStorage.getItem('bnx.ts')) || 1; } catch { v = 1; } }
+  if (!SIZES.includes(v)) v = 1;
+  document.documentElement.style.setProperty('--ts', String(v));
+  document.documentElement.classList.toggle('big', v >= 1.5);
+  try { localStorage.setItem('bnx.ts', String(v)); } catch { /* private mode: per page only */ }
+  return v;
+}
+let TS = textSize();
 
 function screen(titleKey, ...kids) {
   const h1 = h('h1', { tabindex: '-1' }, t(titleKey));
@@ -48,18 +68,42 @@ const moduleOn = (e) => !S.me || !S.me.features || (e.module_flags || []).every(
 const visible = (e) => !!e && e.channels.includes('pwa') && (e.tier === null || e.tier <= S.tier) && moduleOn(e);
 const entry = (fn) => { const e = S.cat.get(fn); return visible(e) ? e : null; };
 
+// five places at the bottom (Owner card 2026-12-17, recommended option): Home, Add, Activity, Review and More; More holds
+// Accounts, Reports, Settings and every other task of the menu (BR-PWA-4). The header has the language and text-size buttons.
+const NAV = [['home', 'nav.home'], ['add', 'nav.add'], ['activity', 'nav.activity'], ['review', 'nav.review'], ['menu', 'nav.more']];
+const UNDER_MORE = ['menu', 'accounts', 'reports', 'settings', 'task', 'setup', 'documents', 'upload', 'onboarding', 'handoff', 'connections'];
 function nav() {
-  const items = [['home', 'nav.home'], ['add', 'nav.add'], ['activity', 'nav.activity'], ['review', 'nav.review'], ['reports', 'nav.reports'], ['menu', 'nav.menu']];
-  const cur = (location.hash.split('/')[1] || 'home').split('?')[0];
-  document.getElementById('nav').replaceChildren(h('ul', {}, items.map(([r, k]) =>
+  let cur = (location.hash.split('/')[1] || 'home').split('?')[0];
+  if (cur === 'tx') cur = 'activity';
+  if (cur === 'confirm' || cur === 'batch') cur = 'review';
+  if (UNDER_MORE.includes(cur)) cur = 'menu';
+  const el = document.getElementById('nav');
+  el.style.setProperty('--nav-n', String(NAV.length));
+  el.replaceChildren(h('ul', {}, NAV.map(([r, k]) =>
     h('li', {}, h('a', { href: `#/${r}`, 'aria-current': cur === r ? 'page' : null }, t(k))))));
-  const user = document.getElementById('user');
-  user.replaceChildren(S.me ? h('span', {}, S.me.display_name) : '',
-    h('button', { type: 'button', class: 'link', lang: i18n.other() === 'zh' ? 'zh-Hans' : 'en', onclick: async () => { await i18n.load(i18n.other()); render(); } }, t('app.lang')),
-    S.me ? h('a', { href: '#/settings' }, t('nav.settings')) : '');
+  const pct = `${Math.round(TS * 100)} %`;
+  document.getElementById('user').replaceChildren(
+    h('button', { type: 'button', class: 'ctl', id: 'lang', lang: i18n.other() === 'zh' ? 'zh-Hans' : 'en', 'aria-label': `${t('app.lang.label')}: ${t('app.lang')}`,
+      onclick: async () => { await i18n.load(i18n.other()); render(); } }, t('app.lang')),
+    h('button', { type: 'button', class: 'ctl', id: 'ts', 'aria-label': `${TS >= 2 ? 'A−' : 'A+'} · ${t('app.textsize.next', { now: pct })}`,
+      onclick: () => { TS = textSize(SIZES[(SIZES.indexOf(TS) + 1) % SIZES.length]); nav(); status(t('app.textsize.now', { now: `${Math.round(TS * 100)} %` }), 'ok'); } },
+      TS >= 2 ? 'A−' : 'A+'));
   document.querySelector('.skip').textContent = t('app.skip');
   document.querySelector('.offline-banner').textContent = t('app.offline');
-  document.getElementById('nav').setAttribute('aria-label', t('app.title'));
+  el.setAttribute('aria-label', t('app.title'));
+  logo();
+}
+// the active logo (BR-PWA-7) in the header only; without one the header shows the name. The image is the Gateway's
+// same-origin /app/logo, cached by the service worker for offline display; nothing is shown when there is none.
+function logo() {
+  const img = document.getElementById('logo');
+  if (!img || img.dataset.src === (S.cfg && S.cfg.logo || '')) return;
+  img.dataset.src = (S.cfg && S.cfg.logo) || '';
+  if (!img.dataset.src) { img.hidden = true; img.removeAttribute('src'); return; }
+  img.onload = () => { img.hidden = false; };
+  img.onerror = () => { img.hidden = true; };
+  img.alt = t('app.logo');
+  img.src = img.dataset.src;
 }
 
 async function ledger(force) {
@@ -79,35 +123,92 @@ function catOptions(L, kind, currency) {
 }
 
 // ------------------------------------------------------------------------------------------------------------- home
+// Home (BR-PWA-4, style B of D8): net worth per currency from RP-01 (never converted here, C-02/TR-04), what waits for
+// approval, balances, this month's spending (RP-07), card balances (RP-09), open Unresolved Funds (RP-15) and Upcoming.
+// Each figure is the server's string as returned; a report the viewer may not read is left out, never estimated.
+const money = (cur, v) => (v === null || v === undefined ? '—' : `${cur} ${v}`);
+const byCur = (tot, k) => Object.entries(tot || {}).map(([c, x]) => money(c, x && x[k])).join(' · ');
+async function report(code, extra = {}) {
+  if (!entry('bnx.q_report')) return null;
+  try { return await api.query('report', { report_code: code, lang: lng(), ...extra }); } catch { return null; }
+}
+function balanceRows(rows) {
+  return h('ul', { class: 'rows', id: 'home-balances' }, rows.map((r) => h('li', { 'data-ac': r.account_currency_id || null },
+    h('span', { class: 'name' }, r.account_label, h('small', {}, [r.institution, r.currency].filter(Boolean).join(' · '))),
+    h('span', { class: 'amt' }, money(r.currency, r.balance)))));
+}
 async function home() {
-  screen('home.title', h('p', {}, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) })), h('p', { class: 'hint' }, t('app.loading')));
-  const parts = [h('p', {}, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) }))];
-  const tasks = [];
-  if (entry('bnx.q_review_queue')) tasks.push(api.query('review_queue').then((r) => {
-    const n = r.plans.filter((p) => p.approvable_by_me).length;
-    if (n) parts.push(h('p', {}, h('a', { href: '#/review' }, t('home.review', { n }))));
-  }));
-  if (entry('bnx.q_notifications')) tasks.push(api.query('notifications').then((r) => {
-    if (r.notifications.length) parts.push(h('p', {}, h('a', { href: '#/task/bnx.q_notifications' }, t('home.notifications', { n: r.notifications.length }))));
-  }));
-  if (entry('bnx.q_backup_status') && S.tier >= 3) tasks.push(api.query('backup_status', { limit: 5 }).then((r) => {
-    const v = (r.runs || []).find((x) => x.outcome === 'VERIFIED');
-    parts.push(h('p', {}, v ? t('home.backup', { when: i18n.fmtTime(v.started_at) }) : t('home.backup.none')));
-  }));
-  let bal = null, up = null;
-  if (entry('bnx.q_f1_balances')) tasks.push(api.query('f1_balances', { as_of: today() }).then((r) => { bal = r.rows; }));
-  if (entry('bnx.q_upcoming')) tasks.push(api.query('upcoming', { lang: lng() }).then((r) => { up = r; }));
-  try { await Promise.all(tasks); } catch (e) { fail(e); }
-  const cols = (r) => ({ account: r.account_label, institution: r.institution, currency: r.currency, balance: r.balance, status: r.status });
-  const none = bal && !bal.length && entry('bnx.cmd_create_account') ? h('p', {}, h('a', { href: '#/setup' }, t('setup.start'))) : '';
+  const hello = h('p', { class: 'hint', id: 'home-hello' }, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) }));
+  screen('home.title', h('p', { class: 'hint' }, t('app.loading')));
+  const month = today().slice(0, 7), M = monthRange(month);
+  const got = {};
+  const want = (k, p) => p.then((v) => { got[k] = v; }, () => { got[k] = null; });
+  const jobs = [];
+  if (entry('bnx.q_review_queue')) jobs.push(want('review', api.query('review_queue')));
+  if (entry('bnx.q_notifications')) jobs.push(want('notes', api.query('notifications')));
+  if (entry('bnx.q_backup_status') && S.tier >= 3) jobs.push(want('backup', api.query('backup_status', { limit: 5 })));
+  if (entry('bnx.q_f1_balances')) jobs.push(want('bal', api.query('f1_balances', { as_of: today() })));
+  if (entry('bnx.q_upcoming')) jobs.push(want('up', api.query('upcoming', { lang: lng() })));
+  jobs.push(want('nw', report('RP-01', { as_of: today() })), want('spend', report('RP-07', { date_from: M.from, date_to: today() })),
+    want('cards', report('RP-09', { as_of: today() })), want('uf', report('RP-15', { as_of: today() })));
+  await Promise.all(jobs);
+  if (jobs.length && Object.values(got).every((v) => v === null) && !navigator.onLine) return status(t('app.offline'), 'error');
+  const kids = [];
+  // net worth: the largest figure is the first currency; the others follow on their own line, unconverted
+  const nw = got.nw && got.nw.totals ? Object.entries(got.nw.totals) : [];
+  if (nw.length) {
+    const [c0, x0] = nw.find(([c]) => c === 'CAD') || nw[0];
+    const partial = nw.some(([, x]) => x.complete === false);
+    kids.push(h('section', { class: 'hero', 'aria-labelledby': 'nw-h', id: 'home-networth' },
+      h('h2', { class: 'label', id: 'nw-h' }, t('home.networth', { date: today() })),
+      h('p', { class: 'figure', 'data-currency': c0 }, money(c0, x0.known_net)),
+      ...nw.filter(([c]) => c !== c0).map(([c, x]) => h('p', { class: 'sub', 'data-currency': c }, money(c, x.known_net))),
+      partial ? h('p', { class: 'sub' }, t('home.networth.partial')) : ''));
+  }
+  const n = got.review ? got.review.plans.filter((p) => p.approvable_by_me).length : 0;
+  if (n) kids.push(h('a', { class: 'cta', href: '#/review', id: 'home-review' }, h('span', {}, t('home.review', { n })), h('span', { 'aria-hidden': 'true' }, '›')));
+  if (got.notes && got.notes.notifications.length) kids.push(h('p', {}, h('a', { href: '#/task/bnx.q_notifications' }, t('home.notifications', { n: got.notes.notifications.length }))));
+  // balances as rows; the full table with filter and CSV is on Accounts
+  const bal = got.bal ? got.bal.rows : null;
+  if (bal) kids.push(h('section', { class: 'card', 'aria-labelledby': 'bal-h' }, h('h2', { id: 'bal-h' }, t('home.balances')),
+    bal.length ? balanceRows(bal) : (entry('bnx.cmd_create_account') ? h('p', {}, h('a', { href: '#/setup' }, t('setup.start'))) : h('p', { class: 'empty' }, t('accounts.none'))),
+    h('p', {}, h('a', { href: '#/accounts', id: 'home-accounts' }, t('home.all_accounts')))));
+  // this month at a glance; each tile opens its report
+  const tile = (id, k, v, href) => h('a', { class: 'tile', id, href }, h('span', { class: 'k' }, t(k)), h('span', { class: 'v' }, v || '—'));
+  const rp = (code, extra) => `#/task/bnx.q_report?${new URLSearchParams({ report_code: code, ...extra })}`;
+  const tiles = [];
+  if (got.spend) tiles.push(tile('tile-spend', 'home.spend', byCur(got.spend.totals, 'expense') || t('home.nothing'), rp('RP-07', { date_from: M.from, date_to: today() })));
+  if (got.cards) tiles.push(tile('tile-cards', 'home.cards', byCur(got.cards.totals, 'owed') || t('home.nothing'), rp('RP-09', { as_of: today() })));
+  if (got.uf) tiles.push(tile('tile-unresolved', 'home.unresolved', String((got.uf.rows || []).length), rp('RP-15', { as_of: today() })));
+  if (tiles.length) kids.push(h('div', { class: 'tiles', role: 'group', 'aria-label': t('home.month', { month }) }, tiles));
   // Upcoming (BR-PWA-4, BR-RCR-3; V2.1 CR-07): the open reminders of active recurring series, by due date; forecasts only
-  const upcoming = up ? [h('h2', {}, t('home.upcoming')),
-    up.items.length ? h('ul', { id: 'home-upcoming', class: 'upcoming' }, up.items.map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date },
-      h('strong', {}, x.due_date), ` · ${x.payee} · ${x.account_label} · ${x.currency} ${x.expected_amount}${x.category ? ` · ${x.category}` : ''}`)))
+  const up = got.up;
+  if (up) kids.push(h('section', { class: 'card', 'aria-labelledby': 'up-h' }, h('h2', { id: 'up-h' }, t('home.upcoming')),
+    up.items.length ? h('ul', { id: 'home-upcoming', class: 'rows upcoming' }, up.items.map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date },
+      h('span', { class: 'name' }, x.payee, h('small', {}, `${x.due_date} · ${x.account_label}${x.category ? ` · ${x.category}` : ''}`)),
+      h('span', { class: 'amt' }, `${x.currency} ${x.expected_amount}`))))
       : h('p', { class: 'empty', id: 'home-upcoming-none' }, t('home.upcoming.none')),
-    h('p', { class: 'hint' }, t('home.upcoming.note'))] : [];
-  screen('home.title', ...parts, ...upcoming, h('h2', {}, t('home.balances')),
-    bal && bal.length ? renderTable(bal.map(cols), { name: `balances-${today()}` }) : none);
+    h('p', { class: 'hint' }, t('home.upcoming.note'))));
+  if (got.backup !== undefined && got.backup) {
+    const v = (got.backup.runs || []).find((x) => x.outcome === 'VERIFIED');
+    kids.push(h('p', { class: 'hint', id: 'home-backup' }, v ? t('home.backup', { when: i18n.fmtTime(v.started_at) }) : t('home.backup.none')));
+  }
+  screen('home.title', ...kids, hello);
+}
+
+// ---------------------------------------------------------------------------------------------------------- accounts
+// Accounts (BR-PWA-4): every account-currency with its balance today (F1, filter and CSV), adding an account, and the
+// account tasks of the menu
+async function accounts() {
+  let bal;
+  try { bal = (await api.query('f1_balances', { as_of: today() })).rows; } catch (e) { return fail(e); }
+  const cols = (r) => ({ account: r.account_label, institution: r.institution, currency: r.currency, balance: r.balance, status: r.status });
+  const it = S.menu.items.find((x) => x.id === 'accounts');
+  const tasks = it ? it.tasks.filter((fn) => entry(fn)) : [];
+  screen('accounts.title', bal.length ? renderTable(bal.map(cols), { caption: t('home.balances'), name: `balances-${today()}` }) : h('p', { class: 'empty' }, t('accounts.none')),
+    h('ul', { class: 'links' }, [
+      ...(entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', id: 'acc-setup' }, t('setup.title')))] : []),
+      ...tasks.map((fn) => h('li', {}, h('a', { href: `#/${DEDICATED[fn] || `task/${fn}`}`, 'data-task': fn }, t(`task.${fn}`))))]));
 }
 const lng = () => (i18n.current() === 'zh' ? 'zh-Hans' : 'en');
 
@@ -125,14 +226,14 @@ async function add() {
   const f = h('form', { class: 'task-form', novalidate: true },
     h('fieldset', {}, h('legend', {}, t('add.type')),
       ['expense', 'income', 'transfer'].map((k, i) => h('label', { class: 'radio' },
-        h('input', { type: 'radio', name: 'type', value: k, checked: i === 0, onchange: () => sync() }), t(`add.${k}`)))),
-    h('div', { class: 'field' }, h('label', { for: 'q-acc' }, t('add.account')), h('select', { id: 'q-acc', name: 'acc', onchange: () => sync() }, accs.map(opt))),
-    h('div', { class: 'field', id: 'q-cat-f' }, h('label', { for: 'q-cat' }, t('add.category')), h('select', { id: 'q-cat', name: 'cat' })),
-    h('div', { class: 'field', id: 'q-to-f', hidden: true }, h('label', { for: 'q-to' }, t('add.to')), h('select', { id: 'q-to', name: 'to' }, accs.map(opt))),
+        h('input', { type: 'radio', name: 'type', value: k, checked: i === 0, onchange: () => sync(), 'data-field': 'ui.entry_type' }), t(`add.${k}`)))),
+    h('div', { class: 'field' }, h('label', { for: 'q-acc' }, t('add.account')), h('select', { id: 'q-acc', name: 'acc', onchange: () => sync(), 'data-field': 'cmd_draft_create_transaction.account_currency_id' }, accs.map(opt))),
+    h('div', { class: 'field', id: 'q-cat-f' }, h('label', { for: 'q-cat' }, t('add.category')), h('select', { id: 'q-cat', name: 'cat', 'data-field': 'cmd_draft_create_transaction.counter_ledger_account_id' })),
+    h('div', { class: 'field', id: 'q-to-f', hidden: true }, h('label', { for: 'q-to' }, t('add.to')), h('select', { id: 'q-to', name: 'to', 'data-field': 'cmd_draft_create_transaction.counter_ledger_account_id' }, accs.map(opt))),
     h('div', { class: 'field' }, h('label', { for: 'q-amt' }, t('add.amount')),
-      h('input', { id: 'q-amt', name: 'amount', inputmode: 'decimal', autocomplete: 'off', required: true, pattern: '^[0-9]+(\\.[0-9]{1,4})?$' })),
-    h('div', { class: 'field' }, h('label', { for: 'q-date' }, t('add.date')), h('input', { id: 'q-date', name: 'date', type: 'date', value: today(), required: true })),
-    h('div', { class: 'field' }, h('label', { for: 'q-desc' }, t('add.description')), h('input', { id: 'q-desc', name: 'desc', autocomplete: 'off' })),
+      h('input', { id: 'q-amt', name: 'amount', inputmode: 'decimal', autocomplete: 'off', required: true, 'data-field': 'cmd_draft_create_transaction.amount', 'data-unsigned': '1' })),
+    h('div', { class: 'field' }, h('label', { for: 'q-date' }, t('add.date')), h('input', { id: 'q-date', name: 'date', type: 'date', value: today(), required: true, 'data-field': 'cmd_draft_create_transaction.transaction_date' })),
+    h('div', { class: 'field' }, h('label', { for: 'q-desc' }, t('add.description')), h('input', { id: 'q-desc', name: 'desc', autocomplete: 'off', 'data-field': 'cmd_draft_create_transaction.description' })),
     h('p', { id: 'q-note', class: 'hint', 'aria-live': 'polite' }),
     h('button', { type: 'submit', class: 'primary' }, t('add.submit')));
   const el = f.elements;
@@ -144,6 +245,7 @@ async function add() {
     const kind = type === 'income' ? 'income' : 'expense';
     el.cat.replaceChildren(...catOptions(L, kind, a.currency).map((c) => h('option', { value: c.id }, c.label)));
     f.querySelector('#q-note').textContent = a.can_post ? '' : t('add.via_draft');
+    el.amount.dataset.scale = String(fields.scaleOf(a.currency));        // the currency's minor units (JPY 0, CAD 2, BHD 3)
   }
   sync();
   f.addEventListener('submit', async (ev) => {
@@ -206,12 +308,12 @@ async function setup() {
   const found = h('div', { id: 'su-found', role: 'radiogroup', 'aria-label': t('setup.institution') });
   const pick = (list) => {
     found.replaceChildren(...(list.length ? list.map((i, n) => h('label', { class: 'radio' },
-      h('input', { type: 'radio', name: 'su-inst', value: i.institution_id, checked: n === 0 ? true : null, onchange: () => { inst = i.institution_id; } }),
+      h('input', { type: 'radio', name: 'su-inst', value: i.institution_id, checked: n === 0 ? true : null, onchange: () => { inst = i.institution_id; }, 'data-field': 'cmd_create_account.institution_id' }),
       `${i.display}${i.code ? ` · ${i.code}` : ''} · ${i.jurisdiction || ''}`)) : [h('p', { class: 'empty' }, t('setup.no_match'))]));
     inst = list.length ? list[0].institution_id : null;
   };
   const search = h('form', { class: 'task-form', id: 'su-search', novalidate: true },
-    h('div', { class: 'field' }, h('label', { for: 'su-text' }, t('setup.search')), h('input', { id: 'su-text', name: 'text', autocomplete: 'off', required: true })),
+    h('div', { class: 'field' }, h('label', { for: 'su-text' }, t('setup.search')), h('input', { id: 'su-text', name: 'text', autocomplete: 'off', required: true, 'data-field': 'q_institutions_search.text' })),
     h('button', { type: 'submit' }, t('setup.find')), found);
   search.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -221,11 +323,11 @@ async function setup() {
   });
   // not in the registry: propose it; the Owner verifies with an evidence reference (Amendment 02 §3 steps 4 and 6)
   const prop = h('form', { class: 'task-form', id: 'su-propose', novalidate: true },
-    h('div', { class: 'field' }, h('label', { for: 'su-name' }, t('setup.inst_name')), h('input', { id: 'su-name', name: 'name', required: true, maxlength: 120 })),
+    h('div', { class: 'field' }, h('label', { for: 'su-name' }, t('setup.inst_name')), h('input', { id: 'su-name', name: 'name', required: true, maxlength: 120, 'data-field': 'cmd_propose_institution_candidate.name_en' })),
     h('div', { class: 'field' }, h('label', { for: 'su-jur' }, t('setup.jurisdiction')),
-      h('input', { id: 'su-jur', name: 'jur', required: true, value: 'CA', maxlength: 2, pattern: '[A-Za-z]{2}', autocapitalize: 'characters' })),
+      h('input', { id: 'su-jur', name: 'jur', required: true, value: 'CA', maxlength: 2, autocapitalize: 'characters', 'data-field': 'ui.jurisdiction' })),
     owner ? h('div', { class: 'field' }, h('label', { for: 'su-ev' }, t('setup.evidence_ref')),
-      h('input', { id: 'su-ev', name: 'ev', required: true, maxlength: 200 }), h('p', { class: 'hint' }, t('setup.evidence_hint'))) : '',
+      h('input', { id: 'su-ev', name: 'ev', required: true, maxlength: 200, 'data-field': 'cmd_verify_institution.evidence_ref' }), h('p', { class: 'hint' }, t('setup.evidence_hint'))) : '',
     h('button', { type: 'submit' }, t(owner ? 'setup.propose_verify' : 'setup.propose')));
   prop.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -248,21 +350,21 @@ async function setup() {
     } catch (e) { fail(e); }
   });
   const cur = h('fieldset', { id: 'su-cur' }, h('legend', {}, t('field.currencies')),
-    CURRENCIES.map((c, i) => h('label', { class: 'radio' }, h('input', { type: 'checkbox', name: 'cur', value: c, checked: i === 0 ? true : null }), c)),
+    CURRENCIES.map((c, i) => h('label', { class: 'radio' }, h('input', { type: 'checkbox', name: 'cur', value: c, checked: i === 0 ? true : null, 'data-field': 'cmd_create_account.currencies' }), c)),
     h('div', { class: 'field' }, h('label', { for: 'su-cur-other' }, t('setup.other_currency')),
-      h('input', { id: 'su-cur-other', name: 'other', maxlength: 3, pattern: '[A-Za-z]{3}', autocapitalize: 'characters', autocomplete: 'off' })));
+      h('input', { id: 'su-cur-other', name: 'other', maxlength: 3, autocapitalize: 'characters', autocomplete: 'off', 'data-field': 'ui.currency_other' })));
   const acct = h('form', { class: 'task-form', id: 'su-account', novalidate: true },
     h('div', { class: 'field' }, h('label', { for: 'su-kind' }, t('setup.kind')),
-      h('select', { id: 'su-kind', name: 'kind' }, KINDS.map((k) => h('option', { value: k }, t(`kind.${k}`)))),
+      h('select', { id: 'su-kind', name: 'kind', 'data-field': 'cmd_create_account.kind' }, KINDS.map((k) => h('option', { value: k }, t(`kind.${k}`)))),
       h('p', { class: 'hint' }, t('setup.kind_hint'))),
-    h('div', { class: 'field' }, h('label', { for: 'su-label' }, t('setup.label')), h('input', { id: 'su-label', name: 'label', required: true, maxlength: 80 })),
+    h('div', { class: 'field' }, h('label', { for: 'su-label' }, t('setup.label')), h('input', { id: 'su-label', name: 'label', required: true, maxlength: 80, 'data-field': 'cmd_create_account.label' })),
     h('div', { class: 'field' }, h('label', { for: 'su-last4' }, t('setup.last4')),
-      h('input', { id: 'su-last4', name: 'last4', maxlength: 4, pattern: '[0-9A-Za-z]{4}', autocapitalize: 'characters', autocomplete: 'off' }),
+      h('input', { id: 'su-last4', name: 'last4', maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', 'data-field': 'ui.last4' }),
       h('p', { class: 'hint' }, t('setup.last4_hint'))),
     cur,
-    h('div', { class: 'field' }, h('label', { for: 'su-open-date' }, t('setup.opening_date')), h('input', { id: 'su-open-date', name: 'odate', type: 'date', value: today() })),
+    h('div', { class: 'field' }, h('label', { for: 'su-open-date' }, t('setup.opening_date')), h('input', { id: 'su-open-date', name: 'odate', type: 'date', value: today(), 'data-field': 'cmd_set_opening.anchor_date' })),
     h('div', { class: 'field' }, h('label', { for: 'su-open-amt' }, t('setup.opening_amount')),
-      h('input', { id: 'su-open-amt', name: 'oamt', inputmode: 'decimal', autocomplete: 'off', pattern: '^-?[0-9]+(\\.[0-9]{1,4})?$' }),
+      h('input', { id: 'su-open-amt', name: 'oamt', inputmode: 'decimal', autocomplete: 'off', 'data-field': 'cmd_set_opening.amount' }),
       h('p', { class: 'hint' }, t('setup.opening_hint'))),
     h('button', { type: 'submit', class: 'primary', disabled: entry('bnx.cmd_create_account') ? null : true }, t('setup.create')));
   let akey = api.newKey();
@@ -297,11 +399,11 @@ async function setup() {
   // categories for Quick Entry
   const catf = h('form', { class: 'task-form', id: 'su-cat', novalidate: true },
     h('div', { class: 'field' }, h('label', { for: 'su-ck' }, t('setup.cat_kind')),
-      h('select', { id: 'su-ck', name: 'kind' }, ['expense', 'income'].map((k) => h('option', { value: k }, t(`add.${k}`))))),
+      h('select', { id: 'su-ck', name: 'kind', 'data-field': 'cmd_create_category.kind' }, ['expense', 'income'].map((k) => h('option', { value: k }, t(`add.${k}`))))),
     h('div', { class: 'field' }, h('label', { for: 'su-cc' }, t('field.currency')),
-      h('select', { id: 'su-cc', name: 'currency' }, [...new Set([...L.accounts.map((a) => a.currency), 'CAD'])].map((c) => h('option', { value: c }, c)))),
-    h('div', { class: 'field' }, h('label', { for: 'su-cen' }, t('setup.cat_name_en')), h('input', { id: 'su-cen', name: 'en', required: true, maxlength: 60 })),
-    h('div', { class: 'field' }, h('label', { for: 'su-czh' }, t('setup.cat_name_zh')), h('input', { id: 'su-czh', name: 'zh', maxlength: 60 })),
+      h('select', { id: 'su-cc', name: 'currency', 'data-field': 'cmd_create_category.currency' }, [...new Set([...L.accounts.map((a) => a.currency), 'CAD'])].map((c) => h('option', { value: c }, c)))),
+    h('div', { class: 'field' }, h('label', { for: 'su-cen' }, t('setup.cat_name_en')), h('input', { id: 'su-cen', name: 'en', required: true, maxlength: 60, 'data-field': 'cmd_create_category.name_en' })),
+    h('div', { class: 'field' }, h('label', { for: 'su-czh' }, t('setup.cat_name_zh')), h('input', { id: 'su-czh', name: 'zh', maxlength: 60, 'data-field': 'cmd_create_category.name_zh' })),
     h('button', { type: 'submit', disabled: entry('bnx.cmd_create_category') ? null : true }, t('setup.add_category')));
   catf.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -347,7 +449,7 @@ async function activity(params) {
   for (const r of rows) S.rows.set(r.journal_id, r);
   const mid = 'act-month';
   const picker = h('div', { class: 'toolbar' }, h('label', { for: mid }, t('activity.month')),
-    h('input', { id: mid, type: 'month', value: m, onchange: (e) => go(`activity?m=${e.target.value}&mode=${mode}`) }),
+    h('input', { id: mid, type: 'month', value: m, 'data-field': 'ui.month', onchange: (e) => go(`activity?m=${e.target.value}&mode=${mode}`) }),
     h('div', { role: 'group', 'aria-label': t('activity.title') },
       ['list', 'calendar'].map((k) => h('a', { class: 'tab', href: `#/activity?m=${m}&mode=${k}`, 'aria-current': mode === k ? 'page' : null }, t(`activity.${k}`)))));
   const list = (rs) => (rs.length ? renderTable(rs.map((r) => ({ date: r.transaction_date, description: r.description, type: r.economic_type,
@@ -373,19 +475,84 @@ async function activity(params) {
     day ? h('section', { 'aria-labelledby': 'dayh' }, h('h2', { id: 'dayh' }, t('activity.day', { date: day, n: (byDay.get(day) || []).length })), list(byDay.get(day) || [])) : '');
 }
 
+// Transaction → Edit → Save (BR-PWA-4): a simple two-line entry (one account and one category, or two accounts of one
+// currency) can be edited in place; Save asks first (BR-PWA-2) and sends correct_transaction with the replacement, so the
+// database writes the correction chain (reversal + replacement, 9051). Any other entry can be reversed.
+function editable(r, L) {
+  const ls = r.lines || [];
+  if (ls.length !== 2 || ls.some((l) => l.masked) || ls[0].currency !== ls[1].currency || Number(ls[0].amount) !== -Number(ls[1].amount)) return null;
+  const acOf = (l) => (l.account_currency_id ? L.accounts.find((a) => a.account_currency_id === l.account_currency_id) : null);
+  const a0 = acOf(ls[0]), a1 = acOf(ls[1]);
+  if (!a0 && !a1) return null;
+  const [own, ownLine, other] = a0 ? [a0, ls[0], ls[1]] : [a1, ls[1], ls[0]];
+  const otherAcc = a0 && a1 ? a1 : null;
+  if (!otherAcc && !['expense', 'income'].includes(other.ledger_kind)) return null;
+  return { own, ownLine, other, otherAcc };
+}
+function editForm(r, ed, L) {
+  const cur = ed.own.currency, kind = ed.other.ledger_kind;
+  const abs = (v) => String(v).replace(/^-/, '');
+  // the stored amount (4 decimals) shown with the currency's minor units when the dropped digits are zeros
+  const shown = (v, sc) => { const [i, f = ''] = abs(v).split('.'), k = f.replace(/0+$/, ''); return k.length > sc ? abs(v) : (sc ? `${i}.${k.padEnd(sc, '0')}` : i); };
+  const cats = ed.otherAcc ? [] : catOptions(L, kind, cur);
+  const pre = ed.otherAcc ? null : (L.categories.find((c) => c.kind === kind && c.currency === cur &&
+    (c.name_en === ed.other.ledger_account || c.name_zh === ed.other.ledger_account)) || {}).ledger_account_id;
+  const f = h('form', { class: 'task-form card-form', id: 'tx-edit', novalidate: true },
+    h('h2', {}, t('activity.edit')),
+    h('div', { class: 'field' }, h('label', { for: 'ed-amt' }, t('add.amount')),
+      h('input', { id: 'ed-amt', name: 'amount', inputmode: 'decimal', autocomplete: 'off', required: true, value: shown(ed.ownLine.amount, fields.scaleOf(cur)),
+        'data-field': 'ui.edit_amount', 'data-unsigned': '1', 'data-scale': String(fields.scaleOf(cur)) })),
+    h('div', { class: 'field' }, h('label', { for: 'ed-date' }, t('add.date')),
+      h('input', { id: 'ed-date', name: 'date', type: 'date', required: true, value: r.transaction_date, 'data-field': 'cmd_post_transaction.transaction_date' })),
+    ed.otherAcc ? h('p', {}, `${t('add.to')}: ${ed.otherAcc.label} · ${cur}`)
+      : h('div', { class: 'field' }, h('label', { for: 'ed-cat' }, t('add.category')),
+        h('select', { id: 'ed-cat', name: 'cat', required: true, 'data-field': 'cmd_draft_create_transaction.counter_ledger_account_id' },
+          h('option', { value: '' }, t('activity.choose_category')), cats.map((c) => h('option', { value: c.id, selected: c.id === pre }, c.label)))),
+    h('div', { class: 'field' }, h('label', { for: 'ed-desc' }, t('add.description')),
+      h('input', { id: 'ed-desc', name: 'desc', required: true, autocomplete: 'off', value: r.description || '', 'data-field': 'ui.edit_description' })),
+    h('div', { class: 'field' }, h('label', { for: 'ed-reason' }, t('activity.reason')),
+      h('input', { id: 'ed-reason', name: 'reason', required: true, autocomplete: 'off', 'data-field': 'cmd_correct_transaction.reason' })),
+    h('p', { class: 'hint' }, t('activity.edit_note')),
+    h('button', { type: 'submit', class: 'primary', id: 'ed-save' }, t('activity.save')));
+  let key = api.newKey();
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const el = f.elements;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    const amt = el.amount.value.trim(), neg = ed.ownLine.amount.startsWith('-');
+    const own = neg ? `-${amt}` : amt, other = neg ? amt : `-${amt}`;
+    const counter = ed.otherAcc ? ed.otherAcc.ledger_account_id : el.cat.value;
+    const body = { journal_id: r.journal_id, reason: el.reason.value.trim(), replacement: { economic_type: r.economic_type,
+      transaction_date: el.date.value, description: el.desc.value.trim(),
+      lines: [{ ledger_account_id: ed.own.ledger_account_id, currency: cur, amount: own }, { ledger_account_id: counter, currency: cur, amount: other }] } };
+    if (!(await ask('correct', { what: r.description || r.journal_id }))) return status(t('confirm.cancelled'), 'info');
+    try {
+      const x = await api.command('correct_transaction', body, key);
+      key = api.newKey(); S.ledger = null;
+      S.flash = [t('activity.edited', { id: x.replacement_journal_id }), 'ok'];
+      go(`activity?m=${el.date.value.slice(0, 7)}`);
+    } catch (e) { fail(e); }
+  });
+  return f;
+}
 async function tx(id) {
   const r = S.rows.get(id);
   if (!r) return go('activity');
   const kids = [renderDetail(r, { name: 'transaction' })];
-  if (entry('bnx.cmd_correct_transaction') && !r.corrected && r.economic_type !== 'opening_balance') {
+  if (entry('bnx.cmd_correct_transaction') && !r.corrected && !['opening_balance', 'correction_reversal'].includes(r.economic_type)) {
+    let L = null;
+    try { L = await ledger(); } catch { /* without the account list only a reversal is offered */ }
+    const ed = L && editable(r, L);
+    if (ed) kids.push(editForm(r, ed, L));
     let key = api.newKey();
-    const f = h('form', { class: 'task-form' }, h('div', { class: 'field' }, h('label', { for: 'rv-reason' }, t('activity.reason')),
-      h('input', { id: 'rv-reason', name: 'reason', required: true })), h('button', { type: 'submit' }, t('activity.reverse')));
+    const f = h('form', { class: 'task-form', id: 'tx-reverse' }, h('h2', {}, t('activity.reverse_h')), h('div', { class: 'field' }, h('label', { for: 'rv-reason' }, t('activity.reason')),
+      h('input', { id: 'rv-reason', name: 'reason', required: true, 'data-field': 'cmd_correct_transaction.reason' })), h('button', { type: 'submit' }, t('activity.reverse')));
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      if (!(await ask('reverse', { what: r.description || r.journal_id }))) return status(t('confirm.cancelled'), 'info');
       try {
         const x = await api.command('correct_transaction', { journal_id: id, reason: f.elements.reason.value || t('activity.reverse') }, key);
-        key = api.newKey();
+        key = api.newKey(); S.ledger = null;
         status(t('activity.reversed', { id: x.reversal_journal_id }), 'ok');
       } catch (e) { fail(e); }
     });
@@ -422,7 +589,7 @@ async function batch(params) {
   try { L = await ledger(); } catch (e) { return fail(e); }
   const accs = L.accounts.filter((a) => a.state === 'active');
   const acid = params.get('ac') || '';
-  const pick = h('select', { id: 'bt-account', onchange: (e) => go(`batch?ac=${e.target.value}`) },
+  const pick = h('select', { id: 'bt-account', onchange: (e) => go(`batch?ac=${e.target.value}`), 'data-field': 'ui.account' },
     h('option', { value: '' }, t('batch.choose')),
     accs.map((a) => h('option', { value: a.account_currency_id, selected: a.account_currency_id === acid }, `${a.label} · ${a.currency}`)));
   const head = [h('p', { class: 'hint' }, t('batch.explain')), h('div', { class: 'field' }, h('label', { for: 'bt-account' }, t('batch.account')), pick)];
@@ -432,7 +599,7 @@ async function batch(params) {
   if (!r.drafts.length) return screen('batch.title', ...head, h('p', { class: 'empty' }, t('batch.none')));
   const verdict = (d) => !d.review ? t('batch.not_reviewed') : `${d.review.verdict}${d.review.current ? '' : ` (${t('batch.old_version')})`}`;
   const rows = r.drafts.map((d) => {
-    const cb = h('input', { type: 'checkbox', name: 'plan', value: d.plan_id, checked: d.batch_eligible, disabled: !d.batch_eligible,
+    const cb = h('input', { type: 'checkbox', name: 'plan', value: d.plan_id, checked: d.batch_eligible, disabled: !d.batch_eligible, 'data-field': 'ui.select',
       'aria-label': d.statement ? `${d.statement.period_from}..${d.statement.period_to}` : d.plan_id });
     const res = h('span', { class: 'bt-result', 'data-plan': d.plan_id });
     return { d, cb, res, tr: h('tr', {},
@@ -450,6 +617,7 @@ async function batch(params) {
   rows.forEach((x) => x.cb.addEventListener('change', () => { btn.textContent = t('batch.approve', { n: count() }); btn.disabled = !count(); }));
   btn.disabled = !count();
   btn.addEventListener('click', async () => {
+    if (!(await ask('batch', { n: count() }))) return status(t('confirm.cancelled'), 'info');
     btn.disabled = true;
     let ok = 0, bad = 0;
     for (const x of rows.filter((y) => y.cb.checked)) {                  // oldest period first, as listed
@@ -481,15 +649,15 @@ async function recurringReview() {
   try { r = await api.query('recurring_series', { status: 'proposed', lang: lng() }); } catch (e) { fail(e); return []; }
   if (!r.series.length) return [];
   const rows = r.series.map((x) => {
-    const cb = h('input', { type: 'checkbox', name: 'series', value: x.series_id, checked: true, 'aria-label': x.payee });
+    const cb = h('input', { type: 'checkbox', name: 'series', value: x.series_id, checked: true, 'aria-label': x.payee, 'data-field': 'ui.select' });
     // one input per editable term, keyed by the command's field name, with the proposed value
     const term = (key, label, value, attrs) => h('input', { class: 'rc-term', 'data-term': key, value: String(value), size: 6,
       'aria-label': `${t(label)}: ${x.payee}`, ...attrs });
     const ed = {
-      expected_amount: term('expected_amount', 'recurring.expected', x.expected_amount, { inputmode: 'decimal' }),
-      tolerance_pct: term('tolerance_pct', 'recurring.tolerance', x.tolerance_pct, { inputmode: 'decimal' }),
-      grace_days: term('grace_days', 'recurring.grace', x.grace_days, { type: 'number', min: 0, max: 60, step: 1 }),
-      lead_days: term('lead_days', 'recurring.lead', x.lead_days, { type: 'number', min: 0, max: 60, step: 1 }),
+      expected_amount: term('expected_amount', 'recurring.expected', x.expected_amount, { inputmode: 'decimal', 'data-field': 'ui.term' }),
+      tolerance_pct: term('tolerance_pct', 'recurring.tolerance', x.tolerance_pct, { inputmode: 'decimal', 'data-field': 'ui.term_pct' }),
+      grace_days: term('grace_days', 'recurring.grace', x.grace_days, { inputmode: 'numeric', 'data-field': 'ui.term_days' }),
+      lead_days: term('lead_days', 'recurring.lead', x.lead_days, { inputmode: 'numeric', 'data-field': 'ui.term_days' }),
     };
     const orig = { expected_amount: x.expected_amount, tolerance_pct: x.tolerance_pct, grace_days: x.grace_days, lead_days: x.lead_days };
     const changed = () => Object.fromEntries(Object.entries(ed).map(([k, el]) => [k, el.value.trim()]).filter(([k, v]) => v !== String(orig[k])));
@@ -514,6 +682,7 @@ async function recurringReview() {
   const decide = async (decision) => {
     const sel = picked();
     if (!sel.length) return;
+    if (!(await ask(`recurring_${decision}`, { n: sel.length }))) return status(t('confirm.cancelled'), 'info');
     ok.disabled = no.disabled = true;
     try {
       const res = await api.command('review_recurring_series', { decisions: sel.map((y) => ({ ...(decision === 'confirm' ? y.changed() : {}),
@@ -543,10 +712,10 @@ function proposalCard(p) {
     (p.holder_names || []).length ? h('p', { class: 'hint' }, t('proposal.holders', { names: p.holder_names.join('; ') })) : '',
     p.origin_client ? h('p', { class: 'hint' }, t('proposal.from', { client: p.origin_client })) : '',
     h('div', { class: 'field' }, h('label', { for: `${id}-label` }, t('proposal.label')),
-      h('input', { id: `${id}-label`, name: 'label', value: p.suggested_label || '', required: true, maxlength: 80 })),
-    p.opening ? h('p', {}, h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'opening', checked: true }),
+      h('input', { id: `${id}-label`, name: 'label', value: p.suggested_label || '', required: true, maxlength: 80, 'data-field': 'cmd_resolve_account_proposal.label' })),
+    p.opening ? h('p', {}, h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'opening', checked: true, 'data-field': 'cmd_resolve_account_proposal.set_opening' }),
       h('span', {}, t('proposal.set_opening', { amount: p.opening.amount, date: p.opening.anchor_date })))) : '',
-    p.origin_client ? h('p', {}, h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'grant', checked: true }),
+    p.origin_client ? h('p', {}, h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'grant', checked: true, 'data-field': 'cmd_resolve_account_proposal.grant_connection' }),
       h('span', {}, t('proposal.grant', { client: p.origin_client })))) : '',
     h('p', { class: 'toolbar' }, h('button', { type: 'submit', class: 'primary' }, t('proposal.approve')),
       h('button', { type: 'button', onclick: async () => {
@@ -608,7 +777,7 @@ async function confirm(planId, params) {
   if (sealed === true && waiting) kids.push(h('p', { class: 'status ok' }, t('confirm.sealed_ok')));
   let ack = sealed !== false;
   if (sealed === false && waiting) {
-    const cb = h('input', { type: 'checkbox', id: 'ack', onchange: (e) => { ack = e.target.checked; btn.disabled = !ack || !d.approvable_by_me; } });
+    const cb = h('input', { type: 'checkbox', id: 'ack', 'data-field': 'ui.ack', onchange: (e) => { ack = e.target.checked; btn.disabled = !ack || !d.approvable_by_me; } });
     kids.push(h('p', { class: 'status error', role: 'alert' }, t('confirm.sealed_changed')), h('p', {}, cb, ' ', h('label', { for: 'ack' }, t('confirm.review_current'))));
   }
   // 9048 (OD-LIVE-4): a version that no longer waits for approval shows its state as a banner, never a dead button;
@@ -656,6 +825,7 @@ async function confirm(planId, params) {
   }
   if (entry('bnx.cmd_draft_withdraw') && d.created_by === S.me.member_id && ['frozen', 'stale', 'suspended'].includes(d.state)) {
     wd = h('button', { type: 'button', onclick: async () => {
+      if (!(await ask('withdraw'))) return status(t('confirm.cancelled'), 'info');
       try { await api.command('draft_withdraw', { plan_id: d.plan_id }); status(t('task.done'), 'ok'); } catch (e) { fail(e); }
     } }, t('confirm.withdraw'));
     kids.push(wd);
@@ -679,9 +849,9 @@ async function reviewLines(d) {
   const rows = d.items.map((it) => {
     const p = it.payload || {};
     const orig = p.counter_ledger_account_id || ((it.lines || []).find((l) => l.ledger_account_id !== own) || {}).ledger_account_id || '';
-    const sel = p.matches_journal_id ? h('span', { class: 'hint', 'data-seq': it.seq, 'data-orig': '' }, t('confirm.matched')) : h('select', { 'data-seq': it.seq, 'data-orig': orig, 'aria-label': t('review_lines.choice_for', { seq: it.seq }) },
+    const sel = p.matches_journal_id ? h('span', { class: 'hint', 'data-seq': it.seq, 'data-orig': '' }, t('confirm.matched')) : h('select', { 'data-seq': it.seq, 'data-orig': orig, 'data-field': 'ui.account', 'aria-label': t('review_lines.choice_for', { seq: it.seq }) },
       h('option', { value: '' }, '—'), choices.map((c) => h('option', { value: c.id, selected: c.id === orig }, c.label)));
-    const cb = p.needs_review ? h('input', { type: 'checkbox', 'data-seq': it.seq, 'aria-label': t('review_lines.reviewed_for', { seq: it.seq }) }) : null;
+    const cb = p.needs_review ? h('input', { type: 'checkbox', 'data-seq': it.seq, 'aria-label': t('review_lines.reviewed_for', { seq: it.seq }), 'data-field': 'ui.select' }) : null;
     // F-LIVE-8: a line the AI marked stands out, and its type shows (a card payment posted as an expense "refund" is visible)
     return { sel, cb, tr: h('tr', { class: p.needs_review ? 'flagged' : null, 'data-seq': it.seq }, h('td', {}, String(it.seq)),
       h('td', {}, p.transaction_date || ''),
@@ -730,7 +900,7 @@ async function reports() {
   if (entry('bnx.cmd_create_report_snapshot')) {
     let key = api.newKey();
     const f = h('form', { class: 'task-form inline' }, h('div', { class: 'field' }, h('label', { for: 'snap-asof' }, t('reports.as_of')),
-      h('input', { id: 'snap-asof', name: 'as_of', type: 'date', value: today(), required: true })), h('button', { type: 'submit' }, t('reports.create')));
+      h('input', { id: 'snap-asof', name: 'as_of', type: 'date', value: today(), required: true, 'data-field': 'q_report.as_of' })), h('button', { type: 'submit' }, t('reports.create')));
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
@@ -754,6 +924,8 @@ async function reports() {
 
 // --------------------------------------------------------------------------------------------------------- menu / task
 function menu() {
+  const top = h('ul', { class: 'links', id: 'more-top' }, [['accounts', 'nav.accounts'], ['reports', 'nav.reports'], ['settings', 'nav.settings']]
+    .map(([r, k]) => h('li', {}, h('a', { href: `#/${r}`, 'data-route': r }, t(k)))));
   const kids = S.menu.items.map((it) => {
     const tasks = it.tasks.filter((fn) => entry(fn));
     if (!tasks.length) return null;                                 // an item with nothing the caller may do is not shown
@@ -762,9 +934,12 @@ function menu() {
         ...(it.id === 'accounts' && entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', 'data-route': 'setup' }, t('setup.title')))] : []),
         ...tasks.map((fn) => h('li', {}, h('a', { href: `#/${DEDICATED[fn] || `task/${fn}`}`, 'data-task': fn }, t(`task.${fn}`))))]));
   });
-  screen('menu.title', ...kids);
+  screen('menu.title', top, ...kids);
 }
 
+// generic forms of risky commands ask first as well (BR-PWA-2)
+const RISKY = { 'bnx.cmd_authorize_restore': 'restore', 'bnx.cmd_correct_transaction': 'correct', 'bnx.cmd_draft_withdraw': 'withdraw',
+  'bnx.cmd_approve_plan': 'approve' };
 async function task(fn, params) {
   const e = entry(fn);
   if (!e) return screen('task.not_found');
@@ -778,6 +953,7 @@ async function task(fn, params) {
     ev.preventDefault();
     let body;
     try { body = f.values(); } catch { return status(t('error.VALIDATION_FAILED', { field: '__raw' }), 'error'); }
+    if (RISKY[fn] && !(await ask(RISKY[fn], { what: t(`task.${fn}`) }))) return status(t('confirm.cancelled'), 'info');
     try {
       const r = await api.call(e, body, key);
       if (e.kind === 'command') { key = api.newKey(); S.ledger = null; }   // R21 (ISS-035): a command may change the accounts
@@ -811,13 +987,13 @@ async function handoffPrepare(params) {
   const tx0 = S.rows.get(jid);
   let key = api.newKey();
   const f = h('form', { class: 'task-form', novalidate: true },
-    h('div', { class: 'field' }, h('label', { for: 'hp-j' }, t('field.journal_id')), h('input', { id: 'hp-j', name: 'journal_id', value: jid, required: true, autocomplete: 'off' })),
+    h('div', { class: 'field' }, h('label', { for: 'hp-j' }, t('field.journal_id')), h('input', { id: 'hp-j', name: 'journal_id', value: jid, required: true, autocomplete: 'off', 'data-field': 'cmd_handoff_prepare.journal_id' })),
     tx0 ? h('p', { class: 'hint' }, `${tx0.transaction_date} · ${tx0.description} · ${totals([tx0])}`) : '',
-    h('div', { class: 'field' }, h('label', { for: 'hp-l' }, t('handoff.recipient')), h('input', { id: 'hp-l', name: 'label', required: true, autocomplete: 'off' })),
+    h('div', { class: 'field' }, h('label', { for: 'hp-l' }, t('handoff.recipient')), h('input', { id: 'hp-l', name: 'label', required: true, autocomplete: 'off', 'data-field': 'ui.handoff_recipient' })),
     h('div', { class: 'field' }, h('label', { for: 'hp-c' }, t('handoff.code')),
-      h('input', { id: 'hp-c', name: 'code', required: true, pattern: '^[A-Z0-9]{2,10}$', autocomplete: 'off', 'aria-describedby': 'hp-c-h' }),
+      h('input', { id: 'hp-c', name: 'code', required: true, autocomplete: 'off', 'aria-describedby': 'hp-c-h', 'data-field': 'ui.handoff_code' }),
       h('p', { id: 'hp-c-h', class: 'hint' }, t('handoff.code_hint'))),
-    h('div', { class: 'field' }, h('label', { for: 'hp-n' }, t('field.note')), h('input', { id: 'hp-n', name: 'note', autocomplete: 'off', 'aria-describedby': 'hp-n-h' }),
+    h('div', { class: 'field' }, h('label', { for: 'hp-n' }, t('field.note')), h('input', { id: 'hp-n', name: 'note', autocomplete: 'off', 'aria-describedby': 'hp-n-h', 'data-field': 'cmd_handoff_prepare.note' }),
       h('p', { id: 'hp-n-h', class: 'hint' }, t('handoff.note_hint'))),
     h('button', { type: 'submit', class: 'primary' }, t('handoff.generate')));
   const out = h('section', { 'aria-live': 'polite' });
@@ -854,13 +1030,13 @@ async function handoffImport() {
   const f = h('form', { class: 'task-form', novalidate: true },
     h('p', { class: 'hint', id: 'hi-h' }, t('handoff.import_hint')),
     h('div', { class: 'field' }, h('label', { for: 'hi-t' }, t('handoff.paste')),
-      h('textarea', { id: 'hi-t', name: 'text', rows: 10, required: true, spellcheck: 'false', 'aria-describedby': 'hi-h' })),
+      h('textarea', { id: 'hi-t', name: 'text', rows: 10, required: true, spellcheck: 'false', 'aria-describedby': 'hi-h', 'data-field': 'cmd_handoff_import.text' })),
     h('div', { class: 'field' }, h('label', { for: 'hi-a' }, t('handoff.account')),
-      h('select', { id: 'hi-a', name: 'acc', 'aria-describedby': 'hi-a-h' }, h('option', { value: '' }, '—'),
+      h('select', { id: 'hi-a', name: 'acc', 'aria-describedby': 'hi-a-h', 'data-field': 'cmd_handoff_import.account_currency_id' }, h('option', { value: '' }, '—'),
         L.accounts.filter((a) => a.state === 'active').map((a) => h('option', { value: a.account_currency_id }, `${a.label} · ${a.currency}`))),
       h('p', { id: 'hi-a-h', class: 'hint' }, t('handoff.account_hint'))),
     h('fieldset', {}, h('legend', {}, t('handoff.direction')),
-      ['incoming', 'outgoing'].map((k, i) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'dir', value: k, checked: i === 0 }), t(`handoff.${k}`)))),
+      ['incoming', 'outgoing'].map((k, i) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'dir', value: k, checked: i === 0, 'data-field': 'cmd_handoff_import.direction' }), t(`handoff.${k}`)))),
     h('button', { type: 'submit', class: 'primary' }, t('handoff.import')));
   const out = h('section', { 'aria-live': 'polite' });
   f.addEventListener('submit', async (ev) => {
@@ -885,7 +1061,15 @@ async function handoffImport() {
 
 // ------------------------------------------------------------------------------------------------------------ settings
 async function settings() {
-  const kids = [h('button', { type: 'button', onclick: async () => {
+  const sizes = h('fieldset', { id: 'set-ts' }, h('legend', {}, t('settings.textsize')),
+    SIZES.map((v) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'ts', value: String(v), checked: v === TS, 'data-field': 'ui.text_size',
+      onchange: () => { TS = textSize(v); nav(); } }), `${Math.round(v * 100)} %`)));
+  const langs = h('fieldset', { id: 'set-lang' }, h('legend', {}, t('app.lang.label')),
+    [['en', 'English'], ['zh', '中文']].map(([k, lab]) => h('label', { class: 'radio', lang: k === 'zh' ? 'zh-Hans' : 'en' },
+      h('input', { type: 'radio', name: 'lang', value: k, checked: i18n.current() === k, 'data-field': 'ui.lang',
+        onchange: async () => { await i18n.load(k); render(); } }), lab)));
+  const kids = [h('h2', {}, t('settings.display')), sizes, langs, h('p', { class: 'hint', id: 'set-who' }, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) })),
+    h('button', { type: 'button', onclick: async () => {
     try { await api.signOut(); } catch { /* the cookie may already be gone */ }
     await queue.clear();                                           // queued drafts never outlive the session
     S.me = null; status(t('settings.signed_out'), 'ok'); boot();
@@ -919,7 +1103,8 @@ async function consentScreen(params) {
   const grantable = requested.filter((x) => d.consentable.includes(x));
   // 9080 (BR-MEM-4): tax.read is granted for chosen taxpayers and tax document classes only; nothing is pre-selected
   if (grantable.includes('tax.read')) { try { C = await api.query('consent_choices'); } catch (e) { return fail(e); } }
-  const pick = (name, items, val, label) => items.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name, value: val(x) }), h('span', {}, label(x))));
+  const pick = (name, items, val, label) => items.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name, value: val(x),
+    'data-field': name === 'tp' ? 'cmd_approve_ai_connection.taxpayer_ids' : 'cmd_approve_ai_connection.document_classes' }), h('span', {}, label(x))));
   const taxFs = grantable.includes('tax.read') ? [
     h('fieldset', { id: 'cs-taxpayers' }, h('legend', {}, t('consent.taxpayers')), h('p', { class: 'hint' }, t('consent.taxpayers_hint')),
       C.taxpayers.length ? pick('tp', C.taxpayers, (x) => x.party_id, (x) => x.display_name) : h('p', { class: 'hint' }, t('consent.no_taxpayers'))),
@@ -931,12 +1116,12 @@ async function consentScreen(params) {
     h('p', { id: 'cs-who' }, t('consent.who', { client: d.client_name, host: t(`host.${d.host_profile || 'unknown'}`) })),
     h('p', { class: 'hint' }, t(`consent.surface_${surface}`)),
     h('fieldset', {}, h('legend', {}, t('consent.scopes')),
-      grantable.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'scope', value: x, checked: READ_SCOPES.includes(x) }),
+      grantable.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'scope', value: x, checked: READ_SCOPES.includes(x), 'data-field': 'cmd_approve_ai_connection.scopes' }),
         h('span', {}, t(`scope.${x}`)))),
       absent.length ? h('p', { class: 'hint', id: 'cs-absent' }, t('consent.not_offered', { list: absent.map((x) => t(`scope.${x}`)).join('; ') })) : ''),
     h('fieldset', {}, h('legend', {}, t('consent.accounts')), h('p', { class: 'hint' }, t('consent.accounts_hint')),
       L.accounts.filter((a) => a.state === 'active').map((a) => h('label', { class: 'check' },
-        h('input', { type: 'checkbox', name: 'ac', value: a.account_currency_id }), h('span', {}, `${a.label} · ${a.currency}`)))),
+        h('input', { type: 'checkbox', name: 'ac', value: a.account_currency_id, 'data-field': 'cmd_approve_ai_connection.account_currency_ids' }), h('span', {}, `${a.label} · ${a.currency}`)))),
     ...taxFs,
     h('p', { class: 'note', id: 'cs-out' }, t('consent.disclosure')),
     h('p', { class: 'note' }, t('consent.never_posts')),
@@ -975,11 +1160,11 @@ async function onboarding(params) {
   const jid = params && params.get('job');
   const f = h('form', { class: 'task-form', id: 'onb-new', novalidate: true },
     h('div', { class: 'field' }, h('label', { for: 'onb-kind' }, t('onboarding.kind')),
-      h('select', { id: 'onb-kind', name: 'kind' }, ['history_onboarding', 'periodic_import'].map((k) => h('option', { value: k }, t(`onboarding.${k}`))))),
+      h('select', { id: 'onb-kind', name: 'kind', 'data-field': 'cmd_onboarding_create_job.kind' }, ['history_onboarding', 'periodic_import'].map((k) => h('option', { value: k }, t(`onboarding.${k}`))))),
     h('div', { class: 'field' }, h('label', { for: 'onb-title' }, t('onboarding.job_title')),
-      h('input', { id: 'onb-title', name: 'title', required: true, maxlength: 80 })),
+      h('input', { id: 'onb-title', name: 'title', required: true, maxlength: 80, 'data-field': 'cmd_onboarding_create_job.title' })),
     h('div', { class: 'field' }, h('label', { for: 'onb-start' }, t('onboarding.start_policy')),
-      h('select', { id: 'onb-start', name: 'start' }, ['earliest_evidence', 'manual'].map((k) => h('option', { value: k }, t(`onboarding.${k}`))))),
+      h('select', { id: 'onb-start', name: 'start', 'data-field': 'ui.onb_start' }, ['earliest_evidence', 'manual'].map((k) => h('option', { value: k }, t(`onboarding.${k}`))))),
     h('button', { type: 'submit', class: 'primary', disabled: entry('bnx.cmd_onboarding_create_job') ? null : true }, t('onboarding.create')));
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -1019,7 +1204,7 @@ async function sha256Hex(buf) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 function upload() {
-  const input = h('input', { type: 'file', id: 'upload-file', accept: '.pdf,.png,.jpg,.jpeg,.csv,.txt,.md,.eml,.ofx,.qfx,.xlsx' });
+  const input = h('input', { type: 'file', id: 'upload-file', accept: '.pdf,.png,.jpg,.jpeg,.csv,.txt,.md,.eml,.ofx,.qfx,.xlsx', 'data-field': 'ui.upload_file' });
   const out = h('p', { id: 'upload-result', role: 'status' });
   const go = async () => {
     const f = input.files && input.files[0];
@@ -1075,7 +1260,7 @@ async function documents() {
 function addAccounts(c, L) {
   const missing = L.accounts.filter((a) => !c.account_currency_ids.includes(a.account_currency_id));
   if (c.state !== 'active' || !missing.length || !entry('bnx.cmd_grant_ai_connection_accounts')) return '';
-  const boxes = missing.map((a) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: a.account_currency_id }),
+  const boxes = missing.map((a) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: a.account_currency_id, 'data-field': 'cmd_grant_ai_connection_accounts.account_currency_ids' }),
     ` ${a.label} · ${a.currency}`));
   const key = api.newKey();
   return h('details', { class: 'add-accounts', 'data-connection': c.connection_id }, h('summary', {}, t('connections.add_accounts')),
@@ -1142,7 +1327,8 @@ function go(path) { location.hash = `#/${path}`; }
 
 async function render() {
   nav();
-  status('');
+  const fl = S.flash; S.flash = null;                // a result that moved to another screen is shown there (e.g. Edit → Save)
+  status(fl ? fl[0] : '', fl ? fl[1] : 'info');
   if (!S.me) return login();
   const [path, qs] = (location.hash.slice(2) || 'home').split('?');
   const params = new URLSearchParams(qs || '');
@@ -1154,6 +1340,7 @@ async function render() {
     if (r === 'review') return await review();
     if (r === 'confirm') return await confirm(arg, params);
     if (r === 'reports') return await reports();
+    if (r === 'accounts') return await accounts();
     if (r === 'menu') return menu();
     if (r === 'task') return await task(decodeURIComponent(arg), params);
     if (r === 'settings') return await settings();
@@ -1202,6 +1389,7 @@ document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefa
 window.addEventListener('online', () => document.body.classList.remove('offline'));
 window.addEventListener('offline', () => document.body.classList.add('offline'));
 await i18n.load();
+fields.observe(main());                                    // as-typed field rules on every screen (BR-PWA-2, BR-PWA-6)
 if (!navigator.onLine) document.body.classList.add('offline');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
 boot();

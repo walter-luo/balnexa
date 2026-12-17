@@ -579,7 +579,7 @@
    "version": "9084"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R24",
+ "pwa_shell": "bnx-shell-V2.0-R01",
  "sbom": [
   {
    "ecosystem": "npm",

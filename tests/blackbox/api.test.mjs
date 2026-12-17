@@ -348,9 +348,11 @@ test('BB-SCHEMA-01 body validated against the catalog input schema; error codes 
   assert.deepEqual([c.status, c.json.error, c.json.field], [422, 'VALIDATION_FAILED', '$.settled_rate']);
   const arr = await call('/api/v1/queries/f1_balances', { body: [1, 2], cookie: S.owner });
   assert.deepEqual([arr.status, arr.json.error], [422, 'VALIDATION_FAILED']);
-  // a value the schema does not type is judged by the database, which answers with the same code
+  // a value the schema does not type is judged by the field rule table (WP12, BR-PWA-6), with the same code, the field and
+  // the rule class; the value is never echoed
   const db = await cmd('register_evidence', { size: '-1', sha256_declared: '00', name: 'x.pdf' }, S.owner, { 'idempotency-key': 'bb-sch-0002' });
-  assert.deepEqual([db.status, db.json.error, db.json.field], [422, 'VALIDATION_FAILED', undefined]);
+  assert.deepEqual([db.status, db.json.error, db.json.field, db.json.rule], [422, 'VALIDATION_FAILED', 'size', 'COUNT']);
+  assert.ok(!db.text.includes('-1'), 'the refused value is not echoed');
   const noKey = await cmd('create_category', { kind: 'expense', currency: 'CAD', name_en: 'x' }, S.owner);
   assert.deepEqual([noKey.status, noKey.json.error], [422, 'IDEMPOTENCY_KEY_REQUIRED']);
   const ok = await call('/api/v1/queries/f1_balances', { body: { as_of: '2026-12-31' }, cookie: S.owner });
@@ -693,6 +695,31 @@ test('AT-AIH-04 tool classes: no RC-POST/RC-ADMIN tool is listed; read-only conn
   assert.deepEqual(bal, bal0, 'nothing posted');
   const bad = await rpcAt(S.bearer, 'tools/call', { name: 'fin_balances_as_of', arguments: [1] });
   assert.deepEqual([bad.json.result.isError, bad.json.result.structuredContent.error], [true, 'VALIDATION_FAILED']);
+});
+
+test('AT-BR-FIELD backend (BR-INT-3, BR-PWA-6): a value the field rule table forbids is refused on REST and MCP with the same pinned error, field and rule; the value is never echoed and nothing changes', async () => {
+  const base = { account_currency_id: S.ac.account_currency_id, transaction_date: '2026-03-07', economic_type: 'consumption_expense', amount: '-3.00',
+    counter_ledger_account_id: S.groc, description: 'field rule case' };
+  // oracle: the rule class of each field as listed in docs/v2/Field_Rule_Table.md (reviewed by the Owner), not read from the code
+  // (each value passes the catalog's JSON schema, so the refusal is the rule's own)
+  const cases = [['amount', '012.00', 'MONEY'], ['amount', '-007.50', 'MONEY'],
+    ['description', 'card 4520 1234 5678 9010', 'TEXT_LONG'], ['description', ' leading space', 'TEXT_LONG'],
+    ['transaction_date', '1980-01-01', 'DATE'], ['transaction_date', '2100-01-01', 'DATE']];
+  const plans0 = (await call('/api/v1/queries/review_queue', { body: {}, cookie: S.owner })).json.plans.length;
+  let n = 0;
+  for (const [field, value, rule] of cases) {
+    const body = { ...base, [field]: value };
+    const r = await call('/api/v1/commands/draft_create_transaction', { body, bearer: S.bearerApi, headers: { 'idempotency-key': `bb-field-rest-${'abcdefgh'[n]}` } });
+    assert.deepEqual([r.status, r.json.error, r.json.field, r.json.rule], [422, 'VALIDATION_FAILED', field, rule], `REST ${field}=${value}`);
+    const m = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_create_transaction', arguments: { ...body, idempotency_key: `bb-field-mcp-${'abcdefgh'[n]}` } })).json.result;
+    assert.deepEqual([m.isError, m.structuredContent.error, m.structuredContent.field, m.structuredContent.rule], [true, 'VALIDATION_FAILED', field, rule], `MCP ${field}=${value}`);
+    for (const t of [r.text, JSON.stringify(m)]) assert.ok(!t.includes(value.trim()), `the refused value is not echoed (${field})`);
+    n++;
+  }
+  // a query parameter is checked as well (LIMIT 1..500)
+  const q = await call('/api/v1/queries/report', { body: { report_code: 'RP-01', limit: 0 }, cookie: S.owner });
+  assert.deepEqual([q.status, q.json.field, q.json.rule], [422, 'limit', 'LIMIT']);
+  assert.equal((await call('/api/v1/queries/review_queue', { body: {}, cookie: S.owner })).json.plans.length, plans0, 'no draft was created');
 });
 
 test('AT-MOD-01 CRA feature groups (9082, BR-INST-3, BR-TAX-6): a group the Owner switches off is named by whoami, left out of the MCP tool list and refused by the Core on both surfaces; switched on, the same tools return', async () => {
