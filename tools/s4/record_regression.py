@@ -36,7 +36,7 @@ def main():
         sys.exit("--label must be letters, digits and hyphens")
     out = os.path.join(ROOT, "EVIDENCE", "regression", f"{when:%Y-%m-%d}_{a.sha[:7]}" + (f"_{a.label}" if a.label else ""))
     os.makedirs(out, exist_ok=True)
-    rows, skipped, tot = [], [], {"pass": 0, "fail": 0, "skip": 0}
+    rows, skipped, tot, br_rows = [], [], {"pass": 0, "fail": 0, "skip": 0}, []
     for p in sorted(glob.glob(os.path.join(a.src, "*.txt"))):
         name = os.path.basename(p)
         if os.path.getsize(p) > MAX:
@@ -44,8 +44,12 @@ def main():
         shutil.copyfile(p, os.path.join(out, name))
         t = open(p, errors="replace").read()
         m = re.search(r"== (pg1[67]): (\d+) PASS, (\d+) FAIL, (\d+) SKIP", t)
+        mb = re.search(r"== (pg1[67]): leaves PASS (\d+), FAIL (\d+), NOT_TESTED (\d+) of \d+", t)   # BR acceptance runner
         if m:
             pa, fa, sk = int(m.group(2)), int(m.group(3)), int(m.group(4))
+        elif mb:
+            pa, fa, sk = int(mb.group(2)), int(mb.group(3)), int(mb.group(4))
+            br_rows.append(name[:-4])
         else:
             mp, mf = re.findall(r"^# pass (\d+)$", t, re.M), re.findall(r"^# fail (\d+)$", t, re.M)
             if mp:
@@ -70,6 +74,8 @@ def main():
              f"**Totals:** {tot['pass']} pass, {tot['fail']} fail, {tot['skip']} skip", "",
              "| Suite | Pass | Fail | Skip |", "|---|---|---|---|"]
     lines += [f"| {n} | {p} | {f} | {s} |" for n, p, f, s in rows]
+    if br_rows:
+        lines += ["", "BR acceptance (" + ", ".join(br_rows) + ") counts leaves: Skip is NOT_TESTED (provider cases and later work packages)."]
     if skipped:
         lines += ["", "Not kept (over 2 MiB): " + ", ".join(skipped)]
     lines += ["", "Raw outputs are the `*.txt` files beside this index; per-suite result JSON files are under `results/`."]
