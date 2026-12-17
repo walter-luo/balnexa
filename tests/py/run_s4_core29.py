@@ -40,6 +40,9 @@ class DriveMirror(threading.Thread):
                     continue
                 dst = os.path.join(self.root, "inbox", f)
                 if not os.path.exists(dst + ".gen"):
+                    # the mirror can see an object before the job's HandoffStore has made inbox/ (the tampered-copy step
+                    # starts its mirror first): make it here, or the thread dies and the drill times out
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
                     shutil.copyfile(os.path.join(ob, f), dst)
                     if self.tamper:
                         b = bytearray(open(dst, "rb").read()); b[-10] ^= 0xFF; open(dst, "wb").write(bytes(b))
