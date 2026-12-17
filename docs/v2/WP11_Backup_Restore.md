@@ -177,7 +177,8 @@ never gets a lease.
 | unit UT-GH-OIDC-01, UT-WP11-01 | GitHub OIDC pinning; result schemas; watch on backstop ticks only; release range |
 
 Fixtures `S12_backup.json`, `S30_backup_schedule.json`, `INT6_roles.json`; cases `tests/py/br_cases_wp11.py`; double
-`tests/py/mock_drive.py` (Drive v3 subset and Neon snapshots, synthetic data only). AT-BR-S30 uses 2027 dates because the
+`tests/py/mock_drive.py` (Drive v3 subset and Neon snapshots, synthetic data only). AT-BR-S12 needs a PostgreSQL 16 and a
+17 cluster in the same run, so every CI `db-tests` job starts both (the suites themselves use only `BNX_SERVER`). AT-BR-S30 uses 2027 dates because the
 K2 key activation of the test world happens at the real current time; the 2026 DST dates are checked through the date rule.
 
 ## Internal decisions (made in this package, listed for the Owner)

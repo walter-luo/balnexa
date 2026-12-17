@@ -73,15 +73,19 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -q postgresql-16 postgresql-17
           sudo systemctl stop postgresql || true
-      - name: Start the test cluster (socket and port expected by tests/py/harness.py)
+      - name: Start the test clusters (socket and port expected by tests/py/harness.py)
+        # Both majors run in every job: the suites use only BNX_SERVER, but AT-BR-S12 (WP11) restores one backup into
+        # every major at or above the source's and refuses an older one, so it needs the other major's cluster too.
         run: |
-          V=${{ matrix.pg }}; D=/var/lib/postgresql/ci$V; S=/var/lib/postgresql/bnx$V
-          sudo install -d -o postgres -g postgres -m 0755 "$D" "$S"
           LP=""; if [ "${{ matrix.collation }}" = "icu-en-US" ]; then LP="--locale-provider=icu --icu-locale=en-US"; fi
-          sudo -u postgres /usr/lib/postgresql/$V/bin/initdb -D "$D/data" -U postgres --auth=trust -E UTF8 --locale=C.UTF-8 $LP > /dev/null
-          sudo -u postgres /usr/lib/postgresql/$V/bin/pg_ctl -D "$D/data" -o "-p 554$V -k $S -c listen_addresses=" -l "$D/server.log" -w start
-          psql "host=$S port=554$V user=postgres dbname=postgres" -Atc 'select version()'
-          psql "host=$S port=554$V user=postgres dbname=postgres" -Atc "select 'default collation: ' || datlocprovider::text || ' ' || datcollate from pg_database where datname = 'template1'"
+          for V in 16 17; do
+            D=/var/lib/postgresql/ci$V; S=/var/lib/postgresql/bnx$V
+            sudo install -d -o postgres -g postgres -m 0755 "$D" "$S"
+            sudo -u postgres /usr/lib/postgresql/$V/bin/initdb -D "$D/data" -U postgres --auth=trust -E UTF8 --locale=C.UTF-8 $LP > /dev/null
+            sudo -u postgres /usr/lib/postgresql/$V/bin/pg_ctl -D "$D/data" -o "-p 554$V -k $S -c listen_addresses=" -l "$D/server.log" -w start
+            psql "host=$S port=554$V user=postgres dbname=postgres" -Atc 'select version()'
+            psql "host=$S port=554$V user=postgres dbname=postgres" -Atc "select 'default collation: ' || datlocprovider::text || ' ' || datcollate from pg_database where datname = 'template1'"
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
