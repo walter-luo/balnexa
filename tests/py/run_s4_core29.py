@@ -27,7 +27,7 @@ def test(tid, ref):
 
 
 class DriveMirror(threading.Thread):
-    """plays the AI's Drive round trip: every object in outbox/ comes back in inbox/ with a digit generation"""
+    """plays the AI's Drive round trip: every object in outbox/ comes back in inbox/ with a digit generation and an owner-only access check"""
     def __init__(self, root, tamper=False, gen_from=None):
         super().__init__(daemon=True)
         self.root, self.tamper, self.gen_from, self.done = root, tamper, gen_from, threading.Event()
@@ -45,6 +45,8 @@ class DriveMirror(threading.Thread):
                         b = bytearray(open(dst, "rb").read()); b[-10] ^= 0xFF; open(dst, "wb").write(bytes(b))
                     g = os.path.join(self.gen_from, f + ".gen") if self.gen_from else None
                     open(dst + ".gen", "w").write(open(g).read() if g and os.path.exists(g) else str(time.time_ns() // 1000))
+                    # 9084 (WP11): the AI's owner-only check of the uploaded object with its Drive tools
+                    open(dst + ".access", "w").write(json.dumps({"ok": True, "owner_only": True, "link_sharing": False, "permissions": 1}))
             time.sleep(0.05)
 
 

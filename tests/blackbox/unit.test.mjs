@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
 import { evaluate } from '../../apps/worker/src/binding.js';
-import { jwksResolver, verifyGoogleIdToken, AuthError } from '../../apps/worker/src/jwt.js';
+import { jwksResolver, verifyGoogleIdToken, verifyGithubJobToken, GITHUB_ISSUER, AuthError } from '../../apps/worker/src/jwt.js';
 import { dispatch, handleItem, KINDS, DEFER, isBackstopTick } from '../../apps/worker/src/dispatch.js';
 import { RELEASE } from '../../apps/worker/src/release.js';
 import * as mcp from '../../apps/worker/src/mcp.js';
@@ -348,4 +348,55 @@ test('UT-FED-01 federation (WP10): signed peer query answered only for a registe
   assert.deepEqual([v, seen.length], [{ fallback: true }, 0], 'a secret that is not the installed key asks no peer');
   v = await fed.view({ db: dbA }, cred, {}, net('ok'));
   assert.deepEqual([v, seen.length], [{ fallback: true }, 0], 'without federation the view is this instance only');
+});
+
+test('UT-GH-OIDC-01 WP11: a GitHub Actions OIDC token leases only for the pinned repository, workflow and ref (BR-BKP-5)', async () => {
+  const k = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...k.publicKey.export({ format: 'jwk' }), kid: 'gh1', alg: 'RS256' };
+  const pin = { issuer: 'github', repository: 'owner/ops', workflow_ref: 'owner/ops/.github/workflows/backup.yml@refs/heads/main', ref: 'refs/heads/main' };
+  const tok = (claims = {}, kid = 'gh1') => {
+    const now = Math.floor(Date.now() / 1000);
+    const h = b64u(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' }));
+    const p = b64u(JSON.stringify({ iss: GITHUB_ISSUER, aud: 'exec-aud', sub: 'repo:owner/ops:ref:refs/heads/main', repository: pin.repository,
+      workflow_ref: pin.workflow_ref, ref: pin.ref, event_name: 'schedule', iat: now, nbf: now - 5, exp: now + 300, ...claims }));
+    return `${h}.${p}.${b64u(crypto.sign('RSA-SHA256', Buffer.from(`${h}.${p}`), k.privateKey))}`;
+  };
+  const opt = { jwks: { keys: [jwk] }, audience: 'exec-aud', pin };
+  const c = await verifyGithubJobToken(tok(), opt);
+  assert.deepEqual([c.sub, c.email, c.azp], ['repo:owner/ops:ref:refs/heads/main', 'github-actions@balnexa.invalid', pin.workflow_ref]);
+  for (const bad of [{ repository: 'fork/ops' }, { workflow_ref: 'owner/ops/.github/workflows/other.yml@refs/heads/main' }, { ref: 'refs/heads/dev' },
+                     { iss: 'https://accounts.google.com' }, { aud: 'other' }, { exp: Math.floor(Date.now() / 1000) - 3600 }]) {
+    await assert.rejects(verifyGithubJobToken(tok(bad), opt), AuthError, JSON.stringify(bad));
+  }
+  await assert.rejects(verifyGithubJobToken(tok({}, 'unknown'), opt), AuthError);
+  await assert.rejects(verifyGithubJobToken(tok(), { ...opt, pin: { ...pin, issuer: undefined } }), AuthError, 'a Google pin never accepts a GitHub token');
+  await assert.rejects(verifyGithubJobToken(tok({ event_name: 'push' }), { ...opt, pin: { ...pin, event_names: ['schedule', 'workflow_dispatch'] } }), AuthError);
+});
+
+test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the backup watch runs on backstop ticks only; release range', async () => {
+  const { schemaFor } = await import('../../apps/worker/src/exec_schemas.js');
+  const h = 'b'.repeat(64), id = '7f0c2a52-9b1e-4c56-8a51-3b2d9c0e1f10', t = '2026-12-17T08:15:00+00:00';
+  const ok = { run_id: id, started_at: t, ended_at: t, local_date: '2026-12-17', tier: 'LATEST', destination: 'OFF_PROVIDER', outcome: 'VERIFIED',
+    attempt: 1, object: { generation: '1AbC_def-123', remote_sha256: h }, sizes: { compressed_kib: 10, wire_kib: 40 }, dump_sha256: h,
+    plaintext_sha256: h, header_sha256: h, access: { ok: true, owner_only: true, link_sharing: false, permissions: 1 },
+    manifest: { format: 'bnx-backup-manifest/1', counts: { originals: 2 }, keys: ['owner-k2a', 'drill-k2a'] }, manifest_sha256: h };
+  const s = schemaFor('BACKUP', 'backup_recorded');
+  assert.equal(validate(s, ok), null);
+  assert.equal(validate(s, { ...ok, tier: 'DAILY', retain_until: t }), null, 'the 9083 database of the release range');
+  assert.equal(validate(s, { ...ok, object: { generation: '../x' } }).path, '$.object.generation');
+  assert.equal(validate(s, { ...ok, access: { ok: true, owner_only: true } }).path, '$.access.link_sharing');
+  assert.equal(validate(s, { ...ok, manifest: { ...ok.manifest, files: [] } }).path, '$.manifest.files');
+  const m = schemaFor('BACKUP_MAINT', 'backup_recorded');
+  assert.equal(validate(m, { started_at: t, ended_at: t, trash: [{ run_id: id, result: 'TRASHED' }], neon: [{ op: 'DELETED', snapshot_ref: 'br-snap-1' }] }), null);
+  assert.equal(validate(m, { started_at: t, ended_at: t, trash: [{ run_id: id, result: 'DELETED' }] }).path, '$.trash[0].result');
+  const watch = async (iso) => {
+    const db = mockDb([]);
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) } };
+    await dispatch(env, new Date(iso).getTime());
+    return db.calls.filter((c) => c[1] === 'wrk_backup_watch');
+  };
+  assert.equal((await watch('2026-10-30T13:20:00Z')).length, 0);
+  assert.deepEqual((await watch('2026-11-01T06:02:00Z')).map((c) => JSON.parse(c[2][0])), [{ now: '2026-11-01T06:02:00.000Z' }]);
+  assert.deepEqual(RELEASE.supports_schema.extension, ['9083', '9084']);
 });

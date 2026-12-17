@@ -78,7 +78,19 @@ export async function dispatch(env, nowMs = Date.now()) {
   const st = await env.db.one('bnx_worker', 'select bnx.wrk_queue_status() r', []);
   await env.KV.put('bnx:drained', String(st.drained_generation));
   const recurring = decision.backstop ? await recurringTick(env.db, nowMs) : null;
-  return { ...decision, neon: true, processed, deferred, status: st, recurring };
+  const backup = decision.backstop ? await backupWatch(env.db, nowMs) : null;
+  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup };
+}
+
+// WP11 (9084; BR-BKP-2, BR-BKP-4): missed-run detection independent of the backup job and of any device or session. On backstop
+// ticks only; the alerts (BACKUP_MISSED, BACKUP_DAY_FAILED, BACKUP_STALE, DRILL_OVERDUE) are idempotent per date or month. A
+// failure is logged and retried on the next backstop tick.
+export async function backupWatch(db, nowMs) {
+  try {
+    return await db.one('bnx_worker', 'select bnx.wrk_backup_watch($1::jsonb) r', [JSON.stringify({ now: new Date(nowMs).toISOString() })]);
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 200) };
+  }
 }
 
 // V2.1 CR-07 (9078): the recurring tick runs on backstop ticks only (every BACKSTOP_HOURS), so a reminder or a missed-charge

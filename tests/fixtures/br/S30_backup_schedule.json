@@ -1,0 +1,270 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  }
+ },
+ "as_of": "2026-06-30",
+ "description": "The unattended scheduled runner (tools/s4/scheduled_backup.py) fired at 03:15, 04:15, 05:15 and 06:15 America/Toronto on simulated days, against a mock Google Drive and a mock Neon API, with the Worker's promoter tick and missed-run watch after every firing; no Owner session and no AI session. Publish A, miss a day, fail B twice (Drive throttling, then an object that is not owner-only), publish B on the third attempt, trash A; restore B from Drive alone.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "2000.00",
+   "date": "2026-06-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-06-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "1800.00",
+   "category": "Salary",
+   "checkpoint": "A",
+   "date": "2026-06-05",
+   "type": "income"
+  },
+  {
+   "amount": "120.45",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-06-08",
+   "type": "card_purchase"
+  },
+  {
+   "amount": "100.00",
+   "card": "C",
+   "date": "2026-06-12",
+   "from": "A",
+   "type": "card_repayment"
+  },
+  {
+   "account": "A",
+   "amount": "75.10",
+   "category": "Interest",
+   "checkpoint": "B",
+   "date": "2026-06-15",
+   "type": "income"
+  }
+ ],
+ "expect": {
+  "dst": {
+   "date_rule_firings_per_day": 4,
+   "drive_backups_untrashed_after": 1,
+   "local_dates": [
+    "2027-03-13",
+    "2027-03-14",
+    "2027-03-15",
+    "2027-11-06",
+    "2027-11-07",
+    "2027-11-08"
+   ],
+   "missed_in_window": [],
+   "sessions_added": 0,
+   "verified_per_day": 1
+  },
+  "managed": {
+   "a_trashed": true,
+   "attempts": {
+    "2027-07-05": [
+     "VERIFIED"
+    ],
+    "2027-07-06": [
+     "VERIFIED"
+    ]
+   },
+   "neon_copy_of": "B",
+   "neon_events": [
+    "CREATED",
+    "CREATED",
+    "DELETED"
+   ],
+   "neon_snapshots": 1,
+   "sessions_added": 0
+  },
+  "native_only": {
+   "a_trashed": true,
+   "alert_kinds": [
+    "BACKUP_ACCESS_NOT_VERIFIED",
+    "BACKUP_FAILED",
+    "BACKUP_MISSED"
+   ],
+   "attempts": {
+    "2027-06-01": [
+     "VERIFIED"
+    ],
+    "2027-06-03": [
+     "FAILED",
+     "FAILED",
+     "VERIFIED"
+    ]
+   },
+   "b_publications": 1,
+   "day_failed": [],
+   "drill": "PASS",
+   "drill_recovery_age_hours": "1.0",
+   "drive_backups_untrashed_after": 1,
+   "drive_backups_untrashed_during_b_failures": 1,
+   "failure_reasons": [
+    "ACCESS_NOT_OWNER_ONLY",
+    "DRIVE_429_rateLimitExceeded"
+   ],
+   "missed": [
+    "2027-06-02"
+   ],
+   "neon_copies": 0,
+   "new_tables": 0,
+   "reference_after": "B",
+   "reference_during_b_failures": "A",
+   "sessions_added": 0
+  }
+ },
+ "id": "S30",
+ "literal": {
+  "steps.A.balances.A": "3800.00",
+  "steps.B.balances.A": "3775.10",
+  "steps.B.balances.C": "20.45"
+ },
+ "schedule": {
+  "firings": [
+   "03:15",
+   "04:15",
+   "05:15",
+   "06:15"
+  ],
+  "note": "The simulated days follow the real clock of the run (the regime and the K2 keys are activated when the test world is built), so the live simulation uses the next DST boundaries (2027-03-14, 2027-11-07); the 2026 boundaries the leaf names are checked on the database's date rule with the same firing times (date_rule_days).",
+  "timezone": "America/Toronto",
+  "variants": {
+   "dst": {
+    "date_rule_days": [
+     "2026-03-07",
+     "2026-03-08",
+     "2026-03-09",
+     "2026-10-31",
+     "2026-11-01",
+     "2026-11-02"
+    ],
+    "days": [
+     {
+      "date": "2027-03-13",
+      "events_upto": "A",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-03-14",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-03-15",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-11-06",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-11-07",
+      "events_upto": "B",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-11-08",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     }
+    ],
+    "neon_mode": "NATIVE_ONLY"
+   },
+   "managed": {
+    "days": [
+     {
+      "date": "2027-07-05",
+      "events_upto": "A",
+      "firings": [
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-07-06",
+      "events_upto": "B",
+      "firings": [
+       "ok",
+       "ok"
+      ]
+     }
+    ],
+    "neon_mode": "MANAGED"
+   },
+   "native_only": {
+    "days": [
+     {
+      "date": "2027-06-01",
+      "events_upto": "A",
+      "firings": [
+       "ok",
+       "ok",
+       "ok",
+       "ok"
+      ]
+     },
+     {
+      "date": "2027-06-02",
+      "firings": []
+     },
+     {
+      "date": "2027-06-03",
+      "events_upto": "B",
+      "firings": [
+       "throttle",
+       "shared",
+       "ok",
+       "ok"
+      ]
+     }
+    ],
+    "neon_mode": "NATIVE_ONLY"
+   }
+  }
+ },
+ "source": "BR V2.1 \u00a73.11 BR-BKP-1, BR-BKP-2, BR-BKP-4, BR-BKP-5; Owner decision 2026-12-17 (superseded backup to the Drive trash); AT-BR-S30 (synthetic data only)"
+}

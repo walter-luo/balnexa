@@ -14,7 +14,7 @@
 // (503, fail closed); B7 audience is passed to bnx.resolve_actor; commands and queries resolve through the bnx-tools/1.0
 // catalog read from the Core (unknown -> 404; schema-qualified dispatch) and the body is validated against its
 // input_schema before the database call (VALIDATION_FAILED, the database's own code).
-import { verifyGoogleIdToken, verifyJobToken, jwksResolver, AuthError } from './jwt.js';
+import { verifyGoogleIdToken, verifyJobToken, verifyGithubJobToken, jwksResolver, GITHUB_JWKS_URL, AuthError } from './jwt.js';
 import { dispatch, shouldReadNeon } from './dispatch.js';
 import { scanJson, scrub } from './sin_detector.js';
 import { bindings } from './binding.js';
@@ -69,6 +69,12 @@ function jwks(env) {
   if (env.GOOGLE_JWKS) return env.GOOGLE_JWKS;                     // static set (tests) or a resolver function
   if (!RESOLVERS.has(env)) RESOLVERS.set(env, jwksResolver({ fetchFn: env.JWKS_FETCH }));
   return RESOLVERS.get(env);
+}
+const GH_RESOLVERS = new WeakMap();
+function githubJwks(env) {                                          // WP11: GitHub Actions OIDC key set
+  if (env.GITHUB_JWKS) return env.GITHUB_JWKS;
+  if (!GH_RESOLVERS.has(env)) GH_RESOLVERS.set(env, jwksResolver({ url: GITHUB_JWKS_URL, fetchFn: env.JWKS_FETCH }));
+  return GH_RESOLVERS.get(env);
 }
 
 // PWA documents (CORE-9; UA V1.2 §12; OR-U-01/06): the page may talk only to this origin and to Google Identity Services for
@@ -297,7 +303,10 @@ export default {
         const auth = req.headers.get('authorization') || '';
         let claims;
         try {
-          claims = await verifyJobToken(auth.startsWith('Bearer ') ? auth.slice(7) : null, { jwks: jwks(env), audience: env.EXEC_AUDIENCE, pin });
+          const tok = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+          claims = pin && pin.issuer === 'github'                         // WP11: the scheduled backup workflow (GitHub OIDC)
+            ? await verifyGithubJobToken(tok, { jwks: githubJwks(env), audience: env.EXEC_AUDIENCE, pin })
+            : await verifyJobToken(tok, { jwks: jwks(env), audience: env.EXEC_AUDIENCE, pin });
         } catch (e) { if (e instanceof AuthError) return json(401, { error: 'UNAUTHENTICATED' }); throw e; }
         if (p === '/exec/v1/due') {                                       // DOC-2 (9025): what this job kind can lease now
           const r = await env.db.one('bnx_worker', 'select bnx.wrk_exec_due($1::jsonb) r', [JSON.stringify({

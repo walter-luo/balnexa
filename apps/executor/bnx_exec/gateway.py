@@ -80,6 +80,37 @@ class MetadataTokenProvider:
         return tok
 
 
+class GithubOidcTokenProvider:
+    """WP11 (9084): GitHub-signed OIDC ID token of a scheduled workflow job (``permissions: id-token: write``). GitHub Actions
+    sets ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN; the token is requested for the Gateway's
+    EXEC_AUDIENCE. The Worker verifies it against GitHub's JWKS and pins repository, workflow_ref and ref (jwt.js). The request
+    token is a secret of the job and is never logged. Cached until one minute before expiry."""
+    def __init__(self, audience, env=None, opener=None):
+        e = env if env is not None else __import__("os").environ
+        self.url, self._req = e.get("ACTIONS_ID_TOKEN_REQUEST_URL"), e.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        if not self.url or not self._req:
+            raise ValueError("not in a GitHub Actions job with id-token: write")
+        self.audience, self._opener = audience, opener or urllib.request.urlopen
+        self._tok, self._exp = None, 0
+
+    def __call__(self):
+        if self._tok and time.time() < self._exp - 60:
+            return self._tok
+        sep = "&" if "?" in self.url else "?"
+        req = urllib.request.Request(self.url + sep + "audience=" + urllib.request.quote(self.audience, safe=""),
+                                     headers={"authorization": "Bearer " + self._req, "accept": "application/json"})
+        with self._opener(req, timeout=10) as r:
+            tok = json.loads(r.read())["value"]
+        import base64
+        try:
+            body = tok.split(".")[1]
+            self._exp = float(json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))).get("exp", 0))
+        except (IndexError, ValueError):
+            self._exp = time.time() + 240
+        self._tok = tok
+        return tok
+
+
 class GatewayClient:
     """HTTP client of /exec/v1/lease and /exec/v1/complete."""
     def __init__(self, base_url, tokens, opener=None, timeout=30, retries=3, backoff=1.0):

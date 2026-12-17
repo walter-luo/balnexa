@@ -1,5 +1,5 @@
 {
- "executor": "bnx-exec-0.1.0-core8",
+ "executor": "bnx-exec-0.2.0-wp11",
  "format": "bnx-release-manifest/1.0",
  "migrations": [
   {
@@ -571,6 +571,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "456f5600593b15ce03f5ff82e413a28b9e1cc25263dfd93e10f555d5302f1f5b",
    "version": "9083"
+  },
+  {
+   "file": "9084_v2_backup_latest_only.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "b0b601bc540addfb872a7fc235f116fc72dd2b0a4d5d1919520a7a50afd915ea",
+   "version": "9084"
   }
  ],
  "pwa_shell": "bnx-shell-V1.0-R24",
@@ -764,8 +770,8 @@
     "0109"
    ],
    "extension": [
-    "9082",
-    "9083"
+    "9083",
+    "9084"
    ]
   },
   "version": "V2.0-R01",

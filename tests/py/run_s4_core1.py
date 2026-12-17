@@ -693,6 +693,9 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.mail_read_end", "bnx.mail_folders", "bnx.mail_message_key", "bnx.mail_read_of", "bnx.mail_read_progress",
     "bnx.cmd_mail_read_start", "bnx.cmd_mail_record_page", "bnx.cmd_mail_record_message", "bnx.cmd_mail_read_end",
     "bnx.mail_clue_links", "bnx.intake_mail_summary",  # 9083 WP5 read-only mail (BR-IN-6)
+    "bnx.backup_regime", "bnx.backup_object_event", "bnx.backup_neon_copy", "bnx.backup_regime_at", "bnx.backup_reference",
+    "bnx.backup_superseded_at", "bnx.backup_trash_due", "bnx.backup_neon_live", "bnx.bkp_originals", "bnx.wrk_backup_maint_state",
+    "bnx.wrk_backup_watch", "bnx.cmd_set_backup_regime",  # 9084 WP11 latest-only backup (BR V2.1 §3.11)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

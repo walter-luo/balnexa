@@ -1,0 +1,200 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  }
+ },
+ "as_of": "2026-03-31",
+ "backup": {
+  "clock": {
+   "day1": "2027-01-11",
+   "day2": "2027-01-12",
+   "firings": [
+    "03:15",
+    "04:15"
+   ],
+   "timezone": "America/Toronto"
+  },
+  "deleted_original": "s12-c-2026-01.pdf",
+  "documents": [
+   {
+    "export": "Synthetic runtime instructions, revision 7",
+    "kind": "runtime_instructions",
+    "mime": "application/vnd.google-apps.document",
+    "name": "Balnexa runtime instructions",
+    "revisions": [
+     "r1",
+     "r7"
+    ]
+   },
+   {
+    "export": "topic,note\nsynthetic,row\n",
+    "kind": "tax_knowledge",
+    "mime": "application/vnd.google-apps.spreadsheet",
+    "name": "Tax knowledge",
+    "revisions": [
+     "r3"
+    ]
+   },
+   {
+    "content": "SYNTHETIC PNG BYTES bank one",
+    "kind": "logos",
+    "mime": "image/png",
+    "name": "synthetic-bank-one.png"
+   },
+   {
+    "kind": "operating_log",
+    "mime": "application/vnd.google-apps.form",
+    "name": "Operating log form"
+   }
+  ],
+  "expect": {
+   "day1_attempts": [
+    "FAILED",
+    "VERIFIED"
+   ],
+   "day2_attempts": [
+    "FAILED"
+   ],
+   "document_revisions": {
+    "runtime_instructions": "r7",
+    "tax_knowledge": "r3"
+   },
+   "extra_rows": 5,
+   "extra_sequence_last_value": 1004,
+   "failure_reason_prefix": "DRIVE_429",
+   "manifest_counts": {
+    "config_missing": 0,
+    "documents": 3,
+    "documents_unsupported": 1,
+    "originals": 3,
+    "originals_missing": 0,
+    "originals_new": 3
+   },
+   "originals_restored": 3,
+   "refusals": {
+    "other_instance_target": "WRONG_INSTANCE: target",
+    "tampered_digest": "CORRUPT_ARTIFACT: digest",
+    "tampered_no_digest": "DECRYPT_FAILED",
+    "target_exists": "TARGET_EXISTS",
+    "wrong_instance": "WRONG_INSTANCE: artifact"
+   }
+  },
+  "extra": {
+   "rows": [
+    "synthetic extra 1",
+    "synthetic extra 2",
+    "synthetic extra 3",
+    "synthetic extra 4",
+    "synthetic extra 5"
+   ],
+   "sequence": "bnx.br_wp11_seq",
+   "start": 1000,
+   "table": "bnx.br_wp11_extra"
+  },
+  "originals": [
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s12 statement A 2026-01",
+    "media_type": "application/pdf",
+    "name": "s12-a-2026-01.pdf"
+   },
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s12 card C 2026-01",
+    "media_type": "application/pdf",
+    "name": "s12-c-2026-01.pdf"
+   },
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s12 receipt groceries",
+    "media_type": "image/jpeg",
+    "name": "s12-receipt-2026-01-20.jpg"
+   }
+  ]
+ },
+ "description": "A synthetic household backed up by the Executor to a mock Google Drive (restricted pg_dump in one exported snapshot, originals vault, document exports, rebuild configuration, manifest, K2 age), with a new table and sequence added by a later migration, a posting committed while pg_dump runs, a throttled first attempt and a retry; a throttled attempt on the next day; one original then deleted from the intake folder and the source database dropped; restore from the Drive artifact alone into PostgreSQL 16 and 17.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "5000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "3200.00",
+   "category": "Salary",
+   "date": "2026-01-15",
+   "type": "income"
+  },
+  {
+   "amount": "245.60",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-01-20",
+   "type": "card_purchase"
+  },
+  {
+   "amount": "1500.00",
+   "date": "2026-02-01",
+   "fee": "2.50",
+   "from": "A",
+   "to": "B",
+   "type": "internal_transfer"
+  },
+  {
+   "amount": "245.60",
+   "card": "C",
+   "date": "2026-02-10",
+   "from": "A",
+   "type": "card_repayment"
+  },
+  {
+   "amount": "88.20",
+   "card": "C",
+   "category": "Consumption",
+   "checkpoint": "snapshot",
+   "date": "2026-02-18",
+   "type": "card_purchase"
+  },
+  {
+   "account": "B",
+   "amount": "40.00",
+   "category": "Interest",
+   "concurrent": true,
+   "date": "2026-03-01",
+   "type": "income"
+  }
+ ],
+ "id": "S12",
+ "literal": {
+  "final.balances.B": "2540.00",
+  "steps.snapshot.balances.A": "6451.90",
+  "steps.snapshot.balances.B": "2500.00",
+  "steps.snapshot.balances.C": "88.20"
+ },
+ "source": "BR V2.1 \u00a73.11 BR-BKP-3, BR-BKP-4, BR-INT-6, BR-INST-1; AT-BR-S12 (synthetic data only)",
+ "variant": "drive_restore"
+}

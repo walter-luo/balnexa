@@ -12,6 +12,8 @@ Without Google Cloud there is no Cloud Run job and no Google-signed job identity
 ``<root>/outbox/`` and waits until the AI has uploaded it and placed the re-downloaded copy in ``<root>/inbox/`` with a
 sidecar ``<name>.gen`` holding the Drive generation (the upload time in microseconds, digits only, as the Worker's result
 schema requires). ``get_file`` waits for ``<root>/inbox/<name>`` the same way. Only ciphertext passes through either folder.
+WP11 (9084): ``access`` waits for ``<root>/inbox/<name>.access``, the AI's owner-only check of the uploaded object. The handoff
+path has no trash (BACKUP_MAINT needs a vault with ``trash``) and no originals source.
 """
 import json
 import os
@@ -81,6 +83,22 @@ class HandoffStore:
             raise ValueError("generation")
         # the digest is the uploaded object's as stored (re-downloaded), so that the job compares the upload with its archive
         return {"generation": gen, "sha256": file_digests(p)["sha256"], "size": os.path.getsize(p)}
+
+    def access(self, name):
+        """WP11 (9084): the AI checks the uploaded object's Drive permissions with its Drive tools and writes the result as
+        inbox/<name>.access ({"ok", "owner_only", "link_sharing", "permissions"}); without it the check is not verified"""
+        self.notify({"handoff": "access", "object": name})
+        p = os.path.join(self.root, "inbox", flat(name) + ".access")
+        end = time.time() + self.timeout
+        while time.time() < end:
+            if os.path.exists(p):
+                try:
+                    a = json.load(open(p))
+                except ValueError:
+                    return {"ok": False, "reason": "UNREADABLE"}
+                return {k: a.get(k) for k in ("ok", "owner_only", "link_sharing", "permissions")}
+            time.sleep(self.poll)
+        return {"ok": False, "reason": "NO_ACCESS_CHECK"}
 
     def get_file(self, name, dst):
         self.notify({"handoff": "download", "object": name})

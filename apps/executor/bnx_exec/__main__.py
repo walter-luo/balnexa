@@ -8,19 +8,33 @@ Runs one job kind over the given items (no item = one item with item_id null: BA
 import argparse
 import sys
 
-from . import docjobs, gateway, restore, runner, store
+from . import docjobs, drive, gateway, neon, restore, runner, store
+
+
+def tokens_for(cfg):
+    if cfg.token_source == "github":                                  # WP11: scheduled GitHub Actions job (OIDC)
+        return gateway.GithubOidcTokenProvider(cfg.exec_audience, env=cfg.env)
+    if cfg.id_token_file:
+        return gateway.StaticTokenProvider(path=cfg.id_token_file)
+    return gateway.MetadataTokenProvider(cfg.exec_audience)
 
 
 def build(cfg):
-    tokens = gateway.StaticTokenProvider(path=cfg.id_token_file) if cfg.id_token_file else gateway.MetadataTokenProvider(cfg.exec_audience)
-    gw = gateway.GatewayClient(cfg.gateway_url, tokens)
+    gw = gateway.GatewayClient(cfg.gateway_url, tokens_for(cfg))
     completer = gateway.StagerCompleter(cfg.stager_dsn) if cfg.complete_via == "stager" else gw
+    client = drive.DriveClient.from_env(cfg.env) if cfg.vault_kind == "drive" or cfg.doc_folders_spec else None
+    if cfg.vault_kind == "drive":
+        vault = drive.DriveStore(client, cfg.drive_vault_folder) if client else None
+    else:
+        vault = store.LocalStore(cfg.vault_root) if cfg.vault_root else None
     ctx = runner.Context(cfg,
                          artifacts=store.LocalStore(cfg.artifact_root) if cfg.artifact_root else None,
-                         vault=store.LocalStore(cfg.vault_root) if cfg.vault_root else None,
+                         vault=vault,
                          evidence=store.LocalStore(cfg.evidence_root) if cfg.evidence_root else None,
                          provisioner=restore.LocalProvisioner(cfg.drill_conninfo, cfg.drill_admin, cfg.db_dir, cfg.drill_prefix)
                          if cfg.drill_conninfo else None)
+    ctx.originals = ctx.documents = drive.DriveSource(client) if client else None
+    ctx.neon = neon.NeonClient.from_env(cfg.env)
     return ctx, gw, completer
 
 
