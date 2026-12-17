@@ -345,8 +345,9 @@ def t_upgrade_r1_head(server, ev):
     H.expense(H.owner, "1.00", date="2026-04-01")                 # R1 posting path still works after the upgrade
     H.close()
     json.dump({"fingerprint": fp_pre, "config_status": st2}, open(os.path.join(ev, "AT-MIG-10_result.json"), "w"), indent=1, default=str)
+    # the whole fingerprint (64 hex): a short prefix can read as a 9-digit government number to guard C6 (sin_repo_scan)
     return (f"R1 head (15 migrations) with data -> B002 -> 9002..9004 (0 violations) -> adopt (PENDING_DEPLOY, not active) -> "
-            f"install_activate_config -> ACTIVE v{cv}; ledger fingerprint pre = post = bnx.ledger_fingerprint() ({fp_pre[:12]}…); "
+            f"install_activate_config -> ACTIVE v{cv}; ledger fingerprint pre = post = bnx.ledger_fingerprint() ({fp_pre}); "
             f"account fail-closed (region UNKNOWN, balances hidden with EXCLUDED_SCOPE:UNKNOWN) until the Owner verifies the R1 free-text "
             f"institution; then q_balances identical to R1; audit chain intact (+2 installer events, +1 verification); R1 posting works afterwards")
 

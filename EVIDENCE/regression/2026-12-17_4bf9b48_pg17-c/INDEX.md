@@ -51,3 +51,5 @@
 BR acceptance (pg17.run_br_acceptance) counts leaves: Skip is NOT_TESTED (provider cases and later work packages).
 
 Raw outputs are the `*.txt` files beside this index; per-suite result JSON files are under `results/`.
+
+Correction (2026-12-17, after the push of this record): the original `pg17.run_s4_core1` output printed a 12-hex prefix of the synthetic ledger fingerprint, which the repository SIN scan (guard C6) read as a 9-digit number. `tests/py/run_s4_core1.py` now prints the whole fingerprint, and `pg17.run_s4_core1.txt` and `results/pg17/run_s4_core1/s4_core1_results.json` were replaced by a re-run of that suite alone on PG17 C with the changed test (12 PASS, 0 FAIL, the same count as the original run). The original files stay in the Git history (commit bbc1b5c), listed in `tools/s4/sin_repo_scan_allow.txt`.
