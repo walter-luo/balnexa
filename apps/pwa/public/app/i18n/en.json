@@ -766,5 +766,8 @@
  "task.bnx.q_citation_check": "Check evidence citations",
  "task.bnx.cmd_ai_session_start": "Start an AI work session",
  "task.bnx.cmd_ai_session_end": "End an AI work session",
- "task.bnx.cmd_report_skill_copies": "Report AI skill copies"
+ "task.bnx.cmd_report_skill_copies": "Report AI skill copies",
+ "task.bnx.q_clean_start_status": "Clean start status",
+ "task.bnx.cmd_record_owner_authorization": "Record an authorization for a clean-start step",
+ "task.bnx.cmd_withdraw_owner_authorization": "Withdraw a clean-start authorization"
 }

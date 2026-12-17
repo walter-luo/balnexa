@@ -178,6 +178,7 @@ OVERRIDES = {
     ("cmd_record_runtime_instructions", "tests"): "TEXT_LONG",       # 9087: the tests that cover the change, as text
     ("q_citation_check", "claim_kind"): "CHOICE",             # 9087: figure or tax
     ("q_oplog_entry_check", "entry"): "PASTE",                # 9087: a whole end-of-session entry, up to 20,000 characters
+    ("cmd_record_owner_authorization", "reference"): "TEXT_SHORT",  # 9088: where the Owner gave it, up to 120 characters
 }
 
 # PWA fields that are not a catalog parameter; the PWA marks each with data-field="ui.<name>"

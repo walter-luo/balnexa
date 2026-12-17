@@ -282,7 +282,7 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": "The move of real Drive folders (drive scope) and the reset of the real instance are Owner steps under their own authorizations"
   },
   {
    "id": "AT-BR-S14",

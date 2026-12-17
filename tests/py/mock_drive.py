@@ -13,6 +13,9 @@ API POST /v1/documents/{id}:batchUpdate with insertText at endOfSegmentLocation 
 paragraph mark and the text goes before it; the plain-text export is a BOM and the body without that final mark; every write
 adds a Drive revision). ``docs_scope = "drive.file"`` allows the Docs write only on files this API created (the real
 drive.file rule); ``"documents"`` (default) on any Doc.
+WP13 (9088, clean-start archive): POST /drive/v3/files also creates a folder; PATCH /drive/v3/files/{id}?addParents&removeParents
+moves a file or folder (id, content and children unchanged; recorded in ``moves``). ``move_scope = "drive.file"`` refuses a move of
+a file this API did not create (403 insufficientFilePermissions), as the real drive.file scope does.
 
 Neon: GET/POST/DELETE /api/v2/projects/{p}/snapshots…, POST …/branches/{b}/snapshot?name&timestamp. ``max_snapshots``
 mirrors the Free plan's one manual snapshot.
@@ -45,6 +48,8 @@ class MockGoogle:
         self.token_refreshes = 0
         self.refresh_ok = True
         self.docs_scope = "documents"
+        self.move_scope = "drive"                 # "drive.file": a move of a file this API did not create is refused (WP13, 9088)
+        self.moves = []
 
     # ------------------------------------------------------------------ setup helpers (synthetic)
     def _id(self):
@@ -179,6 +184,15 @@ def make_handler(g):
                         j = json.loads(body or b"{}")
                         if "trashed" in j:
                             f["trashed"] = bool(j["trashed"])
+                        if "addParents" in qs or "removeParents" in qs:                    # move (WP13, 9088)
+                            if g.move_scope == "drive.file" and not f.get("app_created"):
+                                return self._err(403, "insufficientFilePermissions")
+                            add, rem = qs.get("addParents", ""), [x for x in qs.get("removeParents", "").split(",") if x]
+                            if add and (add not in g.files or g.files[add]["mimeType"] != FOLDER) or any(x not in f["parents"] for x in rem):
+                                return self._err(400, "badRequest")
+                            f["parents"] = [x for x in f["parents"] if x not in rem] + ([add] if add and add not in f["parents"] else [])
+                            g.moves.append((f["id"], add, tuple(rem)))
+                            return self._send(200, g.meta(f))
                         return self._send(200, {"id": f["id"], "trashed": f["trashed"]})
                     if sub == "/export" and "body" in f:
                         return self._send(200, g.doc_text(f["id"]).encode(), ctype=qs.get("mimeType", "text/plain"))
@@ -197,8 +211,12 @@ def make_handler(g):
                     return self._send(200, g.meta(f))
                 if method == "POST" and path == "/drive/v3/files":                      # metadata-only create (WP13)
                     md = json.loads(body or b"{}")
-                    if md.get("mimeType") != GOOGLE + "document" or len(md.get("parents") or []) != 1:
+                    if md.get("mimeType") not in (GOOGLE + "document", FOLDER) or len(md.get("parents") or []) != 1:
                         return self._err(400, "badRequest")
+                    if md["mimeType"] == FOLDER:                                         # folder create (WP13, 9088)
+                        fid = g.folder(md["name"], md["parents"][0])
+                        g.files[fid]["app_created"] = True
+                        return self._send(200, g.meta(g.files[fid]))
                     fid = g.add(md["name"], md["parents"][0], mime=md["mimeType"], body="\n")
                     g.files[fid]["app_created"] = True
                     return self._send(200, g.meta(g.files[fid]))

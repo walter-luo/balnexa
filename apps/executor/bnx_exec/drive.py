@@ -165,6 +165,20 @@ class DriveClient:
     def trash(self, file_id):
         return self._call("PATCH", f"/drive/v3/files/{file_id}", {"fields": "id,trashed", "supportsAllDrives": "true"}, body={"trashed": True})
 
+    # WP13 (9088, the clean-start archive): a folder, its children and a move. A move keeps the file id, its content and its
+    # revisions; only the parent changes. Moving a file Balnexa did not create needs the ``drive`` scope (drive.file cannot).
+    def create_folder(self, name, parent):
+        return self._call("POST", "/drive/v3/files", {"fields": FIELDS, "supportsAllDrives": "true"},
+                          body={"name": name, "parents": [parent], "mimeType": FOLDER})
+
+    def children(self, folder_id):
+        return self.list(f"{q_str(folder_id)} in parents and trashed = false")
+
+    def move(self, file_id, add_parent, remove_parents):
+        return self._call("PATCH", f"/drive/v3/files/{file_id}",
+                          {"addParents": add_parent, "removeParents": ",".join(remove_parents), "fields": FIELDS,
+                           "supportsAllDrives": "true"}, body={})
+
 
 def q_str(s):
     return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"

@@ -261,7 +261,10 @@
     "bnx.cmd_decide_runtime_instructions",
     "bnx.cmd_rollback_runtime_instructions",
     "bnx.q_skill_copies",
-    "bnx.q_ai_sessions"
+    "bnx.q_ai_sessions",
+    "bnx.q_clean_start_status",
+    "bnx.cmd_record_owner_authorization",
+    "bnx.cmd_withdraw_owner_authorization"
    ]
   }
  ]

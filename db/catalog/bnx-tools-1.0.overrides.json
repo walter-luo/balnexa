@@ -75,7 +75,10 @@
   "q_ai_sessions": "The latest AI work sessions with host, start, log month and revision, and state (OPEN, ENDED, UNFINISHED)",
   "q_oplog_entry_check": "Check an end-of-session entry before you write it to the operating log: entry (text). It must have the parts Operating events, Current status, Open items, Unfinished work and Planned items, and hold no SIN, card or account number, phone number or address. Nothing is stored",
   "q_oplog_lines": "The result lines of unattended job runs (backup, restore drill) for the operating log, with their month and whether they are already in the month's Doc",
-  "q_citation_check": "Check the citations you mean to give before you state a figure (claim_kind figure: a ledger_version and a Balnexa record) or a tax claim (claim_kind tax: a tax slip or tax document). citations [{kind, id}] with kind ledger_version, statement, report_snapshot, tax_slip or tax_document. The operating log and an index summary are never evidence (REFUSED)"
+  "q_citation_check": "Check the citations you mean to give before you state a figure (claim_kind figure: a ledger_version and a Balnexa record) or a tax claim (claim_kind tax: a tax slip or tax document). citations [{kind, id}] with kind ledger_version, statement, report_snapshot, tax_slip or tax_document. The operating log and an index summary are never evidence (REFUSED)",
+  "q_clean_start_status": "The clean-start state of this instance: the first-real-intake hold (NONE, HOLD or OPEN), the archive of the old derived folders (NONE, STARTED or ARCHIVED), the final-archive candidate, the Owner's authorizations (ARCHIVE_MOVE, RESET, PRODUCTION_DEPLOY, FIRST_REAL_INTAKE) with their state, and the latest clean-start events. Changes nothing",
+  "cmd_record_owner_authorization": "Owner, in the app only: record one authorization of a clean-start step: action (ARCHIVE_MOVE, RESET, PRODUCTION_DEPLOY or FIRST_REAL_INTAKE), authorized_on (the day given, within the last 30 days), reference (where it was given) and an optional note. Valid 30 days; consumed once by its step",
+  "cmd_withdraw_owner_authorization": "Owner, in the app only: withdraw an available authorization (auth_id) with a reason"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -7574,6 +7577,65 @@
       "minLength": 1,
       "maxLength": 20000,
       "description": "The whole end-of-session entry you mean to append"
+     }
+    }
+   }
+  },
+  "cmd_record_owner_authorization": {
+   "input": {
+    "type": "object",
+    "required": [
+     "action",
+     "authorized_on",
+     "reference"
+    ],
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "ARCHIVE_MOVE",
+       "RESET",
+       "PRODUCTION_DEPLOY",
+       "FIRST_REAL_INTAKE"
+      ],
+      "description": "The clean-start step the Owner authorized"
+     },
+     "authorized_on": {
+      "type": "string",
+      "format": "date",
+      "description": "The day the Owner gave it: today or within the last 30 days"
+     },
+     "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Where it was given, e.g. the message or minute that records it"
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     }
+    }
+   }
+  },
+  "cmd_withdraw_owner_authorization": {
+   "input": {
+    "type": "object",
+    "required": [
+     "auth_id",
+     "reason"
+    ],
+    "properties": {
+     "auth_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "An AVAILABLE authorization from the clean-start status"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
      }
     }
    }

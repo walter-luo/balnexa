@@ -766,5 +766,8 @@
  "task.bnx.q_citation_check": "检查证据引用",
  "task.bnx.cmd_ai_session_start": "开始 AI 工作会话",
  "task.bnx.cmd_ai_session_end": "结束 AI 工作会话",
- "task.bnx.cmd_report_skill_copies": "报告 AI 技能副本"
+ "task.bnx.cmd_report_skill_copies": "报告 AI 技能副本",
+ "task.bnx.q_clean_start_status": "清洁启动状态",
+ "task.bnx.cmd_record_owner_authorization": "登记清洁启动步骤的授权",
+ "task.bnx.cmd_withdraw_owner_authorization": "撤回清洁启动授权"
 }
