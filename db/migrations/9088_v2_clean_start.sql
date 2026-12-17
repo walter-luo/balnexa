@@ -46,6 +46,9 @@
 --       never moved to the Drive trash by latest-only retention, and its keys are never pruned (BR-RST-1: kept, recoverable).
 --   FIX bnx.cmd_record_ownership (9086): the event kinds are those of the table (9070 added tax_allocation); 9086 refused a
 --       tax allocation as VALIDATION_FAILED kind.
+--   FIX bnx.cmd_reassign_account_institution (9006): audit subject keys from_institution_id and to_institution_id, so the
+--       SIN guard's UUID exemption applies (an institution UUID with a Luhn-valid 9-digit run refused the command).
+--   FIX bnx.cmd_file_tax_document (9082): revision_of is audited as revision_of_id, as 9047 did for merge_into.
 --   NEW q_clean_start_status (tier 0; MCP sys.clean_start.status): hold state, authorizations, events, classification counts,
 --       the final-archive candidate (not compared: the comparison hashes every table and runs in the tool's plan).
 -- Expand-only.
@@ -746,6 +749,84 @@ begin
   perform bnx.audit(a, 'record_ownership', jsonb_build_object('account_id', cmd->>'account_id'), cmd, v);
   return bnx.idem_end(a, 'record_ownership', cmd, jsonb_build_object('ledger_version', v));
 end $$;
+
+-- ---------- FIX bnx.cmd_reassign_account_institution (9006) ----------
+-- The audit subject named the two institution UUIDs 'from' and 'to'. Those keys are not identifier keys for the 9011 guard C2
+-- (the UUID/hex exemption needs a key ending in id, uuid, ...), so an institution whose UUID holds a Luhn-valid 9-digit run in
+-- its 12-character group refused every reassignment to or from it with SIN_CANDIDATE (AT-REG-18 on PG17 C at ab229e5; about
+-- 0.1 % per UUID, the class 9030 fixed for correct_transaction). The keys are now from_institution_id and to_institution_id;
+-- nothing reads them. Earlier audit events keep their keys (append-only).
+create or replace function bnx.cmd_reassign_account_institution(cred jsonb, cmd jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred); role text; rc jsonb; acc record; tgt record; v bigint; prior uuid; e uuid;
+        reason text := coalesce(cmd->>'reason', 'CORRECTION');
+begin
+  role := bnx.require(a, 3);
+  if role <> 'owner' then perform bnx.fail('FORBIDDEN_ROLE', 'P0403'); end if;
+  perform bnx.require_t3_fresh(a);
+  rc := bnx.idem_begin(a, 'reassign_account_institution', cmd); if rc is not null then return rc; end if;
+  if reason not in ('CORRECTION','BRAND_MIGRATION','VERIFICATION','MERGE') or coalesce(cmd->>'authorization_ref', '') = '' then
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'reason/authorization_ref'); end if;
+  select * into acc from bnx.account where id = (cmd->>'account_id')::uuid for update;
+  if not found or acc.institution_id is null then perform bnx.fail('NOT_FOUND', 'P0404'); end if;
+  select * into tgt from bnx.institution where id = (cmd->>'institution_id')::uuid;
+  if not found or tgt.status not in ('ACTIVE_SEED','VERIFIED_ACTIVE') then perform bnx.fail('INSTITUTION_NOT_ELIGIBLE', 'P0422'); end if;
+  if tgt.id = acc.institution_id then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'same institution'); end if;
+  v := bnx.next_version();
+  select id into prior from bnx.account_institution_event where account_id = acc.id order by event_seq desc limit 1;
+  insert into bnx.account_institution_event(account_id, institution_id, reason, effective_from, recorded_version, actor_member_id,
+                                            authorization_ref, prior_event_id)
+  values (acc.id, tgt.id, reason, coalesce((cmd->>'effective_from')::date, current_date), v, a.member_id, cmd->>'authorization_ref', prior)
+  returning id into e;
+  perform set_config('bnx.institution_reassign', pg_current_xact_id()::text, true);
+  update bnx.account set institution_id = tgt.id,
+         region_scope = coalesce(bnx.region_of_jurisdiction(tgt.jurisdiction), region_scope),
+         institution_grandfathered = false
+   where id = acc.id;
+  perform set_config('bnx.institution_reassign', '', true);
+  perform bnx.audit(a, 'reassign_account_institution', jsonb_build_object('account_id', acc.id,
+                    'from_institution_id', acc.institution_id, 'to_institution_id', tgt.id, 'event_id', e), cmd, v);    -- 9088
+  return bnx.idem_end(a, 'reassign_account_institution', cmd, jsonb_build_object('event_id', e, 'ledger_version', v));
+end $$;
+
+-- ---------- FIX bnx.cmd_file_tax_document (9082) ----------
+-- The revised document is a UUID under the key revision_of, which has no id token, so the SIN guard of bnx.audit read it as
+-- free text and refused, about 0.1 % of the time and then for good, a revision of a document whose UUID holds a Luhn-valid
+-- 9-digit run (the class 9047 fixed for merge_into). It is audited as revision_of_id; the request and its idempotency hash
+-- are unchanged. Found by a static sweep after AT-REG-18 failed on PG17 C: these two were the last UUID values under keys
+-- without an id token, in audit subjects and in command input schemas.
+CREATE OR REPLACE FUNCTION bnx.cmd_file_tax_document(cred jsonb, cmd jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+declare a bnx.actor := bnx.resolve_actor(cred); rc jsonb; r jsonb; _disc uuid; _p uuid; _y int; _iss date; _inst uuid; _acc uuid;
+        _rev uuid; _sup uuid; _names text[];
+begin
+  perform bnx.require(a, 3);
+  perform bnx.cra_require('tax_package');                                                                             -- 9082
+  rc := bnx.idem_begin(a, 'file_tax_document', cmd); if rc is not null then return rc; end if;
+  begin _disc := (cmd->>'discovery_id')::uuid; _p := (cmd->>'taxpayer_party_id')::uuid; _y := (cmd->>'tax_year')::int;
+        _iss := (cmd->>'issued_on')::date; _inst := (cmd->>'issuer_institution_id')::uuid; _acc := (cmd->>'account_id')::uuid;
+        _rev := (cmd->>'revision_of')::uuid; _sup := (cmd->>'supersedes_id')::uuid;
+        if cmd ? 'printed_names' then                                                                                   -- 9074
+          if jsonb_typeof(cmd->'printed_names') <> 'array'
+             or exists (select 1 from jsonb_array_elements(cmd->'printed_names') e where jsonb_typeof(e) <> 'string') then
+            raise exception 'printed_names'; end if;
+          _names := array(select e from jsonb_array_elements_text(cmd->'printed_names') e);
+        end if;
+        if (cmd ? 'evidence_ref' and jsonb_typeof(cmd->'evidence_ref') <> 'object') or (cmd ? 'amount' and jsonb_typeof(cmd->'amount') <> 'string')
+           or (cmd ? 'issuer_name' and jsonb_typeof(cmd->'issuer_name') <> 'string') then raise exception 'types'; end if;
+  exception when others then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'ids, tax_year, issued_on, printed_names or amount'); end;
+  r := bnx.tax_file(_disc, cmd->'evidence_ref', cmd->>'doc_class', _p, _names, _y, cmd->>'jurisdiction', _iss, _inst, cmd->>'issuer_name',
+                    _acc, cmd->>'amount', cmd->>'currency', _rev, _sup, a.member_id, 'app', false);
+  perform bnx.audit(a, 'file_tax_document', jsonb_build_object('filings', jsonb_array_length(r->'filings'), 'doc_class', cmd->>'doc_class',
+                                                               'state', r->>'state'),
+                    case when cmd ? 'revision_of' then (cmd - 'revision_of') || jsonb_build_object('revision_of_id', cmd->'revision_of')  -- 9088
+                         else cmd end, (r->>'ledger_version')::bigint);
+  return bnx.idem_end(a, 'file_tax_document', cmd, r || jsonb_build_object('tax_document_id', r->'filings'->0->'tax_document_id'));
+end $function$;
 
 -- =====================================================================================================================
 -- Part 5. The first real-data intake hold (BR-RST-2)

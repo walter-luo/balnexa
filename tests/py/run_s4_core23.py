@@ -119,6 +119,59 @@ def t_merge_uuid(server, ev):
     return f"merge into a UUID with a Luhn-valid run accepted ({out['merged'][0]}); a SIN-shaped label still refused ({out['still guarded']})"
 
 
+
+# the UUID parameters audited under another key (9047 merge_into, 9088 revision_of); any other command parameter that carries a
+# UUID must have a key the SIN guard's UUID exemption covers (last token id, ids, uuid, ...), or a random UUID can refuse it
+RENAMED_UUID_PARAMS = {"cmd_resolve_account_proposal.merge_into": "merge_into_id", "cmd_file_tax_document.revision_of": "revision_of_id"}
+
+
+@test("AT-SIN-03", "9088 (static: every UUID parameter of a command's input schema sits under a key the SIN guard exempts, or is "
+                   "audited under one; the reassignment's audit subject uses id keys; AT-REG-18 runs a Luhn-run institution UUID)")
+def t_uuid_keys(server, ev):
+    import re
+    H = C4.household(server, "bnx_c23uuid")
+    with C1.migrator(H.server, H.db) as cx:
+        toks = set(cx.execute("select jsonb_array_elements_text(bnx.sin_detector_spec()->'hex_exempt'->'key_tokens')").fetchall())
+        toks = {t[0] for t in toks}
+        rows = cx.execute("select p.proname, obj_description(p.oid, 'pg_proc'), p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
+                          "where n.nspname = 'bnx' and p.proname like 'cmd\\_%%'").fetchall()
+    H.close()
+    found, srcs = [], {}
+
+    def last(k):
+        t = [x for x in re.split(r"[_\W]+", k.lower()) if x]
+        return t[-1] if t else ""
+
+    def walk(fn, sc, key):
+        if not isinstance(sc, dict):
+            return
+        items = sc.get("items") if isinstance(sc.get("items"), dict) else {}
+        if (sc.get("format") == "uuid" or items.get("format") == "uuid") and key is not None and last(key) not in toks:
+            found.append(f"{fn}.{key}")
+        for k, v in (sc.get("properties") or {}).items():
+            walk(fn, v, k)
+        if items.get("properties"):
+            walk(fn, items, key)
+
+    for fn, c, src in rows:
+        srcs[fn] = src
+        try:
+            d = json.loads(c or "")
+        except ValueError:
+            continue
+        if d.get("kind") == "command":
+            walk(fn, d.get("input_schema") or {}, None)
+    renamed = {k: (f"'{v}'" in srcs[k.split(".")[0]]) for k, v in RENAMED_UUID_PARAMS.items()}
+    subject = re.search(r"bnx\.audit\(a, 'reassign_account_institution', jsonb_build_object\(([^;]*)\), cmd", srcs["cmd_reassign_account_institution"])
+    subject_keys = sorted(re.findall(r"'([a-z_]+)',", subject.group(1))) if subject else None
+    out = {"uuid params under other keys": sorted(found), "renamed in the audit payload": renamed, "reassign subject keys": subject_keys}
+    json.dump(out, open(os.path.join(ev, "AT-SIN-03.json"), "w"), indent=1)
+    check(sorted(found) == sorted(RENAMED_UUID_PARAMS) and all(renamed.values())
+          and subject_keys == ["account_id", "event_id", "from_institution_id", "to_institution_id"], f"{out}")
+    return (f"{len(rows)} commands: UUID parameters outside the exempt keys are only {sorted(found)}, each audited under an id key; the "
+            f"reassignment's subject keys are {subject_keys}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)

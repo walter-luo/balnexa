@@ -151,6 +151,17 @@ refused. The part-1 leaves record legal and beneficial ownership only, so they d
 the part-1 field-check cases its negative ones. The same run found that ten WP13 tools had curated input schemas without
 output schemas (AT-OUT-02); 9088 now carries their output schemas.
 
+The full regression of that fix (ab229e5) passed on PG16 C and PG17 ICU and failed one suite on PG17 C: AT-REG-18 refused an
+institution reassignment with `SIN_CANDIDATE`. Cause, present since 9006: the audit subject of `cmd_reassign_account_institution`
+named the two institution UUIDs `from` and `to`, keys the SIN guard does not treat as identifiers, so a UUID whose last group
+holds a Luhn-valid 9-digit run (about 0.1 % of UUIDs; institution UUIDs are made at install) refused every reassignment to or
+from that institution. A static sweep of all audit subjects and all command input schemas then found one more of the same class:
+`cmd_file_tax_document` audits its request with the revised document's UUID under `revision_of`. 9088 renames the subject keys
+(`from_institution_id`, `to_institution_id`) and audits `revision_of` as `revision_of_id` (the request and its idempotency hash
+unchanged), as 9030 and 9047 did for the earlier cases. AT-REG-18 now also reassigns to an institution whose UUID holds a run
+made at run time, and AT-SIN-03 (run_s4_core23.py) fails if a new command parameter carries a UUID under a key the guard does
+not exempt.
+
 ## Tests
 
 | Leaf | Fixture | What it shows |
@@ -253,6 +264,8 @@ after approval one journal and one movement. The real Drive move and the real re
 - The audit SIN guard exempts only uuid and hex values under id keys. A Drive file or revision id that happens to contain a
   9-digit Luhn-valid run would be refused as `SIN_CANDIDATE`; mock ids are digit-free. Proposed for WP14: exempt Drive-id
   values under id keys.
+- AT-SIN-03 sees only the UUID parameters that input schemas declare; the inner fields of structured parameters are not
+  declared yet, so a UUID inside one under a non-id key would not be found by it.
 - `PRODUCTION_DEPLOY` is recorded but consumed only by the WP14 deployment procedure.
 - Moving the real folders needs the `drive` scope; verify mode is the alternative.
 - Derived objects in object storage that belonged to cleared records stay (unreferenced) until a cleanup job exists.

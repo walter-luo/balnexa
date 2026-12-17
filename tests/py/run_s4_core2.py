@@ -321,11 +321,34 @@ def t_reassign(server, ev):
         except psycopg.Error as e:
             check("PROJECTION_DRIFT" in str(e), str(e)); out.append("projection without event: PROJECTION_DRIFT at commit")
     n_after = one(H, "select count(*) from bnx.account_institution_event where account_id = %s", (acc["account_id"],))[0]
+    # 9088: an institution whose UUID holds a Luhn-valid 9-digit run (made at run time, never written or printed) can be the
+    # target; the audit subject names it under an id key, where the SIN guard's UUID exemption applies
+    from run_s4_core23 import luhn_uuid
+    gen = luhn_uuid()
+    for _ in range(200):
+        u = next(gen)
+        if one(H, "select bnx.sin_json_has(jsonb_build_object('to', %s::text)), bnx.sin_json_has(jsonb_build_object('to_institution_id', %s::text))",
+               (u, u)) == (True, False):
+            break
+    else:
+        raise Fail("no test UUID found")
+    with C1.migrator(H.server, H.db) as cx:
+        cx.execute("insert into bnx.institution select (jsonb_populate_record(null::bnx.institution, to_jsonb(i) || jsonb_build_object("
+                   "'id', %s::text, 'code', 'SYN_RUN_BANK', 'name_en', 'Synthetic Run Bank', 'name_zh', null, 'bic', null))).* "
+                   "from bnx.institution i where code = 'HSBC_HK'", (u,))
+        cx.commit()
+    H.cmd(H.owner, "reassign_account_institution", account_id=acc["account_id"], institution_id=u, authorization_ref="owner-T3-c")
+    run_target = one(H, "select (select code from bnx.institution where id = a.institution_id), "
+                        "(select array_agg(k order by k) from bnx_audit.audit_event e, jsonb_object_keys(e.subject) k "
+                        "  where e.seq = (select max(seq) from bnx_audit.audit_event where command = 'reassign_account_institution')) "
+                        "from bnx.account a where a.id = %s", (acc["account_id"],))
     H.close()
     check(n_ev == 1 and n_after == 3 and hist[0] is None and hist[1] == "CTB" and hist[2] == "PC_BANK" and hist[3] == "HSBC_HK" and hist[4] == "HK",
           f"{n_ev} {n_after} {hist}")
+    check(run_target == ("SYN_RUN_BANK", ["account_id", "event_id", "from_institution_id", "to_institution_id"]), f"{run_target}")
     return (f"refused (no partial event/projection): {out}; events INITIAL -> CORRECTION -> CORRECTION; institution_at: before the account existed none, "
-            f"at the old ledger version CTB, at the new version PC_BANK, now HSBC_HK; region follows (HK)")
+            f"at the old ledger version CTB, at the new version PC_BANK, now HSBC_HK; region follows (HK); a target whose UUID holds a "
+            f"Luhn-valid run (refused under the old subject key 'to') is accepted, subject keys {run_target[1]}")
 
 
 @test("AT-POL-01", "UA §5.4.1 (financial policy)")
