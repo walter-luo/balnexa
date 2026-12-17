@@ -5,6 +5,7 @@
 // origin (and to Google Identity Services on the sign-in screen); there is no AI route anywhere in it (AT-NOAI-00).
 import * as api from './api.js';
 import * as queue from './queue.js';
+import * as offline from './offline.js';
 import * as i18n from './i18n.js';
 import { h, renderForm, renderTable, renderDetail, renderResult } from './render.js';
 import * as fields from './fields.js';
@@ -13,9 +14,26 @@ import { errorText as ruleText } from './field_check.js';
 const { t } = i18n;
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
 const TRACKER = 'https://github.com/walter-luo/balnexa';   // the public project's issue tracker
-const S = { navigated: false, me: null, tier: 0, cat: new Map(), menu: null, ledger: null, rows: new Map(), cfg: null };
+const S = { navigated: false, me: null, tier: 0, cat: new Map(), menu: null, ledger: null, rows: new Map(), cfg: null,
+  offline: false, cachedAt: null, logoV: null };
 const main = () => document.getElementById('view');
 const today = () => new Date().toLocaleDateString('en-CA');           // the viewer's calendar day, ISO
+// a query of the Owner's everyday screens (BR-PWA-3, offline.js): live from the server, its answer kept on this device; with no
+// connection, the answer of the last sync, and the screen says when that was. Any other caller gets the server's answer only.
+const offlineNow = () => S.offline || !navigator.onLine;
+async function q(name, args = {}) {
+  try {
+    const r = await api.query(name, args);
+    offline.put(name, args, r, today());
+    return r;
+  } catch (e) {
+    if (e && e.code === 'NETWORK' && offline.active()) {
+      const c = await offline.get(name, args, today());
+      if (c) { if (!S.cachedAt || c.at < S.cachedAt) S.cachedAt = c.at; return c.data; }
+    }
+    throw e;
+  }
+}
 
 // ------------------------------------------------------------------------------------------------------------- shell
 function status(msg, kind = 'info') {
@@ -53,7 +71,9 @@ let TS = textSize();
 
 function screen(titleKey, ...kids) {
   const h1 = h('h1', { tabindex: '-1' }, t(titleKey));
-  main().replaceChildren(h1, ...kids);
+  // figures from the last sync are labelled with its time; they are never presented as current (BR-PWA-3)
+  const banner = S.cachedAt ? h('p', { class: 'note sync', id: 'sync-banner', role: 'status' }, t('offline.cached', { when: i18n.fmtTime(S.cachedAt) })) : '';
+  main().replaceChildren(h1, banner, ...kids);
   document.title = `${t(titleKey)} · ${t('app.title')}`;
   if (S.navigated) h1.focus();          // after a navigation the new heading takes focus; the first load leaves the skip link first
   document.body.dataset.route = location.hash;
@@ -62,7 +82,15 @@ function screen(titleKey, ...kids) {
 // tasks with a dedicated screen; every other task uses the generic renderers
 const DEDICATED = { 'bnx.q_handoff_status': 'handoff', 'bnx.cmd_handoff_prepare': 'handoff/prepare', 'bnx.cmd_handoff_import': 'handoff/import',
   'bnx.q_ai_connections': 'connections', 'bnx.q_doc_redaction_queue': 'documents',
-  'bnx.cmd_register_evidence': 'upload', 'bnx.q_onboarding_jobs': 'onboarding', 'bnx.q_account_drafts': 'batch' };
+  'bnx.cmd_register_evidence': 'upload', 'bnx.q_onboarding_jobs': 'onboarding', 'bnx.q_account_drafts': 'batch',
+  'bnx.q_unresolved_notes': 'unresolved', 'bnx.cmd_set_unresolved_note': 'unresolved',
+  'bnx.q_logo_list': 'logo', 'bnx.cmd_logo_upload': 'logo', 'bnx.cmd_logo_select': 'logo' };
+// the links of a menu item: tasks that share a dedicated screen give one link, named by the first of them
+function taskLinks(tasks) {
+  const seen = new Set(), href = (fn) => DEDICATED[fn] || `task/${fn}`;
+  return tasks.filter((fn) => !seen.has(href(fn)) && seen.add(href(fn)))
+    .map((fn) => h('li', {}, h('a', { href: `#/${href(fn)}`, 'data-task': fn }, t(`task.${fn}`))));
+}
 // a task whose module flags (CRA, CRA.<group>; whoami features, 9082) are off is hidden; the Core refuses it anyway
 const moduleOn = (e) => !S.me || !S.me.features || (e.module_flags || []).every((f) => S.me.features[f] !== false);
 const visible = (e) => !!e && e.channels.includes('pwa') && (e.tier === null || e.tier <= S.tier) && moduleOn(e);
@@ -71,7 +99,8 @@ const entry = (fn) => { const e = S.cat.get(fn); return visible(e) ? e : null; }
 // five places at the bottom (Owner card 2026-12-17, recommended option): Home, Add, Activity, Review and More; More holds
 // Accounts, Reports, Settings and every other task of the menu (BR-PWA-4). The header has the language and text-size buttons.
 const NAV = [['home', 'nav.home'], ['add', 'nav.add'], ['activity', 'nav.activity'], ['review', 'nav.review'], ['menu', 'nav.more']];
-const UNDER_MORE = ['menu', 'accounts', 'reports', 'settings', 'task', 'setup', 'documents', 'upload', 'onboarding', 'handoff', 'connections'];
+const UNDER_MORE = ['menu', 'accounts', 'reports', 'settings', 'task', 'setup', 'documents', 'upload', 'onboarding', 'handoff', 'connections',
+  'pending', 'unresolved', 'logo'];
 function nav() {
   let cur = (location.hash.split('/')[1] || 'home').split('?')[0];
   if (cur === 'tx') cur = 'activity';
@@ -94,11 +123,13 @@ function nav() {
   logo();
 }
 // the active logo (BR-PWA-7) in the header only; without one the header shows the name. The image is the Gateway's
-// same-origin /app/logo, cached by the service worker for offline display; nothing is shown when there is none.
+// same-origin /app/logo for a signed-in session, kept by the service worker for offline display and removed at sign-out;
+// nothing is shown when there is none (404). After a change the new version is asked for by its SHA-256.
 function logo() {
   const img = document.getElementById('logo');
-  if (!img || img.dataset.src === (S.cfg && S.cfg.logo || '')) return;
-  img.dataset.src = (S.cfg && S.cfg.logo) || '';
+  const want = S.me ? `/app/logo${S.logoV ? `?v=${S.logoV}` : ''}` : '';
+  if (!img || img.dataset.src === want) return;
+  img.dataset.src = want;
   if (!img.dataset.src) { img.hidden = true; img.removeAttribute('src'); return; }
   img.onload = () => { img.hidden = false; };
   img.onerror = () => { img.hidden = true; };
@@ -107,7 +138,7 @@ function logo() {
 }
 
 async function ledger(force) {
-  if (!S.ledger || force) S.ledger = await api.query('ledger_accounts');
+  if (!S.ledger || force) S.ledger = await q('ledger_accounts');
   return S.ledger;
 }
 // categories of one kind and currency as "Parent › Child", each parent followed by its children (9045, OD-CAT-1)
@@ -130,7 +161,7 @@ const money = (cur, v) => (v === null || v === undefined ? '—' : `${cur} ${v}`
 const byCur = (tot, k) => Object.entries(tot || {}).map(([c, x]) => money(c, x && x[k])).join(' · ');
 async function report(code, extra = {}) {
   if (!entry('bnx.q_report')) return null;
-  try { return await api.query('report', { report_code: code, lang: lng(), ...extra }); } catch { return null; }
+  try { return await q('report', { report_code: code, lang: lng(), ...extra }); } catch { return null; }
 }
 function balanceRows(rows) {
   return h('ul', { class: 'rows', id: 'home-balances' }, rows.map((r) => h('li', { 'data-ac': r.account_currency_id || null },
@@ -144,26 +175,31 @@ async function home() {
   const got = {};
   const want = (k, p) => p.then((v) => { got[k] = v; }, () => { got[k] = null; });
   const jobs = [];
-  if (entry('bnx.q_review_queue')) jobs.push(want('review', api.query('review_queue')));
-  if (entry('bnx.q_notifications')) jobs.push(want('notes', api.query('notifications')));
+  if (entry('bnx.q_review_queue')) jobs.push(want('review', q('review_queue')));
+  if (entry('bnx.q_notifications')) jobs.push(want('notes', q('notifications')));
   if (entry('bnx.q_backup_status') && S.tier >= 3) jobs.push(want('backup', api.query('backup_status', { limit: 5 })));
-  if (entry('bnx.q_f1_balances')) jobs.push(want('bal', api.query('f1_balances', { as_of: today() })));
-  if (entry('bnx.q_upcoming')) jobs.push(want('up', api.query('upcoming', { lang: lng() })));
+  if (entry('bnx.q_f1_balances')) jobs.push(want('bal', q('f1_balances', { as_of: today() })));
+  if (entry('bnx.q_upcoming')) jobs.push(want('up', q('upcoming', { lang: lng() })));
+  jobs.push(want('unsent', offline.unsent()));
   jobs.push(want('nw', report('RP-01', { as_of: today() })), want('spend', report('RP-07', { date_from: M.from, date_to: today() })),
     want('cards', report('RP-09', { as_of: today() })), want('uf', report('RP-15', { as_of: today() })));
   await Promise.all(jobs);
-  if (jobs.length && Object.values(got).every((v) => v === null) && !navigator.onLine) return status(t('app.offline'), 'error');
+  if (jobs.length && Object.entries(got).every(([k, v]) => k === 'unsent' || v === null) && !navigator.onLine) return status(t('app.offline'), 'error');
   const kids = [];
+  if (got.unsent) kids.push(h('a', { class: 'cta', href: '#/pending', id: 'home-pending' }, h('span', {}, t('pending.home', { n: got.unsent })), h('span', { 'aria-hidden': 'true' }, '›')));
   // net worth: the largest figure is the first currency; the others follow on their own line, unconverted
   const nw = got.nw && got.nw.totals ? Object.entries(got.nw.totals) : [];
   if (nw.length) {
     const [c0, x0] = nw.find(([c]) => c === 'CAD') || nw[0];
     const partial = nw.some(([, x]) => x.complete === false);
+    // BR-MEM-1: a member sees the totals of the accounts shared with them only; the report says so and the home labels it
+    const scoped = ((got.nw.completeness && got.nw.completeness.partial_view && got.nw.completeness.partial_view.reasons) || []).includes('GRANTS');
     kids.push(h('section', { class: 'hero', 'aria-labelledby': 'nw-h', id: 'home-networth' },
       h('h2', { class: 'label', id: 'nw-h' }, t('home.networth', { date: today() })),
       h('p', { class: 'figure', 'data-currency': c0 }, money(c0, x0.known_net)),
       ...nw.filter(([c]) => c !== c0).map(([c, x]) => h('p', { class: 'sub', 'data-currency': c }, money(c, x.known_net))),
-      partial ? h('p', { class: 'sub' }, t('home.networth.partial')) : ''));
+      partial ? h('p', { class: 'sub' }, t('home.networth.partial')) : '',
+      scoped ? h('p', { class: 'sub', id: 'home-scope' }, t('home.networth.scope')) : ''));
   }
   const n = got.review ? got.review.plans.filter((p) => p.approvable_by_me).length : 0;
   if (n) kids.push(h('a', { class: 'cta', href: '#/review', id: 'home-review' }, h('span', {}, t('home.review', { n })), h('span', { 'aria-hidden': 'true' }, '›')));
@@ -179,7 +215,8 @@ async function home() {
   const tiles = [];
   if (got.spend) tiles.push(tile('tile-spend', 'home.spend', byCur(got.spend.totals, 'expense') || t('home.nothing'), rp('RP-07', { date_from: M.from, date_to: today() })));
   if (got.cards) tiles.push(tile('tile-cards', 'home.cards', byCur(got.cards.totals, 'owed') || t('home.nothing'), rp('RP-09', { as_of: today() })));
-  if (got.uf) tiles.push(tile('tile-unresolved', 'home.unresolved', String((got.uf.rows || []).length), rp('RP-15', { as_of: today() })));
+  if (got.uf) tiles.push(tile('tile-unresolved', 'home.unresolved', String((got.uf.rows || []).length),
+    entry('bnx.q_unresolved_notes') ? '#/unresolved' : rp('RP-15', { as_of: today() })));
   if (tiles.length) kids.push(h('div', { class: 'tiles', role: 'group', 'aria-label': t('home.month', { month }) }, tiles));
   // Upcoming (BR-PWA-4, BR-RCR-3; V2.1 CR-07): the open reminders of active recurring series, by due date; forecasts only
   const up = got.up;
@@ -201,14 +238,14 @@ async function home() {
 // account tasks of the menu
 async function accounts() {
   let bal;
-  try { bal = (await api.query('f1_balances', { as_of: today() })).rows; } catch (e) { return fail(e); }
+  try { bal = (await q('f1_balances', { as_of: today() })).rows; } catch (e) { return fail(e); }
   const cols = (r) => ({ account: r.account_label, institution: r.institution, currency: r.currency, balance: r.balance, status: r.status });
   const it = S.menu.items.find((x) => x.id === 'accounts');
   const tasks = it ? it.tasks.filter((fn) => entry(fn)) : [];
   screen('accounts.title', bal.length ? renderTable(bal.map(cols), { caption: t('home.balances'), name: `balances-${today()}` }) : h('p', { class: 'empty' }, t('accounts.none')),
     h('ul', { class: 'links' }, [
       ...(entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', id: 'acc-setup' }, t('setup.title')))] : []),
-      ...tasks.map((fn) => h('li', {}, h('a', { href: `#/${DEDICATED[fn] || `task/${fn}`}`, 'data-task': fn }, t(`task.${fn}`))))]));
+      ...taskLinks(tasks)]));
 }
 const lng = () => (i18n.current() === 'zh' ? 'zh-Hans' : 'en');
 
@@ -265,30 +302,35 @@ async function add() {
     const et = type === 'expense' ? 'consumption_expense' : type === 'income' ? 'income' : 'internal_transfer';
     const signed = type === 'income' ? amt : `-${amt}`;                                // movement of the selected account
     const neg = (s) => (s.startsWith('-') ? s.slice(1) : `-${s}`);
+    const draft = { account_currency_id: a.account_currency_id, transaction_date: d, economic_type: et,
+      amount: signed, counter_ledger_account_id: counter, description: desc };
     try {
       let r;
+      if (offlineNow()) throw new api.ApiError(0, 'NETWORK');                       // known offline: no request is tried
       if (a.can_post && (!other || other.can_post)) {
         r = await api.command('post_transaction', { economic_type: et, transaction_date: d, description: desc,
           lines: [{ ledger_account_id: a.ledger_account_id, currency: a.currency, amount: signed },
                   { ledger_account_id: counter, currency: a.currency, amount: neg(signed) }] }, key);
         status(t('add.posted', { id: r.journal_id }), 'ok');
       } else {
-        const body = { account_currency_id: a.account_currency_id, transaction_date: d, economic_type: et,
-          amount: signed, counter_ledger_account_id: counter, description: desc };
-        try { r = await api.command('draft_create_transaction', body, key); } catch (e) {
-          if (e.code !== 'NETWORK') throw e;
-          // offline: drafts only are kept on this device and sent when the connection returns (queue.js)
-          await queue.enqueue('draft_create_transaction', body, key);
-          status(t('queue.queued', { n: await queue.count() }), 'ok');
-          key = api.newKey(); el.amount.value = ''; el.desc.value = '';
-          return;
-        }
+        r = await api.command('draft_create_transaction', draft, key);
         status(t('add.drafted', { id: r.plan_id }), 'ok');
         main().append(h('p', {}, h('a', { href: `#/confirm/${r.plan_id}` }, t('add.open_draft'))));
       }
       key = api.newKey();                                                              // the next entry is a new intent
       el.amount.value = ''; el.desc.value = '';
-    } catch (e) { fail(e); }
+    } catch (e) {
+      if (!e || e.code !== 'NETWORK') return fail(e);
+      // offline (BR-PWA-3): the Owner's entry is kept on this device as a draft, never a posting, and sent when the
+      // connection returns; it is approved on Review like any draft. Nobody else's entry is kept: a member needs a connection.
+      if (!offline.active()) return status(t('offline.needs_server'), 'error');
+      const label = { type, account: `${a.label} · ${a.currency}`, amount: amt, currency: a.currency, date: d, description: desc };
+      try { await offline.addPending('draft_create_transaction', draft, key, label); } catch {
+        return status(t('offline.not_saved'), 'error');                               // storage refused: the form keeps the entry
+      }
+      status(t('offline.queued', { n: await offline.unsent() }), 'ok');
+      key = api.newKey(); el.amount.value = ''; el.desc.value = '';
+    }
   });
   screen('add.title', f);
 }
@@ -445,7 +487,7 @@ async function activity(params) {
   const m = params.get('m') || today().slice(0, 7), mode = params.get('mode') || 'list', day = params.get('day');
   const R = monthRange(m);
   let rows;
-  try { rows = (await api.query('f2_transactions', { date_from: R.from, date_to: R.to, limit: 500 })).rows; } catch (e) { return fail(e); }
+  try { rows = (await q('f2_transactions', { date_from: R.from, date_to: R.to, limit: 500 })).rows; } catch (e) { return fail(e); }
   for (const r of rows) S.rows.set(r.journal_id, r);
   const mid = 'act-month';
   const picker = h('div', { class: 'toolbar' }, h('label', { for: mid }, t('activity.month')),
@@ -539,7 +581,8 @@ async function tx(id) {
   const r = S.rows.get(id);
   if (!r) return go('activity');
   const kids = [renderDetail(r, { name: 'transaction' })];
-  if (entry('bnx.cmd_correct_transaction') && !r.corrected && !['opening_balance', 'correction_reversal'].includes(r.economic_type)) {
+  if (offlineNow()) kids.push(h('p', { class: 'note', id: 'tx-offline' }, t('offline.no_correction')));   // never corrected offline
+  else if (entry('bnx.cmd_correct_transaction') && !r.corrected && !['opening_balance', 'correction_reversal'].includes(r.economic_type)) {
     let L = null;
     try { L = await ledger(); } catch { /* without the account list only a reversal is offered */ }
     const ed = L && editable(r, L);
@@ -558,16 +601,22 @@ async function tx(id) {
     });
     kids.push(f);
   }
-  if (entry('bnx.cmd_handoff_prepare')) kids.push(h('p', {}, h('a', { href: `#/handoff/prepare?journal_id=${id}` }, t('activity.handoff'))));
+  if (entry('bnx.cmd_handoff_prepare') && !offlineNow()) kids.push(h('p', {}, h('a', { href: `#/handoff/prepare?journal_id=${id}` }, t('activity.handoff'))));
   screen('activity.detail', ...kids);
 }
 
 // ------------------------------------------------------------------------------------------------------------ review
 async function review() {
   let r, props = [];
-  try { r = await api.query('review_queue'); } catch (e) { return fail(e); }
+  try { r = await q('review_queue'); } catch (e) { return fail(e); }
+  // offline: what waits is listed from the last sync; approving needs the server (no offline approval, BR-PWA-3)
+  if (offlineNow()) {
+    return screen('review.title', h('p', { class: 'note', id: 'review-offline' }, t('offline.no_approval')),
+      r.plans.length ? renderTable(r.plans.map((p) => ({ kind: p.kind, items: p.item_count, origin: p.origin_channel, held: (p.hold_reasons || []).join(' ') })),
+        { caption: t('review.title'), name: 'review' }) : h('p', { class: 'empty' }, t('review.none')));
+  }
   if (entry('bnx.q_account_proposals') && entry('bnx.cmd_resolve_account_proposal')) {
-    try { props = (await api.query('account_proposals', { state: 'PROPOSED' })).proposals; } catch (e) { fail(e); }
+    try { props = (await q('account_proposals', { state: 'PROPOSED' })).proposals; } catch (e) { fail(e); }
   }
   const plans = r.plans.map((p) => ({ kind: p.kind, items: p.item_count, origin: p.origin_channel, approvable_by_me: p.approvable_by_me,
     held: (p.hold_reasons || []).join(' '), plan_id: p.plan_id }));
@@ -585,6 +634,7 @@ async function review() {
 // Approving calls approve_plan once per draft, oldest period first, with the plan hash and scope digest the list showed: the
 // database checks every draft exactly as on the single Confirm screen (C-04: the member approves, in the app).
 async function batch(params) {
+  if (offlineNow()) return screen('batch.title', h('p', { class: 'note' }, t('offline.no_approval')));
   let L;
   try { L = await ledger(); } catch (e) { return fail(e); }
   const accs = L.accounts.filter((a) => a.state === 'active');
@@ -742,6 +792,7 @@ function proposalCard(p) {
 // AI host carries the plan hash and scope digest it was made for (h, s); approval always sends the version the screen shows,
 // and a link whose seal no longer matches cannot approve until the member has reviewed the current version.
 async function confirm(planId, params) {
+  if (offlineNow()) return screen('confirm.title', h('p', { class: 'note', id: 'confirm-offline' }, t('offline.no_approval')));
   let d;
   try { d = await api.query('draft_get_for_confirmation', { plan_id: planId }); } catch (e) { return fail(e); }
   const sealH = params.get('h'), sealS = params.get('s');
@@ -893,6 +944,7 @@ async function reviewLines(d) {
 
 // ----------------------------------------------------------------------------------------------------------- reports
 async function reports() {
+  if (offlineNow()) return screen('reports.title', h('p', { class: 'note', id: 'reports-offline' }, t('offline.no_reports')));
   const kids = [];
   const fam = ['q_f1_balances', 'q_f2_transactions', 'q_f3_income_expense', 'q_f4_investments', 'q_f5_networth', 'q_f6_cards', 'q_f7_reconciliation',
     'q_cashflow_statement', 'q_r28_loan_position', 'q_evidence_trace'].map((n) => `bnx.${n}`).filter((n) => entry(n));
@@ -924,7 +976,8 @@ async function reports() {
 
 // --------------------------------------------------------------------------------------------------------- menu / task
 function menu() {
-  const top = h('ul', { class: 'links', id: 'more-top' }, [['accounts', 'nav.accounts'], ['reports', 'nav.reports'], ['settings', 'nav.settings']]
+  const top = h('ul', { class: 'links', id: 'more-top' }, [['accounts', 'nav.accounts'], ['reports', 'nav.reports'], ['settings', 'nav.settings'],
+    ...(offline.active() ? [['pending', 'pending.title']] : [])]
     .map(([r, k]) => h('li', {}, h('a', { href: `#/${r}`, 'data-route': r }, t(k)))));
   const kids = S.menu.items.map((it) => {
     const tasks = it.tasks.filter((fn) => entry(fn));
@@ -932,7 +985,7 @@ function menu() {
     return h('section', { 'aria-labelledby': `m-${it.id}`, 'data-item': it.id }, h('h2', { id: `m-${it.id}` }, t(`menu.${it.id}`)),
       h('ul', { class: 'links' }, [
         ...(it.id === 'accounts' && entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', 'data-route': 'setup' }, t('setup.title')))] : []),
-        ...tasks.map((fn) => h('li', {}, h('a', { href: `#/${DEDICATED[fn] || `task/${fn}`}`, 'data-task': fn }, t(`task.${fn}`))))]));
+        ...taskLinks(tasks)]));
   });
   screen('menu.title', top, ...kids);
 }
@@ -1069,17 +1122,13 @@ async function settings() {
       h('input', { type: 'radio', name: 'lang', value: k, checked: i18n.current() === k, 'data-field': 'ui.lang',
         onchange: async () => { await i18n.load(k); render(); } }), lab)));
   const kids = [h('h2', {}, t('settings.display')), sizes, langs, h('p', { class: 'hint', id: 'set-who' }, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) })),
-    h('button', { type: 'button', onclick: async () => {
-    try { await api.signOut(); } catch { /* the cookie may already be gone */ }
-    await queue.clear();                                           // queued drafts never outlive the session
-    S.me = null; status(t('settings.signed_out'), 'ok'); boot();
-  } }, t('settings.signout'))];
+    h('button', { type: 'button', id: 'signout', onclick: signOut }, t('settings.signout'))];
   if (entry('bnx.q_config_status')) {
     try { kids.push(h('h2', {}, t('settings.config')), renderDetail(await api.query('config_status'), { name: 'config' })); } catch (e) { fail(e); }
   }
   const it = S.menu.items.find((x) => x.id === 'settings');
   const tasks = it.tasks.filter((fn) => entry(fn) && fn !== 'bnx.q_config_status');
-  if (tasks.length) kids.push(h('ul', { class: 'links' }, tasks.map((fn) => h('li', {}, h('a', { href: `#/${DEDICATED[fn] || `task/${fn}`}` }, t(`task.${fn}`))))));
+  if (tasks.length) kids.push(h('ul', { class: 'links' }, taskLinks(tasks)));
   // Version and the public tracker (docs/s4/Issue_and_Release_Process.md): a plain link; nothing is sent from the page
   const rel = S.cfg && S.cfg.release;
   kids.push(h('h2', {}, t('settings.about')), h('p', {}, `${t('settings.version')}: ${rel || '?'}`),
@@ -1298,6 +1347,220 @@ async function connections() {
       : h('p', { class: 'empty' }, t('connections.none')));
 }
 
+// ------------------------------------------------------------------------------------------------------ sign-out
+// Sign-out leaves nothing of the session on this device (BR-PWA-3, AT-BR-S14): the offline store, the legacy draft queue and
+// the cached header logo are removed. Entries not sent yet are named first and the Owner may keep the session instead.
+async function signOut() {
+  const n = await offline.unsent();
+  if (n && !(await ask('signout', { n }))) return status(t('confirm.cancelled'), 'info');
+  try { await api.signOut(); } catch { /* offline, or the cookie is already gone */ }
+  await offline.wipe();
+  await queue.drop();
+  await dropLogoCache();
+  S.me = null; S.offline = false; S.logoV = null; S.ledger = null; S.rows = new Map();
+  status(t('settings.signed_out'), 'ok'); boot();
+}
+async function dropLogoCache() {
+  try { if (self.caches) await caches.delete('bnx-logo'); } catch { /* no Cache Storage */ }
+}
+
+// ------------------------------------------------------------------------------------------------------- pending
+// Entries made offline (BR-PWA-3): each with its state (pending, failed, conflict, synced), the time of the last sync, and
+// what can be done with it. Edit keeps the entry's idempotency key: if an earlier attempt reached the server, the changed
+// entry is refused and shown as a conflict, never applied over the server's version. Send as new gives a conflicted draft a
+// new key, so it becomes a second draft that the Owner reviews like any other.
+async function pending() {
+  if (!offline.active()) return screen('pending.title', h('p', { class: 'empty' }, t('pending.owner_only')));
+  const items = await offline.listPending(), when = await offline.syncedAt();
+  const send = async (only) => {
+    if (offlineNow()) return status(t('offline.needs_server'), 'error');
+    const r = await offline.replay((name, body, key) => api.command(name, body, key), { only });
+    status(t('pending.result', r), r.failed || r.conflict ? 'error' : 'ok');
+    pending();
+  };
+  const what = (it) => (it.name === 'set_unresolved_note'
+    ? t('pending.note', { account: it.label.account, note: it.body.note || '—' })
+    : `${it.label.date} · ${it.label.account} · ${t(`add.${it.label.type}`)} ${it.label.currency} ${it.label.amount} · ${it.label.description}`);
+  const card = (it) => {
+    const acts = [];
+    if (it.state === 'pending' || it.state === 'failed') {
+      acts.push(h('button', { type: 'button', class: 'pd-send', onclick: () => send(it.key) }, t('pending.send')));
+      acts.push(h('button', { type: 'button', class: 'pd-edit', onclick: () => edit(it, li) }, t('pending.edit')));
+    }
+    if (it.state === 'conflict' && it.name === 'draft_create_transaction') {
+      acts.push(h('button', { type: 'button', class: 'pd-new', onclick: async () => {
+        try { await offline.removePending(it.key); await offline.addPending(it.name, it.body, api.newKey(), it.label); } catch { return status(t('offline.not_saved'), 'error'); }
+        send();
+      } }, t('pending.as_new')));
+    }
+    if (it.state === 'synced' && it.result && it.result.plan_id) acts.push(h('a', { href: `#/confirm/${it.result.plan_id}`, class: 'pd-open' }, t('add.open_draft')));
+    if (it.state !== 'synced') {
+      acts.push(h('button', { type: 'button', class: 'pd-discard', onclick: async () => {
+        if (!(await ask('discard', { what: what(it) }))) return status(t('confirm.cancelled'), 'info');
+        await offline.removePending(it.key); status(t('pending.discarded'), 'ok'); pending();
+      } }, t('pending.discard')));
+    }
+    const li = h('li', { class: `pending st-${it.state}`, 'data-state': it.state, 'data-key': it.key },
+      h('p', { class: 'what' }, what(it)),
+      h('p', { class: 'state' }, h('span', { class: `st st-${it.state}` }, t(`pending.state.${it.state}`)),
+        it.error ? ` · ${i18n.errorText({ code: it.error })}` : '', it.state === 'conflict' ? ` · ${t('pending.conflict_note')}` : ''),
+      h('div', { class: 'actions' }, acts));
+    return li;
+  };
+  const edit = (it, li) => {
+    const isNote = it.name === 'set_unresolved_note';
+    const f = h('form', { class: 'task-form', novalidate: true },
+      ...(isNote ? [h('div', { class: 'field' }, h('label', { for: 'pe-note' }, t('unresolved.note')),
+        h('textarea', { id: 'pe-note', name: 'note', maxlength: '500', 'data-field': 'cmd_set_unresolved_note.note' }, it.body.note || ''))]
+        : [h('div', { class: 'field' }, h('label', { for: 'pe-amt' }, t('add.amount')),
+          h('input', { id: 'pe-amt', name: 'amount', inputmode: 'decimal', required: true, value: it.label.amount, 'data-field': 'cmd_draft_create_transaction.amount',
+            'data-unsigned': '1', 'data-scale': String(fields.scaleOf(it.label.currency)) })),
+        h('div', { class: 'field' }, h('label', { for: 'pe-date' }, t('add.date')),
+          h('input', { id: 'pe-date', name: 'date', type: 'date', required: true, value: it.body.transaction_date, 'data-field': 'cmd_draft_create_transaction.transaction_date' })),
+        h('div', { class: 'field' }, h('label', { for: 'pe-desc' }, t('add.description')),
+          h('input', { id: 'pe-desc', name: 'desc', value: it.body.description, 'data-field': 'cmd_draft_create_transaction.description' }))]),
+      h('button', { type: 'submit', class: 'primary', id: 'pe-save' }, t('activity.save')));
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      const el = f.elements;
+      let body, label;
+      if (isNote) { body = { ...it.body, note: el.note.value.trim() }; label = it.label; }
+      else {
+        const amt = el.amount.value.trim(), out = it.body.amount.startsWith('-');
+        body = { ...it.body, amount: out ? `-${amt}` : amt, transaction_date: el.date.value, description: el.desc.value.trim() || it.body.description };
+        label = { ...it.label, amount: amt, date: el.date.value, description: body.description };
+      }
+      try { await offline.updatePending(it.key, { body, label, state: 'pending', error: null }); } catch { return status(t('offline.not_saved'), 'error'); }
+      status(t('pending.saved'), 'ok'); pending();
+    });
+    li.append(f);
+    f.querySelector('input, textarea').focus();
+  };
+  const open = items.filter((x) => x.state !== 'synced').length;
+  screen('pending.title', h('p', { class: 'hint', id: 'pending-sync' }, when ? t('pending.synced_at', { when: i18n.fmtTime(when) }) : t('pending.never')),
+    items.length ? h('ul', { class: 'rows pending-list', id: 'pending-list' }, items.map(card)) : h('p', { class: 'empty', id: 'pending-none' }, t('pending.none')),
+    open ? h('button', { type: 'button', id: 'pending-send-all', onclick: () => send() }, t('pending.send_all')) : '',
+    h('p', { class: 'note' }, t('pending.note_drafts')));
+}
+
+// ---------------------------------------------------------------------------------------------- Unresolved Funds notes
+// The open Unresolved Funds items (RP-15) with a note each (BR-PWA-3: unresolved notes can be edited offline). A note is
+// versioned: Save sends the version the edit started from; another version on the server is refused (NOTE_CONFLICT) and
+// the server's note stays. Offline, the Owner's edit waits on this device and is sent the same way.
+async function unresolved() {
+  let r;
+  try { r = await q('unresolved_notes', { as_of: today() }); } catch (e) { return fail(e); }
+  const waiting = new Map((await offline.listPending()).filter((x) => x.name === 'set_unresolved_note' && x.state !== 'synced')
+    .map((x) => [x.body.clearing_item_id, x]));
+  const canEdit = !!entry('bnx.cmd_set_unresolved_note');
+  const item = (x) => {
+    const w = waiting.get(x.clearing_item_id);
+    const li = h('li', { class: 'card uf', 'data-item': x.clearing_item_id, 'data-version': String(x.note_version) },
+      h('p', { class: 'name' }, `${x.account_label} · ${x.currency}`, h('small', {}, `${t(`unresolved.kind.${x.kind}`)} · ${t(`unresolved.dir.${x.direction}`)} · ${t('unresolved.opened', { date: x.opened })}`)),
+      h('p', { class: 'amt' }, money(x.currency, x.open_amount)),
+      h('p', { class: 'note-text' }, x.note ? x.note : h('span', { class: 'empty' }, t('unresolved.no_note'))),
+      w ? h('p', { class: 'note waiting' }, t('unresolved.waiting', { note: w.body.note || '—', state: t(`pending.state.${w.state}`) })) : '',
+      canEdit ? h('button', { type: 'button', class: 'uf-edit', onclick: () => edit(x, w, li) }, t('unresolved.edit')) : '');
+    return li;
+  };
+  const edit = (x, w, li) => {
+    let key = api.newKey();
+    const f = h('form', { class: 'task-form', novalidate: true },
+      h('div', { class: 'field' }, h('label', { for: `uf-n-${x.clearing_item_id}` }, t('unresolved.note')),
+        h('textarea', { id: `uf-n-${x.clearing_item_id}`, name: 'note', maxlength: '500', 'data-field': 'cmd_set_unresolved_note.note' }, w ? w.body.note : (x.note || ''))),
+      h('button', { type: 'submit', class: 'primary uf-save' }, t('activity.save')));
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const note = f.elements.note.value.trim();
+      const label = { account: `${x.account_label} · ${x.currency}` };
+      if (w) {                                                       // an edit that is still waiting is changed in place
+        try { await offline.updatePending(w.key, { body: { ...w.body, note }, state: 'pending', error: null }); } catch { return status(t('offline.not_saved'), 'error'); }
+        status(t('pending.saved'), 'ok'); return unresolved();
+      }
+      const body = { clearing_item_id: x.clearing_item_id, note, base_version: x.note_version };
+      try {
+        if (offlineNow()) throw new api.ApiError(0, 'NETWORK');
+        const res = await api.command('set_unresolved_note', body, key);
+        key = api.newKey(); status(t('unresolved.saved', { v: res.version }), 'ok'); unresolved();
+      } catch (e) {
+        if (e && e.code === 'NOTE_CONFLICT') { status(t('unresolved.conflict'), 'error'); return unresolved(); }
+        if (!e || e.code !== 'NETWORK') return fail(e);
+        if (!offline.active()) return status(t('offline.needs_server'), 'error');
+        try { await offline.addPending('set_unresolved_note', body, key, label); } catch { return status(t('offline.not_saved'), 'error'); }
+        status(t('offline.queued_note'), 'ok'); unresolved();
+      }
+    });
+    li.append(f);
+    f.elements.note.focus();
+  };
+  screen('unresolved.title', h('p', { class: 'hint' }, t('unresolved.hint', { date: r.as_of })),
+    r.items.length ? h('ul', { class: 'rows uf-list', id: 'uf-list' }, r.items.map(item)) : h('p', { class: 'empty', id: 'uf-none' }, t('unresolved.none')),
+    entry('bnx.q_report') && !offlineNow() ? h('p', {}, h('a', { href: `#/task/bnx.q_report?${new URLSearchParams({ report_code: 'RP-15', as_of: today() })}` }, t('unresolved.report'))) : '');
+}
+
+// ---------------------------------------------------------------------------------------------------------------- logo
+// The header logo (BR-PWA-7, V2.1 CR-05): PNG, JPEG or WebP of at most 1 MB, chosen here by the Owner. The type is read from
+// the file's first bytes (never its name) and the image must decode before it is sent; the database checks the bytes again
+// and refuses SVG and anything else. The logo is kept in the database (at most 10, each kept with its SHA-256) and copied to
+// the instance's Drive folder by the Executor. Changing the logo changes the header only: no ledger row, never the app icon.
+const LOGO_MAX = 1048576;
+function sniffImage(b) {
+  const at = (i, ...xs) => xs.every((x, k) => b[i + k] === x);
+  if (b.length >= 8 && at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (b.length >= 3 && at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (b.length >= 12 && at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+  return null;
+}
+function base64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function logoScreen() {
+  if (offlineNow()) return screen('logo.title', h('p', { class: 'note' }, t('offline.needs_server')));
+  let L;
+  try { L = await api.query('logo_list'); } catch (e) { return fail(e); }
+  let picked = null, key = api.newKey();
+  const prev = h('img', { id: 'logo-preview', alt: t('logo.preview'), hidden: true });
+  const go2 = h('button', { type: 'button', class: 'primary', id: 'logo-upload', disabled: true }, t('logo.upload'));
+  const file = h('input', { type: 'file', id: 'logo-file', accept: 'image/png,image/jpeg,image/webp', 'data-field': 'ui.logo_file' });
+  const refuse = (k) => { picked = null; go2.disabled = true; prev.hidden = true; status(t(k), 'error'); };
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    if (f.size > LOGO_MAX) return refuse('error.LOGO_TOO_LARGE');
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const type = sniffImage(bytes);
+    if (!type) return refuse('error.LOGO_TYPE_REFUSED');
+    try { if (self.createImageBitmap) (await createImageBitmap(new Blob([bytes], { type }))).close(); } catch { return refuse('error.LOGO_TYPE_REFUSED'); }
+    picked = bytes; go2.disabled = false;
+    prev.src = `data:${type};base64,${base64(bytes)}`; prev.hidden = false;     // the CSP allows data: images, not blob:
+    status(t('logo.ready', { type: type.replace('image/', '').toUpperCase(), kb: Math.ceil(bytes.length / 1024) }), 'ok');
+  });
+  go2.addEventListener('click', async () => {
+    if (!picked) return;
+    try {
+      const r = await api.command('logo_upload', { content_base64: base64(picked), activate: true }, key);
+      key = api.newKey(); S.logoV = r.sha256; nav();
+      S.flash = [t(r.already ? 'logo.already' : 'logo.uploaded'), 'ok']; logoScreen();
+    } catch (e) { fail(e); }
+  });
+  const row = (x) => h('li', { class: 'card logo-item', 'data-logo': x.logo_id, 'data-active': String(x.logo_id === L.active_logo_id) },
+    h('img', { src: `/app/logo?id=${x.logo_id}`, alt: t('logo.preview'), class: 'thumb', loading: 'lazy' }),
+    h('p', {}, `${x.media_type.replace('image/', '').toUpperCase()} · ${Math.ceil(x.size_bytes / 1024)} KB · ${i18n.fmtTime(x.uploaded_at)}`),
+    x.logo_id === L.active_logo_id ? h('p', { class: 'st st-active' }, t('logo.in_use'))
+      : h('button', { type: 'button', class: 'logo-use', onclick: async () => {
+        try { const r = await api.command('logo_select', { logo_id: x.logo_id }); S.logoV = r.sha256; nav(); S.flash = [t('logo.selected'), 'ok']; logoScreen(); } catch (e) { fail(e); }
+      } }, t('logo.use')));
+  const fl = S.flash; S.flash = null;
+  screen('logo.title', h('p', { class: 'hint' }, t('logo.hint', { n: L.limit })),
+    h('div', { class: 'field' }, h('label', { for: 'logo-file' }, t('logo.choose')), file), prev, go2,
+    h('h2', {}, t('logo.stored', { n: L.logos.length, limit: L.limit })),
+    L.logos.length ? h('ul', { class: 'rows logo-list', id: 'logo-list' }, L.logos.map(row)) : h('p', { class: 'empty' }, t('logo.none')));
+  if (fl) status(fl[0], fl[1]);
+}
+
 // --------------------------------------------------------------------------------------------------------------- login
 // Google Identity Services is loaded only on this screen (CSP allows exactly its client script and frame)
 function login() {
@@ -1326,6 +1589,7 @@ function login() {
 function go(path) { location.hash = `#/${path}`; }
 
 async function render() {
+  S.cachedAt = null;
   nav();
   const fl = S.flash; S.flash = null;                // a result that moved to another screen is shown there (e.g. Edit → Save)
   status(fl ? fl[0] : '', fl ? fl[1] : 'info');
@@ -1354,12 +1618,15 @@ async function render() {
     if (r === 'consent') return await consentScreen(params);
     if (r === 'connections') return await connections();
     if (r === 'batch') return await batch(params);
+    if (r === 'pending') return await pending();
+    if (r === 'unresolved') return await unresolved();
+    if (r === 'logo') return await logoScreen();
     return await home();
   } catch (e) { fail(e); }
 }
 
 async function boot() {
-  S.me = null; S.ledger = null;
+  S.me = null; S.ledger = null; S.offline = false;
   try { S.cfg = await api.config(); } catch { S.cfg = null; }
   try {
     S.me = await api.query('whoami');
@@ -1367,22 +1634,40 @@ async function boot() {
     const c = await api.catalog();
     S.cat = new Map(c.entries.map((e) => [e.core_function, e]));
     S.menu = S.menu || await (await fetch('/app/menu.json', { cache: 'no-cache' })).json();
-    flushQueue();
+    await offline.bind(S.me, c);                 // the Owner's own store is kept; any other session wipes the device first
+    legacyQueue();
+    sync();
   } catch (e) {
     S.me = null;
-    if (e.code !== 'UNAUTHENTICATED') status(e.code === 'NETWORK' ? t('app.offline') : i18n.errorText(e), 'error');
+    // offline start (BR-PWA-3): the Owner's last synced view, or the sign-in screen saying it is offline
+    const off = e && e.code === 'NETWORK' ? await offline.restore() : null;
+    if (off) {
+      S.me = off.me; S.tier = TIER[S.me.role] || 0; S.offline = true;
+      S.cat = new Map(off.catalog.entries.map((x) => [x.core_function, x]));
+      try { S.menu = S.menu || await (await fetch('/app/menu.json')).json(); } catch { S.menu = { items: [] }; }
+    } else if (!e || e.code !== 'UNAUTHENTICATED') status(e && e.code === 'NETWORK' ? t('app.offline') : i18n.errorText(e), 'error');
   }
   render();
 }
 
-// offline drafts (queue.js): sent again whenever the browser is back online and someone is signed in
-async function flushQueue() {
-  if (!S.me || !(await queue.count())) return;
-  const r = await queue.replay((name, body, key) => api.command(name, body, key));
-  if (r.sent.length || r.refused.length) status(t('queue.sent', { n: r.sent.length, refused: r.refused.length }), r.refused.length ? 'error' : 'ok');
-  else if (r.left) status(t('queue.queued', { n: r.left }), 'ok');
+// entries made offline (offline.js) are sent whenever the browser is back online with the Owner signed in
+async function sync() {
+  if (!S.me || S.offline || !offline.active()) return;
+  const r = await offline.replay((name, body, key) => api.command(name, body, key));
+  if (r.synced || r.failed || r.conflict) status(t('pending.result', r), r.failed || r.conflict ? 'error' : 'ok');
 }
-window.addEventListener('online', () => { flushQueue(); });
+// V1 drafts queued before this release (queue.js, bnx-queue): sent once under the signed-in session, then the store is removed
+async function legacyQueue() {
+  try {
+    if (await queue.count()) {
+      const r = await queue.replay((name, body, key) => api.command(name, body, key));
+      if (r.sent.length || r.refused.length) status(t('queue.sent', { n: r.sent.length, refused: r.refused.length }), r.refused.length ? 'error' : 'ok');
+      if (r.left) return;                        // still offline: kept for the next start
+    }
+    await queue.drop();
+  } catch { /* storage unavailable */ }
+}
+window.addEventListener('online', () => { if (S.offline) boot(); else { sync(); legacyQueue(); } });
 window.addEventListener('hashchange', () => { S.navigated = true; render(); });
 // the skip link moves focus to the content without touching the hash (the hash is the router)
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); main().focus(); });

@@ -151,6 +151,7 @@ export async function handle(req, env, ctx) {
     r = await env.db.one('bnx_app', `select ${e.core_function}($1::jsonb, $2::jsonb) r`, [JSON.stringify(cred), JSON.stringify(input)]);
   } catch (err) {
     if (err.code === 'P0401') return json(401, { error: 'UNAUTHENTICATED' }, { 'www-authenticate': challenge(env, true) });
+    if (ctx.auditRefusal) await ctx.auditRefusal(e.name, err, cred);              // BR-MEM-2 (9085): a refused access is audited
     // the same code the REST surface returns (AT-AIH-05); SQLSTATE-only failures map like dbError
     if (String(err.code || '').startsWith('P0')) return toolError(id, String(err.message).split(/[\s:]/)[0]);
     if (['42501', '42883'].includes(err.code)) return toolError(id, 'NOT_FOUND');

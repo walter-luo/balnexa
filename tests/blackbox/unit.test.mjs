@@ -398,5 +398,5 @@ test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the
   };
   assert.equal((await watch('2026-10-30T13:20:00Z')).length, 0);
   assert.deepEqual((await watch('2026-11-01T06:02:00Z')).map((c) => JSON.parse(c[2][0])), [{ now: '2026-11-01T06:02:00.000Z' }]);
-  assert.deepEqual(RELEASE.supports_schema.extension, ['9083', '9084']);
+  assert.deepEqual(RELEASE.supports_schema.extension, ['9084', '9085']);
 });

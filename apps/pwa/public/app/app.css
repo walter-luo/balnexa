@@ -40,8 +40,8 @@ a:hover { color: var(--fg); }
 /* header: logo (header only, BR-PWA-7), brand, text size, language, the signed-in person */
 .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .75rem 1.25rem;
   border-bottom: 1px solid var(--line); }
-.brand { display: inline-flex; align-items: center; gap: .5rem; font: 400 1.375rem/1.2 var(--display); color: var(--accent); min-width: 0; }
-.brand img { max-height: 2.25rem; max-width: 6rem; width: auto; object-fit: contain; border-radius: var(--radius); }
+.brand { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; font: 400 1.375rem/1.2 var(--display); color: var(--accent); min-width: 0; }
+.brand img { max-height: 2.25rem; max-width: min(6rem, 25vw); width: auto; object-fit: contain; border-radius: var(--radius); }
 .user { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .9375rem; }
 .user .who { color: var(--muted); }
 .user .ctl { min-width: 2.75rem; padding: 0 .75rem; font-size: .9375rem; }
@@ -213,3 +213,20 @@ details > summary { list-style: none; color: var(--accent); text-decoration: und
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: "\25B8"; display: inline-block; text-decoration: none; transition: transform .15s; }
 details[open] > summary::before { transform: rotate(90deg); }
+/* WP12 part 2: offline sync banner, entries waiting to be sent, Unresolved Funds notes, logo screen */
+.sync { border-left-color: var(--warn); }
+.pending-list > li, .uf-list > li { display: block; }
+.pending-list .actions, .logo-item .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.pending-list .what { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.pending-list .state { margin: .25rem 0 0; color: var(--muted); }
+.st-pending::before { content: "◐ "; color: var(--warn); }
+.st-failed::before, .st-conflict::before { content: "✕ "; color: var(--err); }
+.st-synced::before, .st-active::before { content: "✓ "; color: var(--ok); }
+.uf-list .name { display: flex; flex-direction: column; margin: 0; }
+.uf-list .name small { color: var(--muted); font-size: .8125rem; }
+.uf-list .amt { margin: .25rem 0; text-align: left; }
+.uf-list .note-text { margin: .25rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.uf-list textarea, .pending-list textarea { width: 100%; min-height: 5rem; }
+#logo-preview, .logo-item .thumb { display: block; max-height: 4rem; max-width: 12rem; object-fit: contain; border-radius: var(--radius);
+  background: var(--card); margin: .5rem 0; }
+.logo-list > li { display: block; }

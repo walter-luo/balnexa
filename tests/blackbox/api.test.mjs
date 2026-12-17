@@ -14,6 +14,7 @@ import { validate } from '../../apps/worker/src/schema.js';
 import { resetBindings } from '../../apps/worker/src/binding.js';
 import fs from 'node:fs';
 import os from 'node:os';
+import zlib from 'node:zlib';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = process.env.BNX_SERVER || 'pg16';
@@ -944,6 +945,136 @@ test('RV-AIH-01…12 review remediation: consent only through /oauth/authorize; 
     const r = await reg({ redirect_uris: ['https://claude.ai/api/mcp/auth_callback'], client_name: n });
     assert.deepEqual([r.status, r.json.error], [400, 'invalid_client_metadata'], JSON.stringify(n));
   }
+});
+
+// BR-PWA-7 (9085): the logo through the Business API and GET /app/logo. Synthetic images from the AT-BR-S35 fixture; distinct
+// valid PNGs are made by inserting an ancillary chunk after IHDR.
+const S35 = JSON.parse(fs.readFileSync(path.join(here, '..', 'fixtures', 'br', 'S35_logos.json'), 'utf8'));
+const PNG0 = Buffer.from(S35.accepted[0].base64, 'base64');
+function pngWith(tag, n) {
+  const type = Buffer.from('bnXp', 'latin1'), data = Buffer.concat([Buffer.from(tag, 'latin1'), Buffer.alloc(Math.max(0, n - tag.length))]);
+  const len = Buffer.alloc(4), crc = Buffer.alloc(4);
+  len.writeUInt32BE(data.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([type, data])) >>> 0);
+  return Buffer.concat([PNG0.subarray(0, 33), len, type, data, crc, PNG0.subarray(33)]);
+}
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+test('BB-LOGO-01 logo (BR-PWA-7, 9085): pinned refusals, the image served to a session with its type and SHA-256, previews for the Owner only, one key per body, at most 10', async () => {
+  const up = (b, key, extra = {}) => cmd('logo_upload', { content_base64: Buffer.from(b).toString('base64'), activate: true, ...extra }, S.owner, { 'idempotency-key': key });
+  assert.equal((await call('/app/logo', { method: 'GET' })).status, 401, 'no session, no image');
+  const none = await call('/app/logo', { method: 'GET', cookie: S.owner });
+  assert.deepEqual([none.status, none.json.error], [404, 'NO_LOGO']);
+  for (const x of S35.refused) {
+    const b = x.kind === 'oversize' ? pngWith('big', x.size_bytes - PNG0.length - 12) : Buffer.from(x.base64, 'base64');
+    if (x.size_bytes) assert.equal(b.length, x.size_bytes);
+    const r = await up(b, `bb-logo-refused-${x.kind}`);
+    assert.deepEqual([r.status, r.json.error], [422, x.error], x.name);
+    assert.ok(!r.text.includes(b.toString('base64').slice(0, 40)), 'the content is never echoed');
+  }
+  const bad = await cmd('logo_upload', { content_base64: '***', activate: true }, S.owner, { 'idempotency-key': 'bb-logo-bad-base' });
+  assert.deepEqual([bad.status, bad.json.error], [422, 'VALIDATION_FAILED']);
+  const ok = await up(PNG0, 'bb-logo-png-first');
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual([ok.json.sha256, ok.json.media_type, ok.json.size_bytes, ok.json.active, ok.json.replayed], [sha(PNG0), 'image/png', PNG0.length, true, false]);
+  assert.equal((await up(PNG0, 'bb-logo-png-first')).json.replayed, true, 'the same key and bytes: the same receipt');
+  const conflict = await up(pngWith('other', 8), 'bb-logo-png-first');
+  assert.deepEqual([conflict.status, conflict.json.error], [409, 'IDEMPOTENCY_CONFLICT'], 'the same key with other bytes');
+  const img = await call('/app/logo', { method: 'GET', cookie: S.owner });
+  const bytes = Buffer.from(await (await fetch(`${base}/app/logo`, { headers: { cookie: `bnx_session=${S.owner}` } })).arrayBuffer());
+  assert.equal(img.status, 200);
+  assert.equal(sha(bytes), sha(PNG0), 'served bytes = uploaded bytes');
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(img.headers.get('content-security-policy'), "default-src 'none'");
+  assert.match(img.headers.get('cache-control'), /private/);
+  assert.equal(img.headers.get('etag'), `"${sha(PNG0)}"`);
+  const again = await call('/app/logo', { method: 'GET', cookie: S.owner, headers: { 'if-none-match': `"${sha(PNG0)}"` } });
+  assert.equal(again.status, 304);
+  assert.deepEqual([(await call('/app/logo?id=nope', { method: 'GET', cookie: S.owner })).status], [422]);
+  assert.equal((await call(`/app/logo?id=${ok.json.logo_id}`, { method: 'GET', cookie: S.owner })).status, 200);
+  assert.equal((await call(`/app/logo?id=${crypto.randomUUID()}`, { method: 'GET', cookie: S.owner })).status, 404);
+  // at most 10 logos; the 11th is refused and nothing changes
+  for (let i = 2; i <= 10; i += 1) assert.equal((await up(pngWith(`n${'abcdefghij'[i - 1]}`, 4), `bb-logo-more-${'abcdefghij'[i - 1]}`, { activate: false })).status, 200);
+  const list = await call('/api/v1/queries/logo_list', { body: {}, cookie: S.owner });
+  assert.deepEqual([list.json.logos.length, list.json.limit, list.json.active_logo_id], [10, 10, ok.json.logo_id]);
+  const eleventh = await up(pngWith('eleventh', 4), 'bb-logo-eleventh');
+  assert.deepEqual([eleventh.status, eleventh.json.error], [409, 'LOGO_LIMIT']);
+  assert.equal((await call('/api/v1/queries/logo_list', { body: {}, cookie: S.owner })).json.logos.length, 10);
+  // the logo is a PWA command only: an AI connection is not offered it
+  const tools = (await rpcAt(S.bearer, 'tools/list')).json.result.tools.map((t) => t.name);
+  assert.ok(!tools.some((n) => /logo/.test(n)), tools.join());
+});
+
+// AT-BR-S14 (BR-MEM-1..3; V2.1 D2): a viewer invited and signed in sees only the granted account, with totals labelled
+// partial; reads outside the grant, posts, corrections, approvals, self-grants, grant edits and an AI consent are refused
+// with no private hint, and every refusal is audited (tool and code only); after revocation the first request is denied.
+test('AT-BR-S14 gateway (BR-MEM-1..3): viewer reads only the granted account (partial label); other reads and every write refused and audited without a hint; revocation on the next request', async () => {
+  const k = (s) => ({ 'idempotency-key': `bb-sfourteen-${s}` });
+  const joint = (await cmd('create_account', { kind: 'bank_deposit', ...INST, label: 'BB Joint', currencies: ['CAD'] }, S.owner, k('joint'))).json;
+  const priv = (await cmd('create_account', { kind: 'bank_deposit', ...INST, label: 'BB Hidden savings', currencies: ['CAD'] }, S.owner, k('hidden'))).json;
+  const jac = joint.account_currencies[0], hac = priv.account_currencies[0];
+  await cmd('set_opening', { account_currency_id: jac.account_currency_id, anchor_date: '2026-01-01', amount: '300.00' }, S.owner, k('open-joint'));
+  await cmd('set_opening', { account_currency_id: hac.account_currency_id, anchor_date: '2026-01-01', amount: '777.77' }, S.owner, k('open-hidden'));
+  const inv = await cmd('invite_member', { display_name: 'BB Viewer', role: 'viewer', google_sub: 'g-bb-viewer' }, S.owner, k('invite'));
+  assert.equal(inv.status, 200, inv.text);
+  const vid = inv.json.member_id;
+  assert.equal((await cmd('set_grant', { member_id: vid, account_id: joint.account_id, can_view: true, can_post: false }, S.owner, k('grant'))).status, 200);
+  const si = await call('/auth/google/callback', { body: { id_token: idToken({ sub: 'g-bb-viewer' }) }, headers: { origin: ORIGIN } });
+  assert.equal(si.status, 200);
+  const V = decodeURIComponent(si.headers.get('set-cookie').match(/bnx_session=([^;]+)/)[1]);
+  const vq = (name, body = {}) => call(`/api/v1/queries/${name}`, { body, cookie: V });
+  const before = (await call('/api/v1/queries/audit_trail', { body: { command: 'access_refused', limit: 500 }, cookie: S.owner })).json.events.length;
+  // only the granted account and its totals; the totals are labelled partial
+  const la = (await vq('ledger_accounts')).json.accounts.filter((a) => a.kind !== 'category' && a.account_currency_id);
+  const labels = [...new Set(la.map((a) => a.label))];
+  assert.ok(labels.includes('BB Joint') && !labels.includes('BB Hidden savings'), labels.join());
+  const f1 = (await vq('f1_balances', { as_of: '2026-12-31' })).json;
+  assert.ok(f1.rows.every((r) => r.account_label !== 'BB Hidden savings') && f1.rows.some((r) => r.account_label === 'BB Joint'));
+  const rp = (await vq('report', { report_code: 'RP-01', as_of: '2026-12-31' })).json;
+  assert.ok(!JSON.stringify(rp).includes('777.77') && !JSON.stringify(rp).includes('BB Hidden'), 'no hint of the hidden account in the totals');
+  assert.equal(rp.completeness.partial_view.value, true);
+  assert.ok(rp.completeness.partial_view.reasons.includes('GRANTS'), JSON.stringify(rp.completeness));
+  // refused, with no private hint: a read of the hidden account, a post, a correction, an approval, a self-grant, a grant edit,
+  // an invitation and an AI consent
+  const hidden = await vq('f2_transactions', { account_currency_id: hac.account_currency_id, date_from: '2026-01-01', date_to: '2026-12-31' });
+  const post = await cmd('post_transaction', { economic_type: 'consumption_expense', transaction_date: '2026-02-02', description: 'viewer',
+    lines: [{ ledger_account_id: jac.ledger_account_id, currency: 'CAD', amount: '-1.00' }, { ledger_account_id: S.groc, currency: 'CAD', amount: '1.00' }] }, V, k('v-post'));
+  const dbody = (ac, amt, desc) => ({ account_currency_id: ac.account_currency_id, transaction_date: '2026-02-03', economic_type: 'consumption_expense',
+    amount: `-${amt}`, description: desc, lines: [{ ledger_account_id: ac.ledger_account_id, currency: 'CAD', amount: `-${amt}` }, { ledger_account_id: S.groc, currency: 'CAD', amount: amt }] });
+  const draft = await cmd('draft_create_transaction', dbody(jac, '2.00', 'owner draft'), S.owner, k('o-draft'));
+  assert.equal(draft.status, 200, draft.text);
+  const appr = await cmd('approve_plan', { plan_id: draft.json.plan_id, plan_hash: draft.json.plan_hash, scope_digest: draft.json.scope_digest }, V, k('v-approve'));
+  const corr = await cmd('correct_transaction', { journal_id: crypto.randomUUID(), description: 'x' }, V, k('v-correct'));
+  const self = await cmd('set_grant', { member_id: vid, account_id: priv.account_id, can_view: true, can_post: false }, V, k('v-self'));
+  const edit = await cmd('set_grant', { member_id: vid, account_id: joint.account_id, can_view: true, can_post: true }, V, k('v-edit'));
+  const invite = await cmd('invite_member', { display_name: 'X', role: 'owner', google_sub: 'g-bb-x' }, V, k('v-invite'));
+  const pk = pkce();
+  const consent = await call('/oauth/authorize', { body: { client_id: 'chatgpt-test', redirect_uri: 'https://host.example/cb', code_challenge: pk.c,
+    code_challenge_method: 'S256', scopes: ['finance.read'], account_currency_ids: [jac.account_currency_id], state: 'st-viewer', resource: R_MCP }, cookie: V, headers: { origin: ORIGIN } });
+  const out = { hidden, post, appr, corr, self, edit, invite, consent };
+  const want = { hidden: [404, 'NOT_AVAILABLE'], post: [403, 'FORBIDDEN_ROLE'], appr: [403, 'FORBIDDEN_ROLE'], corr: [403, 'FORBIDDEN_ROLE'],
+    self: [403, 'FORBIDDEN_ROLE'], edit: [403, 'FORBIDDEN_ROLE'], invite: [403, 'FORBIDDEN_ROLE'], consent: [403, 'FORBIDDEN_ROLE'] };
+  assert.deepEqual(Object.fromEntries(Object.entries(out).map(([n, r]) => [n, [r.status, r.json && r.json.error]])), want);
+  for (const [n, r] of Object.entries(out)) assert.ok(!/BB Hidden|777\.77/.test(r.text), `${n}: no hint of the hidden account`);
+  assert.equal((await call('/api/v1/queries/draft_get_for_confirmation', { body: { plan_id: draft.json.plan_id }, cookie: S.owner })).json.state, 'frozen',
+    'the viewer\'s approval changed nothing');
+  // audited: one access_refused entry per refusal, with the viewer, the tool and the code only (never the request)
+  const tr = (await call('/api/v1/queries/audit_trail', { body: { command: 'access_refused', limit: 500 }, cookie: S.owner })).json.events;
+  const mine = tr.slice(0, tr.length - before).filter((e) => e.member_id === vid).reverse();
+  assert.deepEqual(mine.map((e) => [e.channel, e.subject.code]), Object.values(want).map(([, c]) => ['pwa', c]), JSON.stringify(mine.map((e) => e.subject)));
+  assert.equal(mine[7].subject.tool, 'oauth_authorize');
+  for (const e of mine) assert.deepEqual(Object.keys(e.subject).sort(), ['code', 'tool']);
+  // revocation: the first request after the grant is withdrawn is denied
+  assert.equal((await cmd('set_grant', { member_id: vid, account_id: joint.account_id, can_view: false, can_post: false }, S.owner, k('revoke'))).status, 200);
+  const after = await vq('f2_transactions', { account_currency_id: jac.account_currency_id, date_from: '2026-01-01', date_to: '2026-12-31' });
+  assert.ok([403, 404].includes(after.status), after.text);
+  assert.ok(!(await vq('f1_balances', { as_of: '2026-12-31' })).json.rows.some((r) => r.account_label === 'BB Joint'));
+  // an AI connection that tries a tool outside its consent is refused by the Core and audited on the mcp channel
+  const mcpOut = await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_create_transaction', arguments: { ...dbody(hac, '3.00', 'outside consent'),
+    idempotency_key: 'bb-sfourteen-mcp-outside' } });
+  assert.deepEqual([mcpOut.json.result.isError, mcpOut.json.result.structuredContent.error], [true, 'NOT_AVAILABLE']);
+  const last = (await call('/api/v1/queries/audit_trail', { body: { command: 'access_refused', limit: 3 }, cookie: S.owner })).json.events;
+  assert.deepEqual([last[0].channel, last[0].subject.tool, last[0].subject.code], ['mcp', 'fin_draft_create_transaction', 'NOT_AVAILABLE']);
+  assert.deepEqual([last[1].member_id, last[1].subject.code], [vid, 'NOT_AVAILABLE'], 'the denied first request after revocation is audited');
 });
 
 test('BB-AUTH-02 logout revokes the session server-side', async () => {

@@ -56,6 +56,15 @@ export const EXEC_SCHEMAS = {
           snapshot_ref: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' }, run_id: UUIDS, reason: { type: 'string', maxLength: 120 } } } },
     },
   },
+  // 9085: the Drive copy of one logo (BR-PWA-7); the promoter binds it only when Drive's SHA-256 equals the logo's own
+  'LOGO_ARCHIVE/backup_recorded': {
+    type: 'object', additionalProperties: false, required: ['logo_id', 'result', 'started_at', 'ended_at'],
+    properties: {
+      logo_id: UUIDS, result: { enum: ['COPIED', 'COPY_FAILED'] }, started_at: TS, ended_at: TS, usage: USAGE,
+      drive_file_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' }, drive_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+      reason: { type: 'string', maxLength: 120 },
+    },
+  },
   'EVIDENCE_VERIFY/backup_recorded': {
     type: 'object', additionalProperties: false, required: ['items'],
     properties: {

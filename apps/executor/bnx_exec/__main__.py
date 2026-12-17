@@ -34,6 +34,7 @@ def build(cfg):
                          provisioner=restore.LocalProvisioner(cfg.drill_conninfo, cfg.drill_admin, cfg.db_dir, cfg.drill_prefix)
                          if cfg.drill_conninfo else None)
     ctx.originals = ctx.documents = drive.DriveSource(client) if client else None
+    ctx.logos = drive.DriveStore(client, cfg.logos_folder) if client and cfg.logos_folder else None     # WP12 LOGO_ARCHIVE
     ctx.neon = neon.NeonClient.from_env(cfg.env)
     return ctx, gw, completer
 

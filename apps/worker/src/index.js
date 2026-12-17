@@ -134,6 +134,44 @@ async function refuseSin(env, tool, r) {
   return true;
 }
 
+// BR-MEM-2 (9085): a refusal of access on REST or MCP is audited after the refused command rolled back: SQLSTATE P0403 (role,
+// grant, channel, scope, consent, revoked access) and P0404 (NOT_AVAILABLE: what the caller may not see answers as what does not
+// exist). The entry holds member, connection, channel, tool and error code, never the request. Best effort: a failure to record
+// is logged and never changes the response the caller gets.
+async function auditRefusal(env, cred, tool, e) {
+  if (!e || (e.code !== 'P0403' && e.code !== 'P0404')) return;
+  const code = String(e.message || '').split(/[\s:]/)[0];
+  try {
+    await env.db.one('bnx_worker', 'select bnx.wrk_audit_access_refusal($1::jsonb) r',
+      [JSON.stringify({ cred, tool: tool.replace(/\./g, '_'), code })]);
+  } catch (x) { log('refusal_audit_failed', code, String((x && x.code) || '')); }
+}
+
+// The header logo (BR-PWA-7, 9085): the active logo's bytes for any signed-in session (no ledger data), with the type the
+// database decided from the bytes; nosniff and an empty CSP, so the image can never run as a document. The service worker
+// keeps a copy for offline display and the PWA removes it at sign-out (BR-PWA-3). 404 NO_LOGO when none is active.
+const LOGO_PATH = '/app/logo';
+const LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+async function logoImage(req, env) {
+  const cred = credential(req, env);
+  if (!cred || cred.kind !== 'session') return json(401, { error: 'UNAUTHENTICATED' });
+  const id = new URL(req.url).searchParams.get('id');            // ?id=<logo_id>: one stored logo, the Owner's preview
+  if (id !== null && !UUID_RE.test(id)) return json(422, { error: 'VALIDATION_FAILED', field: 'logo_id', rule: 'PICK_ID' });
+  const r = await env.db.one('bnx_app', 'select bnx.q_logo_active($1::jsonb, $2::jsonb) r', [JSON.stringify(cred), JSON.stringify(id ? { logo_id: id } : {})]);
+  if (!r || (!id && !r.active) || !LOGO_TYPES.has(r.media_type)) return json(404, { error: 'NO_LOGO' });
+  const etag = `"${r.sha256}"`;
+  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag, 'cache-control': 'private, no-cache' } });
+  const bin = atob(r.content_base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const got = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  if (got !== r.sha256) { log('logo_integrity', r.logo_id); return json(502, { error: 'LOGO_INTEGRITY' }); }
+  return new Response(req.method === 'HEAD' ? null : bytes, { status: 200, headers: { 'content-type': r.media_type,
+    'cache-control': 'private, no-cache', etag, 'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'", 'cross-origin-resource-policy': 'same-origin' } });
+}
+
 const uploadsConfigured = (env) => !!(env.R2_ACCOUNT_ID && env.R2_BUCKET && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY);
 
 export default {
@@ -149,7 +187,7 @@ export default {
         return json(200, { google_client_id: env.GOOGLE_CLIENT_ID || null, release: RELEASE.version, uploads: uploadsConfigured(env) },
           { ...pwaHeaders(env), 'cache-control': 'no-store' });
       }
-      if ((req.method === 'GET' || req.method === 'HEAD') && p.startsWith('/app/')) return pwaAsset(req, env, p);
+      if ((req.method === 'GET' || req.method === 'HEAD') && p.startsWith('/app/') && p !== LOGO_PATH) return pwaAsset(req, env, p);
       // health answers even when a binding check fails; it reveals no identity value (q_health, 9003)
       if (req.method === 'GET' && p === '/api/v1/health') {
         const b = await bindings(env);
@@ -190,6 +228,7 @@ export default {
         await env.db.one('bnx_app', 'select bnx.cmd_revoke_session($1::jsonb, $2::jsonb) r', [JSON.stringify(cred), '{}']);
         return json(200, { status: 'revoked' }, { 'set-cookie': 'bnx_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0' });
       }
+      if ((req.method === 'GET' || req.method === 'HEAD') && p === LOGO_PATH) return await logoImage(req, env);   // BR-PWA-7 (9085)
       m = p.match(/^\/api\/v1\/(commands|queries)\/([^/]+)$/);
       if (req.method === 'POST' && m) {
         const [, kind, name] = m;
@@ -215,7 +254,10 @@ export default {
         if (rule) return json(422, { error: 'VALIDATION_FAILED', field: rule.field, rule: rule.rule });
         // the federated view asks the peer instances first (WP10, federation.js); without federation it is this instance only
         if (entry.core_function === 'bnx.q_federation_view' && cred && cred.kind === 'session') return json(200, await fed.view(env, cred, bd));
-        const r = await env.db.one('bnx_app', `select ${entry.core_function}($1::jsonb, $2::jsonb) r`, [JSON.stringify(cred), JSON.stringify(bd)]);
+        let r;
+        try {
+          r = await env.db.one('bnx_app', `select ${entry.core_function}($1::jsonb, $2::jsonb) r`, [JSON.stringify(cred), JSON.stringify(bd)]);
+        } catch (e) { if (cred) await auditRefusal(env, cred, entry.name, e); throw e; }
         if (r && r.queue_generation !== undefined) await env.KV.put('bnx:hint', String(r.queue_generation));  // after COMMIT
         if (cred && cred.kind === 'bearer' && await refuseSin(env, entry.name, r)) return json(422, { error: 'SIN_CANDIDATE_REFUSED' });
         return json(200, r);
@@ -277,7 +319,7 @@ export default {
         if (!bd || typeof bd !== 'object' || Array.isArray(bd) || typeof bd.client_id !== 'string' || typeof bd.redirect_uri !== 'string') {
           return json(400, { error: 'invalid_request' });
         }
-        return await oauth.authorizePost(bd, cred, env);
+        try { return await oauth.authorizePost(bd, cred, env); } catch (e) { await auditRefusal(env, cred, 'oauth_authorize', e); throw e; }
       }
       if (req.method === 'POST' && p === '/oauth/revoke') return await oauth.revoke(req, env);
       if (req.method === 'POST' && p === '/oauth/token') {
@@ -336,7 +378,8 @@ export default {
       }
       if (p === '/mcp') {                                              // AIH-2: catalog MCP server (mcp.js)
         return await mcp.handle(req, env, { catalog: b.catalog, cred: credential(req, env, 'mcp'), release: RELEASE.version, gatewayKey,
-          newTrace: () => `tr-${letters(24)}`, refuseSin: (tool, r) => refuseSin(env, tool, r) });
+          newTrace: () => `tr-${letters(24)}`, refuseSin: (tool, r) => refuseSin(env, tool, r),
+          auditRefusal: (tool, e, c) => auditRefusal(env, c, tool, e) });
       }
       return json(404, { error: 'NOT_FOUND' });
     } catch (e) {

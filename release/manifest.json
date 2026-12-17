@@ -577,9 +577,15 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "b0b601bc540addfb872a7fc235f116fc72dd2b0a4d5d1919520a7a50afd915ea",
    "version": "9084"
+  },
+  {
+   "file": "9085_v2_pwa_logo_offline.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "bbe4acaeb898213c91aebca07484bfeab9dbfe3620d2aeef80469681484f826d",
+   "version": "9085"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R01",
+ "pwa_shell": "bnx-shell-V2.0-R02",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -770,8 +776,8 @@
     "0109"
    ],
    "extension": [
-    "9083",
-    "9084"
+    "9084",
+    "9085"
    ]
   },
   "version": "V2.0-R01",

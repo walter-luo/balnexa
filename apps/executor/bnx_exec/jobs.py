@@ -308,8 +308,45 @@ def backup_maint(ctx, lease):
     return "backup_recorded", {"started_at": iso(st), "ended_at": iso(now()), "trash": trash, "neon": neon}
 
 
+def logo_archive(ctx, lease):
+    """WP12 (9085): copy one Owner-uploaded header logo into the instance "logos" Drive folder. The work order carries the
+    image (at most 1 MiB, type decided by content in the Core); the Core binds the Drive copy only when Drive's SHA-256 equals
+    the stored one (bnx.wrk_logo_archived)."""
+    order = lease.input or {}
+    logo = order.get("logo")
+    if not logo:
+        raise JobFailed("NO_ITEMS")
+    st = now()
+    base = {"logo_id": logo["logo_id"], "started_at": iso(st)}
+    store = getattr(ctx, "logos", None)
+    if store is None:
+        raise JobFailed("NO_LOGO_FOLDER")
+    import base64
+    data = base64.b64decode(logo["content_base64"], validate=True)
+    if hashlib.sha256(data).hexdigest() != logo["sha256"] or len(data) != logo["size_bytes"]:
+        return "backup_recorded", {**base, "result": "COPY_FAILED", "reason": "WORK_ORDER_DIGEST", "ended_at": iso(now())}
+    ctx.check_stop()
+    src = os.path.join(ctx.workdir or ctx.config.scratch or "/tmp", "logo-" + logo["sha256"][:16])
+    with open(src, "wb") as f:
+        f.write(data)
+    try:
+        meta = store.put_file(logo["object_name"], src)
+    except Exception as e:                      # noqa: BLE001 - a Drive refusal is the job's result, not a crash
+        ctx.log("logo_archive_failed", logo_id=logo["logo_id"], error=type(e).__name__)
+        return "backup_recorded", {**base, "result": "COPY_FAILED", "reason": "DRIVE_" + type(e).__name__.upper()[:40],
+                                   "ended_at": iso(now())}
+    finally:
+        try:
+            os.remove(src)
+        except OSError:
+            pass
+    ctx.log("logo_archived", logo_id=logo["logo_id"], drive_sha256_matches=meta.get("sha256") == logo["sha256"])
+    return "backup_recorded", {**base, "result": "COPIED", "drive_file_id": meta["generation"], "drive_sha256": meta.get("sha256"),
+                               "ended_at": iso(now())}
+
+
 JOBS = {"REPORT_RENDER": report_render, "BACKUP": backup, "RESTORE_DRILL": restore_drill, "EVIDENCE_VERIFY": evidence_verify,
-        "BACKUP_MAINT": backup_maint}
+        "BACKUP_MAINT": backup_maint, "LOGO_ARCHIVE": logo_archive}
 
 from . import docjobs, intjobs  # noqa: E402  (DOC-2 document pipeline; INT-2/3 index and mail)
 JOBS.update(docjobs.JOBS)

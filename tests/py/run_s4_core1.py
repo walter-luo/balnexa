@@ -697,6 +697,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.backup_regime", "bnx.backup_object_event", "bnx.backup_neon_copy", "bnx.backup_regime_at", "bnx.backup_reference",
     "bnx.backup_superseded_at", "bnx.backup_trash_due", "bnx.backup_neon_live", "bnx.bkp_originals", "bnx.wrk_backup_maint_state",
     "bnx.wrk_backup_watch", "bnx.cmd_set_backup_regime",  # 9084 WP11 latest-only backup (BR V2.1 §3.11)
+    "bnx.instance_logo", "bnx.instance_logo_choice", "bnx.trg_instance_logo_write_once", "bnx.logo_media_type", "bnx.logo_owner",
+    "bnx.logo_active", "bnx.logo_row", "bnx.cmd_logo_upload", "bnx.cmd_logo_select", "bnx.q_logo_list", "bnx.q_logo_active",
+    "bnx.wrk_logo_archived", "bnx.unresolved_note", "bnx.unresolved_note_current", "bnx.cmd_set_unresolved_note",
+    "bnx.q_unresolved_notes", "bnx.wrk_audit_access_refusal",  # 9085 WP12 logo (BR-PWA-7), Unresolved Funds notes (BR-PWA-3), refusal audit (BR-MEM-2)
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

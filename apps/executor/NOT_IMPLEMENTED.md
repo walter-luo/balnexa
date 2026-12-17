@@ -18,3 +18,4 @@ Nothing here was run on Cloud Run, GCS or R2. 9053 (OD-BKP-B) adds the AI-run pa
 | Document handlers DOC_DISCOVER / DOC_PROCESS: **done against the mock Drive** (`docjobs.py`, `providers.py`; AT-DOC2-01). Real Drive client | M0-B (OD-50) | PV-DRV-01, M0-B-01…08 on the dedicated Drive identity |
 | Import, index, mail and T1 job handlers | INT-2/3 (mocks next), TAX-5 | AT-DOC-*, M0-B-*, AT-CRA-* (TAX-5 is behind the Owner gate G-CRA-1) |
 | Drive second copy + re-hash → `bnx.wrk_record_archive_event` | DOC-1 / M0-B-08 | AT-ARC-02 (G0, passes), M0-B-08 |
+| `LOGO_ARCHIVE` (WP12, 9085): built and tested against the Drive mock (AT-BR-S35 `drive`). No scheduler launches it; the instance "logos" folder (`BNX_BACKUP_DOC_FOLDERS` entry `logos:<id>`) is not created by the installer | M0-A / M0-B | AT-BR-S35 `drive` on the deployed Executor with the real Drive identity |

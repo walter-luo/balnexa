@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
+import zlib from 'node:zlib';
 import { start, context, ROOT } from './harness.mjs';
 
 let S, B, owner, member, viewer, ac, ac2, groceries, salary;
@@ -393,7 +394,7 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   const pwa = cat.filter((e) => e.channels.includes('pwa') && e.risk_class !== 'RC-PUBLIC').map((e) => e.core_function);
   assert.deepEqual(pwa.filter((f) => !listed.has(f)), [], 'every PWA catalog entry is in the closed menu');
   assert.deepEqual([...listed].filter((f) => !pwa.includes(f)), [], 'no menu task without a catalog entry');
-  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices']);
+  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices', 'bnx.q_logo_active']);
   assert.ok(!menu.items.some((i) => i.tasks.includes('bnx.cmd_approve_ai_connection')), 'consent is not a generic menu task');
   // a catalog without handoff entries: item 8 disappears instead of becoming a dead end (the R34 correlation view of 9077
   // lines up handoff messages and is listed under item 8, so it goes with them)
@@ -499,8 +500,10 @@ test('AT-A11Y-01/02 accessibility: axe-core finds no serious or critical violati
   assert.equal(await p.evaluate(() => location.hash), '#/menu');
 });
 
-test('AT-UI-02 offline: the service worker serves the shell and the app says it is offline; no figure is shown from a cache', async () => {
-  const p = await page(owner, { serviceWorkers: 'allow' });
+// V2.1 (BR-PWA-3, D2a): offline figures are the Owner's only (AT-BR-S20); a member session keeps nothing, so offline it sees
+// the shell and the offline notice and no figure at all
+test('AT-UI-02 offline: the service worker serves the shell and the app says it is offline; a member sees no figure from a cache', async () => {
+  const p = await page(member, { serviceWorkers: 'allow' });
   await open(p, 'home');
   await p.evaluate(async () => { await navigator.serviceWorker.ready; });
   await p.reload(); await p.waitForSelector('main h1');                              // the worker now controls the page
@@ -686,36 +689,383 @@ test('AT-UP-01 / AT-DOC-UI-01 upload widget and Documents screen: uploads not se
   assert.equal(await m.$('main table'), null);
 });
 
-test('AT-OFF-01 offline drafts only (Owner decision 2026-11-12): a member draft is queued on the device and sent once back online; an Owner posting is never queued', async () => {
-  const qcount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('bnx-queue', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'key' });
-    r.onsuccess = () => { const t = r.result.transaction('drafts').objectStore('drafts').count(); t.onsuccess = () => { res(t.result); r.result.close(); }; }; }));
+// device storage of the page's origin: the Owner's offline store (offline.js), the V1 draft queue and the logo cache
+const deviceRows = (p) => p.evaluate(async () => {
+  const out = { meta: 0, snap: 0, pending: 0, queue: 0, logo: false };
+  const names = (await indexedDB.databases()).map((d) => d.name);
+  const openDb = (n) => new Promise((res, rej) => { const r = indexedDB.open(n); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const count = (db, st) => new Promise((res) => { const r = db.transaction(st).objectStore(st).count(); r.onsuccess = () => res(r.result); r.onerror = () => res(-1); });
+  if (names.includes('bnx-offline')) {
+    const db = await openDb('bnx-offline');
+    for (const st of ['meta', 'snap', 'pending']) if (db.objectStoreNames.contains(st)) out[st] = await count(db, st);
+    db.close();
+  }
+  if (names.includes('bnx-queue')) { const db = await openDb('bnx-queue'); if (db.objectStoreNames.contains('drafts')) out.queue = await count(db, 'drafts'); db.close(); }
+  out.logo = self.caches ? (await caches.keys()).includes('bnx-logo') : false;
+  return out;
+});
+const pendingRows = (p) => p.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('bnx-offline');
+  r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('pending')) { db.close(); return res([]); }
+    const g = db.transaction('pending').objectStore('pending').getAll();
+    g.onsuccess = () => { db.close(); res(g.result.sort((x, y) => x.created_at.localeCompare(y.created_at)).map((x) => ({ name: x.name, state: x.state, error: x.error, body: x.body, key: x.key, result: x.result }))); }; };
+}));
+// a hash navigation inside the running app (no reload, so it works offline without the service worker)
+async function go(p, route) {
+  await p.evaluate((r) => { location.hash = `#/${r}`; }, route);
+  await p.waitForFunction((r) => document.body.dataset.route === `#/${r}` && document.querySelector('main h1')
+    && !document.querySelector('main .hint')?.textContent.includes('Loading'), route);
+}
+// a reload that waits, like open(), until the app has booted and rendered its screen
+async function reloadReady(p) {
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector('main h1') && !document.querySelector('main .hint')?.textContent.includes('Loading'));
+  await p.waitForLoadState('networkidle');
+}
+async function quickEntry(p, amount, desc, type = 'expense') {
+  await go(p, 'add');
+  if (type !== 'expense') await p.check(`input[name=type][value=${type}]`);
+  await p.fill('#q-amt', amount);
+  await p.fill('#q-date', `${MONTH}-23`);
+  await p.fill('#q-desc', desc);
+  await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+  await p.click('form button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('#status').textContent.trim().length > 0);
+  return statusText(p);
+}
+
+test('AT-OFF-01 offline drafts only (Owner decision 2026-11-12; V2.1 BR-PWA-3, D2a): offline, the Owner\'s Quick Entry is kept as a draft, never a posting; a member\'s entry is not kept on the device', async () => {
   const before = (await S.q(owner, 'review_queue', {})).plans.length;
   const m = await page(member);
   await open(m, 'add');
   await m.context().setOffline(true);
-  await m.fill('#q-amt', '7.00');
-  await m.fill('#q-date', `${MONTH}-21`);
-  await m.fill('#q-desc', 'Offline member entry');
-  await m.click('form button[type=submit]');
-  await m.waitForFunction(() => /kept on this device/.test(document.querySelector('#status').textContent));
-  assert.equal(await qcount(m), 1);
-  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before);          // nothing reached the server offline
+  assert.match(await quickEntry(m, '7.00', 'Offline member entry'), /needs a connection\. Nothing was saved/);
+  assert.equal(await m.inputValue('#q-amt'), '7.00', 'the form keeps the entry');
+  assert.deepEqual(await deviceRows(m), { meta: 0, snap: 0, pending: 0, queue: 0, logo: false });
   await m.context().setOffline(false);
-  await m.waitForFunction(() => /draft\(s\) sent for approval/.test(document.querySelector('#status').textContent));
-  assert.match(await statusText(m), /1 draft\(s\) sent for approval; 0 refused/);
-  assert.equal(await qcount(m), 0);
-  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before + 1);
-  // the Owner posts directly: offline, nothing is queued and the screen says the request failed
   const o = await page(owner);
   await open(o, 'add');
   await o.context().setOffline(true);
-  await o.fill('#q-amt', '3.00');
-  await o.click('form button[type=submit]');
-  await o.waitForFunction(() => document.querySelector('#status').textContent.trim().length > 0);
-  assert.doesNotMatch(await statusText(o), /kept on this device/);
-  assert.equal(await qcount(o), 0);
+  assert.match(await quickEntry(o, '3.00', 'Offline owner entry'), /kept on this device as a draft/);
+  const rows = await pendingRows(o);
+  assert.deepEqual(rows.map((x) => [x.name, x.state, x.body.amount]), [['draft_create_transaction', 'pending', '-3.00']]);
+  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before, 'nothing reached the server offline');
   await o.context().setOffline(false);
+  await o.waitForFunction(() => /Sent: 1\./.test(document.querySelector('#status').textContent));
+  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before + 1, 'one draft, approved on Review; no posting');
+  assert.equal((await pendingRows(o))[0].state, 'synced');
+  assert.deepEqual(m.errors.concat(o.errors), []);
+});
+
+// AT-BR-S20 (BR-PWA-3): mobile emulation, Owner only. Context A runs with the service worker: the synced view and two entries
+// and a note survive a restart offline; storage failure is reported; nothing is approved, corrected or reported offline; on
+// reconnect each entry gets one server receipt; an actor switch leaves zero rows. Context B (no service worker, so the
+// network can be shaped): a response lost after the server stored the draft is retried with the same key and gives the same
+// receipt; a changed body under that key and a note edited elsewhere are refused as conflicts with the server version
+// unchanged; logout asks about unsent entries and then leaves zero rows.
+const MOBILE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+test('AT-BR-S20 offline (BR-PWA-3): last-sync view, entries across restart, one receipt per key, changed body and conflicting edit refused, storage failure shown, no offline approval/correction/report, actor switch and logout leave zero rows', async () => {
+  await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: `${MONTH}-12`, description: 'Synthetic S20 groceries',
+    lines: [{ ledger_account_id: ac.ledger_account_id, currency: 'CAD', amount: '-11.00' }, { ledger_account_id: groceries, currency: 'CAD', amount: '11.00' }] });
+  const uf = await S.cmd(owner, 'open_unresolved', { account_currency_id: ac2.account_currency_id, amount: '-42.00', transaction_date: `${MONTH}-14`, description: 'Synthetic unknown debit' });
+  const ufB = await S.cmd(owner, 'open_unresolved', { account_currency_id: ac2.account_currency_id, amount: '-8.00', transaction_date: `${MONTH}-15`, description: 'Synthetic unknown debit B' });
+  const plans = async () => (await S.q(owner, 'review_queue', {})).plans;
+  const noteOf = async (id) => (await S.q(owner, 'unresolved_notes', { as_of: '2026-12-31' })).items.find((x) => x.clearing_item_id === id);
+  // ---------------------------------------------------------------- A: synced view, restart offline, reconnect
+  const p = await page(owner, { serviceWorkers: 'allow', ...MOBILE });
+  await open(p, 'home');
+  await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await p.reload(); await p.waitForSelector('main h1');                                // the worker controls the page now
+  for (const r of ['add', `activity?m=${MONTH}`, 'review', 'unresolved', 'accounts', 'home']) await go(p, r);
+  await p.waitForLoadState('networkidle');
+  const balances = await p.textContent('#home-balances');
+  assert.equal(await p.locator('#sync-banner').count(), 0, 'online: no last-sync label');
+  const r0 = await deviceRows(p);
+  assert.ok(r0.meta >= 3 && r0.snap >= 5 && r0.pending === 0, JSON.stringify(r0));
+  const n0 = (await plans()).length;
+  await p.context().setOffline(true);
+  await p.reload(); await p.waitForSelector('#sync-banner');                           // restart offline: the Owner's last sync
+  assert.match(await p.textContent('#sync-banner'), /Offline: these figures are from the last sync, \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+  assert.equal(await p.textContent('#home-balances'), balances, 'cached view = last synced view');
+  assert.match(await quickEntry(p, '12.34', 'Offline entry one'), /kept on this device as a draft.*\(1 waiting\)/);
+  assert.match(await quickEntry(p, '56.78', 'Offline entry two', 'income'), /kept on this device as a draft.*\(2 waiting\)/);
+  await go(p, 'unresolved');
+  assert.match(await p.textContent('#sync-banner'), /last sync/);
+  await p.click(`li[data-item="${uf.clearing_item_id}"] .uf-edit`);
+  await p.fill(`#uf-n-${uf.clearing_item_id}`, 'Asked the bank about it');
+  await p.click(`li[data-item="${uf.clearing_item_id}"] .uf-save`);
+  await p.waitForFunction(() => /note is kept on this device/.test(document.querySelector('#status').textContent));
+  // storage failure: the browser refuses the write; the app says so and keeps the form
+  await p.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); }; });
+  assert.match(await quickEntry(p, '9.99', 'Not stored'), /Not saved on this device/);
+  assert.equal(await p.inputValue('#q-amt'), '9.99');
+  // restart again offline: the three entries are still there, pending
+  await p.reload(); await p.waitForSelector('main h1');
+  await go(p, 'pending');
+  assert.deepEqual((await pendingRows(p)).map((x) => [x.name, x.state]),
+    [['draft_create_transaction', 'pending'], ['draft_create_transaction', 'pending'], ['set_unresolved_note', 'pending']]);
+  assert.match(await p.textContent('#pending-sync'), /Last synced: \d{4}-/);
+  assert.equal(await p.locator('#pending-list li[data-state=pending]').count(), 3);
+  assert.match(await p.textContent('main'), /Nothing is posted or approved offline/);
+  // no offline approval, correction or current report; nothing reached the server
+  await go(p, 'review');
+  assert.equal(await p.locator('#review-offline').count(), 1);
+  assert.equal(await p.locator('main table tbody tr[tabindex], main a[href^="#/confirm"], #rv-batch').count(), 0);
+  await go(p, 'confirm/00000000-0000-4000-8000-000000000000');
+  assert.match(await p.textContent('#confirm-offline'), /Approving needs a connection/);
+  await go(p, `activity?m=${MONTH}`);
+  await p.locator('main table tbody tr').first().click();
+  await p.waitForFunction(() => document.body.dataset.route.startsWith('#/tx/'));
+  assert.equal(await p.locator('#tx-offline').count(), 1);
+  assert.equal(await p.locator('#tx-edit, #tx-reverse').count(), 0);
+  await go(p, 'reports');
+  assert.match(await p.textContent('#reports-offline'), /Reports need a connection/);
+  assert.doesNotMatch(await p.textContent('main'), /\bAI\b/, 'no AI function is offered offline');
+  assert.equal((await plans()).length, n0);
+  assert.equal((await noteOf(uf.clearing_item_id)).note_version, 0);
+  // reconnect: one receipt per entry
+  await p.context().setOffline(false);
+  await p.waitForFunction(() => /Sent: 3\. Refused: 0\. Conflicts: 0\./.test(document.querySelector('#status').textContent));
+  const after = await plans();
+  assert.equal(after.length, n0 + 2);
+  const synced = await pendingRows(p);
+  assert.deepEqual(synced.map((x) => x.state), ['synced', 'synced', 'synced']);
+  const ids = synced.filter((x) => x.result.plan_id).map((x) => x.result.plan_id);
+  for (const id of ids) {
+    const d = await S.q(owner, 'draft_get_for_confirmation', { plan_id: id });
+    assert.notEqual(d.state, 'posted', 'an offline entry is a draft, never a posting');
+  }
+  const amounts = [];
+  for (const id of ids) amounts.push((await S.q(owner, 'draft_get_for_confirmation', { plan_id: id })).items[0].payload.amount);
+  assert.deepEqual(amounts.map(String), ['-12.34', '56.78']);
+  assert.deepEqual([(await noteOf(uf.clearing_item_id)).note, (await noteOf(uf.clearing_item_id)).note_version], ['Asked the bank about it', 1]);
+  // a second send of the same entries (another tab, a retry) gives the same receipts: nothing new on the server
+  for (const it of synced) {
+    const again = await S.call(`/api/v1/commands/${it.name}`, { cookie: owner, body: it.body, key: it.key });
+    assert.equal(again.status, 200);
+    if (it.result.plan_id) assert.equal(again.json.plan_id, it.result.plan_id);
+  }
+  assert.equal((await plans()).length, n0 + 2);
+  // actor switch on this device: the member's session wipes the Owner's rows before anything is shown
+  await p.context().addCookies([{ name: 'bnx_session', value: member, domain: new URL(S.base).hostname, path: '/', httpOnly: true, secure: true, sameSite: 'Strict' }]);
+  await p.reload(); await p.waitForSelector('main h1');
+  await p.waitForLoadState('networkidle');
+  const r1 = await deviceRows(p);
+  assert.deepEqual([r1.meta, r1.snap, r1.pending, r1.queue], [0, 0, 0, 0], 'actor switch: zero prior rows');
+  // ---------------------------------------------------------------- B: lost response, changed body, conflicting edit, logout
+  const owner2 = await S.login('g-owner');                        // its own session: the sign-out below ends this one only
+  const q = await page(owner2, MOBILE);
+  await open(q, 'unresolved');
+  await open(q, 'add');
+  await q.context().setOffline(true);
+  assert.match(await quickEntry(q, '5.00', 'Lost reply entry'), /as a draft.*\(1 waiting\)/);
+  assert.match(await quickEntry(q, '6.00', 'Changed body entry'), /as a draft.*\(2 waiting\)/);
+  await go(q, 'unresolved');
+  await q.click(`li[data-item="${ufB.clearing_item_id}"] .uf-edit`);
+  await q.fill(`#uf-n-${ufB.clearing_item_id}`, 'Offline note B');
+  await q.click(`li[data-item="${ufB.clearing_item_id}"] .uf-save`);
+  await q.waitForFunction(() => /note is kept on this device/.test(document.querySelector('#status').textContent));
+  // meanwhile the note is changed elsewhere (another device): the offline edit must not overwrite it
+  await S.cmd(owner, 'set_unresolved_note', { clearing_item_id: ufB.clearing_item_id, note: 'Set on another device', base_version: 0 });
+  // reconnect with every draft reply lost after the server stored the draft
+  const n1 = (await plans()).length;
+  let lost = 0;
+  await q.route('**/api/v1/commands/draft_create_transaction', async (route) => { lost += 1; await route.fetch(); await route.abort('internetdisconnected'); });
+  await q.context().setOffline(false);
+  await q.waitForFunction(() => /Conflicts: 1\. Still waiting: 2\./.test(document.querySelector('#status').textContent));
+  assert.equal(lost, 2);
+  assert.equal((await plans()).length, n1 + 2, 'the server stored both drafts once');
+  await q.unroute('**/api/v1/commands/draft_create_transaction');
+  let rows = await pendingRows(q);
+  assert.deepEqual(rows.map((x) => [x.name, x.state, x.error]), [['draft_create_transaction', 'pending', null], ['draft_create_transaction', 'pending', null],
+    ['set_unresolved_note', 'conflict', 'NOTE_CONFLICT']]);
+  assert.deepEqual([(await noteOf(ufB.clearing_item_id)).note, (await noteOf(ufB.clearing_item_id)).note_version], ['Set on another device', 1], 'server version unchanged');
+  // the second entry is edited before it is sent again: same key, changed body
+  await go(q, 'pending');
+  await q.locator('#pending-list li').nth(1).locator('.pd-edit').click();
+  await q.fill('#pe-amt', '6.50');
+  await q.click('#pe-save');
+  await q.waitForFunction(() => /Saved on this device/.test(document.querySelector('#status').textContent));
+  await q.evaluate(() => { document.querySelector('#status').textContent = ''; });
+  await q.click('#pending-send-all');
+  await q.waitForFunction(() => /Sent: 1\. Refused: 0\. Conflicts: 1\./.test(document.querySelector('#status').textContent));
+  rows = await pendingRows(q);
+  assert.deepEqual(rows.map((x) => [x.state, x.error]), [['synced', null], ['conflict', 'IDEMPOTENCY_CONFLICT'], ['conflict', 'NOTE_CONFLICT']]);
+  assert.equal((await plans()).length, n1 + 2, 'one receipt per key: the retry of the lost reply made no second draft');
+  assert.equal(rows[1].body.amount, '-6.50');
+  const first = await S.call('/api/v1/commands/draft_create_transaction', { cookie: owner, body: { ...rows[1].body, amount: '-6.00' }, key: rows[1].key });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.replayed, true, 'the first body under that key is the stored one');
+  const kept = await S.q(owner, 'draft_get_for_confirmation', { plan_id: first.json.plan_id });
+  assert.equal(String(kept.items[0].payload.amount), '-6.00', 'the server kept the first body; the changed one was refused');
+  // the conflicted draft can be sent as a new draft (a new key); the Owner reviews it like any other
+  await go(q, 'pending');
+  await q.evaluate(() => { document.querySelector('#status').textContent = ''; });
+  await q.locator('#pending-list li[data-state=conflict] .pd-new').first().click();
+  await q.waitForFunction(() => /Sent: 1\. Refused: 0\. Conflicts: 0\./.test(document.querySelector('#status').textContent));
+  assert.equal((await plans()).length, n1 + 3);
+  // logout with an unsent entry asks first; Cancel keeps everything; Sign out leaves zero rows and no logo copy
+  assert.equal((await pendingRows(q)).filter((x) => x.state !== 'synced').length, 1);
+  await go(q, 'settings');
+  await q.click('#signout');
+  assert.match(await q.textContent('dialog.confirm'), /1 entry\(ies\) made offline have not been sent/);
+  await q.click('dialog.confirm .cf-cancel');
+  assert.ok((await deviceRows(q)).pending > 0);
+  await q.click('#signout');
+  await q.click('dialog.confirm .cf-ok');
+  await q.waitForFunction(() => /Signed out/i.test(document.querySelector('#status').textContent) || document.querySelector('#gsi'));
+  assert.deepEqual(await deviceRows(q), { meta: 0, snap: 0, pending: 0, queue: 0, logo: false }, 'logout: zero rows');
+  // the sign-in screen after sign-out is the only place that loads Google Identity Services (blocked here; as in AT-NOAI-01)
+  await q.waitForSelector('main h1:has-text("Sign in")');
+  await q.waitForFunction(() => [...document.scripts].some((x) => x.src.startsWith('https://accounts.google.com/gsi/')));
+  await q.waitForTimeout(300);
+  assert.ok(q.context().log.external.every((u) => u.startsWith('https://accounts.google.com/gsi/')), q.context().log.external.join());
+  q.context().log.external.length = 0;
+  assert.deepEqual(p.errors.concat(q.errors).filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []);
+});
+
+// AT-BR-S35 (BR-PWA-7; V2.1 CR-05, D8): the synthetic logos of tests/fixtures/br/S35_logos.json, whose SHA-256 and type were
+// computed from the bytes alone. The image of 1 MB plus one byte is the fixture's PNG with an ancillary chunk inserted after
+// IHDR (a valid PNG, so only its size refuses it).
+const S35 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'br', 'S35_logos.json'), 'utf8'));
+const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
+function s35Bytes(x) {
+  if (x.kind !== 'oversize') return Buffer.from(x.base64, 'base64');
+  const png = Buffer.from(S35.accepted.find((a) => a.name === x.from).base64, 'base64');
+  const type = Buffer.from('bnXp', 'latin1'), data = Buffer.alloc(x.size_bytes - png.length - 12);
+  const len = Buffer.alloc(4), crc = Buffer.alloc(4);
+  len.writeUInt32BE(data.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([type, data])) >>> 0);
+  return Buffer.concat([png.subarray(0, 33), len, type, data, crc, png.subarray(33)]);
+}
+const FILE_TYPE = { svg: 'image/svg+xml', oversize: 'image/png', text_png: 'image/png' };
+test('AT-BR-S35 logo (BR-PWA-7): PNG, JPEG and WebP uploaded and selected in turn, the active logo in the header offline; SVG, 1 MB plus one byte and text named .png refused in the PWA and by the API with the pinned error; zero ledger rows and report projections changed; install icon unchanged; stored SHA-256 = uploaded bytes', async () => {
+  const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => (/_at$/.test(k) ? undefined : v)));
+  const projection = async () => JSON.stringify(strip([await S.q(owner, 'f1_balances', { as_of: '2026-12-31' }),
+    await S.q(owner, 'report', { report_code: 'RP-01', as_of: '2026-12-31' }), await S.q(owner, 'f2_transactions', { date_from: '2026-01-01', date_to: '2026-12-31' })]));
+  const manifest0 = (await S.call('/app/manifest.webmanifest', { method: 'GET' })).text;
+  assert.doesNotMatch(manifest0, /\/app\/logo/, 'the install icon is not the logo');
+  const pr0 = await projection();
+  const n0 = (await S.q(owner, 'logo_list', {})).logos.length;
+  // ---- refused by the API with the pinned error; nothing stored
+  for (const x of S35.refused) {
+    const b = s35Bytes(x);
+    if (x.size_bytes) assert.equal(b.length, x.size_bytes);
+    const r = await S.call('/api/v1/commands/logo_upload', { cookie: owner, body: { content_base64: b.toString('base64'), activate: true }, key: `s-refused-${x.kind}-key` });
+    assert.equal(r.status, 422, `${x.name}: ${r.text}`);
+    assert.equal(r.json.error, x.error, x.name);
+  }
+  assert.equal((await S.q(owner, 'logo_list', {})).logos.length, n0);
+  // ---- the PWA, with the service worker (mobile emulation)
+  const p = await page(owner, { serviceWorkers: 'allow', ...MOBILE });
+  await open(p, 'home');
+  await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await reloadReady(p);                                                               // the worker controls the page now
+  await go(p, 'logo');
+  await p.waitForSelector('#logo-file', { timeout: 10000 }).catch(async (e) => {
+    throw new Error(`logo screen not shown: ${await p.textContent('main')} | ${await statusText(p)} | ${e.message}`); });
+  assert.equal(await p.getAttribute('#logo-file', 'data-field'), 'ui.logo_file');
+  // refused in the PWA: the type from the content (never the name), the size before anything is read; nothing is sent
+  for (const x of S35.refused) {
+    await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await p.setInputFiles('#logo-file', { name: x.name, mimeType: FILE_TYPE[x.kind], buffer: s35Bytes(x) });
+    await p.waitForFunction(() => document.querySelector('#status').textContent.trim().length > 0);
+    assert.match(await statusText(p), x.error === 'LOGO_TOO_LARGE' ? /larger than 1 MB|1 MB/ : /PNG, JPEG or WebP/, x.name);
+    assert.equal(await p.locator('#logo-upload').isDisabled(), true, `${x.name}: nothing can be sent`);
+    assert.equal(await p.locator('#logo-preview').isHidden(), true);
+  }
+  assert.ok(!p.context().log.requests.some((r) => r === 'POST /api/v1/commands/logo_upload'), 'a refused file is never sent');
+  // upload each valid image (PNG, JPEG, WebP): it becomes the active logo and the header shows it
+  const fetchLogo = (q = '') => p.evaluate(async (u) => {
+    const r = await fetch(u, { cache: 'no-store' });
+    const b = new Uint8Array(await r.arrayBuffer());
+    const d = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('');
+    return { status: r.status, type: r.headers.get('content-type'), sha: d, n: b.length };
+  }, `/app/logo${q}`);
+  const ids = {};
+  for (const x of S35.accepted) {
+    await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await p.setInputFiles('#logo-file', { name: x.name, mimeType: x.media_type, buffer: Buffer.from(x.base64, 'base64') });
+    await p.waitForFunction(() => !document.querySelector('#logo-upload').disabled);
+    assert.match(await statusText(p), /ready to upload/);
+    await p.waitForFunction(() => { const i = document.querySelector('#logo-preview'); return !i.hidden && i.naturalWidth > 0; });
+    await p.click('#logo-upload');
+    await p.waitForFunction(() => /Logo uploaded and in use\./.test(document.querySelector('#status').textContent));
+    await p.waitForFunction((s) => document.querySelector('#logo').getAttribute('src') === `/app/logo?v=${s}` && !document.querySelector('#logo').hidden
+      && document.querySelector('#logo').naturalWidth > 0, x.sha256);
+    const got = await fetchLogo();
+    assert.deepEqual([got.status, got.type, got.sha, got.n], [200, x.media_type, x.sha256, x.size_bytes], x.name);
+    const L = await S.q(owner, 'logo_list', {});
+    const row = L.logos.find((y) => y.sha256 === x.sha256);
+    assert.ok(row && L.active_logo_id === row.logo_id, `${x.name} stored and active`);
+    assert.deepEqual([row.media_type, row.size_bytes], [x.media_type, x.size_bytes]);
+    ids[x.name] = row.logo_id;
+    assert.equal(await p.locator(`#logo-list li[data-logo="${row.logo_id}"][data-active=true]`).count(), 1);
+  }
+  // the same bytes again: no second copy
+  await p.setInputFiles('#logo-file', { name: 'again.png', mimeType: 'image/png', buffer: Buffer.from(S35.accepted[0].base64, 'base64') });
+  await p.waitForFunction(() => !document.querySelector('#logo-upload').disabled);
+  await p.click('#logo-upload');
+  await p.waitForFunction(() => /already stored/.test(document.querySelector('#status').textContent));
+  assert.equal((await S.q(owner, 'logo_list', {})).logos.length, n0 + 3);
+  // select each in turn on the logo screen; the header follows; the previews are the Owner's (?id=)
+  for (const x of [S35.accepted[1], S35.accepted[0], S35.accepted[2]]) {
+    await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await p.locator(`#logo-list li[data-logo="${ids[x.name]}"] .logo-use`).click();
+    await p.waitForFunction(() => /Logo changed\./.test(document.querySelector('#status').textContent));
+    await p.waitForFunction((s) => document.querySelector('#logo').getAttribute('src') === `/app/logo?v=${s}` && document.querySelector('#logo').naturalWidth > 0, x.sha256);
+    assert.equal((await fetchLogo()).sha, x.sha256);
+    assert.equal((await fetchLogo(`?id=${ids[x.name]}`)).sha, x.sha256);
+  }
+  // a member's session sees the active logo, never a preview of another
+  const mlogo = await S.call('/app/logo', { method: 'GET', cookie: member });
+  assert.equal(mlogo.status, 200);
+  assert.equal((await S.call(`/app/logo?id=${ids['logo-forest.png']}`, { method: 'GET', cookie: member })).status, 403);
+  // reload offline with the WebP active: the header shows it from the device copy
+  await p.context().setOffline(true);
+  await p.reload(); await p.waitForSelector('main h1');
+  await p.waitForFunction(() => { const i = document.querySelector('#logo'); return i && !i.hidden && i.naturalWidth > 0; });
+  const off = await p.evaluate(async () => { const r = await fetch('/app/logo'); const b = new Uint8Array(await r.arrayBuffer());
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join(''); });
+  assert.equal(off, S35.accepted[2].sha256, 'offline header = the active WebP');
+  await p.context().setOffline(false);
+  // switching the logo changed no ledger row and no report projection; the install icon is unchanged
+  assert.equal(await projection(), pr0);
+  assert.equal((await S.call('/app/manifest.webmanifest', { method: 'GET' })).text, manifest0);
+  assert.deepEqual(p.errors.filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []);
+});
+
+// AT-BR-S14 (BR-MEM-1, BR-MEM-3; V2.1 D2a): the PWA part. A member and a viewer browse every screen they can reach with the
+// service worker on (mobile emulation); afterwards the device holds no ledger data: zero rows in IndexedDB and no API
+// response in Cache Storage (only the application shell and the instance's header image). The viewer sees only the granted
+// account. The API and AI refusals, the audit and the revocation are the Python variant of AT-BR-S14.
+test('AT-BR-S14 PWA (BR-MEM-1, D2a): a member or viewer session leaves zero ledger rows on the device; the viewer sees only granted rows', async () => {
+  for (const [who, cookie] of [['member', member], ['viewer', viewer]]) {
+    const p = await page(cookie, { serviceWorkers: 'allow', ...MOBILE });
+    await open(p, 'home');
+    await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await reloadReady(p);
+    for (const r of ['home', 'accounts', `activity?m=${MONTH}`, 'review', 'add', 'unresolved', 'pending', 'settings', 'menu']) await go(p, r);
+    await p.waitForLoadState('networkidle');
+    await go(p, 'home');
+    assert.match(await p.textContent('#home-scope'), /only the accounts shared with you.*partial/, `${who}: the totals are labelled partial`);
+    await go(p, 'accounts');
+    const t = await p.textContent('main');
+    assert.match(t, /Joint chequing/, `${who}: the granted account`);
+    assert.doesNotMatch(t, /Savings/, `${who}: no account without a grant`);
+    const rows = await deviceRows(p);
+    assert.deepEqual([rows.meta, rows.snap, rows.pending, rows.queue], [0, 0, 0, 0], `${who}: zero rows in device storage`);
+    const cached = await p.evaluate(async () => { const out = [];
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname);
+      return out; });
+    assert.ok(cached.length > 0, 'the service worker cached the shell');
+    assert.deepEqual(cached.filter((u) => !/^\/app\//.test(u) || /^\/api\//.test(u)), [], `${who}: no API response kept`);
+    // offline the session shows no figure and keeps no entry
+    await p.context().setOffline(true);
+    await p.reload(); await p.waitForSelector('main h1');
+    assert.equal(await p.locator('#sync-banner, #home-balances, table').count(), 0, `${who}: nothing from a cache`);
+    await p.context().setOffline(false);
+    assert.deepEqual(p.errors.filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []);
+  }
 });
 
 test('AT-ONB-UI-01 onboarding screen: start a job, see it listed with its state, pause and resume it, open its detail', async () => {
