@@ -274,4 +274,18 @@ after approval one journal and one movement. The real Drive move and the real re
 
 ## Regression
 
-To be recorded at the final WP13 commit on PG16 C, PG17 C and PG17 ICU (en-CA); see `EVIDENCE/regression/README.md`.
+Local, on PostgreSQL 16 C (bnx16), 17 C (bnx17) and 17 ICU en-CA (bnx17i); records in `EVIDENCE/regression/` (index in its
+README):
+
+- d5ceb1e (not recorded; superseded): found the ownership-kind defect (AT-BR-S10, S11, S16, S19, S27, S28) and the missing
+  output schemas (AT-OUT-02) on all three clusters, fixed in ab229e5.
+- ab229e5, full regression (`2026-12-17_ab229e5_pg16-c`, `_pg17-c`, `_pg17-icu-en-CA`): BR acceptance 51 PASS, 0 FAIL,
+  4 NOT_TESTED of 55 leaves on each cluster; black-box 51/51; PWA 34/34; every core suite passes on PG16 C and PG17 ICU, and on
+  PG17 C all but AT-REG-18 (the `SIN_CANDIDATE` defect above); dispatcher simulation PASS.
+- 39ee921, targeted re-run of the suites the fix touches (`2026-12-17_39ee921_rerun`): G0 40/40, run_s4_core1 12/12,
+  run_s4_core2 12/12 (AT-REG-18 included), run_s4_core23 4/4 (AT-SIN-03 included), BR 51 PASS, 0 FAIL, 4 NOT_TESTED, PWA 34/34,
+  on all three clusters.
+
+The four NOT_TESTED leaves are outside WP13: AT-BR-INT-9 and AT-BR-REG (cases not yet implemented), AT-BR-S08 (provider case:
+real Drive and mail access by an AI host) and AT-BR-S31 `host_reading` (live host). Builder-tested only; not independently
+verified.
