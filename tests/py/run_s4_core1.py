@@ -702,6 +702,26 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.wrk_logo_archived", "bnx.unresolved_note", "bnx.unresolved_note_current", "bnx.cmd_set_unresolved_note",
     "bnx.q_unresolved_notes", "bnx.wrk_audit_access_refusal",  # 9085 WP12 logo (BR-PWA-7), Unresolved Funds notes (BR-PWA-3), refusal audit (BR-MEM-2)
     "bnx.dispatcher_state", "bnx.wrk_dispatch_watch", "bnx.ai_entry_schemas",  # 9086 WP13 dispatcher watch (BR-QUEUE), AI-ENTRY compatibility (BR-AI-7)
+    # 9087 WP13 runtime instructions (BR-AI-2), skill copies, AI sessions and the operating log (BR-AI-7, BR-BKP-4), citations
+    "bnx.instance_tz", "bnx.instance_month", "bnx.gov_text", "bnx.ri_owner_pwa",
+    "bnx.runtime_instructions_version", "bnx.runtime_instructions_event", "bnx.ri_identity", "bnx.ri_boundary", "bnx.ri_expired",
+    "bnx.ri_active_event", "bnx.ri_state", "bnx.ri_housekeep", "bnx.cmd_record_runtime_instructions",
+    "bnx.cmd_decide_runtime_instructions", "bnx.cmd_rollback_runtime_instructions", "bnx.q_runtime_instructions",
+    "bnx.q_runtime_instructions_check",
+    "bnx.skill_release", "bnx.skill_release_current", "bnx.install_skill_release", "bnx.skill_copy_report", "bnx.skill_copy_status",
+    "bnx.cmd_report_skill_copies", "bnx.q_skill_copies",
+    "bnx.ai_session", "bnx.ai_session_actor", "bnx.ai_session_row", "bnx.trg_ai_session_write_once", "bnx.cmd_ai_session_start",
+    "bnx.cmd_ai_session_end", "bnx.q_ai_sessions",
+    "bnx.oplog_line", "bnx.oplog_add", "bnx.oplog_code", "bnx.oplog_text_problems", "bnx.trg_oplog_line_write_once",
+    "bnx.trg_oplog_backup_run", "bnx.trg_oplog_restore_drill", "bnx.wrk_oplog_appended", "bnx.q_oplog_lines",
+    "bnx.q_oplog_entry_check", "bnx.q_citation_check",
+    # 9088 WP13 clean start (BR-RST-1, BR-RST-2)
+    "bnx.owner_authorization", "bnx.owner_authorization_use", "bnx.owner_authorization_state", "bnx.owner_authorization_json",
+    "bnx.owner_authorization_take", "bnx.cmd_record_owner_authorization", "bnx.cmd_withdraw_owner_authorization",
+    "bnx.clean_start_class", "bnx.clean_start_event", "bnx.clean_start_classification", "bnx.clean_start_final_archive",
+    "bnx.clean_start_fail_archive", "bnx.clean_start_hold", "bnx.clean_start_archive_state", "bnx.clean_start_partial_supported",
+    "bnx.clean_start_qname", "bnx.clean_start_plan", "bnx.clean_start_archive_begin", "bnx.clean_start_archive_record",
+    "bnx.clean_start_reset", "bnx.trg_first_real_intake", "bnx.q_clean_start_status",
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",
