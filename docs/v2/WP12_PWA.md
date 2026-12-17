@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # WP12 PWA, part 1: field rules, style B, Owner screens
 
-Status: built 2026-12-17 on `v2/draft05-impl` (PR #86, draft). Plan row: "WP12 | PWA: member queries, offline, calendar,
+Status: Builder-tested 2026-12-17 on `v2/draft05-impl` (PR #86, draft; commit 4bf9b48; not independently verified). Plan row: "WP12 | PWA: member queries, offline, calendar,
 accessibility | S14, S20, UI | M"; BR V2.1 adds AT-BR-FIELD (BR-PWA-6) and AT-BR-S35 (logo, BR-PWA-7). Part 1 delivers
 AT-BR-FIELD and AT-BR-UI. Part 2 (open, below) is the Owner offline cache (AT-BR-S20), the member zero-cache check
 (AT-BR-S14, D2a) and the logo upload (AT-BR-S35). No migration in part 1: the database is unchanged; the Gateway and the PWA
@@ -73,6 +73,10 @@ kept per device in `localStorage bnx.ts`; at 150 % and more `html.big` simplifie
 The BR runner runs the node cases itself (`node --test --test-name-pattern …`) and reports NOT_TESTED, never PASS, when node
 or the packages are missing. CI installs the PWA packages before the BR step and skips those two cases in the PWA step so
 they run once.
+
+Regression at 4bf9b48 (records `EVIDENCE/regression/2026-12-17_4bf9b48_pg16-c`, `_pg17-c`, `_pg17-icu-en-CA`): G0 and all 32 S4
+core suites pass on PG16 C, PG17 C and PG17 ICU; BR acceptance 37 leaves PASS, 0 FAIL, 18 NOT_TESTED of 55 on each; black-box
+44/44; PWA 29/29 plus the two cases in the BR step; dispatch simulation OK. GitHub CI at 4bf9b48: all five jobs green.
 
 Changed existing tests (intended): the balances table is on Accounts (AT-NOAI-02, AT-UI-01), the menu heading is "More"
 (AT-A11Y-01/02), the reversal and the batch/recurring approvals click the confirmation (AT-NOAI-03, AT-BATCH-UI-01 now also

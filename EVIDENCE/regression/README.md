@@ -84,3 +84,6 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-04 20:29 | `d9447ea` | `s4/r24-account-reference` (pg16-only) | 300 | 0 | 0 | [2026-12-04_d9447ea_pg16-only](2026-12-04_d9447ea_pg16-only/INDEX.md) |
 | 2026-12-17 01:54 | `af0b059` | `v2/draft05-impl` (pg16-only) | 337 | 0 | 23 | [2026-12-17_af0b059_pg16-only](2026-12-17_af0b059_pg16-only/INDEX.md) |
 | 2026-12-17 04:58 | `205ed73` | `v2/draft05-impl` (pg16-only) | 342 | 0 | 20 | [2026-12-17_205ed73_pg16-only](2026-12-17_205ed73_pg16-only/INDEX.md) |
+| 2026-12-17 08:10 | `4bf9b48` | `v2/draft05-impl` (pg17-c) | 344 | 0 | 18 | [2026-12-17_4bf9b48_pg17-c](2026-12-17_4bf9b48_pg17-c/INDEX.md) |
+| 2026-12-17 08:12 | `4bf9b48` | `v2/draft05-impl` (pg16-c) | 345 | 0 | 18 | [2026-12-17_4bf9b48_pg16-c](2026-12-17_4bf9b48_pg16-c/INDEX.md) |
+| 2026-12-17 08:19 | `4bf9b48` | `v2/draft05-impl` (pg17-icu-en-CA) | 344 | 0 | 18 | [2026-12-17_4bf9b48_pg17-icu-en-CA](2026-12-17_4bf9b48_pg17-icu-en-CA/INDEX.md) |
