@@ -213,6 +213,9 @@ authorization.
 - `release_matrices.py --check` runs locally with the three BR summaries of a regression; it is not a CI step.
 - Production rows with an account on a payment-method institution would block nothing but stay as they are; the upgrade's
   post-checks list them (none expected).
+- AT-SIG-01 (`run_s4_core19`) prints a random 16-hex signing key id; by chance its digits can read as a SIN to the repository
+  scan (guard C6), as in the PG17 C record of e454c21 (its two files were replaced by a re-run, noted in that record). The
+  line should print the key id without its digits; next round, as the test is part of the tested commit.
 
 ## Release gate status
 

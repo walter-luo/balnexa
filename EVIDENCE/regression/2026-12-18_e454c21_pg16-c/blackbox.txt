@@ -1,0 +1,321 @@
+TAP version 13
+# Subtest: BB-AUTH-01 Google sign-in: forged, expired, wrong-audience and unknown-subject tokens are rejected
+ok 1 - BB-AUTH-01 Google sign-in: forged, expired, wrong-audience and unknown-subject tokens are rejected
+  ---
+  duration_ms: 200.388841
+  type: 'test'
+  ...
+# Subtest: BB-API-01 account, category, opening and posting through /api/v1 with idempotency
+ok 2 - BB-API-01 account, category, opening and posting through /api/v1 with idempotency
+  ---
+  duration_ms: 241.010363
+  type: 'test'
+  ...
+# Subtest: BB-API-02 CSRF, unknown routes, injection-shaped names and anonymous calls
+ok 3 - BB-API-02 CSRF, unknown routes, injection-shaped names and anonymous calls
+  ---
+  duration_ms: 18.672696
+  type: 'test'
+  ...
+# Subtest: BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope
+ok 4 - BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope
+  ---
+  duration_ms: 245.641598
+  type: 'test'
+  ...
+# Subtest: BB-PLAN-01 import plan approved via REST is activated by the scheduled dispatcher (KV hint path) 
+ok 5 - BB-PLAN-01 import plan approved via REST is activated by the scheduled dispatcher (KV hint path) 
+  ---
+  duration_ms: 125.665792
+  type: 'test'
+  ...
+# Subtest: BB-PLAN-02 lost KV hint: work is still found by the unconditional backstop rescan
+ok 6 - BB-PLAN-02 lost KV hint: work is still found by the unconditional backstop rescan
+  ---
+  duration_ms: 68.64442
+  type: 'test'
+  ...
+# Subtest: BB-PLAN-03 an idle tick on a fresh isolate makes no database call; a tick with work checks the bindings first
+ok 7 - BB-PLAN-03 an idle tick on a fresh isolate makes no database call; a tick with work checks the bindings first
+  ---
+  duration_ms: 60.480236
+  type: 'test'
+  ...
+# Subtest: BB-EXEC-01 Executor lease: pinned job identity, one-time nonce, staging only, Worker promotion (AT-EXEC-01)
+ok 8 - BB-EXEC-01 Executor lease: pinned job identity, one-time nonce, staging only, Worker promotion (AT-EXEC-01)
+  ---
+  duration_ms: 135.466706
+  type: 'test'
+  ...
+# Subtest: BB-CAT-01 catalog from the Core: session sees every entry, bearer only MCP entries; REST and MCP give identical results (AT-AIH-01)
+ok 9 - BB-CAT-01 catalog from the Core: session sees every entry, bearer only MCP entries; REST and MCP give identical results (AT-AIH-01)
+  ---
+  duration_ms: 36.547262
+  type: 'test'
+  ...
+# Subtest: BB-SCHEMA-01 body validated against the catalog input schema; error codes are the database codes (AT-AIH-05)
+ok 10 - BB-SCHEMA-01 body validated against the catalog input schema; error codes are the database codes (AT-AIH-05)
+  ---
+  duration_ms: 41.170167
+  type: 'test'
+  ...
+# dispatch_refused BNX_BINDING_MISMATCH ["B1"]
+# dispatch_refused BNX_BINDING_MISMATCH ["B2"]
+# dispatch_refused BNX_FLAG_BINDING_MISMATCH ["B8"]
+# Subtest: BB-ISO-04 binding checks B1/B2/B8 fail closed with 503; only health answers and reveals no identity (AT-ISO-04, AT-CFG-05)
+ok 11 - BB-ISO-04 binding checks B1/B2/B8 fail closed with 503; only health answers and reveals no identity (AT-ISO-04, AT-CFG-05)
+  ---
+  duration_ms: 261.553526
+  type: 'test'
+  ...
+# Subtest: BB-B7-01 a token is accepted only on the surface and instance it was issued for (B7; AIH-1 resource binding)
+ok 12 - BB-B7-01 a token is accepted only on the surface and instance it was issued for (B7; AIH-1 resource binding)
+  ---
+  duration_ms: 181.834035
+  type: 'test'
+  ...
+# Subtest: BB-UP-01 presigned upload: O-7 gate, own upload_pending file only, URL for R2 (AT-EV-01)
+ok 13 - BB-UP-01 presigned upload: O-7 gate, own upload_pending file only, URL for R2 (AT-EV-01)
+  ---
+  duration_ms: 123.040742
+  type: 'test'
+  ...
+# artifact_integrity e00e2fca-7190-43ae-b686-19c83f135c6f
+# Subtest: BB-EXEC-02 Executor end to end over HTTP: lease with work order, render, completion schema, promotion, artifact proxy (L-9013-2)
+ok 14 - BB-EXEC-02 Executor end to end over HTTP: lease with work order, render, completion schema, promotion, artifact proxy (L-9013-2)
+  ---
+  duration_ms: 485.103108
+  type: 'test'
+  ...
+# Subtest: BB-EXEC-03 Executor due list (DOC-2, 9025): pinned job identity; DOC_PROCESS items; other kinds refused
+ok 15 - BB-EXEC-03 Executor due list (DOC-2, 9025): pinned job identity; DOC_PROCESS items; other kinds refused
+  ---
+  duration_ms: 15.024852
+  type: 'test'
+  ...
+# Subtest: AT-AIH-06 discovery: RFC 8414 AS metadata, RFC 9728 metadata for /mcp and /api, 401 challenge, transport rules
+ok 16 - AT-AIH-06 discovery: RFC 8414 AS metadata, RFC 9728 metadata for /mcp and /api, 401 challenge, transport rules
+  ---
+  duration_ms: 34.03484
+  type: 'test'
+  ...
+# Subtest: BB-OAUTH-03 DCR: host profile inferred from the redirect URIs; outside the allowlist refused; public clients only; rate limit
+ok 17 - BB-OAUTH-03 DCR: host profile inferred from the redirect URIs; outside the allowlist refused; public clients only; rate limit
+  ---
+  duration_ms: 131.54553
+  type: 'test'
+  ...
+# Subtest: AT-AIH-07 a host connects end to end: DCR, authorize -> PWA consent, deny, approve, token, MCP; the audit chain carries host provenance
+ok 18 - AT-AIH-07 a host connects end to end: DCR, authorize -> PWA consent, deny, approve, token, MCP; the audit chain carries host provenance
+  ---
+  duration_ms: 124.173451
+  type: 'test'
+  ...
+# Subtest: BB-OAUTH-02 refresh rotation; reuse of a rotated refresh revokes the connection; RFC 7009 and PWA revocation (PV-AIH-03)
+ok 19 - BB-OAUTH-02 refresh rotation; reuse of a rotated refresh revokes the connection; RFC 7009 and PWA revocation (PV-AIH-03)
+  ---
+  duration_ms: 182.041373
+  type: 'test'
+  ...
+# Subtest: AT-AIH-04 tool classes: no RC-POST/RC-ADMIN tool is listed; read-only connections see no draft tool and are refused by the Core with the REST code (AT-AIH-01/03/05/08)
+ok 20 - AT-AIH-04 tool classes: no RC-POST/RC-ADMIN tool is listed; read-only connections see no draft tool and are refused by the Core with the REST code (AT-AIH-01/03/05/08)
+  ---
+  duration_ms: 242.925901
+  type: 'test'
+  ...
+# Subtest: AT-BR-FIELD backend (BR-INT-3, BR-PWA-6): a value the field rule table forbids is refused on REST and MCP with the same pinned error, field and rule; the value is never echoed and nothing changes
+ok 21 - AT-BR-FIELD backend (BR-INT-3, BR-PWA-6): a value the field rule table forbids is refused on REST and MCP with the same pinned error, field and rule; the value is never echoed and nothing changes
+  ---
+  duration_ms: 38.528265
+  type: 'test'
+  ...
+# Subtest: AT-MOD-01 CRA feature groups (9082, BR-INST-3, BR-TAX-6): a group the Owner switches off is named by whoami, left out of the MCP tool list and refused by the Core on both surfaces; switched on, the same tools return
+ok 22 - AT-MOD-01 CRA feature groups (9082, BR-INST-3, BR-TAX-6): a group the Owner switches off is named by whoami, left out of the MCP tool list and refused by the Core on both surfaces; switched on, the same tools return
+  ---
+  duration_ms: 102.770794
+  type: 'test'
+  ...
+# Subtest: AT-AIH-06b CIMD: an allowlisted client-id URL is fetched once and registered; any other URL is never fetched
+ok 23 - AT-AIH-06b CIMD: an allowlisted client-id URL is fetched once and registered; any other URL is never fetched
+  ---
+  duration_ms: 63.488167
+  type: 'test'
+  ...
+# Subtest: AT-AIH-06d CIMD for ChatGPT (R15, ISS-025): the per-callback document that prefers private_key_jwt but lists none is registered; a client that cannot use none is refused with a reason
+ok 24 - AT-AIH-06d CIMD for ChatGPT (R15, ISS-025): the per-callback document that prefers private_key_jwt but lists none is registered; a client that cannot use none is refused with a reason
+  ---
+  duration_ms: 87.84023
+  type: 'test'
+  ...
+# Subtest: AT-AIH-06c CIMD for Claude (9044): the observed client-id URL is fetched once, registered under claude_remote_mcp; the hinted scopes reach the consent screen
+ok 25 - AT-AIH-06c CIMD for Claude (9044): the observed client-id URL is fetched once, registered under claude_remote_mcp; the hinted scopes reach the consent screen
+  ---
+  duration_ms: 81.63192
+  type: 'test'
+  ...
+# Subtest: AT-CONF-04 AIH-4 card: one display-only MCP App resource; draft tools name it; the draft result carries the sealed PWA link; nothing is posted
+ok 26 - AT-CONF-04 AIH-4 card: one display-only MCP App resource; draft tools name it; the draft result carries the sealed PWA link; nothing is posted
+  ---
+  duration_ms: 145.140298
+  type: 'test'
+  ...
+# Subtest: RV-AIH-01…12 review remediation: consent only through /oauth/authorize; keys required and well-formed on both surfaces; malformed input is a protocol error
+ok 27 - RV-AIH-01…12 review remediation: consent only through /oauth/authorize; keys required and well-formed on both surfaces; malformed input is a protocol error
+  ---
+  duration_ms: 207.045414
+  type: 'test'
+  ...
+# Subtest: BB-LOGO-01 logo (BR-PWA-7, 9085): pinned refusals, the image served to a session with its type and SHA-256, previews for the Owner only, one key per body, at most 10
+ok 28 - BB-LOGO-01 logo (BR-PWA-7, 9085): pinned refusals, the image served to a session with its type and SHA-256, previews for the Owner only, one key per body, at most 10
+  ---
+  duration_ms: 350.189912
+  type: 'test'
+  ...
+# Subtest: AT-BR-S14 gateway (BR-MEM-1..3): viewer reads only the granted account (partial label); other reads and every write refused and audited without a hint; revocation on the next request
+ok 29 - AT-BR-S14 gateway (BR-MEM-1..3): viewer reads only the granted account (partial label); other reads and every write refused and audited without a hint; revocation on the next request
+  ---
+  duration_ms: 523.663374
+  type: 'test'
+  ...
+# Subtest: AT-BR-INT-3 gateway (BR-INT-3): unknown command, query and tool refused; malformed bodies refused without effect, never 500; concurrent exact retries post once; a changed body conflicts
+ok 30 - AT-BR-INT-3 gateway (BR-INT-3): unknown command, query and tool refused; malformed bodies refused without effect, never 500; concurrent exact retries post once; a changed body conflicts
+  ---
+  duration_ms: 177.454006
+  type: 'test'
+  ...
+# Subtest: AT-BR-HOST equivalence (BR-AI-1, BR-AI-3, 9087): a Claude and a ChatGPT connection with the same consent see the same tools/list and get the same structuredContent; only the host identity differs
+ok 31 - AT-BR-HOST equivalence (BR-AI-1, BR-AI-3, 9087): a Claude and a ChatGPT connection with the same consent see the same tools/list and get the same structuredContent; only the host identity differs
+  ---
+  duration_ms: 145.110118
+  type: 'test'
+  ...
+# Subtest: AT-BR-QUEUE lost hint (BR-BKP-2, 9086): approved work whose hint is lost is processed once by the next backstop scan, within one backstop period plus one tick; quiet ticks never read the database
+ok 32 - AT-BR-QUEUE lost hint (BR-BKP-2, 9086): approved work whose hint is lost is processed once by the next backstop scan, within one backstop period plus one tick; quiet ticks never read the database
+  ---
+  duration_ms: 129.681104
+  type: 'test'
+  ...
+# Subtest: AT-BR-QUEUE scheduler outage (BR-BKP-2, 9086): after missed backstops the Owner is alerted once (SCHEDULER_GAP), each overdue item once (QUEUE_DELAYED), and the work is processed once on catch-up
+ok 33 - AT-BR-QUEUE scheduler outage (BR-BKP-2, 9086): after missed backstops the Owner is alerted once (SCHEDULER_GAP), each overdue item once (QUEUE_DELAYED), and the work is processed once on catch-up
+  ---
+  duration_ms: 161.710362
+  type: 'test'
+  ...
+# Subtest: BB-AUTH-02 logout revokes the session server-side
+ok 34 - BB-AUTH-02 logout revokes the session server-side
+  ---
+  duration_ms: 8.367764
+  type: 'test'
+  ...
+# Subtest: UT-PRESIGN-01 SigV4 query-string presigning equals the AWS documented example
+ok 35 - UT-PRESIGN-01 SigV4 query-string presigning equals the AWS documented example
+  ---
+  duration_ms: 9.191794
+  type: 'test'
+  ...
+# Subtest: UT-PRESIGN-02 R2 PUT: account host, bucket path, region auto, 15 minutes, key encoding
+ok 36 - UT-PRESIGN-02 R2 PUT: account host, bucket path, region auto, 15 minutes, key encoding
+  ---
+  duration_ms: 5.604205
+  type: 'test'
+  ...
+# Subtest: UT-SCHEMA-01 JSON Schema subset: types, formats, patterns, required, additionalProperties, items
+ok 37 - UT-SCHEMA-01 JSON Schema subset: types, formats, patterns, required, additionalProperties, items
+  ---
+  duration_ms: 1.52778
+  type: 'test'
+  ...
+# Subtest: UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8 flags, B9 data class; codes
+ok 38 - UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8 flags, B9 data class; codes
+  ---
+  duration_ms: 1.300445
+  type: 'test'
+  ...
+# Subtest: UT-JWKS-01 kid rotation without redeploy; unknown-kid refetch at most once per 60 s; max-age cache (BB-AUTH-01 rotated kid)
+ok 39 - UT-JWKS-01 kid rotation without redeploy; unknown-kid refetch at most once per 60 s; max-age cache (BB-AUTH-01 rotated kid)
+  ---
+  duration_ms: 268.720288
+  type: 'test'
+  ...
+# Subtest: UT-DISPATCH-01 unknown work-item kind is deferred, never completed; known kinds by table (UA §9.1; AT-Q-02)
+ok 40 - UT-DISPATCH-01 unknown work-item kind is deferred, never completed; known kinds by table (UA §9.1; AT-Q-02)
+  ---
+  duration_ms: 1.235006
+  type: 'test'
+  ...
+# Subtest: UT-DISPATCH-02 the recurring tick runs on backstop ticks only, with the tick instant; a failure does not stop the dispatcher (CR-07)
+ok 41 - UT-DISPATCH-02 the recurring tick runs on backstop ticks only, with the tick instant; a failure does not stop the dispatcher (CR-07)
+  ---
+  duration_ms: 1.045465
+  type: 'test'
+  ...
+# Subtest: UT-DISPATCH-03 the dispatch watch runs before any claim on every tick that reads the database, with the backstop flag (9086)
+ok 42 - UT-DISPATCH-03 the dispatch watch runs before any claim on every tick that reads the database, with the backstop flag (9086)
+  ---
+  duration_ms: 0.93603
+  type: 'test'
+  ...
+# Subtest: UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)
+ok 43 - UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)
+  ---
+  duration_ms: 1.383574
+  type: 'test'
+  ...
+# Subtest: UT-MCP-01 MCP tool set from the catalog: mcp channel and RC-READ/RC-DRAFT only, host-valid names, consent coverage incl. legacy scopes (AIH-2)
+ok 44 - UT-MCP-01 MCP tool set from the catalog: mcp channel and RC-READ/RC-DRAFT only, host-valid names, consent coverage incl. legacy scopes (AIH-2)
+  ---
+  duration_ms: 1.126212
+  type: 'test'
+  ...
+# Subtest: UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC 8414, RFC 9728; AIH-1)
+ok 45 - UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC 8414, RFC 9728; AIH-1)
+  ---
+  duration_ms: 0.518488
+  type: 'test'
+  ...
+# Subtest: UT-CARD-01 confirmation card (AIH-4): the instance URL cannot break out of its JSON element; the card has no network or tool API; sealed link format
+ok 46 - UT-CARD-01 confirmation card (AIH-4): the instance URL cannot break out of its JSON element; the card has no network or tool API; sealed link format
+  ---
+  duration_ms: 0.470665
+  type: 'test'
+  ...
+# Subtest: UT-CF-01 production entry (M0-A): one Neon client per held role from its secret; other roles refused; env wrapped once per isolate
+ok 47 - UT-CF-01 production entry (M0-A): one Neon client per held role from its secret; other roles refused; env wrapped once per isolate
+  ---
+  duration_ms: 0.553575
+  type: 'test'
+  ...
+# Subtest: UT-MCP-OUT-01 output schemas (2.8 part 3): advertised in tools/list; a conforming result is returned; a result that does not conform is refused as OUTPUT_SCHEMA_MISMATCH, path only
+ok 48 - UT-MCP-OUT-01 output schemas (2.8 part 3): advertised in tools/list; a conforming result is returned; a result that does not conform is refused as OUTPUT_SCHEMA_MISMATCH, path only
+  ---
+  duration_ms: 6.733158
+  type: 'test'
+  ...
+# fed_key_mismatch
+# Subtest: UT-FED-01 federation (WP10): signed peer query answered only for a registered key with a valid signature; the view asks active peers, verifies answers and nonce, maps failures
+ok 49 - UT-FED-01 federation (WP10): signed peer query answered only for a registered key with a valid signature; the view asks active peers, verifies answers and nonce, maps failures
+  ---
+  duration_ms: 27.044861
+  type: 'test'
+  ...
+# Subtest: UT-GH-OIDC-01 WP11: a GitHub Actions OIDC token leases only for the pinned repository, workflow and ref (BR-BKP-5)
+ok 50 - UT-GH-OIDC-01 WP11: a GitHub Actions OIDC token leases only for the pinned repository, workflow and ref (BR-BKP-5)
+  ---
+  duration_ms: 116.42028
+  type: 'test'
+  ...
+# Subtest: UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the backup watch runs on backstop ticks only; release range
+ok 51 - UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the backup watch runs on backstop ticks only; release range
+  ---
+  duration_ms: 2.044065
+  type: 'test'
+  ...
+1..51
+# tests 51
+# suites 0
+# pass 51
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13935.250486
