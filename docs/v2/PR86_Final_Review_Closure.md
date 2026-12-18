@@ -118,7 +118,21 @@ them or a host run closes them. None is counted as PASS. Execution plan, prepare
 The former decision 6 (a public tracking issue for the `issues` gate) is no longer needed: the gate accepts BR identifiers
 (PR86-F09).
 
-## 7. Verification
+## 7. Verification (builder evidence)
 
-Recorded in `docs/v2/WP14_Release.md` "Regression" and in the regression records of the tested commit; CI results on the
-PR. Commands, environment, fixture hashes and SHA-256 digests are in each record's `INDEX.md`.
+Tested commit `39a0103` (code of the closure `4947f97` plus the AT-INV-01 test list). Environment: local PostgreSQL 16.15
+(C) and 17.12 (C, and ICU en-US), Node black-box and Playwright PWA suites, the dispatch simulation; three runs in
+parallel on disjoint cluster pairs, each the steps of the CI `db-tests` job.
+
+| Record | Result |
+|---|---|
+| `EVIDENCE/regression/2026-12-18_4947f97_{pg16-c,pg17-c,pg17-icu-en-US}` | 1 failure each: AT-INV-01 (declared helper list lacked the three new 9089 objects); fixed in `39a0103` |
+| `EVIDENCE/regression/2026-12-18_39a0103_{pg16-c,pg17-c,pg17-icu-en-US}` | green: 369 / 368 / 368 pass, 0 fail, 3 skip (the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves (variants 106 / 0 / 3); black-box 51/51; PWA 28/28; dispatch simulation PASS |
+
+Each record's `INDEX.md` gives the commands, the commit, the manifest SHA-256 and the per-suite counts; `results/` holds
+the raw JSON results (the BR summaries feed `docs/v2/WP14_Release_Matrices.md`, regenerated, `--check` 0 problems).
+Failure injection (AT-BR-LIFE `upgrade_tool`): injected failures after the migrations, after the record and before the
+commit each roll back to 9060 with no run and no used authorization, and the repeated command then succeeds. Release gate
+and BR gate results: `WP14_Release.md` "Release gate status". Fixture hashes: `tests/fixtures/br/MANIFEST.sha256`
+(checked by every BR run: "manifest ok"). Historical migrations ≤ 9060 unchanged (`release_manifest.py --check`, AT-BR-LIFE
+`upgrade`). CI: the five jobs on the PR head. None of this is independent verification.

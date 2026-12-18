@@ -250,17 +250,19 @@ notes get a field-aware privacy guard (F07); the BR gate has one verdict (F08); 
 
 ## Release gate status
 
-`tools/s4/release_gate.py` on the candidate (release V2.0-R01, commit `c07ef96`, target `test`, data class synthetic, the
-three regression records below, rollback to V1.0-R24 by section 5 of the runbook, daily log entry 2026-12-18), run
-2026-12-18: **REFUSED**, as expected before the Owner's decisions and the merge.
+`tools/s4/release_gate.py` on the candidate (release V2.0-R01, commit `39a0103`, target `test`, data class synthetic,
+requirements BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-RST-2, BR-ACC-1, the three regression records of `39a0103` below, rollback
+to V1.0-R24 by section 5 of the runbook, daily log entry 2026-12-18), run 2026-12-18 after the final review closure:
+**REFUSED**, as expected before the tags and the merge. Evidence classes as the gate prints them.
 
-| Gate | Result | What clears it |
-|---|---|---|
-| version, changelog, regression, manifest, log, data_class, authorization | ok | |
-| issues | no issue cited in `## V2.0-R01` | Owner decision 6 (a public tracking issue, cited in the section) |
-| migrations | the previous release's manifest cannot be read from its tag | Owner decision 5 (tag `V1.0-R24` on `a79e7a9`) |
-| rollback | the previous release is not tagged | the same tag |
-| tag | no tag `V2.0-R01` | the tag on the merge commit, after the merge (decision 5); the gate then needs regression records of that commit, so Claude runs the regression again on it |
+| Gate | Result | Evidence | What clears it |
+|---|---|---|---|
+| version, manifest, source, authorization | ok | VERIFIED | |
+| regression | ok (three records recounted from their raw outputs, every suite per server, the candidate's manifest named) | RECOUNTED | |
+| changelog, traceability, log, data_class | ok | REFERENCE | |
+| migrations | the previous release's manifest cannot be read from its tag | VERIFIED | Owner decision 5 (tag `V1.0-R24` on `a79e7a9`) |
+| rollback | the previous release is not tagged | REFERENCE | the same tag |
+| tag | no tag `V2.0-R01` | VERIFIED | the tag on the merge commit, after the merge (decision 5); the gate then needs regression records of that commit, so Claude runs the regression again on it |
 
 The BR gate (`run_br_acceptance.py --gate`) is **BLOCKED** on every server: the three provider cases of
 `tests/br/not_tested_register.json` (AT-BR-S08 `drive`, AT-BR-S31 `host_reading`, AT-BR-INT-9 `drive_reads`) have no Owner
@@ -275,9 +277,13 @@ Records in `EVIDENCE/regression/` (index `README.md`). Builder evidence (AUTHOR_
 | `e454c21` | PG16 C, PG17 C | 6 failures each | the command guard read a `merge_into` UUID as free text (AT-SIN-02); the first v1.1.2 exempted the provider shape under key and token keys (AT-ACP-SIN-01, AT-ID-01); AT-MUT-04 named one guard; the S13 fixture's schema head and the field rule table header were stale. Fixed in `a3a3875` |
 | `a3a3875` | PG16 C, PG17 C | PG16 C green; PG17 C 1 failure | AT-BR-S33 `sessions`, at random: the operating-log check read a session UUID holding a Luhn-valid run as a SIN (since 9087). Fixed in `d58e142` (9089, AT-SIN-04) |
 | `d58e142` | PG16 C, PG17 C | 1 failure each | AT-BR-LIFE `upgrade_tool`: the test's seeded pre-upgrade backup carried the UTC date, so the backup of the upgraded data was refused `DUPLICATE_LOCAL_DATE` (one VERIFIED backup per local date) except in the evening, Toronto time. Test defect; fixed in `c07ef96`, which also notes the rule in the runbook |
-| **`c07ef96`** | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green** | G0 40/40 and all 32 S4 core suites on each (368 / 367 / 367 pass, 0 fail, 3 skip = the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 105 / 0 / 3, identical on the three servers; black-box 51/51; PWA 28/28; dispatch simulation PASS |
+| `c07ef96` | PG16 C, PG17 C, PG17 ICU (en-US) | green | G0 40/40 and all 32 S4 core suites on each (368 / 367 / 367 pass, 0 fail, 3 skip = the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 105 / 0 / 3, identical on the three servers; black-box 51/51; PWA 28/28; dispatch simulation PASS |
+| `4947f97` | PG16 C, PG17 C, PG17 ICU (en-US) | 1 failure each | final review closure (PR86-F01…F09): AT-INV-01, the inventory's declared helper list lacked the three new 9089 objects (`owner_authorization_scope`, `sin_command_has`, `note_text_problems`). Test list fixed in `39a0103`. Every other suite passed, BR 52/0/3 |
+| **`39a0103`** | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green** | G0 and all S4 core suites on each (369 / 368 / 368 pass, 0 fail, 3 skip = the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 106 / 0 / 3, identical on the three servers; black-box 51/51; PWA 28/28; dispatch simulation PASS |
 
-The commits after `c07ef96` change only evidence and documents: the regression records, `docs/v2/WP14_Release_Matrices.md`
-(generated from the BR summaries kept in the `c07ef96` records), this note and the PR text. Static checks at the head:
-release manifest OK (101 migrations), field rule table 725 fields and 0 problems, license headers, skill index, signature
-file check, issue guard self-test, SIN and PAN repository scans 0 hits, release matrices `--check` 0 problems.
+The commits after `39a0103` change only evidence, documents and the CI job timeout (45 to 75 minutes: the CI run of
+`39a0103` was cancelled at the limit, its S4 suites taking 30 minutes on that runner against 19 on `d39d6b1`). Static
+checks at `39a0103`: release manifest OK (101 migrations, executable source matches), field rule table 726 fields and 0
+problems, SIN detector spec in step with its generator, license headers, skill index, signature file check, issue guard
+self-test, SIN (detector 1.1.3) and PAN repository scans 0 hits, gitleaks 0 leaks, release matrices `--check` 0 problems
+(regenerated from the `39a0103` BR summaries).
