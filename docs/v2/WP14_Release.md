@@ -219,8 +219,34 @@ authorization.
 
 ## Release gate status
 
-Filled after the regression (below).
+`tools/s4/release_gate.py` on the candidate (release V2.0-R01, commit `c07ef96`, target `test`, data class synthetic, the
+three regression records below, rollback to V1.0-R24 by section 5 of the runbook, daily log entry 2026-12-18), run
+2026-12-18: **REFUSED**, as expected before the Owner's decisions and the merge.
+
+| Gate | Result | What clears it |
+|---|---|---|
+| version, changelog, regression, manifest, log, data_class, authorization | ok | |
+| issues | no issue cited in `## V2.0-R01` | Owner decision 6 (a public tracking issue, cited in the section) |
+| migrations | the previous release's manifest cannot be read from its tag | Owner decision 5 (tag `V1.0-R24` on `a79e7a9`) |
+| rollback | the previous release is not tagged | the same tag |
+| tag | no tag `V2.0-R01` | the tag on the merge commit, after the merge (decision 5); the gate then needs regression records of that commit, so Claude runs the regression again on it |
+
+The BR gate (`run_br_acceptance.py --gate`) is **BLOCKED** on every server: the three provider cases of
+`tests/br/not_tested_register.json` (AT-BR-S08 `drive`, AT-BR-S31 `host_reading`, AT-BR-INT-9 `drive_reads`) have no Owner
+acceptance (decision 2). No NOT_TESTED is counted as a PASS.
 
 ## Regression
 
-Filled after the three-cluster run.
+Records in `EVIDENCE/regression/` (index `README.md`). Builder evidence (AUTHOR_RUNTIME_EVIDENCE), not independent.
+
+| Commit | Servers | Result | Found and fixed |
+|---|---|---|---|
+| `e454c21` | PG16 C, PG17 C | 6 failures each | the command guard read a `merge_into` UUID as free text (AT-SIN-02); the first v1.1.2 exempted the provider shape under key and token keys (AT-ACP-SIN-01, AT-ID-01); AT-MUT-04 named one guard; the S13 fixture's schema head and the field rule table header were stale. Fixed in `a3a3875` |
+| `a3a3875` | PG16 C, PG17 C | PG16 C green; PG17 C 1 failure | AT-BR-S33 `sessions`, at random: the operating-log check read a session UUID holding a Luhn-valid run as a SIN (since 9087). Fixed in `d58e142` (9089, AT-SIN-04) |
+| `d58e142` | PG16 C, PG17 C | 1 failure each | AT-BR-LIFE `upgrade_tool`: the test's seeded pre-upgrade backup carried the UTC date, so the backup of the upgraded data was refused `DUPLICATE_LOCAL_DATE` (one VERIFIED backup per local date) except in the evening, Toronto time. Test defect; fixed in `c07ef96`, which also notes the rule in the runbook |
+| **`c07ef96`** | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green** | G0 40/40 and all 32 S4 core suites on each (368 / 367 / 367 pass, 0 fail, 3 skip = the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 105 / 0 / 3, identical on the three servers; black-box 51/51; PWA 28/28; dispatch simulation PASS |
+
+The commits after `c07ef96` change only evidence and documents: the regression records, `docs/v2/WP14_Release_Matrices.md`
+(generated from the BR summaries kept in the `c07ef96` records), this note and the PR text. Static checks at the head:
+release manifest OK (101 migrations), field rule table 725 fields and 0 problems, license headers, skill index, signature
+file check, issue guard self-test, SIN and PAN repository scans 0 hits, release matrices `--check` 0 problems.
