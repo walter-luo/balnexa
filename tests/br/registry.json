@@ -192,7 +192,7 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": "Variant drive: real Google Drive and mail access by an AI host is a provider case (tests/br/not_tested_register.json)"
   },
   {
    "id": "AT-BR-S09",
@@ -731,7 +731,7 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": "Variant drive_reads: each original read re-authorized by the host's Google Drive connector is a provider case (tests/br/not_tested_register.json)"
   },
   {
    "id": "AT-BR-HOST",
@@ -839,7 +839,7 @@
    "audits": [],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": "Variant host_reading: a real AI host reading each file format is a provider case (tests/br/not_tested_register.json)"
   },
   {
    "id": "AT-BR-S32",

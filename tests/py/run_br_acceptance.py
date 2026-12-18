@@ -11,6 +11,10 @@ Status is PASS, FAIL or NOT_TESTED only. Every result is written as one evidence
 Usage: run_br_acceptance.py --server pg16|pg17 [--evidence DIR] [--only AT-BR-S01,...] [--gate]
   --gate   product-gate mode: any FAIL, NOT_TESTED (other than an Owner-accepted provider blocker) or missing result
            fails the run. Without it only FAIL (or a broken fixture manifest) fails the run.
+           An Owner-accepted provider blocker is an entry of tests/br/not_tested_register.json for that leaf and variant,
+           on a leaf whose registry entry names its provider case, with owner_acceptance set (WP14). It stays NOT_TESTED in
+           every record; the summary lists it under gate.accepted_provider_blockers. A registered entry whose variant now
+           passes, or that is not a provider case, fails the gate as stale.
 Exit code: 0 when the selected mode passes, 1 otherwise."""
 import argparse, datetime, hashlib, importlib, json, os, platform, subprocess, sys, time, traceback
 
@@ -23,6 +27,7 @@ import harness as h  # noqa: E402
 REGISTRY = os.path.join(ROOT, "tests", "br", "registry.json")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "br")
 MANIFEST = os.path.join(FIXTURES, "MANIFEST.sha256")
+NT_REGISTER = os.path.join(ROOT, "tests", "br", "not_tested_register.json")
 CASE_MODULES = ["br_cases_wp1", "br_cases_wp2", "br_cases_wp3", "br_cases_wp4", "br_cases_int4", "br_cases_wp7", "br_cases_wp8", "br_cases_s08", "br_cases_wp6", "br_cases_wp9", "br_cases_wp10", "br_cases_wp5", "br_cases_wp11", "br_cases_wp12", "br_cases_wp12b", "br_cases_wp13", "br_cases_wp13b", "br_cases_wp13c", "br_cases_wp14"]
 
 CASES = {}          # leaf id -> list of (variant, fixture file or None, fn)
@@ -38,6 +43,32 @@ def case(leaf, variant, fixture=None):
 
 class Mismatch(AssertionError):
     pass
+
+
+def gate_check(reg, results):
+    """§8.1: which NOT_TESTED results are Owner-accepted provider blockers, which block, and which register entries are stale."""
+    reg_ids = {t["id"]: t for t in reg["tests"]}
+    entries = json.load(open(NT_REGISTER))["entries"] if os.path.exists(NT_REGISTER) else []
+    by_key = {(e["id"], e["variant"]): e for e in entries}
+    status = {(r["id"], r.get("variant")): r["status"] for r in results}
+    accepted, blocking = [], []
+    for r in results:
+        if r["status"] != "NOT_TESTED":
+            continue
+        e = by_key.get((r["id"], r.get("variant")))
+        leaf = reg_ids.get(r["id"], {})
+        if e is None:
+            blocking.append({"id": r["id"], "variant": r.get("variant"), "reason": "not in the NOT_TESTED register"})
+        elif not leaf.get("provider_case"):
+            blocking.append({"id": r["id"], "variant": r.get("variant"), "reason": "the leaf names no provider case"})
+        elif not (isinstance(e.get("owner_acceptance"), dict) and e["owner_acceptance"].get("accepted_on") and e["owner_acceptance"].get("reference")):
+            blocking.append({"id": r["id"], "variant": r.get("variant"), "reason": "provider blocker not accepted by the Owner"})
+        else:
+            accepted.append({"id": r["id"], "variant": r.get("variant"), "owner_acceptance": e["owner_acceptance"]})
+    stale = [{"id": i, "variant": v, "status": status.get((i, v), "not run")} for (i, v) in by_key
+             if status.get((i, v)) not in ("NOT_TESTED", None)]
+    return {"pass": not blocking and not stale, "accepted_provider_blockers": accepted, "blocking": blocking,
+            "stale_register_entries": stale, "register": os.path.relpath(NT_REGISTER, ROOT)}
 
 
 def compare(expected, actual, keys):
@@ -164,10 +195,18 @@ def main():
     summary = {"environment": env, "manifest_ok": ok_manifest, "manifest_problems": probs, "counts_by_result": counts,
                "counts_by_leaf": {s: sum(1 for v in leaf_status.values() if v == s) for s in ("PASS", "FAIL", "NOT_TESTED")},
                "registered_leaves": len(reg["tests"]), "selected_leaves": len(leaves), "results": results}
-    json.dump(summary, open(os.path.join(a.evidence, "summary.json"), "w"), indent=1, default=str)
     print(f"== {a.server}: leaves PASS {summary['counts_by_leaf']['PASS']}, FAIL {summary['counts_by_leaf']['FAIL']}, "
           f"NOT_TESTED {summary['counts_by_leaf']['NOT_TESTED']} of {len(leaves)}; variants {counts}; manifest {'ok' if ok_manifest else 'BROKEN'}")
-    failed = counts["FAIL"] > 0 or not ok_manifest or (a.gate and (counts["NOT_TESTED"] > 0 or len(leaves) != len(reg["tests"])))
+    gate = gate_check(reg, results)
+    summary["gate"] = gate
+    json.dump(summary, open(os.path.join(a.evidence, "summary.json"), "w"), indent=1, default=str)
+    if a.gate:
+        print(f"== gate: {'PASS' if gate['pass'] and len(leaves) == len(reg['tests']) else 'BLOCKED'}; "
+              f"accepted provider blockers {len(gate['accepted_provider_blockers'])}, blocking NOT_TESTED {len(gate['blocking'])}, "
+              f"stale register entries {len(gate['stale_register_entries'])}")
+        for b in gate["blocking"]:
+            print(f"   blocking: {b['id']} [{b['variant']}] {b['reason']}")
+    failed = counts["FAIL"] > 0 or not ok_manifest or (a.gate and (not gate["pass"] or len(leaves) != len(reg["tests"])))
     sys.exit(1 if failed else 0)
 
 

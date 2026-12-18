@@ -12,7 +12,7 @@ changes, records the upgrade, applies the forward migrations with db/tools/run_m
      must hold no other migration; the target schema head is the manifest's newest migration. A database newer than the release is refused.
   2. the record and the Owner's authorization, before any migration:
        in-app (the schema has the upgrade record, 9089 or later): bnx.release_upgrade_begin consumes a PRODUCTION_DEPLOY
-       authorization the Owner recorded in the app (Settings, Clean start and releases) and requires the latest VERIFIED
+       authorization the Owner recorded in the app (Settings, task "record Owner authorization") and requires the latest VERIFIED
        backup, a PASS restore drill of it and business tables unchanged since (PRE_UPGRADE_BACKUP_*);
        first upgrade (a schema before 9089 has no in-app authorizations): --first-upgrade with the Owner's authorization
        of the signed release candidate (--authorized-on, --reference) and the pre-upgrade backup (--backup-run-id). The

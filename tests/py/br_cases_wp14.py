@@ -778,3 +778,95 @@ def life_upgrade_tool(server, fx, exp):
         shutil.rmtree(nxt, ignore_errors=True)
         if H:
             H.close()
+
+
+# the production Worker (V1.0-R24, a79e7a9: apps/worker/src/release.js, read with the GitHub contents API on 2026-12-18; the
+# CI checkout has no history, so the range is pinned here)
+PRODUCTION_WORKER = {"version": "V1.0-R24", "extension": ["9059", "9060"]}
+
+
+def worker_release():
+    s = open(os.path.join(ROOT, "apps", "worker", "src", "release.js")).read()
+    return {"version": re.search(r"version:\s*'([^']+)'", s).group(1),
+            "extension": re.search(r"extension:\s*\['(\d+)',\s*'(\d+)'\]", s).groups()}
+
+
+def serves(rel, head):
+    return rel["extension"][0] <= head <= rel["extension"][1]
+
+
+@R.case("AT-BR-LIFE", "rollback", "LIFE_lifecycle.json")
+def life_rollback(server, fx, exp):
+    """BR-OPS-2 rollback readiness. Before the first production upgrade the data of the production schema (9060) is dumped
+    (pg_dump --data-only, the format the restore drill loads; in production the pre-upgrade verified backup and Neon's own
+    history are the rollback points); the database is upgraded to the release. The rollback restores that dump into a new
+    database prepared at exactly the production migrations (bootstrap, runner --upto 9060, the generated restore preamble):
+    the ledger fingerprint, ledger version, journal count, instance identity and head equal the pre-upgrade state and the
+    audit chain verifies. The release pair is consistent: the production Worker serves the restored head and not the
+    upgraded one, the release's Worker serves the upgraded head and not the restored one, so a rollback is the restored
+    database with the production Worker redeployed. A restore into a target that already holds data is refused."""
+    import br_cases_wp13 as W13
+    sys.path.insert(0, os.path.join(ROOT, "apps", "executor"))
+    from bnx_exec import pgtools, restore
+    d, changed = W13.production_dir(fx)
+    work = tempfile.mkdtemp(prefix="bnx-rollback-")
+    H, tgt, prov = None, None, None
+    try:
+        if changed:
+            raise R.Mismatch(f"production migrations edited or missing: {changed}")
+        H = W13.household_at(server, fx, mdir=d)
+        before = W13.ledger_state(H)
+        major = int(server[2:])
+        dump = os.path.join(work, "pre-upgrade.dump")
+        p = subprocess.run([pgtools.tool("pg_dump", major), "--format=custom", "--data-only", "-f", dump,
+                            h.dsn(server, "postgres", H.db)], capture_output=True, text=True)
+        if p.returncode:
+            raise R.Mismatch("pg_dump failed: " + p.stderr[-300:])
+        h.migrate(server, H.db)
+        upgraded = W13.ledger_state(H)
+        # the rollback target: bootstrap and the production migrations only
+        dbdir = os.path.join(work, "db")
+        shutil.copytree(os.path.join(ROOT, "db", "bootstrap"), os.path.join(dbdir, "bootstrap"))
+        shutil.copytree(os.path.join(ROOT, "db", "tools"), os.path.join(dbdir, "tools"))
+        shutil.copytree(d, os.path.join(dbdir, "migrations"))
+        prov = restore.LocalProvisioner(h.SERVERS[server], "postgres", dbdir, "bnx_rb_")
+        tgt = "bnx_rb_" + uuid.uuid4().hex[:8]
+        t = prov.create(tgt, fx["production"]["schema_head"])
+        load = restore.load_dump(t, dump, major)
+        try:
+            restore.load_dump(t, dump, major)
+            again = "loaded twice"
+        except restore.RestoreError as e:
+            again = str(e).split(":")[0] + (":" + str(e).split(":")[1].strip().split(" ")[0] if ":" in str(e) else "")
+        import psycopg
+        with psycopg.connect(h.dsn(server, "bnx_migrator", tgt)) as cx:
+            cx.execute("set role bnx_definer")
+            fp = cx.execute(C1.FP_SQL).fetchone()[0]
+            lv = cx.execute("select version from bnx.ledger_state").fetchone()[0]
+            ident = [str(x) for x in cx.execute("select project_id, instance_uid from bnx.instance_identity").fetchone()]
+            head = cx.execute("select max(version) from bnx.schema_migrations").fetchone()[0]
+            journals = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0]
+        rolled = {"fingerprint": fp, "ledger_version": lv, "identity": ident, "schema_head": head, "journals": journals}
+        rel = worker_release()
+        act = {"upgraded_to": upgraded["schema_head"], "upgrade_kept_ledger": (upgraded["fingerprint"], upgraded["ledger_version"]) ==
+               (before["fingerprint"], before["ledger_version"]),
+               "rolled_back_equal": {k: rolled[k] == before[k] for k in rolled}, "rolled_back_head": head,
+               "chain": W13.verify(server, tgt)["verdict"], "restore_into_loaded_target": again,
+               "production_worker_serves": {"restored": serves(PRODUCTION_WORKER, head), "upgraded": serves(PRODUCTION_WORKER, upgraded["schema_head"])},
+               "release_worker_serves": {"restored": serves(rel, head), "upgraded": serves(rel, upgraded["schema_head"])}}
+        want = {"upgraded_to": rel["extension"][1], "upgrade_kept_ledger": True, "rolled_back_equal": {k: True for k in rolled},
+                "rolled_back_head": fx["production"]["schema_head"], "chain": "INTACT", "restore_into_loaded_target": "LOAD_FAILED:RESTORE_TARGET_NOT_EMPTY",
+                "production_worker_serves": {"restored": True, "upgraded": False}, "release_worker_serves": {"restored": False, "upgraded": True}}
+        R.compare(want, act, list(want))
+        return {"expected": want, "actual": dict(act, load=load, release=rel, production_worker=PRODUCTION_WORKER),
+                "negative": {"restore_into_loaded_target": again}, "db": tgt, "schema_version": R.schema_version(server, tgt)}
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        if prov and tgt:
+            try:
+                prov.drop(tgt)
+            except Exception:  # noqa: BLE001 - cleanup only
+                pass
+        shutil.rmtree(work, ignore_errors=True)
+        if H:
+            H.close()

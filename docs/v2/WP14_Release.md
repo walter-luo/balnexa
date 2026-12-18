@@ -1,0 +1,180 @@
+<!-- Copyright 2026 Walter Luo -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# WP14 release preparation: V2.0-R01 (migration 9089), matrices, rollback, residual risks, NOT_TESTED register
+
+Status: built 2026-12-18 on `v2/draft05-impl` (PR #86, draft). Builder-tested (regression in "Regression"). **Proposed**:
+nothing is merged, tagged, deployed or activated; no production database, real data or paid service was used. The system is
+single-user (D2, D2a). Plan row: "WP14 | Matrices (92 BR, 14 findings, 29 dispositions, 59 audits, 18 reports, 47
+registrations), release prep, rollback, residual risks, NOT_TESTED register | handoff deliverables 3–5". The counts in the
+row are those of Draft-05; under V2.1 the matrices have 102 BR ids, 14 findings, 20 inventory rows (§6.3), 59 audit rows,
+19 reports (RP-01…18 and RP-20) and 55 registry leaves (the generator counts them from the documents, below). "Handoff
+deliverables 3–5" is not defined in any repository document; this package delivers what the row's text names.
+
+| Part | Requirement | Acceptance |
+|---|---|---|
+| excluded fields stay in the originals; the SIN guard on whole commands | BR-0.7, BR-IN-8, BR-AI-6 | AT-BR-INT-9 `markers` `original_reads` `secret_scan` `artifacts` (`drive_reads`: provider case) |
+| registry, aliases, languages, a new bank in a batch, wallets and payment methods | BR-IN-9, BR-ACC-1 | AT-BR-REG `a02_registry` `lang` `aliases` `new_bank_in_batch` `wallets` |
+| the production upgrade record, the Owner's PRODUCTION_DEPLOY, the pre-upgrade backup, the upgrade tool | BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-RST-2 | AT-BR-LIFE `upgrade_tool` |
+| rollback to the production release | BR-OPS-2, BR-BKP-3 | AT-BR-LIFE `rollback` |
+| matrices of every BR id, finding, inventory row, audit row, report and leaf, with evidence references checked | §8.1, §8.2, §6.3, crosswalk §8 | `tools/s4/release_matrices.py --check` (CI-free, local) |
+| the NOT_TESTED register and the BR gate | §8.1 | `run_br_acceptance.py --gate` |
+| release candidate V2.0-R01: CHANGELOG, manifest, policy draft, runbook | BR-OPS-1…4 | `release_manifest.py --check`, `release_gate.py` |
+
+## Part 1: privacy and account guards (migration 9089)
+
+The two WP13 leaves without cases, AT-BR-INT-9 and AT-BR-REG, were implemented first. They found two defects, fixed in 9089:
+
+- **SIN on whole commands (AT-BR-INT-9).** The SIN guard ran on the audit payload only, and nine commands leave some fields
+  out of it (intake extracts, registered files, document corrections, plan ids of a set approval, handoff text, evidence
+  names, mail source addresses, index locations, invitation subjects). A statement line description holding a SIN was
+  stored in `bnx.intake_extract`. `bnx.idem_begin` now refuses `SIN_CANDIDATE` anywhere in a command before anything is
+  stored, as it already did for card numbers (9041).
+- **Detector v1.1.2.** A provider's opaque id under an id key (16 to 128 of `[0-9A-Za-z_-]` with at least one non-digit: a
+  Drive file or revision id, a mail message id) is machine data, like a UUID or a hex digest (WP13 open item). A value of
+  digits only is still scanned; free text has no exemption. Spec, generator (`tools/s4/gen_sin_detector_spec.py`), Worker
+  and Executor read the same file; stored document scans become due for re-scan (DOC-SIN-14).
+- **Payment methods are never accounts (AT-BR-REG `wallets`, A02 AT-PAY-01).** An account on an institution of kind
+  `payment_method` or `payment_network` (Apple Pay, UnionPay) is refused (`PAYMENT_METHOD_NOT_ACCOUNT`) on insert and on a
+  change of institution. Wallets that hold a balance (`payment_wallet`: Alipay, WeChat Pay, PayPal) are unchanged; existing
+  rows are not touched.
+
+AT-BR-INT-9 `markers` puts a run-time marker for each excluded field (SIN, card, account number, phone, address, government
+id) into every S08 original. The bounded extraction posts the oracle balances; each marker offered to the database is
+refused (`SIN_CANDIDATE`, `PAN_CANDIDATE`, or `VALIDATION_FAILED` for a field outside the extraction allowlist); afterwards no
+marker is in any text, json or array column of the database or in the Owner's and the AI connection's answers (intake
+summary, balances, ledger accounts, the 19 reports, configuration status). Markers are generated at run time and evidence
+records kinds and counts only; the repository SIN and card scans stay at 0 hits.
+
+## Part 2: the production upgrade record and tool (migration 9089)
+
+- `bnx.release_upgrade` and `bnx.release_upgrade_end` (append-only, KEEP class for the clean start): one row per production
+  upgrade (release, commit, from and to heads, the PRODUCTION_DEPLOY authorization it consumed and where that came from, the
+  pre-upgrade backup) and its end (COMPLETED with the head reached, or FAILED with a reason).
+- `bnx.release_upgrade_begin` (migrator only): refuses `UPGRADE_IN_PROGRESS`, `SCHEMA_HEAD_MISMATCH`,
+  `PRE_UPGRADE_BACKUP_MISSING`, `_UNVERIFIED`, `_STALE` (the latest VERIFIED backup, a PASS drill of it and every business
+  table equal to its header facts), then consumes PRODUCTION_DEPLOY (`OWNER_AUTHORIZATION_MISSING`). A run that stopped
+  half way resumes with the same authorization.
+- `bnx.release_upgrade_record_first`: the first upgrade to a schema with 9089 (production is at 9060, which has no in-app
+  authorization). The Owner's PRODUCTION_DEPLOY is taken from the signed release candidate, checked read-only before any
+  migration, and recorded after the migrations as given and USED in one transaction; one time only.
+- `bnx.release_upgrade_complete`: COMPLETED needs the named head and an intact audit chain.
+- `deploy/upgrade_release.py`: checks the release against `release/manifest.json` (`worker.version`, every migration
+  present with its SHA-256, no extra file), the record and the authorization, applies the migrations one transaction each
+  (db/tools/run_migrations.py), and closes the record; `status` lists runs and authorizations. Refusals exit 2 with
+  `REFUSED CODE: detail`.
+
+AT-BR-LIFE `upgrade_tool`: a household at the production migrations (9060). Refused before anything changes: no
+authorization, a backup that is not the latest, an authorization 40 days old, a reference holding a SIN, another release
+(head stays 9060). The first upgrade 9060 → 9089 keeps the ledger fingerprint, the chain verifies, a rerun is UP_TO_DATE.
+Then a next release (a synthetic 9090 in a copy of the migrations): a stale backup is refused; after a new VERIFIED backup
+and PASS drill, no authorization is refused; a broken build fails in its own transaction (FAILED at 9089, nothing applied);
+the next authorization upgrades 9089 → 9090. Three runs, three USED authorizations, the expected audit events.
+
+AT-BR-LIFE `rollback`: the household at 9060 is dumped (pg_dump custom, data only), upgraded to head, and restored into a
+new database prepared at 9060 (`restore.LocalProvisioner`, `restore.load_dump`); a second load into it is refused
+(`RESTORE_TARGET_NOT_EMPTY`). Fingerprint, ledger version, identity, journals and head equal the pre-upgrade values, the
+chain verifies, the production Worker range (V1.0-R24, extension 9059–9060) serves the restored head and not the upgraded
+one, the release's Worker the reverse.
+
+## Part 3: matrices, NOT_TESTED register and BR gate
+
+- `tests/br/release_trace.json`: evidence for what no leaf covers: the 26 BR ids without a leaf, finding V4-13, the 20
+  inventory rows of §6.3 (capability names exactly as there), and the 7 audit rows without a leaf. Kinds: OTHER_SUITE,
+  PROCESS, OWNER_STEP, PROVIDER, GAP. Every reference (`test:`, `doc:`, `tool:`, `mig:`, path) is checked.
+- `tools/s4/release_matrices.py` parses BR §3, the plan's findings, crosswalk §8 and the AUD tracker, §5.1 and §6.3, joins
+  the registry, the trace and one BR summary per server, and writes `docs/v2/WP14_Release_Matrices.md` (eight sections: BR,
+  findings, dispositions, audits, reports, leaves, the register with the gate per server, workflow files). `--check` fails
+  on an unknown reference, an uncovered id, a §6.3 row that does not match, results that differ between servers, or
+  summaries of different commits.
+- `tests/br/not_tested_register.json`: one entry per NOT_TESTED leaf variant, with the provider case, the automated cover,
+  the blocker, the missing evidence, how to close it and the Owner's acceptance (empty). Entries: AT-BR-S08 `drive`, AT-BR-S31
+  `host_reading`, AT-BR-INT-9 `drive_reads`. The registry names each as a provider case.
+- `run_br_acceptance.py --gate` (§8.1): PASS only when every leaf ran, none failed, and every NOT_TESTED variant is in the
+  register, its leaf names a provider case and the Owner accepted the blocker. Otherwise BLOCKED with one line per reason; a
+  NOT_TESTED is never turned into a PASS. The summary keeps the gate result. Today the gate is **BLOCKED** on the three
+  provider cases until the Owner accepts them (or a host run closes them).
+
+## Release candidate V2.0-R01
+
+- Release string `V2.0-R01` (`apps/worker/src/release.js`: core 0109, extension 9088–9089, so the Worker serves 9088 and
+  9089 and fails closed below). `release/manifest.json` rebuilt (101 migrations; `release_manifest.py --check`). CHANGELOG
+  section `## V2.0-R01` with the changes of WP1–WP14, migrations 9061–9089 and the operator actions.
+- `docs/v2/WP14_Production_Release_Policy.md`: the bounded production-release policy of BR-OPS-2, **draft for the Owner's
+  decision** (what may be routine, what needs separate confirmation, the preconditions the tools check, rollback, ending).
+- `docs/v2/WP14_Production_Upgrade_Runbook.md`: V1.0-R24 → V2.0-R01, who acts and with which authorization, pre-upgrade
+  backup, upgrade, post-upgrade checks, rollback, clean start, first real intake and go-live (BR-RST-3).
+- Release gate (`tools/s4/release_gate.py`), target `test`, on this branch: see "Release gate status".
+
+### Owner actions for this release (BR-OPS-1)
+
+Decisions: 6 (the policy, the three provider blockers as one decision, BR-TAX-5, R-14-01, the tags, the issue reference;
+listed under "Owner decisions"). Consequential actions: 7 (merge; PRODUCTION_DEPLOY; the backup OAuth sign-in once;
+ARCHIVE_MOVE, RESET and FIRST_REAL_INTAKE recorded in the app; approval of the first real batch in the app). Every other step
+of the runbook is Claude's, with complete screen steps when the Owner acts.
+
+## Residual risks
+
+| Id | Risk | Kind | Mitigation now | Proposed handling |
+|---|---|---|---|---|
+| R-14-01 | An account number, phone number, street address or government id written as free text (a description, a note) is not recognized by the database: no checksum, no label | privacy (BR-0.7) | extraction allowlist refuses those fields (`VALIDATION_FAILED`); skills and AI-ENTRY rules; operating-log check names them | Owner decision: keep as is, or add a database pattern guard for free text (false positives on amounts and reference numbers) |
+| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Owner decision: implement before go-live, or defer to V2.0-R02 |
+| R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
+| R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
+| R-14-05 | NEW-051: a compromised authentication-service credential can mint sessions | security | platform security only (BR-0.6); no new security module | kept as accepted open risk |
+| R-14-06 | Provider cases not run: real Drive and mail access by a host (S08 `drive`, INT-9 `drive_reads`), live host reading (S31 `host_reading`) | verification | automated cover listed per entry in the register | a recorded host session on a non-production instance with synthetic files, or the Owner's acceptance |
+| R-14-07 | §6.3 rows still under review: dual-copy evidence gate, cloud-usage meter and capacity signals, GCS/R2 stores and presigned uploads, document renditions, onboarding jobs | scope | kept unchanged and tested as built | decide each in V2.0-R02 |
+| R-14-08 | V1.0-R04…R24 have no tags and no CHANGELOG sections of their own (only V1.0-R02, R03 are tagged); the release gate's migrations and rollback gates need the previous release tag | release record (BR-OPS-3) | the production commit `a79e7a9` is known and its manifest readable | tag `V1.0-R24` on `a79e7a9` (Owner OK) |
+| R-14-09 | The first production upgrade cannot read an in-app authorization (9060 has none); it relies on the signed release candidate and the reference given to the tool | process | checked read-only before migrating, recorded after; one time only | none after the first upgrade |
+| R-14-10 | Rollback after the clean start or after real intake loses the work done since the pre-upgrade backup | operations | the runbook freezes production until go-live; rollback is offered before the clean start | rollback after go-live is a restore of the newest V2 backup instead |
+| R-14-11 | The Gateway is fail closed (503) between the V2 Worker deployment and the end of the migrations | availability | quiet window; production frozen before go-live | none |
+
+The open items of WP1–WP13 notes that remain are listed in those notes; none of them blocks the release candidate.
+
+## Owner decisions (needed)
+
+1. Approve, change or reject the bounded production-release policy (BR-OPS-2). Until approved, every production upgrade is a
+   separate Owner authorization (as now).
+2. Accept the three provider blockers in the NOT_TESTED register (the gate stays BLOCKED otherwise), or ask for a recorded
+   host session on a non-production instance first.
+3. BR-TAX-5: implement before go-live, or defer to V2.0-R02 (R-14-02).
+4. R-14-01: free text holding an account number, phone, address or government id: keep the current guards, or add a
+   database pattern guard.
+5. Tags: `V1.0-R24` on `a79e7a9` now, and `V2.0-R01` on the merge commit after the merge.
+6. The release gate's `issues` gate needs at least one GitHub issue cited in the CHANGELOG section. V2.0-R01 is a
+   requirements release that fixes no public issue. Recommended: one public tracking issue "Release V2.0-R01 (BR V2.1)"
+   with no real values, cited in the section; alternative: change the gate to accept BR ids for a requirements release.
+
+## Internal decisions (made in this package, listed for the Owner)
+
+1. The SIN guard runs on the whole command in `idem_begin`, before anything is stored, not per field.
+2. Provider ids under id keys are exempt only when they hold a non-digit (v1.1.2); digits-only values and free text are
+   scanned.
+3. Payment methods and networks are refused as accounts by a trigger; existing rows are not changed (none exist in the
+   synthetic fixtures; production has to be checked by the upgrade's post-checks).
+4. One upgrade record per run, append-only, ended once; a stopped run resumes with the same authorization.
+5. The first upgrade records the Owner's authorization of the signed release candidate after the migrations, in one
+   transaction, one time only.
+6. The pre-upgrade backup is the latest VERIFIED one with a PASS drill and business tables equal now (the clean-start rule
+   of 9088 reused).
+7. The release string stays `V2.0-R01` (release.js since WP1).
+8. Rollback is a restore of the pre-upgrade backup into a new database at 9060 and a redeploy of the V1.0-R24 Worker; Neon
+   history is the alternative point.
+9. NOT_TESTED variants are kept in a register file with an empty Owner-acceptance field; the gate reads it and never
+   converts a NOT_TESTED into a PASS.
+10. The matrices are generated from the documents and checked, not written by hand.
+11. AT-BR-INT-9 and AT-BR-REG were implemented in WP14 (they were the last two leaves without cases).
+
+## Open items
+
+- `run_br_acceptance.py --gate` is not in CI (CI runs the BR suite without the gate); the release gate and the runbook call it.
+- `release_matrices.py --check` runs locally with the three BR summaries of a regression; it is not a CI step.
+- Production rows with an account on a payment-method institution would block nothing but stay as they are; the upgrade's
+  post-checks list them (none expected).
+
+## Release gate status
+
+Filled after the regression (below).
+
+## Regression
+
+Filled after the three-cluster run.
