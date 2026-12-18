@@ -610,7 +610,7 @@
   {
    "file": "9089_v2_release_privacy_guards.sql",
    "min_worker_release": "V2.0-R01",
-   "sha256": "b801ba07d4bb87167b0cb67e83c1c92d4baf6e87df681ee699e0ea8e9b943c78",
+   "sha256": "b954d8100f37a77430e0b707f54a490cc09af541a3991b6fc78c75446371871a",
    "version": "9089"
   }
  ],

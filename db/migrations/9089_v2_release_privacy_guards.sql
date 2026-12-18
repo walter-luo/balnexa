@@ -3,10 +3,10 @@
 -- 9089_v2_release_privacy_guards.sql -- BR V2.1 WP14: release preparation (BR-OPS-2..4, BR-RST-2) and two privacy and account
 -- defects found by the WP14 acceptance cases (BR-0.7, BR-IN-8, BR-ACC-1; AT-BR-INT-9, AT-BR-REG). docs/v2/WP14_Release.md.
 --   MODIFY bnx.idem_begin (9041): a SIN or ITN candidate anywhere in a command refuses it (SIN_CANDIDATE) before anything is
---       stored, as a payment-card number already is (9041). Until now the SIN guard ran on the audit payload only, and six
+--       stored, as a payment-card number already is (9041). Until now the SIN guard ran on the audit payload only, and eight
 --       commands leave fields out of it (intake_file_result extracts, intake_register_files files, intake_confirm_document
---       corrections, approve_plan_set plan_ids, handoff_import text, register_evidence name, register_mail_source address,
---       register_index_source location_secret_ref, invite_member google_sub): a statement line description holding a SIN was
+--       corrections, approve_plan_set plan_ids, handoff_import text, register_evidence name, register_index_source
+--       location_secret_ref, invite_member google_sub): a statement line description holding a SIN was
 --       stored in bnx.intake_extract (AT-BR-INT-9). UUIDs, hex digests and provider ids under id keys stay exempt (below).
 --   MODIFY bnx.sin_detector_spec (9058): detector v1.1.2. A provider's opaque id under an id key (16 to 128 of [0-9A-Za-z_-]
 --       with at least one non-digit: a Drive file or revision id, a mail message id) is machine data, like a UUID or a hex

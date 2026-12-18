@@ -24,9 +24,9 @@ deliverables 3–5" is not defined in any repository document; this package deli
 
 The two WP13 leaves without cases, AT-BR-INT-9 and AT-BR-REG, were implemented first. They found two defects, fixed in 9089:
 
-- **SIN on whole commands (AT-BR-INT-9).** The SIN guard ran on the audit payload only, and nine commands leave some fields
+- **SIN on whole commands (AT-BR-INT-9).** The SIN guard ran on the audit payload only, and eight commands leave some fields
   out of it (intake extracts, registered files, document corrections, plan ids of a set approval, handoff text, evidence
-  names, mail source addresses, index locations, invitation subjects). A statement line description holding a SIN was
+  names, index locations, invitation subjects). A statement line description holding a SIN was
   stored in `bnx.intake_extract`. `bnx.idem_begin` now refuses `SIN_CANDIDATE` anywhere in a command before anything is
   stored, as it already did for card numbers (9041).
 - **Detector v1.1.2.** A provider's opaque id under an id key (16 to 128 of `[0-9A-Za-z_-]` with at least one non-digit: a
