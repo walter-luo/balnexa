@@ -1,15 +1,25 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-# gitleaks configuration (CI secret scan). Default rules plus two reviewed false positives:
+# gitleaks configuration (CI secret scan). Default rules plus three reviewed false positives:
 # - manifest_sha256.json files list SHA-256 digests of repository files; file paths containing words such as
 #   "secret", "api" or "authz" make the generic-api-key rule fire on the digest
 # - the unsigned alg=none JWT in the black-box test is a negative test vector ({"sub":"g-owner"}, no signature)
+# - (2026-12-18, WP13) a JSON line that maps a migration file name to its SHA-256 digest, such as
+#   "9009_s4_oauth.sql": "<64 hex>" in tests/fixtures/br/LIFE_lifecycle.json (BR-OPS-4 digests of V1.0-R24);
+#   names with "authz", "oauth" or "key" make the generic-api-key rule fire on the digest
+# The regexes are matched against the whole line (regexTarget = "line"; gitleaks v8.21.2 has one global
+# allowlist, so the JWT entry is written for the line too). Only those exact line shapes are allowed: any other
+# key on the same file, such as "oauth_token": "<hex>", is still reported (checked with gitleaks v8.21.2).
 title = "balnexa"
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "reviewed false positives (2026-11-07)"
+description = "reviewed false positives (2026-11-07, 2026-12-18)"
+regexTarget = "line"
 paths = ['''(^|/)EVIDENCE/.*manifest_sha256\.json$''']
-regexes = ['''^eyJhbGciOiJub25lIn0\.eyJzdWIiOiJnLW93bmVyIn0\.$''']
+regexes = [
+  '''eyJhbGciOiJub25lIn0\.eyJzdWIiOiJnLW93bmVyIn0\.(?:[^A-Za-z0-9_-]|$)''',
+  '''^\s*"[0-9]{4}_[a-z0-9_]+\.sql": "[0-9a-f]{64}",?\s*$''',
+]
