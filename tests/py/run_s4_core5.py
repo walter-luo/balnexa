@@ -164,20 +164,28 @@ def t_guards(server, ev):
             f"no audit row from the refused commands ({n_audit1 - n_audit0} rows added in total)")
 
 
-@test("AT-MUT-04", "D-9011a-3 (mutation: the guard tests detect removal of the audit guard)")
+@test("AT-MUT-04", "D-9011a-3; 9089 (mutation: the guard tests detect removal of the audit guard and of the command guard)")
 def t_mutation(server, ev):
     H = C4.v2_full(server, "bnx_s4c5mut")
     v = SC.GROUPS["space"](SC.value("luhn", 51))
     before = C4.err(H.expense, H.owner, "12.00", desc="Cheque " + v)[0]
-    body = C1.installer_sql(server, H.db, "select pg_get_functiondef('bnx.audit(bnx.actor,text,jsonb,jsonb,bigint)'::regprocedure)")[0][0]
-    stripped = body.replace("if bnx.sin_json_has(p_payload) or bnx.sin_json_has(p_subject) then", "if false then")
-    check(stripped != body, "guard text not found in bnx.audit")
-    with C1.migrator(server, H.db) as cx:
-        cx.execute(stripped); cx.commit()
+
+    def strip(sig, guard, repl):
+        body = C1.installer_sql(server, H.db, f"select pg_get_functiondef('{sig}'::regprocedure)")[0][0]
+        stripped = body.replace(guard, repl)
+        check(stripped != body, f"guard text not found in {sig}")
+        with C1.migrator(server, H.db) as cx:
+            cx.execute(stripped); cx.commit()
+    # the audit guard (9011a) alone removed: the command guard (9089, bnx.idem_begin) still refuses it
+    strip("bnx.audit(bnx.actor,text,jsonb,jsonb,bigint)", "if bnx.sin_json_has(p_payload) or bnx.sin_json_has(p_subject) then", "if false then")
+    audit_only = C4.err(H.expense, H.owner, "12.00", desc="Cheque " + v)[0]
+    # both removed: the same posting is accepted
+    strip("bnx.idem_begin(bnx.actor,text,jsonb)", "if bnx.sin_json_has(regexp_replace(p_cmd::text,", "if false and bnx.sin_json_has(regexp_replace(p_cmd::text,")
     after = H.expense(H.owner, "12.00", desc="Cheque " + v)
     H.close()
-    check(before == "SIN_CANDIDATE" and after, f"{before} {after}")
-    return "with the audit guard removed the same posting is accepted, so AT-SIN-08a would fail: the guard is what refuses it"
+    check(before == "SIN_CANDIDATE" and audit_only == "SIN_CANDIDATE" and after, f"{before} {audit_only} {after}")
+    return ("with the audit guard removed the posting is still refused by the command guard (9089); with both removed it is "
+            "accepted, so AT-SIN-08a would fail: the two guards are what refuse it")
 
 
 # ------------------------------------------------------------------------------------------------ 9011b document states

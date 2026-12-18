@@ -54,9 +54,12 @@ C. **Approval and intake integrity.** Nothing is accepted silently (product rule
    balances are checked, unreadable files are reported, approval happens only in the app (9066, 9069, 9068), batch approval
    binds what was shown.
 
-D. **Privacy (BR-0.7, BR-IN-8).** The SIN guard now runs on the whole command in `bnx.idem_begin` (9089). Detector v1.1.2
-   exempts, under id keys of structured data only, a provider id of 16–128 characters of `[0-9A-Za-z_-]` holding at least
-   one non-digit. Can an excluded value pass under an id key that way, and does it matter where id keys are accepted?
+D. **Privacy (BR-0.7, BR-IN-8).** The SIN guard now runs on the whole command in `bnx.idem_begin` (9089), with string
+   values that are exactly a UUID left out (row references such as `merge_into`). Detector v1.1.2 exempts, in structured
+   data only and only under a key whose last token is `id` or `ids`, a provider id of 16–128 characters of `[0-9A-Za-z_-]`
+   with a character outside hex, or 16 hex with a letter. Can an excluded value pass under an id key or as a UUID-shaped
+   value that way, and does it matter where id keys are accepted? Are the three implementations (SQL, Worker, Executor)
+   and the corpus cases r31–r33 consistent with the spec?
    Residual risk R-14-01: an account number, phone, address or government id in free text is not recognized by the
    database. Is the extraction allowlist plus skills sufficient, or is a database guard needed?
 

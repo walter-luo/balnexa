@@ -24,6 +24,8 @@ const LINK_LOOSE = new RegExp(SQ.link_loose_regex, 'u');
 const BN15 = new RegExp(SPEC.bn15_suffix_regex, 'uy');
 const HEX_VALUE = new RegExp(SPEC.hex_exempt.value_regex, 'u');
 const HEX_KEYS = new Set(SPEC.hex_exempt.key_tokens);
+const ID_VALUE = new RegExp(SPEC.hex_exempt.id_value_regex, 'u');
+const ID_KEYS = new Set(SPEC.hex_exempt.id_key_tokens);
 const UUID = new RegExp(SPEC.uuid_regex, 'gu');
 const LABELS = SPEC.labels.map((l) => [new RegExp(l.pattern, 'gu'), l.word_start, l.word_end]);
 const KEY_TOKENS = SPEC.key_tokens;
@@ -213,7 +215,16 @@ export function keyIsHex(key) {
   return toks.length > 0 && HEX_KEYS.has(toks[toks.length - 1]);
 }
 
-const hexExempt = (s, hexkey, labelled) => hexkey && !labelled && HEX_VALUE.test(s);
+// v1.1.2: the exemption class of a key, passed to its values (an array keeps it): false none; 'hex' a hash, key or token key
+// (value_regex); 'id' a key whose last token is id or ids (value_regex or id_value_regex: also a provider's opaque id)
+export function keyExemption(key) {
+  const toks = keySplit(key, false);
+  if (!toks.length || !HEX_KEYS.has(toks[toks.length - 1])) return false;
+  return ID_KEYS.has(toks[toks.length - 1]) ? 'id' : 'hex';
+}
+
+const hexExempt = (s, hexkey, labelled) =>
+  Boolean(hexkey) && !labelled && (HEX_VALUE.test(s) || (hexkey === 'id' && ID_VALUE.test(s)));
 
 const numText = (v) => JSON.stringify(v);
 
@@ -224,7 +235,7 @@ export function scanJson(v, origin = 'native', path = '$', labelled = false, hex
     for (const [k, x] of Object.entries(v)) {
       const p = `${path}.${k}`;
       for (const h of scan(k, origin)) out.push({ ...h, path: p, part: 'key' });
-      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyIsHex(k)));
+      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k)));
     }
   } else if (typeof v === 'string' || typeof v === 'number') {
     if (typeof v === 'string' && hexExempt(v, hexkey, labelled)) return out;
@@ -240,7 +251,7 @@ export function maskJson(v, origin = 'native', labelled = false, hexkey = false)
     for (const [k, x] of Object.entries(v)) {
       let nk = scan(k, origin).length ? MASK : k;
       if (nk in out) nk = `${nk}#${Object.keys(out).length}`;
-      out[nk] = maskJson(x, origin, labelled || keyIsLabel(k), keyIsHex(k));
+      out[nk] = maskJson(x, origin, labelled || keyIsLabel(k), keyExemption(k));
     }
     return out;
   }

@@ -28,11 +28,19 @@ The two WP13 leaves without cases, AT-BR-INT-9 and AT-BR-REG, were implemented f
   out of it (intake extracts, registered files, document corrections, plan ids of a set approval, handoff text, evidence
   names, index locations, invitation subjects). A statement line description holding a SIN was
   stored in `bnx.intake_extract`. `bnx.idem_begin` now refuses `SIN_CANDIDATE` anywhere in a command before anything is
-  stored, as it already did for card numbers (9041).
-- **Detector v1.1.2.** A provider's opaque id under an id key (16 to 128 of `[0-9A-Za-z_-]` with at least one non-digit: a
-  Drive file or revision id, a mail message id) is machine data, like a UUID or a hex digest (WP13 open item). A value of
-  digits only is still scanned; free text has no exemption. Spec, generator (`tools/s4/gen_sin_detector_spec.py`), Worker
-  and Executor read the same file; stored document scans become due for re-scan (DOC-SIN-14).
+  stored, as it already did for card numbers (9041). A string value that is exactly a UUID is a row reference
+  (`merge_into`, `revision_of`) and is not scanned under any key, as the audit payload already keeps such parameters under
+  an id key (9047, 9088 AT-SIN-03); a UUID-shaped key or a UUID inside a longer string is still scanned. The first full
+  regression showed the need: without it a merge into a proposal whose UUID holds a Luhn-valid run of nine was refused again
+  (AT-SIN-02).
+- **Detector v1.1.2.** A provider's opaque id under a key whose last token is `id` or `ids` (`file_id`, `message_id`,
+  `revision_ids`) is machine data, like a UUID or a hex digest (WP13 open item): 16 to 128 of `[0-9A-Za-z_-]` with a
+  character outside hex (a Drive file or revision id), or 16 hex with a letter (a mail message id). Under `key`, `token`,
+  `nonce`, `etag` or hash keys only a UUID or a whole hex digest is exempt, as before, so a client's idempotency key or
+  token is still scanned (the first version of 9089 exempted the provider shape under all of these keys; the regression
+  found it, corpus cases r31–r33 now hold it). A value of digits only is still scanned; free text has no exemption. Spec,
+  generator (`tools/s4/gen_sin_detector_spec.py`), SQL (`bnx.sin_scan_json`, `bnx.sin_mask_json`, new
+  `bnx.sin_key_is_id`), Worker and Executor read the same file; stored document scans become due for re-scan (DOC-SIN-14).
 - **Payment methods are never accounts (AT-BR-REG `wallets`, A02 AT-PAY-01).** An account on an institution of kind
   `payment_method` or `payment_network` (Apple Pay, UnionPay) is refused (`PAYMENT_METHOD_NOT_ACCOUNT`) on insert and on a
   change of institution. Wallets that hold a balance (`payment_wallet`: Alipay, WeChat Pay, PayPal) are unchanged; existing
@@ -147,8 +155,9 @@ The open items of WP1–WP13 notes that remain are listed in those notes; none o
 ## Internal decisions (made in this package, listed for the Owner)
 
 1. The SIN guard runs on the whole command in `idem_begin`, before anything is stored, not per field.
-2. Provider ids under id keys are exempt only when they hold a non-digit (v1.1.2); digits-only values and free text are
-   scanned.
+2. Provider ids are exempt only under keys whose last token is `id` or `ids`, and only with a character outside hex (or 16
+   hex with a letter) (v1.1.2); digits-only values, idempotency keys, tokens and free text are scanned. A string value that
+   is exactly a UUID is not scanned by the command guard under any key.
 3. Payment methods and networks are refused as accounts by a trigger; existing rows are not changed (none exist in the
    synthetic fixtures; production has to be checked by the upgrade's post-checks).
 4. One upgrade record per run, append-only, ended once; a stopped run resumes with the same authorization.

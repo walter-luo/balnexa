@@ -39,6 +39,8 @@ _BN15 = re.compile(SPEC["bn15_suffix_regex"])
 _HEX_VALUE = re.compile(SPEC["hex_exempt"]["value_regex"])
 _UUID = re.compile(SPEC["uuid_regex"])
 _HEX_KEYS = set(SPEC["hex_exempt"]["key_tokens"])
+_ID_VALUE = re.compile(SPEC["hex_exempt"]["id_value_regex"])
+_ID_KEYS = set(SPEC["hex_exempt"]["id_key_tokens"])
 _LABELS = [(re.compile(l["pattern"]), l["word_start"], l["word_end"], l["kind"]) for l in SPEC["labels"]]
 _KEY_TOKENS = [tuple(t) for t in SPEC["key_tokens"]]
 _KEY_SPLIT = {c: " " for c in SPEC["key_split_chars"]}
@@ -294,8 +296,17 @@ def key_is_hex(key):
     return bool(toks) and toks[-1] in _HEX_KEYS
 
 
+def key_exemption(key):
+    """v1.1.2: the exemption class of a key, passed to its values (a list keeps it): False none; "hex" a hash, key or token
+    key (value_regex); "id" a key whose last token is id or ids (value_regex or id_value_regex: also a provider's opaque id)."""
+    toks = key_split(key, digits=False)
+    if not toks or toks[-1] not in _HEX_KEYS:
+        return False
+    return "id" if toks[-1] in _ID_KEYS else "hex"
+
+
 def _hex_exempt(s, hexkey, labelled):
-    return hexkey and not labelled and _HEX_VALUE.match(s) is not None
+    return bool(hexkey) and not labelled and (_HEX_VALUE.match(s) is not None or (hexkey == "id" and _ID_VALUE.match(s) is not None))
 
 
 def scan_json(v, origin="native", path="$", labelled=False, hexkey=False):
@@ -307,7 +318,7 @@ def scan_json(v, origin="native", path="$", labelled=False, hexkey=False):
             p = path + "." + k
             for h in scan(k, origin):
                 out.append({**h, "path": p, "part": "key"})
-            out += scan_json(x, origin, p, labelled or key_is_label(k), key_is_hex(k))
+            out += scan_json(x, origin, p, labelled or key_is_label(k), key_exemption(k))
     elif isinstance(v, list):
         for i, x in enumerate(v):
             out += scan_json(x, origin, "%s[%d]" % (path, i), labelled, hexkey)
@@ -330,7 +341,7 @@ def mask_json(v, origin="native", labelled=False, hexkey=False):
             nk = MASK if scan(k, origin) else k
             if nk in out:
                 nk = "%s#%d" % (nk, len(out))
-            out[nk] = mask_json(x, origin, labelled or key_is_label(k), key_is_hex(k))
+            out[nk] = mask_json(x, origin, labelled or key_is_label(k), key_exemption(k))
         return out
     if isinstance(v, list):
         return [mask_json(x, origin, labelled, hexkey) for x in v]

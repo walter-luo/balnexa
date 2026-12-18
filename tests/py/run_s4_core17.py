@@ -176,17 +176,21 @@ def t_digitless(server, ev):
     import re
     H = C4.household(server, "bnx_c17ids")
     gen = [r[0] for r in C2.sql(H, "select bnx.digitless_id() from generate_series(1, 2000)")]
-    # an id of the old shape (prefix + hex) holding a Mod-10-valid run of nine: the guard refuses it under a non-hex key, which
-    # is the failure 9024 removes (the run is built at run time, so the repository scan C6 never sees one)
+    # an id of the old shape (prefix + hex) holding a Mod-10-valid run of nine: the guard refuses it under a key that is not an
+    # id key, which is the failure 9024 removes (the run is built at run time, so the repository scan C6 never sees one). Since
+    # detector v1.1.2 (9089) the same shape under an id key (message_id) is a provider's opaque id and exempt.
     run9 = luhn_run("04645428")
-    old_shape = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('message_id', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
+    old_shape = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('reference', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
+    under_id = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('message_id', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
     dcr = [reg(H, redirect_uris=[CLAUDE_CB], client_name=f"Claude {chr(65 + i)}")["client_id"] for i in range(25)]
     H.cmd(H.owner, "create_account", kind="bank_deposit", **H.inst("Synthetic Bank"), label="Chequing", currencies=["CAD"])
     H.close()
     ok = all(re.fullmatch(r"[a-p]{32}", g) for g in gen) and len(set(gen)) == len(gen)
-    check(ok and old_shape is True and all(re.fullmatch(r"dcr-[a-p]{32}", c) for c in dcr), f"{gen[:3]} {old_shape} {dcr[:3]}")
+    check(ok and old_shape is True and under_id is False and all(re.fullmatch(r"dcr-[a-p]{32}", c) for c in dcr),
+          f"{gen[:3]} {old_shape} {under_id} {dcr[:3]}")
     return (f"2000 bnx.digitless_id() values: 32 letters a-p, all distinct, no digit; 25 DCR client ids 'dcr-' + 32 letters; "
-            f"the old 'phm_' + hex shape with a Luhn run is refused by guard C2 (sin_json_has = {old_shape}), which is why 9024 removes digits")
+            f"the old 'phm_' + hex shape with a Luhn run is refused by guard C2 under a key that is not an id key (sin_json_has = "
+            f"{old_shape}), which is why 9024 removes digits; under message_id it is exempt since v1.1.2 ({under_id})")
 
 
 def main():
