@@ -4,7 +4,8 @@
 """S4 findings of the second and third live AI runs (migration 9047; F-LIVE-9, F-SIN-2 of 2026-11-21): fin.draft.check_statement
 runs the statement checks and stores nothing (no draft, audit entry or idempotency record; a superseded draft stays as it was;
 the same refusals as fin.draft.create_statement), and a merge of account proposals is no longer refused at random when the
-target's UUID holds a Luhn-valid 9-digit run. Synthetic data only; the test digits are made at run time, never written here.
+target's UUID holds a Luhn-valid 9-digit run; 9089: nor a command text or an operating-log entry naming such a UUID (AT-SIN-04).
+Synthetic data only; the test digits are made at run time, never written here.
 Usage: run_s4_core23.py --server pg16|pg17 [--only PREFIX] [--evidence DIR]"""
 import argparse, json, os, sys, time, traceback
 import harness as h
@@ -170,6 +171,48 @@ def t_uuid_keys(server, ev):
           and subject_keys == ["account_id", "event_id", "from_institution_id", "to_institution_id"], f"{out}")
     return (f"{len(rows)} commands: UUID parameters outside the exempt keys are only {sorted(found)}, each audited under an id key; the "
             f"reassignment's subject keys are {subject_keys}")
+
+
+def _oplog_entry(text):
+    body = {"Operating events": text, "Current status": "ok", "Open items": "none", "Unfinished work": "none", "Planned items": "none"}
+    return "Session synthetic (test)\n" + "\n".join(f"{p}\n{v}" for p, v in body.items())
+
+
+@test("AT-SIN-04", "9089 (record ids are references: a UUID whose last group holds a Luhn-valid run of nine is not read as a SIN "
+                   "inside a command text, as a key or in an array (bnx.sin_ids_blanked, the command guard of bnx.idem_begin), nor in "
+                   "an operating-log entry (sys.oplog.check_entry; AT-BR-S33 failed at random on it); a SIN beside it is still found)")
+def t_uuid_in_text(server, ev):
+    H = C4.household(server, "bnx_c23txt")
+    gen = luhn_uuid()
+    for _ in range(200):
+        u = next(gen)
+        if C4.one(H, "select bnx.sin_json_has(jsonb_build_object('note', 'see record ' || %s::text))", (u,))[0]:
+            break
+    else:
+        raise AssertionError("no test UUID found")
+    run = u.split("-")[-1][:9]          # the Luhn-valid run, made at run time; neither it nor u is written to the evidence
+
+    def has(doc):
+        return C4.one(H, "select bnx.sin_json_has(bnx.sin_ids_blanked(%s::jsonb))", (json.dumps(doc),))[0]
+    out = {"the raw text is read as a SIN": True,
+           "text naming the id": has({"note": f"see record {u}"}),
+           "id as a key": has({u: "kept"}),
+           "array of texts": has({"lines": [f"merged {u}", "ok"]}),
+           "SIN beside the id": has({"note": f"see record {u}, label {run}"}),
+           "SIN under an id key": has({u: f"label {run}"}),
+           "keys kept apart": C4.one(H, "select (select count(*) from jsonb_object_keys(bnx.sin_ids_blanked(%s::jsonb)))",
+                                     (json.dumps({u: 1, "x": 2}),))[0]}
+    ok = H.q(H.owner, "oplog_entry_check", entry=_oplog_entry(f"Session {u} ended; its handoff was read"))
+    bad = H.q(H.owner, "oplog_entry_check", entry=_oplog_entry(f"Session {u} ended; label {run}"))
+    out["oplog entry naming the id"] = [ok["ok"], ok["problems"]]
+    out["oplog entry with a SIN beside it"] = "EXCLUDED_FIELD:SIN" in bad["problems"]
+    H.close()
+    json.dump(out, open(os.path.join(ev, "AT-SIN-04.json"), "w"), indent=1)
+    check(not out["text naming the id"] and not out["id as a key"] and not out["array of texts"] and out["keys kept apart"] == 2, f"{out}")
+    check(out["SIN beside the id"] and out["SIN under an id key"], f"{out}")
+    check(out["oplog entry naming the id"] == [True, []] and out["oplog entry with a SIN beside it"], f"{out}")
+    return ("a Luhn-run UUID in a text, a key or an array is blanked before the scan, keys kept apart; a SIN beside it or under it is "
+            "still found; the operating-log check accepts an entry naming the id and refuses one with a SIN beside it")
 
 
 def main():

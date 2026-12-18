@@ -7,8 +7,9 @@
 --       commands leave fields out of it (intake_file_result extracts, intake_register_files files, intake_confirm_document
 --       corrections, approve_plan_set plan_ids, handoff_import text, register_evidence name, register_index_source
 --       location_secret_ref, invite_member google_sub): a statement line description holding a SIN was
---       stored in bnx.intake_extract (AT-BR-INT-9). A string value that is exactly a UUID (a row reference such as merge_into)
---       is not scanned under any key; UUIDs, hex digests and provider ids under id keys stay exempt as in the audit guard.
+--       stored in bnx.intake_extract (AT-BR-INT-9). Record ids are references: NEW bnx.sin_ids_blanked replaces each
+--       UUID-shaped token (a parameter such as merge_into, or an id inside a text such as a pasted handoff block) by a letter
+--       before the scan; hex digests and provider ids under id keys stay exempt as in the audit guard.
 --   MODIFY bnx.sin_detector_spec (9058): detector v1.1.2. A provider's opaque id under a key whose last token is id or ids
 --       (16 to 128 of [0-9A-Za-z_-] with a character outside hex: a Drive file or revision id; 16 hex with a letter: a mail
 --       message id) is machine data, like a UUID or a hex digest. Under key, token, nonce or hash keys only a UUID or a whole
@@ -18,6 +19,9 @@
 --       re-scan (DOC-SIN-14).
 --   NEW bnx.sin_key_is_id; MODIFY bnx.sin_scan_json, bnx.sin_mask_json (9011): the exemption class of a key (none; hash, key
 --       or token; id) is passed to its values; signatures unchanged.
+--   MODIFY bnx.oplog_text_problems (9087): the SIN check of an operating-log entry (and of the 9088 texts it checks) skips
+--       UUID-shaped record ids, as its other digit checks already did; an entry naming a session whose UUID holds a Luhn-valid
+--       run of nine was refused (AT-BR-S33, random).
 --   NEW trigger bnx.trg_account_not_payment_method on bnx.account (BR-ACC-1: payment methods and networks are never accounts;
 --       A02 AT-PAY-01: Apple Pay and UnionPay never hold a balance): an account on an institution of kind payment_method or
 --       payment_network is refused (PAYMENT_METHOD_NOT_ACCOUNT), on insert and on a change of institution. Wallet providers
@@ -48,6 +52,29 @@ set role bnx_definer;
 -- Part 1. The SIN guard on whole commands, detector v1.1.2
 -- =====================================================================================================================
 
+-- ---------- NEW bnx.sin_ids_blanked ----------
+-- a copy of a JSON value with every UUID-shaped token in its strings and keys replaced by the letter x, which links no digit
+-- groups and forms no label; keys that become equal are kept apart by a suffix, so no value is lost to the scan
+create function bnx.sin_ids_blanked(p jsonb) returns jsonb
+language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+declare re constant text := '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}'; out jsonb; e record; k text;
+begin
+  case jsonb_typeof(p)
+  when 'string' then return to_jsonb(regexp_replace(p #>> '{}', re, 'x', 'g'));
+  when 'array' then
+    return coalesce((select jsonb_agg(bnx.sin_ids_blanked(y) order by o) from jsonb_array_elements(p) with ordinality a(y, o)), '[]');
+  when 'object' then
+    out := '{}';
+    for e in select key, value from jsonb_each(p) loop
+      k := regexp_replace(e.key, re, 'x', 'g');
+      if out ? k then k := k || '#' || (select count(*) from jsonb_object_keys(out)); end if;
+      out := out || jsonb_build_object(k, bnx.sin_ids_blanked(e.value));
+    end loop;
+    return out;
+  else return p;
+  end case;
+end $$;
+
 -- ---------- MODIFY bnx.idem_begin (9041) ----------
 create or replace function bnx.idem_begin(a bnx.actor, p_command text, p_cmd jsonb) returns jsonb
 language plpgsql set search_path = pg_catalog, pg_temp as $$
@@ -57,14 +84,11 @@ begin
   -- 9041: a payment-card number anywhere in a command refuses it before anything is stored; the value is never echoed. This is
   -- every command that stores data, including the fields its audit entry leaves out (register_evidence name, handoff text)
   if bnx.pan_json_has(p_cmd) then perform bnx.fail('PAN_CANDIDATE', 'P0422', p_command); end if;   -- 9041
-  -- 9089: the same for a SIN or ITN candidate (the audit guard sees only the audit payload, which leaves some fields out). A
-  -- string value that is exactly a UUID is a reference to a row (merge_into, revision_of), under any key: it is blanked before
-  -- the scan, as the audit payload already keeps such parameters under an id key (9088, AT-SIN-03). A UUID-shaped key, or a
-  -- UUID inside a longer string, is still scanned. The lookbehind skips an escaped quote inside a string.
-  if bnx.sin_json_has(regexp_replace(p_cmd::text,
-       '(?<!\\)"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"(?=\s*[,}\]])', '""', 'g')::jsonb) then
-    perform bnx.fail('SIN_CANDIDATE', 'P0422', p_command);   -- 9089
-  end if;
+  -- 9089: the same for a SIN or ITN candidate (the audit guard sees only the audit payload, which leaves some fields out). Record
+  -- ids are references, not values: each UUID-shaped token, a whole parameter (merge_into, revision_of) or inside a text (a
+  -- pasted handoff block), is replaced by a letter before the scan (bnx.sin_ids_blanked), as the audit payload already keeps
+  -- such parameters under an id key (9047, 9088 AT-SIN-03). Everything else is scanned with the detector's key rules.
+  if bnx.sin_json_has(bnx.sin_ids_blanked(p_cmd)) then perform bnx.fail('SIN_CANDIDATE', 'P0422', p_command); end if;   -- 9089
   perform pg_advisory_xact_lock(hashtext('idem:' || a.member_id || ':' || k));
   req := bnx.h(p_command || '|' || (p_cmd - 'idempotency_key')::text);
   select * into r from bnx.idempotency where member_id = a.member_id and idem_key = k;
@@ -149,6 +173,33 @@ begin
     return case when jsonb_array_length(bnx.sin_scan(p #>> '{}', p_origin, p_labelled)) > 0 then to_jsonb(mask) else p end;
   else return p;
   end case;
+end $$;
+
+-- ---------- MODIFY bnx.oplog_text_problems (9087): record ids are not read as a SIN ----------
+-- An operating-log entry refers to records by their ids (q_oplog_entry_check). A UUID whose last group holds a Luhn-valid run of
+-- nine digits was read as a SIN, so the entry of a session (its heading names its own id) and every later entry naming it as
+-- unfinished were refused, at random (AT-BR-S33 on PG17 C at a3a3875). The SIN check now runs on the text with each UUID-shaped
+-- token replaced by the letter x, which links no digit groups and forms no label; a SIN outside a UUID is still refused. The
+-- other checks already removed UUIDs (9087). Same signature; 9088 callers (clean start reference, reason, archive names) alike.
+create or replace function bnx.oplog_text_problems(p text) returns text[]
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare out_ text[] := '{}'; t text;
+begin
+  if p is null then return out_; end if;
+  if jsonb_array_length(bnx.sin_scan(regexp_replace(p, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'x', 'g'))) > 0 then
+    out_ := array_append(out_, 'EXCLUDED_FIELD:SIN'); end if;   -- 9089
+  if bnx.pan_has(p) then out_ := array_append(out_, 'EXCLUDED_FIELD:CARD_NUMBER'); end if;
+  -- identifiers that are allowed (ids, dates, times) are removed before the digit checks
+  t := regexp_replace(p, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', ' ', 'g');
+  t := regexp_replace(t, '\m[0-9]{4}-[0-9]{2}(-[0-9]{2})?([T ][0-9]{2}:[0-9]{2}(:[0-9]{2})?(\.[0-9]+)?Z?)?', ' ', 'g');
+  t := regexp_replace(t, '\m[0-9]{2}:[0-9]{2}(:[0-9]{2})?\M', ' ', 'g');
+  if t ~ '(\+?1[ .-]?)?\(?\m[2-9][0-9]{2}\)?[ .-][0-9]{3}[ .-][0-9]{4}\M' or t ~ '\m1?[2-9][0-9]{2}[2-9][0-9]{6}\M' then
+    out_ := array_append(out_, 'EXCLUDED_FIELD:PHONE'); end if;
+  if t ~* '\m[ABCEGHJ-NPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z][ -]?[0-9][ABCEGHJ-NPRSTV-Z][0-9]\M'
+     or t ~* '\m[0-9]{1,6}[ ]+([A-Za-z]+[ ]+){1,4}(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|crescent|cres|court|ct|lane|ln|way|place|pl|circle|cir|trail|terrace|parkway|pkwy|highway|hwy)\M' then
+    out_ := array_append(out_, 'EXCLUDED_FIELD:ADDRESS'); end if;
+  if t ~ '\m[0-9]{7,}\M' or t ~ '\m[0-9]{2,6}([ -][0-9]{2,7}){2,}\M' then out_ := array_append(out_, 'EXCLUDED_FIELD:ACCOUNT_NUMBER'); end if;
+  return out_;
 end $$;
 
 -- =====================================================================================================================

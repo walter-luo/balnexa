@@ -28,11 +28,15 @@ The two WP13 leaves without cases, AT-BR-INT-9 and AT-BR-REG, were implemented f
   out of it (intake extracts, registered files, document corrections, plan ids of a set approval, handoff text, evidence
   names, index locations, invitation subjects). A statement line description holding a SIN was
   stored in `bnx.intake_extract`. `bnx.idem_begin` now refuses `SIN_CANDIDATE` anywhere in a command before anything is
-  stored, as it already did for card numbers (9041). A string value that is exactly a UUID is a row reference
-  (`merge_into`, `revision_of`) and is not scanned under any key, as the audit payload already keeps such parameters under
-  an id key (9047, 9088 AT-SIN-03); a UUID-shaped key or a UUID inside a longer string is still scanned. The first full
-  regression showed the need: without it a merge into a proposal whose UUID holds a Luhn-valid run of nine was refused again
-  (AT-SIN-02).
+  stored, as it already did for card numbers (9041). Record ids are references, not values: `bnx.sin_ids_blanked` replaces
+  each UUID-shaped token, whether a whole parameter (`merge_into`, `revision_of`), a key, or an id inside a text (a pasted
+  handoff block), by a letter before the scan, as the audit payload already keeps such parameters under an id key (9047,
+  9088 AT-SIN-03). The first full regression showed the need: without it a merge into a proposal whose UUID holds a
+  Luhn-valid run of nine was refused again (AT-SIN-02).
+- **Record ids in the operating-log check (AT-BR-S33).** The second full regression failed AT-BR-S33 on PG17 C, at random:
+  `bnx.oplog_text_problems` (9087) read a session UUID whose last group holds a Luhn-valid run of nine as a SIN, so that
+  session's end-of-session entry and every later entry naming it were refused. Its other digit checks already removed UUIDs;
+  the SIN check now does too (9089). A SIN beside the id is still refused (AT-SIN-04).
 - **Detector v1.1.2.** A provider's opaque id under a key whose last token is `id` or `ids` (`file_id`, `message_id`,
   `revision_ids`) is machine data, like a UUID or a hex digest (WP13 open item): 16 to 128 of `[0-9A-Za-z_-]` with a
   character outside hex (a Drive file or revision id), or 16 hex with a letter (a mail message id). Under `key`, `token`,
@@ -156,8 +160,10 @@ The open items of WP1–WP13 notes that remain are listed in those notes; none o
 
 1. The SIN guard runs on the whole command in `idem_begin`, before anything is stored, not per field.
 2. Provider ids are exempt only under keys whose last token is `id` or `ids`, and only with a character outside hex (or 16
-   hex with a letter) (v1.1.2); digits-only values, idempotency keys, tokens and free text are scanned. A string value that
-   is exactly a UUID is not scanned by the command guard under any key.
+   hex with a letter) (v1.1.2); digits-only values, idempotency keys, tokens and free text are scanned. UUID-shaped tokens
+   are record ids: the command guard and the operating-log check replace them before the SIN scan, anywhere in a command
+   or text. A SIN written inside a UUID-shaped token is therefore not caught there; the audit guard on audited free text
+   is unchanged.
 3. Payment methods and networks are refused as accounts by a trigger; existing rows are not changed (none exist in the
    synthetic fixtures; production has to be checked by the upgrade's post-checks).
 4. One upgrade record per run, append-only, ended once; a stopped run resumes with the same authorization.
