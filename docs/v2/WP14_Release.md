@@ -37,7 +37,7 @@ The two WP13 leaves without cases, AT-BR-INT-9 and AT-BR-REG, were implemented f
   `bnx.oplog_text_problems` (9087) read a session UUID whose last group holds a Luhn-valid run of nine as a SIN, so that
   session's end-of-session entry and every later entry naming it were refused. Its other digit checks already removed UUIDs;
   the SIN check now does too (9089). A SIN beside the id is still refused (AT-SIN-04).
-- **Detector v1.1.2.** A provider's opaque id under a key whose last token is `id` or `ids` (`file_id`, `message_id`,
+- **Detector v1.1.2** (superseded by v1.1.3, see "Final review closure"). A provider's opaque id under a key whose last token is `id` or `ids` (`file_id`, `message_id`,
   `revision_ids`) is machine data, like a UUID or a hex digest (WP13 open item): 16 to 128 of `[0-9A-Za-z_-]` with a
   character outside hex (a Drive file or revision id), or 16 hex with a letter (a mail message id). Under `key`, `token`,
   `nonce`, `etag` or hash keys only a UUID or a whole hex digest is exempt, as before, so a client's idempotency key or
@@ -124,8 +124,8 @@ one, the release's Worker the reverse.
 
 ### Owner actions for this release (BR-OPS-1)
 
-Decisions: 6 (the policy, the three provider blockers as one decision, BR-TAX-5, R-14-01, the tags, the issue reference;
-listed under "Owner decisions"). Consequential actions: 7 (merge; PRODUCTION_DEPLOY; the backup OAuth sign-in once;
+Decisions: 5 (the policy, the three provider blockers as one decision, BR-TAX-5, R-14-01, the tags; listed under "Owner
+decisions"; the former issue-reference decision is resolved by PR86-F09). Consequential actions: 7 (merge; PRODUCTION_DEPLOY; the backup OAuth sign-in once;
 ARCHIVE_MOVE, RESET and FIRST_REAL_INTAKE recorded in the app; approval of the first real batch in the app). Every other step
 of the runbook is Claude's, with complete screen steps when the Owner acts.
 
@@ -133,7 +133,7 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 
 | Id | Risk | Kind | Mitigation now | Proposed handling |
 |---|---|---|---|---|
-| R-14-01 | An account number, phone number, street address or government id written as free text (a description, a note) is not recognized by the database: no checksum, no label | privacy (BR-0.7) | extraction allowlist refuses those fields (`VALIDATION_FAILED`); skills and AI-ENTRY rules; operating-log check names them | Owner decision: keep as is, or add a database pattern guard for free text (false positives on amounts and reference numbers) |
+| R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Owner decision: accept the residual risk (limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
 | R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Owner decision: implement before go-live, or defer to V2.0-R02 |
 | R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
 | R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
@@ -154,21 +154,23 @@ The open items of WP1–WP13 notes that remain are listed in those notes; none o
 2. Accept the three provider blockers in the NOT_TESTED register (the gate stays BLOCKED otherwise), or ask for a recorded
    host session on a non-production instance first.
 3. BR-TAX-5: implement before go-live, or defer to V2.0-R02 (R-14-02).
-4. R-14-01: free text holding an account number, phone, address or government id: keep the current guards, or add a
-   database pattern guard.
+4. R-14-01 (revised): accept the residual risk of identifiers in statement-derived and unrecognized free text, with the
+   note guard added in the final review closure, or ask for more.
 5. Tags: `V1.0-R24` on `a79e7a9` now, and `V2.0-R01` on the merge commit after the merge.
-6. The release gate's `issues` gate needs at least one GitHub issue cited in the CHANGELOG section. V2.0-R01 is a
-   requirements release that fixes no public issue. Recommended: one public tracking issue "Release V2.0-R01 (BR V2.1)"
-   with no real values, cited in the section; alternative: change the gate to accept BR ids for a requirements release.
+
+The former decision 6 (a public tracking issue for the `issues` gate) is resolved by PR86-F09: the gate is now
+`traceability` and accepts BR identifiers defined in the Business Requirements and cited in the CHANGELOG section. No
+tracking issue was created.
 
 ## Internal decisions (made in this package, listed for the Owner)
 
 1. The SIN guard runs on the whole command in `idem_begin`, before anything is stored, not per field.
-2. Provider ids are exempt only under keys whose last token is `id` or `ids`, and only with a character outside hex (or 16
-   hex with a letter) (v1.1.2); digits-only values, idempotency keys, tokens and free text are scanned. UUID-shaped tokens
-   are record ids: the command guard and the operating-log check replace them before the SIN scan, anywhere in a command
-   or text. A SIN written inside a UUID-shaped token is therefore not caught there; the audit guard on audited free text
-   is unchanged.
+2. Provider ids are exempt only under the named Drive and mail id fields of the spec (`hex_exempt.id_keys`, v1.1.3;
+   v1.1.2 exempted every key ending in `id`/`ids`), only with a character outside hex (or 16 hex with a letter), and an
+   exempt value keeps its label hits; digits-only values, idempotency keys, tokens and free text are scanned. Standalone
+   UUIDs are record ids: the command guard and the operating-log check blank them before the SIN scan; a UUID glued to
+   other letters or digits is scanned, and a SIN label next to one still refuses. Notes, reasons, comments, remarks and
+   summaries also get the phone, address, postal-code and account-number checks (`bnx.note_text_problems`).
 3. Payment methods and networks are refused as accounts by a trigger; existing rows are not changed (none exist in the
    synthetic fixtures; production has to be checked by the upgrade's post-checks).
 4. One upgrade record per run, append-only, ended once; a stopped run resumes with the same authorization.
@@ -199,7 +201,7 @@ the tree that lands on `main` is the reviewed one. PR #87 (`oss/readiness-v1`, o
 file with them and is not part of this release.
 
 Merge only when ChatGPT's verdict is "ready to merge", or "ready after the listed changes" and Claude has made and checked
-the changes, and the five CI jobs on PR #86 are green. Owner decisions 1–6 above govern the release and go-live, not the
+the changes, and the five CI jobs on PR #86 are green. Owner decisions 1–5 above govern the release and go-live, not the
 merge. Then, in this order:
 
 1. **PR #85 into `main`.** "Ready for review", then **Create a merge commit**. Do not delete its branch yet.
@@ -234,6 +236,17 @@ ChatGPT's interim review of PR #86 (verdict so far: not ready) raised three find
 | The first upgrade checked only the backup's ledger version, later upgrades every business table | HIGH | `deploy/upgrade_release.py` compares every business table (class of 9088, read from the verified release; a table 9088 does not class is compared too) with the backup's header facts before migrating; on a schema with 9088 it uses `bnx.clean_start_final_archive(true)` | AT-BR-LIFE `upgrade_tool`: `business_changed` |
 | The first upgrade's authorization was a date and a free-text reference the tool could not verify | HIGH | the Owner signs a PRODUCTION_DEPLOY statement with the release-signing key (`release_sign.py authorize`), bound to release, commit, manifest SHA-256, instance uid and dates; the tool verifies it with the committed public key and records it | `upgrade_tool`: forged, other key, expired, other commit, other instance |
 | Some release gates check only a reference or a file | MEDIUM | `regression` recounts each record from its raw outputs (`record_regression.suite_counts`) and requires every suite of the tree per server; production `authorization` needs the signed statement for this release, commit and manifest (and the signed manifest, as before); the docstring states what a PASS proves and that `issues` and `log` stay reference checks (the gate is offline) | AT-BR-LIFE `gates`: `regression_recount`, `regression_incomplete`, `authorization_reference_only`, `_forged`, `_other_commit`, `_expired`, `_other_key` |
+
+## Final review closure (ChatGPT final review, PR86-F01…F09, 2026-12-18)
+
+ChatGPT's final review (verdict "READY AFTER THE LISTED CHANGES") raised nine findings, all accepted. The disposition of
+each, the tracker reconciliation, the disclosed gaps, the derived-data privacy limits (R-14-01 revised), the provider-case
+execution plan and the open Owner decisions are in `docs/v2/PR86_Final_Review_Closure.md`. In short: the first upgrade's
+signed statement also names the pre-upgrade backup and the whole first upgrade is one transaction (F01, F02, F03);
+later PRODUCTION_DEPLOY authorizations are scoped to a release and this instance (F04); the manifest lists the executable
+source, which the upgrade tool and the release gate check (F05); detector v1.1.3 narrows the provider-id exemption (F06);
+notes get a field-aware privacy guard (F07); the BR gate has one verdict (F08); the `issues` gate became `traceability`
+(F09).
 
 ## Release gate status
 

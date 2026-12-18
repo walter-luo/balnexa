@@ -663,48 +663,78 @@ def _seed_verified_backup(H):
     return run
 
 
+def _tool_copy(root, server, db, *argv):
+    """the tool of another tree (a copy whose source was changed), as a process -> (exit code, refusal code or result)"""
+    p = subprocess.run([sys.executable, os.path.join(root, "deploy", "upgrade_release.py"), "--dsn", h.dsn(server, "bnx_migrator", db),
+                        "--json", *argv], capture_output=True, text=True)
+    e = p.stderr.strip()
+    return p.returncode, e[len("REFUSED "):].split(":")[0] if e.startswith("REFUSED ") else (p.stdout or e)[-300:]
+
+
+def _r(x, *keys):
+    rc, r = x
+    return [rc] + [r.get(k) if isinstance(r, dict) else r for k in keys]
+
+
 @R.case("AT-BR-LIFE", "upgrade_tool", "LIFE_lifecycle.json")
 def life_upgrade_tool(server, fx, exp):
-    """BR-OPS-2, BR-OPS-3, BR-OPS-4: the production upgrade with deploy/upgrade_release.py. A household on exactly the
-    production release (schema 9060) has no in-app authorizations yet: the tool refuses without the Owner's signed
-    authorization of the release candidate, with one that is forged, signed by another key, expired or made for another commit
-    or instance, with a backup that is not the latest verified one, with business data changed after the backup while the
-    ledger version stayed the same, or with a release that is not the manifest's, each before anything is applied; with them
-    it upgrades to the release, records the run (RELEASE_CANDIDATE) and the used PRODUCTION_DEPLOY authorization, and leaves the
-    ledger (fingerprint, version) and the audit chain intact; a second run applies nothing. The next release (a synthetic
-    9090) needs an in-app PRODUCTION_DEPLOY authorization and a verified backup of the current data: a stale backup and a
-    missing authorization are refused before any migration; a build whose migration fails is recorded FAILED with nothing of it
-    applied (the runner's transaction) and its authorization used, so a retry needs a new one; with it the run is recorded (APP)
-    and completed."""
+    """BR-OPS-2, BR-OPS-3, BR-OPS-4; PR86-F01..F05: the production upgrade with deploy/upgrade_release.py.
+
+    The release: a manifest without a valid signature of the Owner's key, a migration file or an executable source file that
+    differs from the manifest, and a tree that is not the release commit are refused before the database is touched.
+    The first upgrade (a household on exactly the production release, schema 9060, which has no in-app authorizations): refused
+    without the Owner's signed authorization, with one that is forged, signed by another key, expired or made for another
+    commit, instance or backup, with business data changed after the backup while the ledger version stayed the same, while
+    another session holds an uncommitted write on a business table (the tool cannot freeze the business tables), and when it
+    fails after the migrations, after the record or just before the commit (injected): every time the schema stays at 9060 with
+    no upgrade record and no authorization. With them it upgrades to the release in one transaction, records the run
+    (RELEASE_CANDIDATE) and the PRODUCTION_DEPLOY it used once, and leaves the ledger (fingerprint, version), the business
+    tables and the audit chain intact; a second run applies and changes nothing (UP_TO_DATE), and a second --first-upgrade is
+    refused. A database migrated to 9089 without the tool is refused (FIRST_UPGRADE_UNRECORDED), never UP_TO_DATE.
+    The next release (a synthetic 9090): needs a verified backup of the current data and an AVAILABLE in-app PRODUCTION_DEPLOY
+    recorded for this release on this instance: none, one for another release, a withdrawn, an expired one, and one recorded on
+    another instance are refused before any migration; a build whose migration fails is recorded FAILED with nothing of it
+    applied and its authorization used, so a retry needs a new one; a run that stopped after it began is resumed with the
+    authorization it took, and no second one is used."""
     import br_cases_wp13 as W13
     import run_s4_core13 as C13
     import datetime as dt
     import psycopg
     d, changed = W13.production_dir(fx)
     nxt = tempfile.mkdtemp(prefix="bnx-next-")
-    H = None
+    H, fresh_db = None, None
     try:
         if changed:
             raise R.Mismatch(f"production migrations edited or missing: {changed}")
         H = W13.household_at(server, fx, mdir=d)
         db = H.db
         rel = json.load(open(os.path.join(ROOT, "release", "manifest.json")))["worker"]["version"]
-        commit = hashlib.sha1(b"synthetic release candidate").hexdigest()
+        commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         backup = _seed_verified_backup(H)
         with H.definer() as cx:
             today = cx.execute("select (now() at time zone coalesce((select household_timezone from bnx.financial_policy "
                                "order by version desc limit 1), 'America/Toronto'))::date").fetchone()[0]
-        # the Owner's release-signing key and signed PRODUCTION_DEPLOY, synthetic (made here, kept outside the repository)
+        # the Owner's release-signing key, the signed manifest and signed PRODUCTION_DEPLOY, synthetic (kept outside the repository)
         sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
         import release_sign as RS
         pub = os.path.join(nxt, "release-signing.pub")
         RS.keygen(os.path.join(nxt, "owner.key"), pub)
         RS.keygen(os.path.join(nxt, "other.key"), os.path.join(nxt, "other.pub"))
+        man = os.path.join(nxt, "manifest.json")
+        shutil.copy(os.path.join(ROOT, "release", "manifest.json"), man)
+        RS.sign(os.path.join(nxt, "owner.key"), man)
+        os.makedirs(os.path.join(nxt, "unsigned"))
+        unsigned = os.path.join(nxt, "unsigned", "manifest.json")
+        shutil.copy(man, unsigned)
+        os.makedirs(os.path.join(nxt, "otherkey"))
+        other_signed = os.path.join(nxt, "otherkey", "manifest.json")
+        shutil.copy(man, other_signed)
+        RS.sign(os.path.join(nxt, "other.key"), other_signed)
         with H.definer() as cx:
             uid = cx.execute("select instance_uid::text from bnx.instance_identity").fetchone()[0]
 
         def authz(tag, key="owner.key", **kw):
-            arg = dict(release=rel, commit=commit, instance_uid=uid)
+            arg = dict(release=rel, commit=commit, instance_uid=uid, backup_run_id=backup, manifest=man)
             arg.update(kw)
             out = os.path.join(nxt, f"auth-{tag}.json")
             RS.authorize(os.path.join(nxt, key), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), out, **arg)
@@ -714,20 +744,35 @@ def life_upgrade_tool(server, fx, exp):
         doc["statement"]["instance_uid"] = str(uuid.uuid4())
         json.dump(doc, open(forged, "w"))
         good = ["--release", rel, "--commit", commit, "--first-upgrade", "--authorization", authz("good"), "--public", pub,
-                "--backup-run-id", backup]
+                "--manifest", man]
 
         def with_(**kw):
             g = list(good)
             for k, v in kw.items():
                 g[g.index("--" + k.replace("_", "-")) + 1] = v
             return g
-        act = {"no_authorization": _tool(server, db, "--release", rel, "--commit", commit)[1],
+        # a migration directory with one migration edited, and a copy of the tree whose upgrade tool was edited
+        mod_dir = os.path.join(nxt, "migrations-edited")
+        shutil.copytree(os.path.join(ROOT, "db", "migrations"), mod_dir)
+        f89 = [f for f in os.listdir(mod_dir) if f.startswith("9089_")][0]
+        open(os.path.join(mod_dir, f89), "a").write("-- edited after the release was signed\n")
+        tree = os.path.join(nxt, "tree")
+        ign = shutil.ignore_patterns("node_modules", "__pycache__", ".git")
+        for sub in ("apps", "deploy", "db", "release", "tools"):
+            shutil.copytree(os.path.join(ROOT, sub), os.path.join(tree, sub), ignore=ign)
+        open(os.path.join(tree, "deploy", "upgrade_release.py"), "a").write("# edited after the release was signed\n")
+        act = {"no_authorization": _tool(server, db, "--release", rel, "--commit", commit, "--public", pub, "--manifest", man)[1],
+               "manifest_unsigned": _tool(server, db, *with_(manifest=unsigned))[1],
+               "manifest_other_key": _tool(server, db, *with_(manifest=other_signed))[1],
+               "migration_edited": _tool(server, db, *(good + ["--dir", mod_dir]))[1],
+               "source_edited": _tool_copy(tree, server, db, *good)[1],
+               "commit_other": _tool(server, db, *with_(commit="1" * 40, authorization=authz("commit-run", commit="1" * 40)))[1],
                "authorization_forged": _tool(server, db, *with_(authorization=forged))[1],
                "authorization_other_key": _tool(server, db, *with_(authorization=authz("other-key", key="other.key")))[1],
                "authorization_expired": _tool(server, db, *with_(authorization=authz("expired", valid_days=5, today=today - dt.timedelta(days=10))))[1],
                "authorization_other_commit": _tool(server, db, *with_(authorization=authz("commit", commit="1" * 40)))[1],
                "authorization_other_instance": _tool(server, db, *with_(authorization=authz("instance", instance_uid=str(uuid.uuid4()))))[1],
-               "other_backup": _tool(server, db, *with_(backup_run_id=str(uuid.uuid4())))[1],
+               "authorization_other_backup": _tool(server, db, *with_(authorization=authz("backup", backup_run_id=str(uuid.uuid4()))))[1],
                "other_release": _tool(server, db, *with_(release="V2.0-R99"))[1]}
         # business data changed after the backup with the ledger version unchanged (a row edited directly), then put back
         with psycopg.connect(h.dsn(server, "postgres", db)) as cx:
@@ -736,18 +781,39 @@ def life_upgrade_tool(server, fx, exp):
             cx.execute("update bnx.account set label = label || ' (edited)' where id = %s", (row[0],))
             cx.commit()
             act["business_changed"] = _tool(server, db, *good)[1]
+            # the backup's restore drill did not pass: the backup is not verified for the upgrade
+            cx.execute("update bnx.restore_drill set outcome = 'FAIL' where backup_run_id = %s", (backup,))
+            cx.commit()
+            act["backup_unverified"] = _tool(server, db, *good)[1]
+            cx.execute("update bnx.restore_drill set outcome = 'PASS' where backup_run_id = %s", (backup,))
             cx.execute("update bnx.account set label = %s where id = %s", (row[1], row[0]))
             cx.commit()
+            # another session writes a business table and has not committed: the tool cannot freeze it
+            cx.execute("update bnx.account set label = label where id = %s", (row[0],))
+            act["concurrent_writer"] = _tool(server, db, *(good + ["--lock-timeout", "2s"]))[1]
+            cx.rollback()
+        for step in ("after_migrations", "after_record", "before_commit"):       # interrupted first upgrades roll back whole
+            act["interrupted." + step] = _r(_tool(server, db, *(good + ["--inject-failure", step])), "result", "step", "rolled_back", "schema_head")
         before = W13.ledger_state(H)
-        act["head_after_refusals"] = before["schema_head"]
+        with H.definer() as cx:
+            act["state_after_refusals"] = cx.execute("select max(version), to_regclass('bnx.release_upgrade') is null, "
+                                                     "to_regclass('bnx.owner_authorization') is null from bnx.schema_migrations").fetchone()
         rc, r = _tool(server, db, *good)
         after = W13.ledger_state(H)
-        act["first_upgrade"] = (rc, r.get("result") if isinstance(r, dict) else r, r.get("from") if isinstance(r, dict) else None,
-                                r.get("to") if isinstance(r, dict) else None, r.get("auth_source") if isinstance(r, dict) else None)
+        act["first_upgrade"] = _r((rc, r), "result", "from", "to", "auth_source", "atomic")
         act["ledger_unchanged"] = (before["fingerprint"], before["ledger_version"]) == (after["fingerprint"], after["ledger_version"])
         act["chain"] = W13.verify(server, db)["verdict"]
-        act["rerun"] = _tool(server, db, "--release", rel, "--commit", commit)[1].get("result")
-        # the next release: a synthetic 9090 and its manifest (and a broken build of it, which fails in the migration runner)
+        with H.definer() as cx:
+            facts1 = cx.execute("select bnx.bkp_header_facts()").fetchone()[0]
+        act["rerun"] = _tool(server, db, "--release", rel, "--commit", commit, "--public", pub, "--manifest", man)[1].get("result")
+        with H.definer() as cx:
+            act["rerun_changed_nothing"] = cx.execute("select bnx.bkp_header_facts()").fetchone()[0] == facts1
+        act["first_again"] = _tool(server, db, *good)[1]
+        # a database migrated to the release without the tool
+        fresh_db = h.fresh(server)
+        act["unrecorded"] = _tool(server, fresh_db, "--release", rel, "--commit", commit, "--public", pub, "--manifest", man)[1]
+
+        # the next release: a synthetic 9090 and its signed manifest (and a broken build of it, which fails in the migration runner)
         def next_release(body, tag):
             d2 = os.path.join(nxt, tag)
             os.makedirs(d2)
@@ -756,14 +822,15 @@ def life_upgrade_tool(server, fx, exp):
                     shutil.copy(os.path.join(ROOT, "db", "migrations", f), d2)
             nf = "9090_synthetic_next_release.sql"
             open(os.path.join(d2, nf), "w").write("-- synthetic next release (AT-BR-LIFE upgrade_tool only)\nset role bnx_definer;\n" + body + "reset role;\n")
-            man = json.load(open(os.path.join(ROOT, "release", "manifest.json")))
-            man["worker"]["version"] = "V2.0-R02"
-            man["worker"]["supports_schema"]["extension"] = ["9089", "9090"]
-            man["migrations"].append({"file": nf, "min_worker_release": "V2.0-R02", "version": "9090",
-                                      "sha256": hashlib.sha256(open(os.path.join(d2, nf), "rb").read()).hexdigest()})
+            m2 = json.load(open(os.path.join(ROOT, "release", "manifest.json")))
+            m2["worker"]["version"] = "V2.0-R02"
+            m2["worker"]["supports_schema"]["extension"] = ["9089", "9090"]
+            m2["migrations"].append({"file": nf, "min_worker_release": "V2.0-R02", "version": "9090",
+                                     "sha256": hashlib.sha256(open(os.path.join(d2, nf), "rb").read()).hexdigest()})
             mp = os.path.join(d2, "manifest.json")
-            json.dump(man, open(mp, "w"))
-            return ["--release", "V2.0-R02", "--commit", hashlib.sha1(tag.encode()).hexdigest(), "--dir", d2, "--manifest", mp]
+            json.dump(m2, open(mp, "w"))
+            RS.sign(os.path.join(nxt, "owner.key"), mp)
+            return ["--release", "V2.0-R02", "--commit", commit, "--dir", d2, "--manifest", mp, "--public", pub]
         bad = next_release("comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\nselect 1 / 0;\n", "broken")
         nx = next_release("comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\n", "good")
         act["next.stale_backup"] = _tool(server, db, *nx)[1]
@@ -776,49 +843,178 @@ def life_upgrade_tool(server, fx, exp):
         dres = C13.drill(H, p["run_id"])[1]
         act["next.drill"] = dres.get("outcome") if isinstance(dres, dict) else dres
         act["next.no_authorization"] = _tool(server, db, *nx)[1]
-        H.cmd(H.owner, "record_owner_authorization", action="PRODUCTION_DEPLOY", authorized_on=str(today),
-              reference="Synthetic release approval", note="Synthetic: next release")
+
+        def record(release, ref, **kw):
+            body = dict(action="PRODUCTION_DEPLOY", authorized_on=str(today), reference=ref, note="Synthetic: next release")
+            if release is not None:
+                body["release"] = release
+            body.update(kw)
+            return H.cmd(H.owner, "record_owner_authorization", **body)
+
+        def withdraw(aid):
+            H.cmd(H.owner, "withdraw_owner_authorization", auth_id=aid, reason="Synthetic: withdrawn in the test")
+        act["next.release_required"] = W12B_refused(record, None, "Synthetic release approval")[1]
+        act["next.release_on_other_action"] = W12B_refused(H.cmd, H.owner, "record_owner_authorization", action="RESET",
+                                                           authorized_on=str(today), reference="Synthetic reset", release="V2.0-R02")[1]
+        a0 = record("V2.0-R03", "Synthetic approval of another release")
+        act["next.other_release"] = _tool(server, db, *nx)[1]
+        withdraw(a0["auth_id"])
+        a1 = record("V2.0-R02", "Synthetic release approval, withdrawn")
+        act["next.scope"] = (a1["release"], a1["instance_uid"] == uid)
+        withdraw(a1["auth_id"])
+        act["next.withdrawn"] = _tool(server, db, *nx)[1]
+        a2 = record("V2.0-R02", "Synthetic release approval, expired")
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # 31 days old: EXPIRED (a record cannot be back-dated so far)
+            cx.execute("set session_replication_role = replica")
+            cx.execute("update bnx.owner_authorization set authorized_on = authorized_on - 31 where auth_id = %s", (a2["auth_id"],))
+            cx.commit()
+        act["next.expired"] = _tool(server, db, *nx)[1]
+        a3 = record("V2.0-R02", "Synthetic release approval")
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # the same database serving as another instance
+            cx.execute("set session_replication_role = replica")
+            cx.execute("update bnx.instance_identity set instance_uid = %s", (str(uuid.uuid4()),))
+            cx.commit()
+            act["next.other_instance"] = _tool(server, db, *nx)[1]
+            cx.execute("update bnx.instance_identity set instance_uid = %s", (uid,))
+            cx.commit()
         rcb, rb = _tool(server, db, *bad)
         with H.definer() as cx:
             act["next.broken"] = (rcb, rb.get("result") if isinstance(rb, dict) else rb, rb.get("schema_head") if isinstance(rb, dict) else None,
                                   cx.execute("select to_regclass('bnx.release_upgrade') is not null and obj_description('bnx.release_upgrade'::regclass) "
                                              "is not distinct from 'production upgrade record (BR-OPS-3)'").fetchone()[0])
         act["next.after_failure"] = _tool(server, db, *nx)[1]     # the failed run used the authorization
-        H.cmd(H.owner, "record_owner_authorization", action="PRODUCTION_DEPLOY", authorized_on=str(today),
-              reference="Synthetic release approval, second attempt", note="Synthetic: next release")
+        a4 = record("V2.0-R02", "Synthetic release approval, second attempt")
+        # a run that began and stopped before its migrations (the tool was interrupted): the same command resumes it
+        begun = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_begin('V2.0-R02', %s, '9089', '9090')", (commit,))[0][0]
         rc2, r2 = _tool(server, db, *nx)
-        act["next.upgrade"] = (rc2, r2.get("result") if isinstance(r2, dict) else r2, r2.get("from") if isinstance(r2, dict) else None,
-                               r2.get("to") if isinstance(r2, dict) else None, r2.get("auth_source") if isinstance(r2, dict) else None)
+        act["next.resume"] = _r((rc2, r2), "result", "from", "to", "auth_source") + [isinstance(r2, dict) and r2.get("run_id") == begun["run_id"]
+                                                                                   and r2.get("auth_id") == begun["auth_id"] == a4["auth_id"]]
         act["next.rerun"] = _tool(server, db, *nx)[1].get("result")
         st = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_status()")[0][0]
         act["runs"] = [(x["release"], x["auth_source"], x["state"], x["from_head"], x["to_head"]) for x in st["runs"]]
-        act["authorizations"] = [x["state"] for x in st["authorizations"]]
+        act["authorizations"] = [(x["release"], x["state"]) for x in st["authorizations"]]
+        act["used_per_run"] = sorted(collections_counter(x["auth_id"] for x in st["runs"]).values())
         with H.definer() as cx:
             act["audit"] = dict(cx.execute("select command, count(*) from bnx_audit.audit_event where command like 'release_upgrade%' "
                                            "group by 1 order by 1").fetchall())
-        want = {"no_authorization": "FIRST_UPGRADE_AUTHORIZATION_REQUIRED", "other_backup": "PRE_UPGRADE_BACKUP_STALE",
+        P = fx["production"]["schema_head"]
+        want = {"no_authorization": "FIRST_UPGRADE_AUTHORIZATION_REQUIRED", "manifest_unsigned": "RELEASE_UNSIGNED",
+                "manifest_other_key": "RELEASE_UNSIGNED", "migration_edited": "RELEASE_MISMATCH", "source_edited": "SOURCE_MISMATCH",
+                "commit_other": "COMMIT_MISMATCH",
                 "authorization_forged": "FIRST_UPGRADE_AUTHORIZATION_INVALID", "authorization_other_key": "FIRST_UPGRADE_AUTHORIZATION_INVALID",
                 "authorization_expired": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH", "authorization_other_commit": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH",
-                "authorization_other_instance": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH", "business_changed": "PRE_UPGRADE_BACKUP_STALE",
-                "other_release": "RELEASE_MISMATCH",
-                "head_after_refusals": fx["production"]["schema_head"], "first_upgrade": (0, "UPGRADED", fx["production"]["schema_head"], "9089", "RELEASE_CANDIDATE"),
-                "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE", "next.stale_backup": "PRE_UPGRADE_BACKUP_STALE",
-                "next.no_authorization": "OWNER_AUTHORIZATION_MISSING", "next.broken": (1, "FAILED", "9089", False),
-                "next.after_failure": "OWNER_AUTHORIZATION_MISSING", "next.upgrade": (0, "UPGRADED", "9089", "9090", "APP"), "next.rerun": "UP_TO_DATE",
-                "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", fx["production"]["schema_head"], "9089"), ("V2.0-R02", "APP", "FAILED", "9089", "9090"),
+                "authorization_other_instance": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH", "authorization_other_backup": "PRE_UPGRADE_BACKUP_STALE",
+                "business_changed": "PRE_UPGRADE_BACKUP_STALE", "backup_unverified": "PRE_UPGRADE_BACKUP_UNVERIFIED", "concurrent_writer": "PRE_UPGRADE_FREEZE_TIMEOUT", "other_release": "RELEASE_MISMATCH",
+                "interrupted.after_migrations": [1, "FAILED", "after_migrations", True, P],
+                "interrupted.after_record": [1, "FAILED", "after_record", True, P],
+                "interrupted.before_commit": [1, "FAILED", "before_commit", True, P],
+                "state_after_refusals": [P, True, True],
+                "first_upgrade": [0, "UPGRADED", P, "9089", "RELEASE_CANDIDATE", True],
+                "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
+                "rerun_changed_nothing": True, "first_again": "FIRST_UPGRADE_RECORDED", "unrecorded": "FIRST_UPGRADE_UNRECORDED",
+                "next.stale_backup": "PRE_UPGRADE_BACKUP_STALE", "next.no_authorization": "OWNER_AUTHORIZATION_MISSING",
+                "next.release_required": "VALIDATION_FAILED", "next.release_on_other_action": "VALIDATION_FAILED",
+                "next.other_release": "OWNER_AUTHORIZATION_MISSING", "next.scope": ["V2.0-R02", True],
+                "next.withdrawn": "OWNER_AUTHORIZATION_MISSING", "next.expired": "OWNER_AUTHORIZATION_MISSING",
+                "next.other_instance": "OWNER_AUTHORIZATION_MISSING",
+                "next.broken": (1, "FAILED", "9089", False), "next.after_failure": "OWNER_AUTHORIZATION_MISSING",
+                "next.resume": [0, "UPGRADED", "9089", "9090", "APP", True], "next.rerun": "UP_TO_DATE",
+                "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", P, "9089"), ("V2.0-R02", "APP", "FAILED", "9089", "9090"),
                          ("V2.0-R02", "APP", "COMPLETED", "9089", "9090")],
-                "authorizations": ["USED", "USED", "USED"],
+                "authorizations": [(rel, "USED"), ("V2.0-R03", "WITHDRAWN"), ("V2.0-R02", "WITHDRAWN"), ("V2.0-R02", "EXPIRED"),
+                                   ("V2.0-R02", "USED"), ("V2.0-R02", "USED")],
+                "used_per_run": [1, 1, 1],
                 "audit": {"release_upgrade_begin": 2, "release_upgrade_complete": 3, "release_upgrade_record_first": 1}}
-        act = json.loads(json.dumps(act))
+        act = json.loads(json.dumps(act, default=str))
         want = json.loads(json.dumps(want))
         R.compare(want, act, list(want))
-        return {"expected": want, "actual": act, "negative": {"seeded_backup": "9060 backup and drill rows seeded (see _seed_verified_backup)"},
+        return {"expected": want, "actual": act, "negative": {"seeded_backup": "9060 backup and drill rows seeded (see _seed_verified_backup)",
+                                                              "replica_mode": "expiry and another instance simulated by editing rows in replica mode"},
                 "db": db, "schema_version": R.schema_version(server, db)}
     finally:
         shutil.rmtree(d, ignore_errors=True)
         shutil.rmtree(nxt, ignore_errors=True)
         if H:
             H.close()
+        if fresh_db:
+            with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as cx:
+                cx.execute(f'drop database if exists "{fresh_db}" with (force)')
+
+
+def W12B_refused(fn, *a, **kw):
+    """(SQLSTATE, error code) of an expected refusal; ('ok', None) when the call succeeded"""
+    import psycopg
+    try:
+        fn(*a, **kw)
+    except psycopg.Error as e:
+        m = e.diag.message_primary or ""
+        return e.sqlstate, m.split(":")[0].split()[0] if m else ""
+    return "ok", None
+
+
+def collections_counter(it):
+    import collections
+    return collections.Counter(it)
+
+
+@R.case("AT-BR-LIFE", "br_gate")
+def life_br_gate(server, fx, exp):
+    """PR86-F08: the BR gate's verdict (the gate line, summary.json gate.verdict and the exit code all come from
+    run_br_acceptance.gate_verdict) is PASS only for a complete selection with no FAIL, an intact fixture manifest and no
+    NOT_TESTED result other than an Owner-accepted provider blocker; a failed case, an incomplete or unknown selection, a broken
+    fixture manifest, an unregistered NOT_TESTED and a stale register entry each block it. Synthetic result lists, no database."""
+    reg = json.load(open(R.REGISTRY))
+    entries = json.load(open(R.NT_REGISTER))["entries"]
+    accepted = [e for e in entries if isinstance(e.get("owner_acceptance"), dict) and e["owner_acceptance"].get("accepted_on")]
+    nt_keys = {(e["id"], e["variant"]) for e in entries}
+
+    def results(**kw):
+        out = []
+        for t in reg["tests"]:
+            vs = [e["variant"] for e in entries if e["id"] == t["id"]]
+            out.append({"id": t["id"], "variant": None, "status": "PASS"})
+            out += [{"id": t["id"], "variant": v, "status": "NOT_TESTED"} for v in vs]
+        for k, v in kw.items():
+            if k == "fail":
+                out[0]["status"] = "FAIL"
+            if k == "nt_unregistered":
+                out[0]["status"] = "NOT_TESTED"
+            if k == "stale":
+                for r in out:
+                    if (r["id"], r["variant"]) in nt_keys:
+                        r["status"] = "PASS"
+                        break
+        return out
+
+    def v(res, sel=None, unknown=(), ok=True):
+        g = R.gate_verdict(reg, res, reg["tests"] if sel is None else sel, list(unknown), ok)
+        return g["verdict"], g["pass"]
+    full = results()
+    act = {"complete": v(full),
+           "fail": v(results(fail=1)), "incomplete": v(full, sel=reg["tests"][1:]), "unknown_leaf": v(full, unknown=["AT-BR-NONE"]),
+           "manifest_broken": v(full, ok=False), "nt_unregistered": v(results(nt_unregistered=1)), "stale_entry": v(results(stale=1)),
+           "not_tested_never_pass": all(r["status"] != "PASS" for r in full if (r["id"], r["variant"]) in nt_keys)}
+    owner_accepted = len(accepted) == len(entries) and len(entries) > 0
+    # the same complete results with every register entry accepted (a synthetic copy of the register): PASS
+    tmp = tempfile.mkdtemp(prefix="bnx-ntreg-")
+    keep = R.NT_REGISTER
+    try:
+        doc = json.load(open(keep))
+        for e in doc["entries"]:
+            e["owner_acceptance"] = {"accepted_on": "2026-12-18", "reference": "Synthetic acceptance (test only)"}
+        R.NT_REGISTER = os.path.join(tmp, "not_tested_register.json")
+        json.dump(doc, open(R.NT_REGISTER, "w"))
+        act["complete_accepted"] = list(v(full))
+        act["complete_accepted_but_fail"] = list(v(results(fail=1)))
+    finally:
+        R.NT_REGISTER = keep
+        shutil.rmtree(tmp, ignore_errors=True)
+    want = {"complete_accepted": ["PASS", True], "complete_accepted_but_fail": ["BLOCKED", False], "complete": ["PASS", True] if owner_accepted else ["BLOCKED", False], "fail": ["BLOCKED", False],
+            "incomplete": ["BLOCKED", False], "unknown_leaf": ["BLOCKED", False], "manifest_broken": ["BLOCKED", False],
+            "nt_unregistered": ["BLOCKED", False], "stale_entry": ["BLOCKED", False], "not_tested_never_pass": True}
+    act = json.loads(json.dumps(act))
+    R.compare(want, act, list(want))
+    return {"expected": want, "actual": act, "negative": {"owner_accepted_register": owner_accepted}, "db": None, "schema_version": None}
 
 
 # the production Worker (V1.0-R24, a79e7a9: apps/worker/src/release.js, read with the GitHub contents API on 2026-12-18; the

@@ -180,7 +180,7 @@ def t_mutation(server, ev):
     strip("bnx.audit(bnx.actor,text,jsonb,jsonb,bigint)", "if bnx.sin_json_has(p_payload) or bnx.sin_json_has(p_subject) then", "if false then")
     audit_only = C4.err(H.expense, H.owner, "12.00", desc="Cheque " + v)[0]
     # both removed: the same posting is accepted
-    strip("bnx.idem_begin(bnx.actor,text,jsonb)", "if bnx.sin_json_has(bnx.sin_ids_blanked(p_cmd)) then", "if false then")
+    strip("bnx.idem_begin(bnx.actor,text,jsonb)", "if bnx.sin_command_has(p_cmd) then", "if false then")
     after = H.expense(H.owner, "12.00", desc="Cheque " + v)
     H.close()
     check(before == "SIN_CANDIDATE" and audit_only == "SIN_CANDIDATE" and after, f"{before} {audit_only} {after}")

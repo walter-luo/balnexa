@@ -267,6 +267,20 @@ export const CLASSES = {
 "positive": true,
 "signed": false
 },
+"RELEASE": {
+"err": {
+"en": "Enter a release like V2.0-R02",
+"zh": "请输入版本，例如 V2.0-R02"
+},
+"hint": {
+"en": "Release, e.g. V2.0-R02",
+"zh": "版本，例如 V2.0-R02"
+},
+"kind": "re",
+"pre": "^(V([0-9]{1,3}(\\.([0-9]{1,3}(-(R[0-9]{0,2})?)?)?)?)?)?$",
+"re": "^V[0-9]{1,3}\\.[0-9]{1,3}-R[0-9]{2}$",
+"upper": true
+},
 "STRUCTURED": {
 "err": {
 "en": "Enter a valid list or object",
@@ -736,6 +750,7 @@ export const FIELDS = {
 "cmd_record_owner_authorization.authorized_on": "DATE",
 "cmd_record_owner_authorization.note": "TEXT_LONG",
 "cmd_record_owner_authorization.reference": "TEXT_SHORT",
+"cmd_record_owner_authorization.release": "RELEASE",
 "cmd_record_ownership.account_id": "PICK_ID",
 "cmd_record_ownership.events": "STRUCTURED",
 "cmd_record_ownership.evidence_kind": "CHOICE",

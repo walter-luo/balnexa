@@ -97,9 +97,10 @@
   "gates": [
    "version",
    "changelog",
-   "issues",
+   "traceability",
    "regression",
    "manifest",
+   "source",
    "migrations",
    "rollback",
    "tag",

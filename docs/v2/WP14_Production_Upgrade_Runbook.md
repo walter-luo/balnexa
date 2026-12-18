@@ -17,9 +17,9 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
 |---|---|---|---|
 | 1 | Review of PR #86 by ChatGPT; Owner decides the merge | Owner | merge |
 | 2 | Tags `V1.0-R24` (on `a79e7a9`, the production release) and `V2.0-R01` (on the merge commit) | Claude, after the merge | covered by the merge decision, or asked separately |
-| 3 | Release gate, target `production` | Claude | — (read-only) |
-| 4 | Pre-upgrade backup and restore drill on production (V1 tooling) | Claude | the production deployment authorization of step 5 covers it |
-| 5 | Deploy the V2.0-R01 Worker, run the upgrade, post-upgrade checks | Claude | **PRODUCTION DEPLOY**: the Owner's signed authorization file (section 1), recorded by the tool as the release-candidate authorization |
+| 3 | Release gate, target `production` (again with the signed authorization after step 4) | Claude | — (read-only) |
+| 4 | Pre-upgrade backup and restore drill on production (V1 tooling); the Owner then signs the authorization naming that backup | Claude, then the Owner | the Owner's go-ahead for the production window, in words, before the backup |
+| 5 | Deploy the V2.0-R01 Worker, run the upgrade, post-upgrade checks | Claude | **PRODUCTION DEPLOY**: the Owner's signed authorization file (section 2, step 4), recorded by the tool as the release-candidate authorization |
 | 6 | Activate the scheduled backup (WP11 activation list) | Owner and Claude | separate (new OAuth client, ops repository) |
 | 7 | Clean start: plan, archive, reset | Claude | **ARCHIVE_MOVE**, then **RESET**, each recorded by the Owner in the app |
 | 8 | First real intake | Owner and AI host | **FIRST_REAL_INTAKE** recorded in the app |
@@ -36,11 +36,12 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
 - The Owner's release-signing key (once): on the Owner's own machine, `python3 tools/s4/release_sign.py keygen --private
   <path outside the repository> --public release/release-signing.pub`; Claude commits the public key (a reviewed change).
   The private key never leaves that machine.
-- The Owner signs, on that machine: the manifest (`release_sign.py sign --private <key>`, the `.sig` file is committed), and
-  the PRODUCTION_DEPLOY authorization: `release_sign.py authorize --private <key> --release V2.0-R01 --commit <merge commit>
-  --instance <instance uid from sys.whoami> --valid-days 14 --out <file outside the repository>`. The statement binds the
-  release, the commit, the manifest's SHA-256 and the production instance, with its dates; it holds no household value.
-  The Owner gives Claude the file (Drive or the thread); it is the PRODUCTION DEPLOY authorization of step 5.
+- The Owner signs the manifest on that machine (`release_sign.py sign --private <key>`; the `.sig` file is committed). The
+  manifest lists every migration and every executable source file of the release with its SHA-256
+  (`release_manifest.py --write`; `release_sign.py check-source` compares a tree with it); the upgrade tool refuses an
+  unsigned manifest (`RELEASE_UNSIGNED`), a tree whose source differs (`SOURCE_MISMATCH`), a migration directory that
+  differs (`RELEASE_MISMATCH`) and a checkout of another commit (`COMMIT_MISMATCH`), before it connects.
+- The PRODUCTION_DEPLOY authorization is signed after the pre-upgrade backup (section 2), because it names that backup.
 - `run_br_acceptance.py --gate` on the merge commit: the provider cases in `tests/br/not_tested_register.json` must be
   accepted by the Owner (or closed) first.
 - The Worker binding `BNX_DATA_CLASS=real` is prepared for the V2 deployment (WP13: without it the V2 Worker fails closed).
@@ -49,11 +50,19 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
 
 1. Run the V1 AI-run backup (`tools/s4/ai_backup.py`, format copy/1, encrypted to the K2 keys, Drive `40-Exports`) and its
    restore drill into an isolated database. Both must be recorded: `outcome = VERIFIED` and a restore drill `PASS` of that run.
-2. Note the backup run id. No posting may happen between the backup and the upgrade (production is frozen until go-live,
-   BR-RST-3; the Worker is fail-closed from step 3.1 on).
+2. Run `python3 deploy/upgrade_release.py --dsn "<migrator DSN>" status`: before 9089 it shows the instance uid and the
+   latest verified backup (run id, ledger version, drill). No posting may happen between the backup and the upgrade
+   (production is frozen until go-live, BR-RST-3; the Worker is fail-closed from step 3.1 on), and the upgrade itself locks
+   the business tables against writes while it checks and migrates.
 3. One VERIFIED backup is kept per local date (household time zone; a second one that day is refused,
    `DUPLICATE_LOCAL_DATE`). If a VERIFIED backup is already recorded today, it is the pre-upgrade backup when its drill
-   passed and nothing was posted since (the tool checks the ledger version); otherwise upgrade on another day.
+   passed and nothing was posted since (the tool checks the ledger version and every business table); otherwise upgrade on
+   another day.
+4. The Owner signs the PRODUCTION_DEPLOY authorization on the machine that holds the key: `release_sign.py authorize
+   --private <key> --release V2.0-R01 --commit <merge commit> --instance <instance uid> --backup <backup run id>
+   --valid-days 14 --out <file outside the repository>`. The statement binds the release, the commit, the manifest's
+   SHA-256, the production instance and this backup, with its dates; it holds no household value. The Owner gives Claude the
+   file (Drive or the thread); it is the PRODUCTION DEPLOY authorization of step 5 of the overview.
 
 ## 3. Upgrade
 
@@ -63,19 +72,26 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
 
    ```
    python3 deploy/upgrade_release.py --dsn "<migrator DSN>" --release V2.0-R01 --commit <merge commit> \
-       --first-upgrade --authorization <the Owner's signed authorization file> --backup-run-id <run id of step 2>
+       --first-upgrade --authorization <the Owner's signed authorization file> [--lock-timeout 15s]
    ```
 
-   The tool refuses, before anything changes, a release that does not match the manifest (`RELEASE_MISMATCH`); an
-   authorization that does not verify with the committed public key (`FIRST_UPGRADE_AUTHORIZATION_INVALID`) or that names
-   another release, commit, manifest or instance, or is outside its dates (`FIRST_UPGRADE_AUTHORIZATION_MISMATCH`); a backup
-   that is not the latest verified one, whose ledger moved on, or after which any business table changed
-   (`PRE_UPGRADE_BACKUP_STALE`: every table that migration 9088 classes as business, compared with the backup's header
-   facts, the rule later upgrades get from `bnx.release_upgrade_begin`); a backup without a PASS drill
-   (`PRE_UPGRADE_BACKUP_UNVERIFIED`). It applies 9061…9089, then records the run (`RELEASE_CANDIDATE`) and the used `PRODUCTION_DEPLOY`
-   authorization, and closes it COMPLETED only at head 9089 with the audit chain intact.
-3. A run that stopped half way: run the same command again with `--from-head 9060` (the head it started from) and the same
-   authorization file.
+   The tool refuses, before it connects, a release whose manifest, migrations, source, commit or signature do not match
+   (`RELEASE_MISMATCH`, `SOURCE_MISMATCH`, `COMMIT_MISMATCH`, `RELEASE_UNSIGNED`). Then, in ONE transaction: it locks every
+   business table (the business class of migration 9088, read from the verified release) against writes
+   (`PRE_UPGRADE_FREEZE_TIMEOUT` when a writer holds it past `--lock-timeout`); under the lock it refuses an authorization
+   that does not verify with the committed public key (`FIRST_UPGRADE_AUTHORIZATION_INVALID`) or names another release,
+   commit, manifest, instance or backup, or is outside its dates (`FIRST_UPGRADE_AUTHORIZATION_MISMATCH`); a backup that is
+   not the one the authorization names and the latest verified one, whose ledger moved on, or after which any business table
+   changed (`PRE_UPGRADE_BACKUP_STALE`: compared with the backup's header facts); a backup without a PASS drill
+   (`PRE_UPGRADE_BACKUP_UNVERIFIED`). It applies 9061…9089, records the run (`RELEASE_CANDIDATE`) and the used
+   `PRODUCTION_DEPLOY` authorization, closes it COMPLETED at head 9089 with the audit chain intact, and commits. Any refusal
+   or failure rolls all of it back: the schema stays at 9060, nothing is recorded, the authorization is not used.
+3. A run that failed: fix the cause and run the same command again with the same authorization file (nothing of the failed
+   run remains). The tool answers `UP_TO_DATE` only when the schema is at 9089 and a COMPLETED run of V2.0-R01 exists; a
+   schema at 9089 without one (`FIRST_UPGRADE_UNRECORDED`) was migrated without the tool: restore the pre-upgrade backup.
+4. Later releases (V2.0-R02 on): the Owner records PRODUCTION_DEPLOY in the app for that release
+   (`pwa.record_owner_authorization`, field `release`); it is valid on this instance only and is consumed by
+   `bnx.release_upgrade_begin`. A run that stopped half way resumes with the same command and the same authorization.
 
 ## 4. Post-upgrade checks (all must hold; any failure starts section 5)
 

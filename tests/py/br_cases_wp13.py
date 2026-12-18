@@ -1027,15 +1027,26 @@ def life_isolation(server, fx, exp):
 
 def gate_root(base):
     """A synthetic repository: release V9.0-R01 (all migrations up to the one before head) tagged, then V9.0-R02 adding the
-    last migration, with its CHANGELOG section, rollback procedure, tag and regression records. Synthetic values only."""
+    last migration, with its CHANGELOG section (citing an issue and a BR identifier), a Business Requirements file defining
+    that identifier, executable source files listed in the manifest, rollback procedure, tag and regression records naming the
+    commit and its manifest. Synthetic values only."""
     def run(*a):
         subprocess.run(["git", "-C", base, *a], check=True, capture_output=True, text=True)
     mig = sorted(f for f in os.listdir(os.path.join(ROOT, "db", "migrations")) if f.endswith(".sql"))
-    os.makedirs(os.path.join(base, "db", "migrations")); os.makedirs(os.path.join(base, "release")); os.makedirs(os.path.join(base, "docs"))
+    for d in ("db/migrations", "release", "docs/requirements", "deploy", "db/tools", "tools/s4"):
+        os.makedirs(os.path.join(base, d))
+    for f in ("deploy/upgrade_release.py", "db/tools/run_migrations.py", "tools/s4/release_sign.py"):
+        shutil.copy(os.path.join(ROOT, f), os.path.join(base, f))
+    open(os.path.join(base, "docs", "requirements", "Balnexa_Business_Requirements_V2.0_DRAFT.md"), "w").write(
+        "# Synthetic requirements\n\n| ID | Requirement |\n|---|---|\n| BR-OPS-2 | Synthetic production upgrades. |\n"
+        "| BR-OPS-3 | Synthetic release record. |\n")
 
     def manifest(files):
         ms = [{"file": f, "version": f[:4], "sha256": hashlib.sha256(open(os.path.join(base, "db", "migrations", f), "rb").read()).hexdigest()} for f in files]
-        json.dump({"format": "bnx-release-manifest/1.0", "migrations": ms}, open(os.path.join(base, "release", "manifest.json"), "w"), indent=1)
+        src = RSG.source_files(base)
+        json.dump({"format": "bnx-release-manifest/1.0", "migrations": ms,
+                   "source": {"files": [{"path": p, "sha256": x} for p, x in src.items()], "sha256": RSG.source_digest(src)}},
+                  open(os.path.join(base, "release", "manifest.json"), "w"), indent=1)
     for f in mig[:-1]:
         shutil.copy(os.path.join(ROOT, "db", "migrations", f), os.path.join(base, "db", "migrations", f))
     manifest(mig[:-1])
@@ -1044,11 +1055,12 @@ def gate_root(base):
     run("add", "-A"); run("commit", "-q", "-m", "V9.0-R01"); run("tag", "V9.0-R01")
     shutil.copy(os.path.join(ROOT, "db", "migrations", mig[-1]), os.path.join(base, "db", "migrations", mig[-1]))
     manifest(mig)
-    open(os.path.join(base, "CHANGELOG.md"), "w").write("# Changelog\n\n## V9.0-R02 — 2026-12-20\n\n- Synthetic change (#101), migration "
+    open(os.path.join(base, "CHANGELOG.md"), "w").write("# Changelog\n\n## V9.0-R02 — 2026-12-20\n\n- Synthetic change (#101, BR-OPS-2), migration "
                                                          f"{mig[-1][:4]}. Operator action: none.\n\n## V9.0-R01 — 2026-12-01\n\n- Synthetic first release (#100).\n")
     open(os.path.join(base, "docs", "Rollback.md"), "w").write("# Rollback\n\nRestore the last verified backup; redeploy the previous Worker.\n")
     run("add", "-A"); run("commit", "-q", "-m", "V9.0-R02"); run("tag", "V9.0-R02")
     sha = subprocess.run(["git", "-C", base, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    msha = hashlib.sha256(open(os.path.join(base, "release", "manifest.json"), "rb").read()).hexdigest()
     for lab in ("pg16-c", "pg17-c", "pg17-icu-en-CA"):
         d = os.path.join(base, "EVIDENCE", "regression", f"2026-12-20_{sha[:7]}_{lab}")
         os.makedirs(d)
@@ -1058,15 +1070,18 @@ def gate_root(base):
                 "blackbox": "# pass 5\n# fail 0\n", f"pwa_{pg}": "# pass 3\n# fail 0\n"}
         for n, t in outs.items():
             open(os.path.join(d, n + ".txt"), "w").write(t)
-        open(os.path.join(d, "INDEX.md"), "w").write(f"# Regression record\n\n- Commit: `{sha}`\n- Label: `{lab}`\n\n**Totals:** 100 pass, 0 fail, 3 skip\n")
+        open(os.path.join(d, "INDEX.md"), "w").write(f"# Regression record\n\n- Commit: `{sha}`\n- Manifest: `{msha}`\n- Label: `{lab}`\n\n"
+                                                     "**Totals:** 100 pass, 0 fail, 3 skip\n")
     return sha, mig
 
 
 @R.case("AT-BR-LIFE", "gates", "LIFE_lifecycle.json")
 def life_gates(server, fx, exp):
     """BR-OPS-3 and BR-OPS-4 (tools/s4/release_gate.py) on a synthetic repository: a complete test candidate and a complete,
-    signed and Owner-authorized production candidate pass; each missing or failing reference is refused as GATE_MISSING:<gate>,
-    including a regression record whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
+    signed and Owner-authorized production candidate pass, and so does a requirements-driven candidate that cites BR identifiers
+    instead of issues (PR86-F09); each missing or failing reference is refused as GATE_MISSING:<gate>, including an undefined or
+    uncited BR identifier, an executable source file or a manifest that is not the candidate commit's (PR86-F05), a regression
+    record of another manifest, one whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
     authorization that is only a date and a reference, forged after signing, signed by another key, expired or made for another
     commit; the gate tool reads files and git only (no network, no database: no production action)."""
     import ast
@@ -1082,7 +1097,8 @@ def life_gates(server, fx, exp):
         man = os.path.join(base, "release", "manifest.json")
 
         def authz(tag, **kw):            # the Owner's signed PRODUCTION_DEPLOY (synthetic key and instance uid)
-            arg = dict(release="V9.0-R02", commit=sha, instance_uid=str(uuid.uuid4()), out=os.path.join(keys, tag + ".json"), manifest=man)
+            arg = dict(release="V9.0-R02", commit=sha, instance_uid=str(uuid.uuid4()), out=os.path.join(keys, tag + ".json"), manifest=man,
+                       backup_run_id=str(uuid.uuid4()))
             arg.update(kw)
             RSG.authorize(os.path.join(keys, "release.key"), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), arg.pop("out"), **arg)
             return {"file": os.path.join(keys, tag + ".json")}
@@ -1091,13 +1107,16 @@ def life_gates(server, fx, exp):
         RSG.sign(os.path.join(keys, "release.key"), man)
         prod = dict(good, target="production", data_class="real", owner_authorization=auth)
         act = {"test": RG.check(base, good)["refusals"], "production": RG.check(base, prod)["refusals"],
-               "production_unsigned": unsigned["refusals"]}
+               "production_unsigned": unsigned["refusals"],
+               "requirements_only": RG.check(base, dict(good, issues=[], requirements=["BR-OPS-2"]))["refusals"],
+               "evidence_classes": RG.check(base, good)["evidence"]}
         # a statement edited after signing, one for another commit, one that has expired, one signed by another key
         forged = os.path.join(keys, "forged.json")
         doc = json.load(open(auth["file"])); doc["statement"]["release"] = "V9.0-R03"; json.dump(doc, open(forged, "w"))
         RSG.keygen(os.path.join(keys, "other.key"), os.path.join(keys, "other.pub"))
         other = {"file": os.path.join(keys, "other.json")}
-        RSG.authorize(os.path.join(keys, "other.key"), "V9.0-R02", sha, str(uuid.uuid4()), other["file"], manifest=man)
+        RSG.authorize(os.path.join(keys, "other.key"), "V9.0-R02", sha, str(uuid.uuid4()), other["file"], manifest=man,
+                      backup_run_id=str(uuid.uuid4()))
         old_day = __import__("datetime").date.today() - __import__("datetime").timedelta(days=20)
 
         def edit(path, mutate):
@@ -1112,6 +1131,11 @@ def life_gates(server, fx, exp):
             "changelog": (good, ("CHANGELOG.md", lambda b: b.replace(b"## V9.0-R02", b"## Draft of V9.0-R02"))),
             "issues": (dict(good, issues=[102]), None),
             "issues_empty": (dict(good, issues=[]), None),
+            "requirement_undefined": (dict(good, requirements=["BR-OPS-99"]), None),
+            "requirement_uncited": (dict(good, issues=[], requirements=["BR-OPS-3"]), None),
+            "source": (good, ("deploy/upgrade_release.py", lambda b: b + b"\n# edited after the commit\n")),
+            "regression_other_manifest": (good, (f"EVIDENCE/regression/{rid('pg16-c')}/INDEX.md",
+                                                 lambda b: re.sub(rb"Manifest: `[0-9a-f]{64}`", b"Manifest: `" + b"a" * 64 + b"`", b))),
             "regression": (dict(good, regression=[rid("pg16-c"), rid("pg17-c")]), None),
             "regression_failed": (good, (f"EVIDENCE/regression/{rid('pg17-c')}/INDEX.md", lambda b: b.replace(b"0 fail", b"2 fail"))),
             "manifest": (good, (f"db/migrations/{mig[-1]}", lambda b: b + b"\n-- edited\n")),
@@ -1151,11 +1175,14 @@ def life_gates(server, fx, exp):
                 if undo:
                     undo()
         after = RG.check(base, good)["refusals"]
-        want_refused = {"version": ["GATE_MISSING:version", "GATE_MISSING:changelog", "GATE_MISSING:issues", "GATE_MISSING:tag"],
-                        "changelog": ["GATE_MISSING:changelog", "GATE_MISSING:issues"], "issues": ["GATE_MISSING:issues"],
-                        "issues_empty": ["GATE_MISSING:issues"], "regression": ["GATE_MISSING:regression"],
+        want_refused = {"version": ["GATE_MISSING:version", "GATE_MISSING:changelog", "GATE_MISSING:traceability", "GATE_MISSING:tag"],
+                        "changelog": ["GATE_MISSING:changelog", "GATE_MISSING:traceability"], "issues": ["GATE_MISSING:traceability"],
+                        "issues_empty": ["GATE_MISSING:traceability"], "requirement_undefined": ["GATE_MISSING:traceability"],
+                        "requirement_uncited": ["GATE_MISSING:traceability"], "source": ["GATE_MISSING:source"],
+                        "regression_other_manifest": ["GATE_MISSING:regression"], "regression": ["GATE_MISSING:regression"],
                         "regression_failed": ["GATE_MISSING:regression"], "manifest": ["GATE_MISSING:manifest"],
-                        "migrations": ["GATE_MISSING:migrations"], "rollback": ["GATE_MISSING:rollback"], "tag": ["GATE_MISSING:regression", "GATE_MISSING:tag"],
+                        "migrations": ["GATE_MISSING:source", "GATE_MISSING:migrations"], "rollback": ["GATE_MISSING:rollback"],
+                        "tag": ["GATE_MISSING:regression", "GATE_MISSING:source", "GATE_MISSING:tag"],
                         "log": ["GATE_MISSING:log"], "log_missing": ["GATE_MISSING:log"], "data_class": ["GATE_MISSING:data_class"],
                         "authorization": ["GATE_MISSING:authorization"], "authorization_reference_only": ["GATE_MISSING:authorization"],
                         "authorization_forged": ["GATE_MISSING:authorization"], "authorization_other_commit": ["GATE_MISSING:authorization"],
@@ -1171,7 +1198,8 @@ def life_gates(server, fx, exp):
                     mods.add(node.module.split(".")[0])
         act.update(refused=refused, after_restore=after,
                    network_or_db_imports=sorted(mods & {"socket", "urllib", "http", "requests", "psycopg", "psycopg2", "ssl", "smtplib", "ftplib"}))
-        want = {"test": [], "production": [], "production_unsigned": ["GATE_MISSING:authorization"], "refused": want_refused,
+        want = {"test": [], "production": [], "production_unsigned": ["GATE_MISSING:authorization"], "requirements_only": [],
+                "evidence_classes": RG.EVIDENCE, "refused": want_refused,
                 "after_restore": [], "network_or_db_imports": []}
         covered = {g.split(":")[1] for v in want_refused.values() for g in v}
         if act != want or covered != set(fx["expect"]["gates"]):

@@ -94,13 +94,15 @@ def build():
                        "word_start": f[0].isascii() and f[0].isalnum(), "word_end": f[-1].isascii() and f[-1].isalnum()})
     strict, other = sep_class(DASH_CHARS), sep_class(OTHER_CHARS)
     return {
-        "spec": "bnx-sin-detector", "version": "1.1.2",
+        "spec": "bnx-sin-detector", "version": "1.1.3",
         "source": "Addendum A1 Rev 1 §3 (S4 V1.2); Owner decisions A1-OD-1 (2026-11-10) and DELEGATED_DECISION D-A1-1..4; "
                   "v1.1.0: 9011 review remediation D-9011R-1..6 (docs/s4/S4_9011R_Remediation_2026-11-11.md); "
                   "v1.1.1: 'fingerprint' and 'fingerprints' are hex-exempt key tokens (ISS-20261204-040, migration 9058); "
                   "v1.1.2: a provider's opaque id under a key whose last token is id or ids is machine data too (Drive file or "
                   "revision id: 16 to 128 of letters, digits, '_' or '-' with a character outside hex; mail message id: 16 hex with a "
-                  "letter) (WP13 open item, migration 9089)",
+                  "letter) (WP13 open item, migration 9089); v1.1.3: the provider-id exemption applies only under the named "
+                  "provider-id fields (id_keys), not under every key whose last token is id or ids, and an exempt value is still "
+                  "refused when a SIN or ITN label in it stands next to a nine-digit sequence (PR86-F06, migration 9089)",
         "unicode_version": unicodedata.unidata_version,
         "origins": ["native", "typed", "ocr"], "origins_sql_js": ["native", "typed"],
         "ignorable_ranges": ranges(ign),
@@ -136,15 +138,22 @@ def build():
                                       "nonce", "token"],
                        "value_regex": "^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|"
                                       "[0-9A-Fa-f]{32}|[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|[0-9A-Fa-f]{128})$",
-                       "id_key_tokens": ["id", "ids"],
+                       "id_keys": ["archive_folder_id", "archive_ref", "archived_file_id", "doc_file_id", "doc_revision_id",
+                                   "drive_file_id", "drive_revision_id", "file_id", "file_ids", "head_revision_id", "log_revision_id",
+                                   "mail_message_id", "message_ref", "message_refs", "provider_message_id", "revision_id",
+                                   "revision_ids", "source_file_id"],
                        "id_value_regex": "^(?:(?=[0-9A-Fa-f]*[A-Fa-f])[0-9A-Fa-f]{16}|(?=[0-9A-Za-z_-]*[G-Zg-z_-])[0-9A-Za-z_-]{16,128})$",
                        "note": "structured data only (JSON string values), never under a labelled key; free text has no exemption (D-9011R-1); "
-                               "value_regex applies under any key whose last token is in key_tokens. v1.1.2: id_value_regex applies "
-                               "only under a key whose last token is in id_key_tokens (file_id, message_id, revision_ids), so a Drive "
-                               "or mail id is not read as a SIN: a mail message id (16 hex with at least one letter) or 16 to 128 of "
-                               "[0-9A-Za-z_-] with at least one character outside hex. Under key, token, nonce or hash keys only "
-                               "value_regex applies, so a client's idempotency key or token is still scanned; any other hex value must "
-                               "still have a digest length (corpus j07) and a value of digits only is still scanned"},
+                               "value_regex applies under any key whose last token is in key_tokens. id_value_regex (v1.1.2) applies "
+                               "only under a key that is one of id_keys (v1.1.3), compared as written in lower case: the fields that "
+                               "carry a Google Drive file, folder or revision id or a mail provider's message id, so such an id is not "
+                               "read as a SIN: a mail message id (16 hex with at least one letter) or 16 to 128 of [0-9A-Za-z_-] with "
+                               "at least one character outside hex. Any other key, including one that merely ends in id (taxpayer_ids, "
+                               "party_id, message_id of a peer's handoff, 9024), gets only value_regex, and only when its last token "
+                               "is in key_tokens; under key, token, nonce or hash keys a client's idempotency key or token is still "
+                               "scanned; any other hex value must still have a digest length (corpus j07) and a value of digits only "
+                               "is still scanned. v1.1.3: an exempt value keeps its R_LABEL hits: a SIN or ITN label inside the value "
+                               "next to a nine-digit sequence is refused under every key"},
         "ocr": {"confusables": {"O": "0", "o": "0", "I": "1", "l": "1", "|": "1", "S": "5", "B": "8", "Z": "2", "G": "6"},
                 "t_ocr": 0.9, "run_digits": [8, 10, 11, 12], "t_ocr_note": "set in 9011c from the corpus (D-9011c-3)"},
         "mask": "[MASKED:SIN]",

@@ -11,24 +11,33 @@ Candidate (JSON):
   target               "test" or "production"
   data_class           the data class of the target instance: synthetic or owner_test (test), real (production)
   issues               the issue numbers the release fixes; each is cited as #n in its CHANGELOG section
+  requirements         the BR identifiers the release implements (e.g. "BR-OPS-2"); each is defined in the Business
+                       Requirements (a row "| BR-… |") and cited in the CHANGELOG section. A requirements-driven release cites
+                       requirements instead of issues (PR86-F09); at least one of the two lists is given
   regression           EVIDENCE/regression record ids of this commit; together they cover PostgreSQL 16 C, 17 C and 17 ICU
   rollback             {"previous_release": "V…", "procedure": "<repository path of the rollback procedure>"}
   log                  the daily-log entry that records the release: "Balnexa_Daily_Log_YYYY-MM YYYY-MM-DD" (never a link)
   owner_authorization  production only: {"file": "<path of the Owner's signed PRODUCTION_DEPLOY authorization>"} (made with
                        tools/s4/release_sign.py authorize; kept outside the repository)
 
-Gates, in order: version, changelog, issues, regression, manifest, migrations, rollback, tag, log, data_class, authorization.
-A missing or failing gate is reported as GATE_MISSING:<gate> with the reason; the verdict is PASS only when no gate is missing.
+Gates, in order: version, changelog, traceability, regression, manifest, source, migrations, rollback, tag, log, data_class,
+authorization. A missing or failing gate is reported as GATE_MISSING:<gate> with the reason; the verdict is PASS only when no
+gate is missing. Each gate also states the class of its evidence (VERIFIED: checked cryptographically or byte by byte;
+RECOUNTED: the builder's runtime evidence, recounted from its raw outputs; REFERENCE: documentary, a reference the gate can
+only check for form and citation).
 
 What a PASS proves, and what it does not. The gate checks the repository at the release tag, offline:
-  - cryptographically: the migration files equal the manifest; the migrations of the previous release (read from its tag)
-    are unchanged; production: the manifest is signed and the Owner's authorization verifies with the committed public key
-    and names this release, commit and manifest, within its dates (the upgrade tool also checks the instance);
+  - cryptographically: the migration files and the executable source (tools/s4/release_sign.py SOURCE) equal the manifest,
+    and the manifest is the one committed at the candidate commit (PR86-F05: the tree checked is the release); the migrations
+    of the previous release (read from its tag) are unchanged; the tag names the commit; production: the manifest is signed
+    and the Owner's authorization verifies with the committed public key and names this release, commit and manifest, within
+    its dates (the upgrade tool also checks the instance and the pre-upgrade backup);
   - by recount: each regression record is recounted from its raw suite outputs (the INDEX totals must equal the recount, with
-    no failure), and each record holds every suite of the tagged tree for its server (G0, BR acceptance, every core suite,
-    black-box, PWA);
-  - as references only: the issue numbers are cited in the CHANGELOG section and the daily-log entry is named; the gate
-    contacts no tracker and no Drive, so it cannot prove that the issue or the entry exist.
+    no failure), each record holds every suite of the tagged tree for its server (G0, BR acceptance, every core suite,
+    black-box, PWA), and each names the candidate commit and the SHA-256 of the candidate's manifest;
+  - as references only: the issue numbers and BR identifiers are cited in the CHANGELOG section (a BR identifier must be
+    defined in the Business Requirements) and the daily-log entry is named; the gate contacts no tracker and no Drive, so it
+    cannot prove that the issue or the entry exist.
 The regression records are the builder's runtime evidence (AUTHOR_RUNTIME_EVIDENCE); a PASS does not make them independent.
 Independent verification is the reviewer's re-run, recorded separately.
 
@@ -48,7 +57,13 @@ sys.path.insert(0, HERE)
 import release_sign  # noqa: E402
 import record_regression  # noqa: E402
 
-GATES = ["version", "changelog", "issues", "regression", "manifest", "migrations", "rollback", "tag", "log", "data_class", "authorization"]
+GATES = ["version", "changelog", "traceability", "regression", "manifest", "source", "migrations", "rollback", "tag", "log", "data_class",
+         "authorization"]
+EVIDENCE = {"version": "VERIFIED", "changelog": "REFERENCE", "traceability": "REFERENCE", "regression": "RECOUNTED",
+            "manifest": "VERIFIED", "source": "VERIFIED", "migrations": "VERIFIED", "rollback": "REFERENCE", "tag": "VERIFIED",
+            "log": "REFERENCE", "data_class": "REFERENCE", "authorization": "VERIFIED"}
+BR_DOC = os.path.join("docs", "requirements", "Balnexa_Business_Requirements_V2.0_DRAFT.md")
+BR_ID = re.compile(r"BR-[A-Z]+-[0-9]+[a-z]?")
 RELEASE_RE = re.compile(r"V[0-9]+\.[0-9]+-R[0-9]{2,}")
 LOG_RE = re.compile(r"Balnexa_Daily_Log_[0-9]{4}-[0-9]{2} [0-9]{4}-[0-9]{2}-[0-9]{2}")
 SERVERS = {"pg16-c": "PostgreSQL 16 C", "pg17-c": "PostgreSQL 17 C", "pg17-icu": "PostgreSQL 17 ICU"}
@@ -77,7 +92,7 @@ def required_suites(root, label):
 
 
 def regression_record(root, rid):
-    """(commit, label, failures, problems) of one EVIDENCE/regression record, or None when it is missing or unreadable.
+    """(commit, label, failures, problems, manifest sha256) of one EVIDENCE/regression record, or None when it is missing or unreadable.
     failures counts the INDEX totals and the recount of the raw outputs; problems lists a recount that differs from the
     INDEX totals and the suites the record lacks."""
     d = os.path.join(root, "EVIDENCE", "regression", rid or "")
@@ -86,6 +101,7 @@ def regression_record(root, rid):
         return None
     t = open(path, encoding="utf-8").read()
     c = re.search(r"^- Commit: `([0-9a-f]{40})`", t, re.M)
+    mf = re.search(r"^- Manifest: `([0-9a-f]{64})`", t, re.M)
     tot = re.search(r"\*\*Totals:\*\* ([0-9]+) pass, ([0-9]+) fail, ([0-9]+) skip", t)
     lab = re.search(r"^- Label: `([^`]+)`", t, re.M)
     if not c or not tot:
@@ -105,7 +121,7 @@ def regression_record(root, rid):
     missing = sorted(need - have) if need is not None else ["(label names no server)"]
     if missing:
         problems.append(f"{rid}: no output of " + ", ".join(missing[:5]))
-    return c.group(1), label, index[1] + counted[1], problems
+    return c.group(1), label, index[1] + counted[1], problems, mf.group(1) if mf else None
 
 
 def check(root, cand, public=None):
@@ -118,20 +134,35 @@ def check(root, cand, public=None):
     ok("version", isinstance(rel, str) and RELEASE_RE.fullmatch(rel) is not None, "the release string is not V<major>.<minor>-R<nn>")
     sec = changelog_section(root, rel) if isinstance(rel, str) else None
     ok("changelog", bool(sec), f"CHANGELOG.md has no non-empty section '## {rel}'")
-    iss = cand.get("issues")
-    cited = isinstance(iss, list) and iss and all(isinstance(n, int) and n > 0 for n in iss) and sec is not None \
-        and all(re.search(rf"#{n}\b", sec) for n in iss)
-    ok("issues", cited, "no issue numbers, or an issue is not cited as #n in the CHANGELOG section")
-    recs = [regression_record(root, r) for r in (cand.get("regression") or [])]
-    labels = {lab: f for (c, lab, f, pr) in (x for x in recs if x) if c == commit and not pr}
-    covered = all(any(lab.startswith(k) and labels[lab] == 0 for lab in labels) for k in SERVERS)
-    problems = [p for x in recs if x for p in x[3]]
-    ok("regression", bool(recs) and all(recs) and covered and not problems,
-       "complete regression records of this commit with no failure are needed for " + ", ".join(SERVERS.values())
-       + ("; " + "; ".join(problems[:3]) if problems else ""))
+    iss, brs = cand.get("issues") or [], cand.get("requirements") or []
+    defined = set()
+    if os.path.exists(os.path.join(root, BR_DOC)):
+        defined = set(re.findall(r"^\| (BR-[A-Z]+-[0-9]+[a-z]?) \|", open(os.path.join(root, BR_DOC), encoding="utf-8").read(), re.M))
+    good_iss = isinstance(iss, list) and all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in iss)
+    good_brs = isinstance(brs, list) and all(isinstance(b, str) and BR_ID.fullmatch(b) and b in defined for b in brs)
+    cited = sec is not None and good_iss and good_brs and bool(iss or brs) \
+        and all(re.search(rf"#{n}\b", sec) for n in iss) and all(re.search(rf"(?<![A-Za-z0-9-]){re.escape(b)}(?![0-9A-Za-z])", sec) for b in brs)
+    ok("traceability", cited, "no issue numbers or BR identifiers, an issue not cited as #n in the CHANGELOG section, or a BR "
+       "identifier that the Business Requirements do not define or the CHANGELOG section does not cite")
     man = os.path.join(root, "release", "manifest.json")
+    at_commit = subprocess.run(["git", "-C", root, "show", f"{commit}:release/manifest.json"], capture_output=True) \
+        if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit) else None
+    cand_man = hashlib.sha256(at_commit.stdout).hexdigest() if at_commit is not None and at_commit.returncode == 0 else None
+    recs = [regression_record(root, r) for r in (cand.get("regression") or [])]
+    other_man = [f"{lab}: manifest {m[:12] if m else 'not named'}" for (c, lab, f, pr, m) in (x for x in recs if x) if m != cand_man]
+    labels = {lab: f for (c, lab, f, pr, m) in (x for x in recs if x) if c == commit and not pr and m == cand_man}
+    covered = all(any(lab.startswith(k) and labels[lab] == 0 for lab in labels) for k in SERVERS)
+    problems = [p for x in recs if x for p in x[3]] + [f"a record of another release ({x})" for x in other_man]
+    ok("regression", bool(recs) and all(recs) and covered and not problems,
+       "complete regression records of this commit and its manifest with no failure are needed for " + ", ".join(SERVERS.values())
+       + ("; " + "; ".join(problems[:3]) if problems else ""))
     files = release_sign.check_files(man, os.path.join(root, "db", "migrations")) if os.path.exists(man) else ["NO_MANIFEST"]
     ok("manifest", not files, "release/manifest.json does not match the migration files: " + ", ".join(files[:5]))
+    here = hashlib.sha256(open(man, "rb").read()).hexdigest() if os.path.exists(man) else None
+    src = release_sign.check_source(man, root) if here else ["NO_MANIFEST"]
+    ok("source", here is not None and here == cand_man and not src,
+       "the executable source and the manifest must be the candidate commit's: "
+       + ("the manifest differs from the one committed at the commit" if here != cand_man else ", ".join(src[:5])))
     rb = cand.get("rollback") or {}
     prev = rb.get("previous_release")
     prev_man = git(root, "show", f"{prev}:release/manifest.json") if isinstance(prev, str) and RELEASE_RE.fullmatch(prev) else None
@@ -172,7 +203,8 @@ def check(root, cand, public=None):
         gates["authorization"] = "the target is neither test nor production"
     refusals = [f"GATE_MISSING:{g}" for g in GATES if gates.get(g) != "ok"]
     return {"release": rel, "commit": commit, "target": target, "verdict": "PASS" if not refusals else "REFUSED",
-            "refusals": refusals, "gates": {g: gates[g] for g in GATES}}
+            "refusals": refusals, "gates": {g: gates[g] for g in GATES}, "evidence": EVIDENCE,
+            "note": "RECOUNTED records are the builder's runtime evidence (AUTHOR_RUNTIME_EVIDENCE), not independent verification"}
 
 
 def main():

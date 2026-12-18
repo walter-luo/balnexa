@@ -117,6 +117,9 @@ CLASSES = {
     "CODE": C("text, capitals, or picker", "capital letters A-Z, digits, '_'", "2 to 40", "a letter", "", "Code, e.g. RBC",
               "代码，例如 RBC", "Use capital letters, digits and _, starting with a letter", "只能使用大写字母、数字和下划线，且以字母开头",
               kind="re", re="^[A-Z][A-Z0-9_]{1,39}$", pre="^([A-Z][A-Z0-9_]{0,39})?$", upper=True),
+    "RELEASE": C("text", "V, digits, '.', '-R' and two digits", "6 to 20", "V", "a Balnexa release, e.g. V2.0-R02",
+                 "Release, e.g. V2.0-R02", "版本，例如 V2.0-R02", "Enter a release like V2.0-R02", "请输入版本，例如 V2.0-R02",
+                 kind="re", re="^V[0-9]{1,3}\\.[0-9]{1,3}-R[0-9]{2}$", pre="^(V([0-9]{1,3}(\\.([0-9]{1,3}(-(R[0-9]{0,2})?)?)?)?)?)?$", upper=True),
     "HANDOFF_CODE": C("text, capitals", "capital letters A-Z and digits", "2 to 10", "", "the code both people agreed on",
                       "Code, e.g. K7Q2", "代码，例如 K7Q2", "Use 2 to 10 capital letters or digits", "请输入 2 到 10 个大写字母或数字",
                       kind="re", re="^[A-Z0-9]{2,10}$", pre="^[A-Z0-9]{0,10}$", upper=True),
@@ -179,6 +182,7 @@ OVERRIDES = {
     ("q_citation_check", "claim_kind"): "CHOICE",             # 9087: figure or tax
     ("q_oplog_entry_check", "entry"): "PASTE",                # 9087: a whole end-of-session entry, up to 20,000 characters
     ("cmd_record_owner_authorization", "reference"): "TEXT_SHORT",  # 9088: where the Owner gave it, up to 120 characters
+    ("cmd_record_owner_authorization", "release"): "RELEASE",       # 9089: the release a PRODUCTION_DEPLOY is for
 }
 
 # PWA fields that are not a catalog parameter; the PWA marks each with data-field="ui.<name>"

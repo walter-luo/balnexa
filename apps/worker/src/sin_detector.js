@@ -25,7 +25,7 @@ const BN15 = new RegExp(SPEC.bn15_suffix_regex, 'uy');
 const HEX_VALUE = new RegExp(SPEC.hex_exempt.value_regex, 'u');
 const HEX_KEYS = new Set(SPEC.hex_exempt.key_tokens);
 const ID_VALUE = new RegExp(SPEC.hex_exempt.id_value_regex, 'u');
-const ID_KEYS = new Set(SPEC.hex_exempt.id_key_tokens);
+const ID_KEYS = new Set(SPEC.hex_exempt.id_keys);
 const UUID = new RegExp(SPEC.uuid_regex, 'gu');
 const LABELS = SPEC.labels.map((l) => [new RegExp(l.pattern, 'gu'), l.word_start, l.word_end]);
 const KEY_TOKENS = SPEC.key_tokens;
@@ -215,12 +215,12 @@ export function keyIsHex(key) {
   return toks.length > 0 && HEX_KEYS.has(toks[toks.length - 1]);
 }
 
-// v1.1.2: the exemption class of a key, passed to its values (an array keeps it): false none; 'hex' a hash, key or token key
-// (value_regex); 'id' a key whose last token is id or ids (value_regex or id_value_regex: also a provider's opaque id)
+// v1.1.3: the exemption class of a key, passed to its values (an array keeps it): false none; 'hex' a hash, key or token key
+// (value_regex); 'id' one of the named provider-id fields, id_keys (value_regex or id_value_regex: also a Drive or mail id)
 export function keyExemption(key) {
+  if (ID_KEYS.has(String(key).toLowerCase())) return 'id';
   const toks = keySplit(key, false);
-  if (!toks.length || !HEX_KEYS.has(toks[toks.length - 1])) return false;
-  return ID_KEYS.has(toks[toks.length - 1]) ? 'id' : 'hex';
+  return toks.length > 0 && HEX_KEYS.has(toks[toks.length - 1]) ? 'hex' : false;
 }
 
 const hexExempt = (s, hexkey, labelled) =>
@@ -238,8 +238,11 @@ export function scanJson(v, origin = 'native', path = '$', labelled = false, hex
       out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k)));
     }
   } else if (typeof v === 'string' || typeof v === 'number') {
-    if (typeof v === 'string' && hexExempt(v, hexkey, labelled)) return out;
-    for (const h of scan(typeof v === 'string' ? v : numText(v), origin, labelled)) out.push({ ...h, path, part: 'value' });
+    // v1.1.3: an exempt value keeps its label hits (a SIN label inside the value next to a nine-digit sequence)
+    const ex = typeof v === 'string' && hexExempt(v, hexkey, labelled);
+    for (const h of scan(typeof v === 'string' ? v : numText(v), origin, labelled)) {
+      if (!ex || h.rule === 'R_LABEL') out.push({ ...h, path, part: 'value' });
+    }
   }
   return out;
 }
@@ -256,8 +259,9 @@ export function maskJson(v, origin = 'native', labelled = false, hexkey = false)
     return out;
   }
   if (typeof v === 'string' || typeof v === 'number') {
-    if (typeof v === 'string' && hexExempt(v, hexkey, labelled)) return v;
-    return scan(typeof v === 'string' ? v : numText(v), origin, labelled).length ? MASK : v;
+    const hits = scan(typeof v === 'string' ? v : numText(v), origin, labelled);
+    if (typeof v === 'string' && hexExempt(v, hexkey, labelled)) return hits.some((h) => h.rule === 'R_LABEL') ? MASK : v;
+    return hits.length ? MASK : v;
   }
   return v;
 }

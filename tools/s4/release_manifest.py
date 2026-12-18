@@ -7,7 +7,9 @@ Builds release/manifest.json from the repository: the Worker release and its sch
 every migration with its SHA-256 (the value the runner records in bnx.schema_migrations), the minimum Worker release for each
 migration, the Executor version, the PWA shell version, the released skills (skills/INDEX.csv: name, version, status, byte
 SHA-256 of SKILL.md) and the AI-ENTRY template with its configuration schema and byte SHA-256 (WP13; BR-GEN-8: Markdown files
-keep their byte SHA-256), and a dependency list (SBOM: npm lockfiles and the hash-pinned Python requirements). The installer
+keep their byte SHA-256), the executable source of the release with the SHA-256 of every file (tools/s4/release_sign.py
+SOURCE; PR86-F05: the signature over the manifest binds the code that runs, and the upgrade tool and the release gate compare
+the tree with it), and a dependency list (SBOM: npm lockfiles and the hash-pinned Python requirements). The installer
 and the upgrade path read it (the skills go to bnx.install_skill_release); nothing in it is secret.
 
 Rules checked (--check, also run in CI):
@@ -21,6 +23,9 @@ Rules checked (--check, also run in CI):
 Usage:  release_manifest.py --write     (rebuild release/manifest.json)
         release_manifest.py --check     (exit 1 on any rule violation or drift)"""
 import argparse, hashlib, json, os, re, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import release_sign  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "release", "manifest.json")
@@ -96,6 +101,12 @@ def skills():
     return out, {"path": tp, "schema": "ai-entry/" + m.group(1).decode() if m else None, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def source():
+    files = release_sign.source_files(ROOT)
+    return {"roots": list(release_sign.SOURCE), "files": [{"path": p, "sha256": h} for p, h in files.items()],
+            "sha256": release_sign.source_digest(files)}
+
+
 def build(prev):
     w = worker_release()
     migs, errs = migrations()
@@ -114,7 +125,7 @@ def build(prev):
             errs.append(f"R4 migration {m['file']} changed after it was released (migrations are immutable)")
     sk, tmpl = skills()
     man = {"format": "bnx-release-manifest/1.0", "worker": w, "executor": executor_version(), "pwa_shell": shell_version(),
-           "migrations": migs, "skills": sk, "ai_entry_template": tmpl, "sbom": sbom()}
+           "migrations": migs, "skills": sk, "ai_entry_template": tmpl, "sbom": sbom(), "source": source()}
     return man, errs
 
 

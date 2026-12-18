@@ -364,8 +364,8 @@ def s13_dry_run(server, fx, exp):
                                  for r in rep1]
 
             # ---- three of the four authorizations, not ARCHIVE_MOVE: nothing moves; the reset needs the archive first
-            for a in ("RESET", "PRODUCTION_DEPLOY", "FIRST_REAL_INTAKE"):
-                record(H, fx, a)
+            for a in ("RESET", "PRODUCTION_DEPLOY", "FIRST_REAL_INTAKE"):     # 9089: PRODUCTION_DEPLOY names its release
+                record(H, fx, a, **({"release": "V2.0-R01"} if a == "PRODUCTION_DEPLOY" else {}))
             ar["second_available"] = refusal(record, H, fx, "RESET")
             folders_before = len([f for f in m.g.files.values() if f["name"].startswith(clean_start.ARCHIVE_PREFIX)])
             wam = tool_code(tool(server, H, env, "archive", "--root", ids["root"]))
