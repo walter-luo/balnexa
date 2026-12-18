@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+# Copyright 2026 Walter Luo
+# SPDX-License-Identifier: Apache-2.0
+"""The production upgrade of one Balnexa instance to a release (BR V2.1 BR-OPS-2, BR-OPS-3, BR-OPS-4; migration 9089;
+docs/v2/WP14_Release.md, docs/v2/WP14_Production_Upgrade_Runbook.md).
+
+Runs as the migrator identity (``bnx_migrator``) and never touches another database. It checks the release before anything
+changes, records the upgrade, applies the forward migrations with db/tools/run_migrations.py, and closes the record:
+
+  1. the release: --release must be the Worker release the release manifest was built for (release/manifest.json,
+     worker.version), every migration the manifest lists must be in --dir with the SHA-256 the manifest gives, and --dir
+     must hold no other migration; the target schema head is the manifest's newest migration. A database newer than the release is refused.
+  2. the record and the Owner's authorization, before any migration:
+       in-app (the schema has the upgrade record, 9089 or later): bnx.release_upgrade_begin consumes a PRODUCTION_DEPLOY
+       authorization the Owner recorded in the app (Settings, Clean start and releases) and requires the latest VERIFIED
+       backup, a PASS restore drill of it and business tables unchanged since (PRE_UPGRADE_BACKUP_*);
+       first upgrade (a schema before 9089 has no in-app authorizations): --first-upgrade with the Owner's authorization
+       of the signed release candidate (--authorized-on, --reference) and the pre-upgrade backup (--backup-run-id). The
+       tool checks them read-only before migrating and records them after the migrations with
+       bnx.release_upgrade_record_first (one time only: FIRST_UPGRADE_RECORDED afterwards).
+  3. the migrations, each in one transaction (a failed migration is rolled back and the run is closed FAILED).
+  4. bnx.release_upgrade_complete: COMPLETED only at the target head with the audit chain intact.
+
+A run that stopped half way is resumed by running the same command again (the open run is RESUMED; a first upgrade that
+stopped after some migrations needs --from-head with the head it started from). Deploy order (manifest rule R3): the Worker
+of the release is deployed first; between the first migration and the last, a Worker refuses requests whose schema it does
+not support (fail closed), so the upgrade runs in a quiet window.
+
+Usage:
+  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40
+  upgrade_release.py --dsn … --release V2.0-R01 --commit SHA40 --first-upgrade --authorized-on YYYY-MM-DD \\
+                     --reference "signed release candidate …" --backup-run-id UUID [--from-head NNNN]
+  upgrade_release.py --dsn … status
+Exit 0 on success or when already at the release, 2 when a step is refused (REFUSED CODE: detail on stderr), 1 on any other
+failure (a failed migration, a connection that is not the migrator's)."""
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+import psycopg
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+MIGRATIONS = os.path.join(ROOT, "db", "migrations")
+MANIFEST = os.path.join(ROOT, "release", "manifest.json")
+RUNNER = os.path.join(ROOT, "db", "tools", "run_migrations.py")
+RECORD_FROM = "9089"
+FILE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
+
+
+class Refused(Exception):
+    pass
+
+
+def connect(dsn):
+    cx = psycopg.connect(dsn, autocommit=False)
+    if cx.execute("select session_user").fetchone()[0] != "bnx_migrator":
+        cx.close()
+        raise Refused("FORBIDDEN: the upgrade runs as bnx_migrator")
+    cx.execute("set role bnx_definer")
+    return cx
+
+
+def call(cx, sql, args=()):
+    """one call in its own transaction; a database refusal (bnx.fail) becomes Refused(code: detail)"""
+    try:
+        r = cx.execute(sql, args).fetchone()
+        cx.commit()
+        return r[0] if r else None
+    except psycopg.Error as e:
+        cx.rollback()
+        d = e.diag
+        msg = d.message_primary or str(e)
+        raise Refused(f"{msg}: {d.message_detail}" if d.message_detail else msg) from None
+
+
+def sha256(p):
+    with open(p, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def check_release(release, mdir, manifest):
+    """-> target head; Refused RELEASE_MISMATCH when the release, its manifest and the migration files disagree"""
+    m = json.load(open(manifest, encoding="utf-8"))
+    version = (m.get("worker") or {}).get("version")      # the release is the Worker release the manifest was built for
+    if version != release:
+        raise Refused(f"RELEASE_MISMATCH: the manifest is {version}, not {release}")
+    listed = {x["file"]: x["sha256"] for x in m["migrations"]}
+    files = sorted(f for f in os.listdir(mdir) if FILE.match(f))
+    extra = sorted(set(files) - set(listed))
+    missing = sorted(set(listed) - set(files))
+    changed = sorted(f for f in set(files) & set(listed) if sha256(os.path.join(mdir, f)) != listed[f])
+    if extra or missing or changed:
+        raise Refused("RELEASE_MISMATCH: " + "; ".join(f"{k} {v[:3]}" for k, v in
+                                                         (("not in the manifest", extra), ("missing", missing), ("changed", changed)) if v))
+    return max(FILE.match(f).group(1) for f in listed)
+
+
+def head(cx):
+    return call(cx, "select max(version) from bnx.schema_migrations where version >= '9000'")
+
+
+def has_record(cx):
+    return call(cx, "select to_regprocedure('bnx.release_upgrade_begin(text,text,text,text)') is not null")
+
+
+def status(cx):
+    if not has_record(cx):
+        return {"schema_head": head(cx), "runs": [], "record": "before 9089: no upgrade record"}
+    return call(cx, "select bnx.release_upgrade_status()")
+
+
+def migrate(dsn, mdir):
+    p = subprocess.run([sys.executable, RUNNER, "--dsn", dsn, "--dir", mdir], capture_output=True, text=True)
+    applied = [ln.split()[1] for ln in p.stdout.splitlines() if ln.startswith("apply ")]
+    return p.returncode, applied, (p.stdout + p.stderr).strip().splitlines()[-3:]
+
+
+def first_upgrade_checks(cx, a):
+    """read-only, on any schema from 9060: what bnx.release_upgrade_record_first checks after the migrations, checked before"""
+    try:
+        on = dt.date.fromisoformat(a.authorized_on or "")
+    except ValueError:
+        raise Refused("VALIDATION_FAILED: authorized_on (YYYY-MM-DD)") from None
+    # bnx.instance_tz() arrives with 9087; before it, the same rule on the table it reads
+    tz = call(cx, "select coalesce((select f.household_timezone from bnx.financial_policy f order by f.version desc limit 1), 'America/Toronto')")
+    today = call(cx, "select (now() at time zone %s)::date", (tz,))
+    if on > today or on < today - dt.timedelta(days=30):
+        raise Refused("VALIDATION_FAILED: authorized_on: today or up to 30 days before")
+    ref = (a.reference or "").strip()
+    if not 1 <= len(ref) <= 200:
+        raise Refused("VALIDATION_FAILED: reference")
+    for fn in ("bnx.sin_json_has(jsonb)", "bnx.pan_json_has(jsonb)"):
+        if call(cx, f"select to_regprocedure('{fn}') is not null and {fn.split('(')[0]}(to_jsonb(%s::text))", (ref,)):
+            raise Refused("VALIDATION_FAILED: reference holds an excluded field")
+    b = cx.execute("select run_id::text, ledger_version from bnx.backup_run where outcome = 'VERIFIED' "
+                   "order by ended_at desc nulls last, recorded_at desc limit 1").fetchone()
+    cx.rollback()
+    if b is None:
+        raise Refused("PRE_UPGRADE_BACKUP_MISSING: no verified backup")
+    if b[0] != a.backup_run_id:
+        raise Refused("PRE_UPGRADE_BACKUP_STALE: not the latest verified backup")
+    if not call(cx, "select exists (select 1 from bnx.restore_drill where backup_run_id = %s and outcome = 'PASS')", (b[0],)):
+        raise Refused("PRE_UPGRADE_BACKUP_UNVERIFIED: the backup has no passed restore drill")
+    if b[1] != call(cx, "select version from bnx.ledger_state"):
+        raise Refused("PRE_UPGRADE_BACKUP_STALE: the ledger moved on after the backup")
+
+
+def run(a, out):
+    target = check_release(a.release, a.dir, a.manifest)
+    if not re.fullmatch(r"[0-9a-f]{40}", a.commit or ""):
+        raise Refused("VALIDATION_FAILED: commit (40 hex)")
+    with connect(a.dsn) as cx:
+        now = head(cx)
+        if now > target:
+            raise Refused(f"SCHEMA_NEWER: the database is at {now}, the release {a.release} at {target}")
+        rec = has_record(cx)
+        runs = status(cx)["runs"]
+        open_ = [r for r in runs if r["state"] == "STARTED"]
+        if now == target and not open_ and (rec or not a.first_upgrade):
+            out({"result": "UP_TO_DATE", "release": a.release, "schema_head": now, "runs": len(runs)})
+            return 0
+        first = a.first_upgrade or not rec
+        if first:
+            if not (a.first_upgrade and a.authorized_on and a.reference and a.backup_run_id):
+                raise Refused("FIRST_UPGRADE_AUTHORIZATION_REQUIRED: the schema has no in-app authorizations yet; give the Owner's "
+                              "authorization of the release candidate (--first-upgrade --authorized-on --reference) and --backup-run-id")
+            if target < RECORD_FROM:
+                raise Refused(f"VALIDATION_FAILED: the release does not reach {RECORD_FROM}")
+            if rec and any(r["state"] != "STARTED" or r["auth_source"] != "RELEASE_CANDIDATE" for r in runs):
+                raise Refused("FIRST_UPGRADE_RECORDED: later upgrades use the authorization the Owner records in the app")
+            from_head = a.from_head or now
+            if not re.fullmatch(r"\d{4}", from_head) or from_head >= RECORD_FROM or from_head > now:
+                raise Refused(f"VALIDATION_FAILED: --from-head must be the head the first upgrade started from (before {RECORD_FROM})")
+            if not open_:
+                first_upgrade_checks(cx, a)
+            run_id = None
+        else:
+            r = call(cx, "select bnx.release_upgrade_begin(%s, %s, %s, %s)", (a.release, a.commit, now, target))
+            run_id, from_head = r["run_id"], r["from_head"]
+    rc, applied, tail = migrate(a.dsn, a.dir)
+    with connect(a.dsn) as cx:
+        if first and rc == 0:
+            r = call(cx, "select bnx.release_upgrade_record_first(%s, %s, %s, %s::date, %s, %s::uuid)",
+                     (a.release, a.commit, from_head, a.authorized_on, a.reference.strip(), a.backup_run_id))
+            run_id = r["run_id"]
+        if rc != 0:
+            if run_id:
+                call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'FAILED', %s::jsonb)",
+                     (run_id, json.dumps({"step": "migrate", "exit": rc, "applied": applied, "schema_head": head(cx)})))
+            out({"result": "FAILED", "release": a.release, "run_id": run_id, "schema_head": head(cx), "applied": applied, "runner": tail})
+            return 1
+        try:
+            call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'COMPLETED', %s::jsonb)", (run_id, json.dumps({"applied": applied})))
+        except Refused as e:
+            call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'FAILED', %s::jsonb)", (run_id, json.dumps({"step": "complete", "refused": str(e)[:300]})))
+            raise
+        st = status(cx)
+        mine = next(x for x in st["runs"] if x["run_id"] == run_id)
+        out({"result": "UPGRADED", "release": a.release, "from": from_head, "to": st["schema_head"], "run_id": run_id,
+             "auth_source": mine["auth_source"], "auth_id": mine["auth_id"], "applied": applied})
+        return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Balnexa production upgrade (BR-OPS-2, BR-OPS-3)")
+    ap.add_argument("--dsn", required=True, help="libpq conninfo of the migrator identity (bnx_migrator)")
+    ap.add_argument("--release", help="the release, e.g. V2.0-R01 (must equal the manifest's version)")
+    ap.add_argument("--commit", help="the release candidate's commit (40 hex)")
+    ap.add_argument("--dir", default=MIGRATIONS)
+    ap.add_argument("--manifest", default=MANIFEST)
+    ap.add_argument("--first-upgrade", action="store_true", help="the first upgrade to a schema with in-app authorizations")
+    ap.add_argument("--authorized-on", help="the date of the Owner's authorization of the release candidate")
+    ap.add_argument("--reference", help="where that authorization is (no excluded field)")
+    ap.add_argument("--backup-run-id", help="the latest verified backup taken for this upgrade")
+    ap.add_argument("--from-head", help="the head the first upgrade started from, when resuming it")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("cmd", nargs="?", choices=["upgrade", "status"], default="upgrade")
+    a = ap.parse_args(argv)
+
+    def out(r):
+        print(json.dumps(r, sort_keys=True, default=str) if a.json else
+              " ".join(f"{k}={v}" for k, v in r.items() if k not in ("runner",)) + ("\n" + "\n".join(r["runner"]) if r.get("runner") else ""))
+    try:
+        if a.cmd == "status":
+            with connect(a.dsn) as cx:
+                print(json.dumps(status(cx), indent=1, sort_keys=True, default=str))
+            return 0
+        if not a.release:
+            raise Refused("VALIDATION_FAILED: --release")
+        return run(a, out)
+    except Refused as e:
+        print(f"REFUSED {e}", file=sys.stderr)
+        return 2
+    except psycopg.Error as e:
+        print(f"ERROR {e.sqlstate or ''} {(e.diag.message_primary or type(e).__name__)[:200]}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

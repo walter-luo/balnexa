@@ -482,10 +482,111 @@ def s08_storage(server, fx, exp):
         H.close()
 
 
+REPORTS19 = ["RP-%02d" % i for i in range(1, 19)] + ["RP-20"]
+_UUID = __import__("re").compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_VOLATILE = ("ledger_version", "grants_digest")       # a counter of commands and a digest of grant ids: differ by construction
+
+
+def _labels(H):
+    """Every id a report can carry, mapped to a label built from content only (names, dates, amounts), so two households that
+    hold the same ledger give the same labels."""
+    names = {a["ledger_account_id"]: n for n, a in H.acs.items()}
+    lab = {}
+    with H.definer() as cx:
+        for i, n in cx.execute("select id::text, coalesce(name::text, kind::text) || ':' || coalesce(currency, '') from bnx.ledger_account").fetchall():
+            lab[i] = "la:" + names.get(i, n)
+        for i, acid in cx.execute("select id::text, id::text from bnx.account_currency").fetchall():
+            lab[i] = "ac:" + H.s08_name.get(acid, "other")
+        for i, n in cx.execute("select id::text, coalesce(label, kind::text) from bnx.account").fetchall():
+            lab[i] = "acct:" + n
+        for i, n in cx.execute("select id::text, coalesce(name_en, code) from bnx.institution").fetchall():
+            lab[i] = "inst:" + n
+        for i, n in cx.execute("select id::text, display_name from bnx.party").fetchall():
+            lab[i] = "party:" + n
+        for i, ac, a, b, c in cx.execute("select id::text, account_currency_id::text, period_start::text, period_end::text, closing_balance::text "
+                                         "from bnx.statement").fetchall():
+            lab[i] = f"st:{H.s08_name.get(ac, ac)}:{a}:{b}:{dec(c)}"
+        for i, ac, a, b in cx.execute("select d.id::text, s.account_currency_id::text, s.period_start::text, s.period_end::text "
+                                      "from bnx.document d join bnx.statement s on s.document_id = d.id").fetchall():
+            lab[i] = f"doc:{H.s08_name.get(ac, ac)}:{a}:{b}"
+        for i, ac, d, a, n, o in cx.execute("select id::text, account_currency_id::text, posting_date::text, amount::text, normalized_description, "
+                                            "canonical_occurrence from bnx.source_txn").fetchall():
+            lab[i] = f"src:{H.s08_name.get(ac, ac)}:{d}:{dec(a)}:{n}:{o}"
+        rows = cx.execute("select j.id::text, j.economic_type, j.transaction_date::text, j.description, l.ledger_account_id::text, l.amount::text "
+                          "from bnx.journal_entry j join bnx.journal_line l on l.journal_id = j.id").fetchall()
+    js = {}
+    for jid, et, d, desc, la, amt in rows:
+        js.setdefault(jid, [et, d, desc, []])[3].append(f"{lab.get(la, la)}={dec(amt)}")
+    for jid, (et, d, desc, ls) in js.items():
+        lab[jid] = f"j:{et}:{d}:{desc}:{'|'.join(sorted(ls))}"
+    return lab
+
+
+def _norm_report(r, lab, unmapped):
+    """The report with volatile fields dropped, every id replaced by its content label and every list sorted."""
+    def walk(o):
+        if isinstance(o, dict):
+            return {k: walk(v) for k, v in o.items() if k not in _VOLATILE}
+        if isinstance(o, list):
+            return sorted((walk(v) for v in o), key=lambda v: json.dumps(v, sort_keys=True, ensure_ascii=False))
+        if isinstance(o, str) and _UUID.search(o):
+            def sub(m):
+                if m.group(0) not in lab:
+                    unmapped.add(m.group(0))
+                return lab.get(m.group(0), "?" + m.group(0))
+            return _UUID.sub(sub, o)
+        return o
+    return walk(r)
+
+
+def _reports19(H, fx):
+    party = H.cmd(H.owner, "create_party", kind="person", display_name="Synthetic Taxpayer S08")["party_id"]
+    q = {"as_of": fx["as_of"], "date_from": "2023-01-01", "date_to": fx["as_of"]}
+    out, raw, unmapped = {}, {}, set()
+    lab = _labels(H)
+    for code in REPORTS19:
+        prm = dict(q, **({"tax_year": int(fx["as_of"][:4]), "taxpayer_party_id": party} if code in ("RP-16", "RP-17") else {}))
+        r = H.q(H.owner, "report", report_code=code, **prm)
+        raw[code] = r
+        out[code] = _norm_report(r, lab, unmapped)
+    ties = {"balances": {H.s08_name[x["account_currency_id"]]: dec(x["balance"]) for x in raw["RP-03"]["rows"]},
+            "movements": len([x for x in raw["RP-04"]["rows"] if x["economic_type"] != "opening_balance"])}
+    return out, raw, unmapped, ties
+
+
 @R.case("AT-BR-S08", "reports19", "S08_bulk_intake.json")
 def s08_reports(server, fx, exp):
-    return {"status": "NOT_TESTED", "blocker": "WP9 report projections (RP-01..RP-20 over one ledger version) are not implemented",
-            "missing_evidence": "the 19-report projection of the S08 ledger in both orders"}
+    """The 19 reports (RP-01..RP-18, RP-20) over the ledger the batch produced, read in chronological and in shuffled order:
+    every report answers, and each is the same in both households once ids are replaced by content labels and the two
+    by-construction counters (ledger version, grants digest) are set aside. RP-03 balances equal the oracle's final balances
+    and RP-04 lists the oracle's movement count, so the reports are tied to the oracle, not only to each other."""
+    fin = exp["intake"]["final"]
+    runs = {}
+    for order in ("chronological", "shuffled"):
+        H, batch, s, act, states = _complete(server, fx, order)
+        try:
+            runs[order] = _reports19(H, fx) + (H.br_db,)
+        finally:
+            H.close()
+    (r1, raw1, un1, t1, db1), (r2, raw2, un2, t2, _) = runs["chronological"], runs["shuffled"]
+    if un1 or un2:
+        raise R.Mismatch(f"report ids without a content label: {sorted(un1 | un2)[:5]}")
+    e, a, keys = {}, {}, []
+    for code in REPORTS19:
+        e[code], a[code] = _js(r1[code]), _js(r2[code])
+        e[code + "|answers"], a[code + "|answers"] = True, isinstance(raw1[code].get("rows"), list) and isinstance(raw2[code].get("rows"), list)
+        keys += [code, code + "|answers"]
+    for order, t in (("chronological", t1), ("shuffled", t2)):
+        e[f"RP-03|balances|{order}"], a[f"RP-03|balances|{order}"] = _js(fin["balances"]), _js(t["balances"])
+        e[f"RP-04|movements|{order}"], a[f"RP-04|movements|{order}"] = fin["movement_count"], t["movements"]
+        keys += [f"RP-03|balances|{order}", f"RP-04|movements|{order}"]
+    R.compare(e, a, keys)
+    return {"expected": e, "actual": a, "negative": {"volatile_fields_ignored": list(_VOLATILE)}, "db": db1,
+            "schema_version": R.schema_version(server, db1)}
+
+
+def _js(x):
+    return json.dumps(x, sort_keys=True, ensure_ascii=False)
 
 
 @R.case("AT-BR-S08", "drive", "S08_bulk_intake.json")

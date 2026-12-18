@@ -16,7 +16,10 @@ sys.path.insert(0, os.path.join(ROOT, "apps", "executor"))
 from bnx_exec import sin_detector as S  # noqa: E402
 
 LIMIT = 5 * 1024 * 1024
-HEXV = re.compile(S.SPEC["hex_exempt"]["value_regex"])
+# a UUID or a whole hex digest only: not the spec's hex_exempt.value_regex, which since detector v1.1.2 also exempts provider
+# ids under id keys in structured data (9089); in a text file a token of letters and digits around a SIN still counts
+HEXV = re.compile("^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|[0-9A-Fa-f]{32}|[0-9A-Fa-f]{40}"
+                  "|[0-9A-Fa-f]{64}|[0-9A-Fa-f]{128})$")
 TOKEN = re.compile("[0-9A-Za-z-]")
 LONGHEX = re.compile("^(?:x|0x)?[0-9A-Fa-f]{32,}$")
 MACHINE = []

@@ -722,6 +722,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.clean_start_fail_archive", "bnx.clean_start_hold", "bnx.clean_start_archive_state", "bnx.clean_start_partial_supported",
     "bnx.clean_start_qname", "bnx.clean_start_plan", "bnx.clean_start_archive_begin", "bnx.clean_start_archive_record",
     "bnx.clean_start_reset", "bnx.trg_first_real_intake", "bnx.q_clean_start_status",
+    # 9089 WP14 release record and privacy guards (BR-OPS-2, BR-ACC-1)
+    "bnx.release_upgrade", "bnx.release_upgrade_end", "bnx.release_schema_head", "bnx.release_upgrade_json", "bnx.release_upgrade_open",
+    "bnx.release_check_args", "bnx.release_upgrade_begin", "bnx.release_upgrade_record_first", "bnx.release_upgrade_complete",
+    "bnx.release_upgrade_status", "bnx.trg_account_not_payment_method",
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

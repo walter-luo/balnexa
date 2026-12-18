@@ -606,6 +606,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "7fc9b0d8cc64b5958c5107bc9988725cc5bcd1bedc9db6f295f47b4daba88820",
    "version": "9088"
+  },
+  {
+   "file": "9089_v2_release_privacy_guards.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "b801ba07d4bb87167b0cb67e83c1c92d4baf6e87df681ee699e0ea8e9b943c78",
+   "version": "9089"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R02",
@@ -855,8 +861,8 @@
     "0109"
    ],
    "extension": [
-    "9087",
-    "9088"
+    "9088",
+    "9089"
    ]
   },
   "version": "V2.0-R01",
