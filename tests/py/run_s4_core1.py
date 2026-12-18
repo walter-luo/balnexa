@@ -726,6 +726,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.release_upgrade", "bnx.release_upgrade_end", "bnx.release_schema_head", "bnx.release_upgrade_json", "bnx.release_upgrade_open",
     "bnx.release_check_args", "bnx.release_upgrade_begin", "bnx.release_upgrade_record_first", "bnx.release_upgrade_complete",
     "bnx.release_upgrade_status", "bnx.trg_account_not_payment_method", "bnx.sin_key_is_id", "bnx.sin_ids_blanked",
+    "bnx.owner_authorization_scope", "bnx.sin_command_has", "bnx.note_text_problems",
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",
