@@ -67,8 +67,12 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   table equal to its header facts), then consumes PRODUCTION_DEPLOY (`OWNER_AUTHORIZATION_MISSING`). A run that stopped
   half way resumes with the same authorization.
 - `bnx.release_upgrade_record_first`: the first upgrade to a schema with 9089 (production is at 9060, which has no in-app
-  authorization). The Owner's PRODUCTION_DEPLOY is taken from the signed release candidate, checked read-only before any
-  migration, and recorded after the migrations as given and USED in one transaction; one time only.
+  authorization). The Owner's PRODUCTION_DEPLOY is a statement the Owner signs with the release-signing key
+  (`tools/s4/release_sign.py authorize`: release, commit, manifest SHA-256, instance uid, authorized on, valid until);
+  the tool verifies it with the committed public key and checks that it names this release, commit, manifest and instance
+  within its dates, read-only before any migration, and records it after the migrations as USED in one transaction; one
+  time only. Before migrating, the tool also applies the business-table rule of later upgrades: every table 9088 classes
+  as business must equal the pre-upgrade backup's header facts (review finding, 2026-12-18).
 - `bnx.release_upgrade_complete`: COMPLETED needs the named head and an intact audit chain.
 - `deploy/upgrade_release.py`: checks the release against `release/manifest.json` (`worker.version`, every migration
   present with its SHA-256, no extra file), the record and the authorization, applies the migrations one transaction each
@@ -76,7 +80,8 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   `REFUSED CODE: detail`.
 
 AT-BR-LIFE `upgrade_tool`: a household at the production migrations (9060). Refused before anything changes: no
-authorization, a backup that is not the latest, an authorization 40 days old, a reference holding a SIN, another release
+authorization; one forged after signing, signed by another key, expired, or made for another commit or another instance; a
+backup that is not the latest; a business row edited after the backup with the ledger version unchanged; another release
 (head stays 9060). The first upgrade 9060 → 9089 keeps the ledger fingerprint, the chain verifies, a rerun is UP_TO_DATE.
 Then a next release (a synthetic 9090 in a copy of the migrations): a stale backup is refused; after a new VERIFIED backup
 and PASS drill, no authorization is refused; a broken build fails in its own transaction (FAILED at 9089, nothing applied);
@@ -136,7 +141,7 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 | R-14-06 | Provider cases not run: real Drive and mail access by a host (S08 `drive`, INT-9 `drive_reads`), live host reading (S31 `host_reading`) | verification | automated cover listed per entry in the register | a recorded host session on a non-production instance with synthetic files, or the Owner's acceptance |
 | R-14-07 | §6.3 rows still under review: dual-copy evidence gate, cloud-usage meter and capacity signals, GCS/R2 stores and presigned uploads, document renditions, onboarding jobs | scope | kept unchanged and tested as built | decide each in V2.0-R02 |
 | R-14-08 | V1.0-R04…R24 have no tags and no CHANGELOG sections of their own (only V1.0-R02, R03 are tagged); the release gate's migrations and rollback gates need the previous release tag | release record (BR-OPS-3) | the production commit `a79e7a9` is known and its manifest readable | tag `V1.0-R24` on `a79e7a9` (Owner OK) |
-| R-14-09 | The first production upgrade cannot read an in-app authorization (9060 has none); it relies on the signed release candidate and the reference given to the tool | process | checked read-only before migrating, recorded after; one time only | none after the first upgrade |
+| R-14-09 | The first production upgrade cannot read an in-app authorization (9060 has none) | process | the Owner's statement signed with the release-signing key, bound to release, commit, manifest, instance and dates, verified before migrating, recorded after; one time only. The public key is a committed file: replacing it is a reviewed change, and the migrator identity (which can run any SQL) is trusted | none after the first upgrade |
 | R-14-10 | Rollback after the clean start or after real intake loses the work done since the pre-upgrade backup | operations | the runbook freezes production until go-live; rollback is offered before the clean start | rollback after go-live is a restore of the newest V2 backup instead |
 | R-14-11 | The Gateway is fail closed (503) between the V2 Worker deployment and the end of the migrations | availability | quiet window; production frozen before go-live | none |
 
@@ -167,10 +172,13 @@ The open items of WP1–WP13 notes that remain are listed in those notes; none o
 3. Payment methods and networks are refused as accounts by a trigger; existing rows are not changed (none exist in the
    synthetic fixtures; production has to be checked by the upgrade's post-checks).
 4. One upgrade record per run, append-only, ended once; a stopped run resumes with the same authorization.
-5. The first upgrade records the Owner's authorization of the signed release candidate after the migrations, in one
-   transaction, one time only.
+5. The first upgrade takes the Owner's PRODUCTION_DEPLOY from a statement signed with the release-signing key (the INS-1
+   key, D-SIG-1) and bound to release, commit, manifest, instance and dates; it is recorded after the migrations, in one
+   transaction, one time only. Its reference names the key and the statement as letters (hex a-p), so the SIN guard on the
+   reference never reads a digit run by chance (review finding, 2026-12-18).
 6. The pre-upgrade backup is the latest VERIFIED one with a PASS drill and business tables equal now (the clean-start rule
-   of 9088 reused).
+   of 9088 reused), on the first upgrade too: before 9088 the tool reads the business class from the verified 9088 file
+   and compares the backup's header facts (review finding, 2026-12-18).
 7. The release string stays `V2.0-R01` (release.js since WP1).
 8. Rollback is a restore of the pre-upgrade backup into a new database at 9060 and a redeploy of the V1.0-R24 Worker; Neon
    history is the alternative point.
@@ -213,9 +221,19 @@ authorization.
 - `release_matrices.py --check` runs locally with the three BR summaries of a regression; it is not a CI step.
 - Production rows with an account on a payment-method institution would block nothing but stay as they are; the upgrade's
   post-checks list them (none expected).
-- AT-SIG-01 (`run_s4_core19`) prints a random 16-hex signing key id; by chance its digits can read as a SIN to the repository
-  scan (guard C6), as in the PG17 C record of e454c21 (its two files were replaced by a re-run, noted in that record). The
-  line should print the key id without its digits; next round, as the test is part of the tested commit.
+- AT-SIG-01 (`run_s4_core19`) printed a random 16-hex signing key id; by chance its digits could read as a SIN to the
+  repository scan (guard C6), as in the PG17 C record of e454c21 (its two files were replaced by a re-run, noted in that
+  record). Fixed with the review changes: it prints the key id as letters a-p.
+
+## Review changes (ChatGPT interim review, 2026-12-18)
+
+ChatGPT's interim review of PR #86 (verdict so far: not ready) raised three findings; all three are accepted and changed:
+
+| Finding | Severity | Change | Test |
+|---|---|---|---|
+| The first upgrade checked only the backup's ledger version, later upgrades every business table | HIGH | `deploy/upgrade_release.py` compares every business table (class of 9088, read from the verified release; a table 9088 does not class is compared too) with the backup's header facts before migrating; on a schema with 9088 it uses `bnx.clean_start_final_archive(true)` | AT-BR-LIFE `upgrade_tool`: `business_changed` |
+| The first upgrade's authorization was a date and a free-text reference the tool could not verify | HIGH | the Owner signs a PRODUCTION_DEPLOY statement with the release-signing key (`release_sign.py authorize`), bound to release, commit, manifest SHA-256, instance uid and dates; the tool verifies it with the committed public key and records it | `upgrade_tool`: forged, other key, expired, other commit, other instance |
+| Some release gates check only a reference or a file | MEDIUM | `regression` recounts each record from its raw outputs (`record_regression.suite_counts`) and requires every suite of the tree per server; production `authorization` needs the signed statement for this release, commit and manifest (and the signed manifest, as before); the docstring states what a PASS proves and that `issues` and `log` stay reference checks (the gate is offline) | AT-BR-LIFE `gates`: `regression_recount`, `regression_incomplete`, `authorization_reference_only`, `_forged`, `_other_commit`, `_expired`, `_other_key` |
 
 ## Release gate status
 

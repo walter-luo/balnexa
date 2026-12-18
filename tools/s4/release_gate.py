@@ -14,13 +14,28 @@ Candidate (JSON):
   regression           EVIDENCE/regression record ids of this commit; together they cover PostgreSQL 16 C, 17 C and 17 ICU
   rollback             {"previous_release": "V…", "procedure": "<repository path of the rollback procedure>"}
   log                  the daily-log entry that records the release: "Balnexa_Daily_Log_YYYY-MM YYYY-MM-DD" (never a link)
-  owner_authorization  production only: {"date": "YYYY-MM-DD", "reference": "<where the Owner authorized it>"}
+  owner_authorization  production only: {"file": "<path of the Owner's signed PRODUCTION_DEPLOY authorization>"} (made with
+                       tools/s4/release_sign.py authorize; kept outside the repository)
 
 Gates, in order: version, changelog, issues, regression, manifest, migrations, rollback, tag, log, data_class, authorization.
 A missing or failing gate is reported as GATE_MISSING:<gate> with the reason; the verdict is PASS only when no gate is missing.
 
+What a PASS proves, and what it does not. The gate checks the repository at the release tag, offline:
+  - cryptographically: the migration files equal the manifest; the migrations of the previous release (read from its tag)
+    are unchanged; production: the manifest is signed and the Owner's authorization verifies with the committed public key
+    and names this release, commit and manifest, within its dates (the upgrade tool also checks the instance);
+  - by recount: each regression record is recounted from its raw suite outputs (the INDEX totals must equal the recount, with
+    no failure), and each record holds every suite of the tagged tree for its server (G0, BR acceptance, every core suite,
+    black-box, PWA);
+  - as references only: the issue numbers are cited in the CHANGELOG section and the daily-log entry is named; the gate
+    contacts no tracker and no Drive, so it cannot prove that the issue or the entry exist.
+The regression records are the builder's runtime evidence (AUTHOR_RUNTIME_EVIDENCE); a PASS does not make them independent.
+Independent verification is the reviewer's re-run, recorded separately.
+
 Usage: release_gate.py --candidate FILE [--root DIR] [--public KEY]     exit 0 PASS, 1 refused, 2 unusable candidate"""
 import argparse
+import datetime as dt
+import glob
 import hashlib
 import json
 import os
@@ -31,6 +46,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import release_sign  # noqa: E402
+import record_regression  # noqa: E402
 
 GATES = ["version", "changelog", "issues", "regression", "manifest", "migrations", "rollback", "tag", "log", "data_class", "authorization"]
 RELEASE_RE = re.compile(r"V[0-9]+\.[0-9]+-R[0-9]{2,}")
@@ -51,17 +67,45 @@ def changelog_section(root, release):
     return m.group(1).strip() if m else None
 
 
+def required_suites(root, label):
+    """the raw outputs a full record of one server holds for the tree at root"""
+    pg = "pg16" if label.startswith("pg16") else "pg17" if label.startswith("pg17") else None
+    if pg is None:
+        return None
+    cores = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(root, "tests", "py", "run_s4_core*.py")))
+    return {f"{pg}.run_g0", f"{pg}.run_br_acceptance", "blackbox", f"pwa_{pg}"} | {f"{pg}.{c}" for c in cores}
+
+
 def regression_record(root, rid):
-    """(commit, label, failures) of one EVIDENCE/regression record, or None when it is missing or unreadable."""
-    path = os.path.join(root, "EVIDENCE", "regression", rid, "INDEX.md")
+    """(commit, label, failures, problems) of one EVIDENCE/regression record, or None when it is missing or unreadable.
+    failures counts the INDEX totals and the recount of the raw outputs; problems lists a recount that differs from the
+    INDEX totals and the suites the record lacks."""
+    d = os.path.join(root, "EVIDENCE", "regression", rid or "")
+    path = os.path.join(d, "INDEX.md")
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9a-f]{7}(_[A-Za-z0-9-]+)?", rid or "") or not os.path.exists(path):
         return None
     t = open(path, encoding="utf-8").read()
-    c, tot = re.search(r"^- Commit: `([0-9a-f]{40})`", t, re.M), re.search(r"\*\*Totals:\*\* ([0-9]+) pass, ([0-9]+) fail", t)
+    c = re.search(r"^- Commit: `([0-9a-f]{40})`", t, re.M)
+    tot = re.search(r"\*\*Totals:\*\* ([0-9]+) pass, ([0-9]+) fail, ([0-9]+) skip", t)
     lab = re.search(r"^- Label: `([^`]+)`", t, re.M)
     if not c or not tot:
         return None
-    return c.group(1), (lab.group(1) if lab else ""), int(tot.group(2))
+    label = lab.group(1) if lab else ""
+    counted, have = [0, 0, 0], set()
+    for p in sorted(glob.glob(os.path.join(d, "*.txt"))):
+        have.add(os.path.basename(p)[:-4])
+        pa, fa, sk, _ = record_regression.suite_counts(open(p, errors="replace").read())
+        counted = [counted[0] + pa, counted[1] + fa, counted[2] + sk]
+    problems = []
+    index = [int(tot.group(1)), int(tot.group(2)), int(tot.group(3))]
+    if counted != index:
+        problems.append(f"{rid}: the raw outputs count {counted[0]} pass, {counted[1]} fail, {counted[2]} skip, the INDEX "
+                        f"{index[0]}, {index[1]}, {index[2]}")
+    need = required_suites(root, label)
+    missing = sorted(need - have) if need is not None else ["(label names no server)"]
+    if missing:
+        problems.append(f"{rid}: no output of " + ", ".join(missing[:5]))
+    return c.group(1), label, index[1] + counted[1], problems
 
 
 def check(root, cand, public=None):
@@ -79,10 +123,12 @@ def check(root, cand, public=None):
         and all(re.search(rf"#{n}\b", sec) for n in iss)
     ok("issues", cited, "no issue numbers, or an issue is not cited as #n in the CHANGELOG section")
     recs = [regression_record(root, r) for r in (cand.get("regression") or [])]
-    labels = {lab: f for (c, lab, f) in (x for x in recs if x) if c == commit}
+    labels = {lab: f for (c, lab, f, pr) in (x for x in recs if x) if c == commit and not pr}
     covered = all(any(lab.startswith(k) and labels[lab] == 0 for lab in labels) for k in SERVERS)
-    ok("regression", bool(recs) and all(recs) and covered,
-       "regression records of this commit with no failure are needed for " + ", ".join(SERVERS.values()))
+    problems = [p for x in recs if x for p in x[3]]
+    ok("regression", bool(recs) and all(recs) and covered and not problems,
+       "complete regression records of this commit with no failure are needed for " + ", ".join(SERVERS.values())
+       + ("; " + "; ".join(problems[:3]) if problems else ""))
     man = os.path.join(root, "release", "manifest.json")
     files = release_sign.check_files(man, os.path.join(root, "db", "migrations")) if os.path.exists(man) else ["NO_MANIFEST"]
     ok("manifest", not files, "release/manifest.json does not match the migration files: " + ", ".join(files[:5]))
@@ -112,9 +158,14 @@ def check(root, cand, public=None):
        "a production release is for a real instance, a test release for a synthetic or owner_test one (no mixed resources)")
     if target == "production":
         auth = cand.get("owner_authorization") or {}
-        signed = release_sign.verify(public or os.path.join(root, "release", "release-signing.pub"), man)[1] if os.path.exists(man) else "NO_MANIFEST"
-        ok("authorization", bool(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(auth.get("date", "")))) and bool(auth.get("reference"))
-           and signed == "VALID", f"production needs the Owner's authorization (date and reference) and a valid release signature ({signed})")
+        pub = public or os.path.join(root, "release", "release-signing.pub")
+        signed = release_sign.verify(pub, man)[1] if os.path.exists(man) else "NO_MANIFEST"
+        f = auth.get("file") if isinstance(auth, dict) else None
+        st, why = release_sign.verify_authorization(f, pub) if isinstance(f, str) and f else (None, "NO_AUTHORIZATION_FILE")
+        bad = release_sign.authorization_problems(st, rel, commit, man, dt.date.today()) if st and os.path.exists(man) else []
+        ok("authorization", signed == "VALID" and st is not None and not bad,
+           f"production needs a valid release signature ({signed}) and the Owner's signed authorization of this release ("
+           + (why if st is None else ("names another " + ", ".join(bad)) if bad else "VALID") + ")")
     elif target == "test":
         gates["authorization"] = "ok"
     else:

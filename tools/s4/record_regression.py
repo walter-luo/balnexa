@@ -19,6 +19,23 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MAX = 2 * 1024 * 1024
 
 
+def suite_counts(t):
+    """(pass, fail, skip, is_br) of one raw suite output; an output the counter cannot read counts as one failure
+    (tools/s4/release_gate.py recounts a record's outputs with this function)"""
+    m = re.search(r"== (pg1[67]): (\d+) PASS, (\d+) FAIL, (\d+) SKIP", t)
+    mb = re.search(r"== (pg1[67]): leaves PASS (\d+), FAIL (\d+), NOT_TESTED (\d+) of \d+", t)   # BR acceptance runner
+    if m:
+        return int(m.group(2)), int(m.group(3)), int(m.group(4)), False
+    if mb:
+        return int(mb.group(2)), int(mb.group(3)), int(mb.group(4)), True
+    mp, mf = re.findall(r"^# pass (\d+)$", t, re.M), re.findall(r"^# fail (\d+)$", t, re.M)
+    if mp:
+        return int(mp[-1]), int(mf[-1]) if mf else 0, 0, False
+    if '"result": "PASS"' in t:
+        return 1, 0, 0, False
+    return 0, 1, 0, False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="src", required=True)
@@ -43,21 +60,9 @@ def main():
             skipped.append(name); continue
         shutil.copyfile(p, os.path.join(out, name))
         t = open(p, errors="replace").read()
-        m = re.search(r"== (pg1[67]): (\d+) PASS, (\d+) FAIL, (\d+) SKIP", t)
-        mb = re.search(r"== (pg1[67]): leaves PASS (\d+), FAIL (\d+), NOT_TESTED (\d+) of \d+", t)   # BR acceptance runner
-        if m:
-            pa, fa, sk = int(m.group(2)), int(m.group(3)), int(m.group(4))
-        elif mb:
-            pa, fa, sk = int(mb.group(2)), int(mb.group(3)), int(mb.group(4))
+        pa, fa, sk, br = suite_counts(t)
+        if br:
             br_rows.append(name[:-4])
-        else:
-            mp, mf = re.findall(r"^# pass (\d+)$", t, re.M), re.findall(r"^# fail (\d+)$", t, re.M)
-            if mp:
-                pa, fa, sk = int(mp[-1]), int(mf[-1]) if mf else 0, 0
-            elif '"result": "PASS"' in t:
-                pa, fa, sk = 1, 0, 0
-            else:
-                pa, fa, sk = 0, 1, 0
         for k, v in (("pass", pa), ("fail", fa), ("skip", sk)):
             tot[k] += v
         rows.append((name[:-4], pa, fa, sk))

@@ -1049,18 +1049,26 @@ def gate_root(base):
     open(os.path.join(base, "docs", "Rollback.md"), "w").write("# Rollback\n\nRestore the last verified backup; redeploy the previous Worker.\n")
     run("add", "-A"); run("commit", "-q", "-m", "V9.0-R02"); run("tag", "V9.0-R02")
     sha = subprocess.run(["git", "-C", base, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    for lab, fail in (("pg16-c", 0), ("pg17-c", 0), ("pg17-icu-en-CA", 0)):
+    for lab in ("pg16-c", "pg17-c", "pg17-icu-en-CA"):
         d = os.path.join(base, "EVIDENCE", "regression", f"2026-12-20_{sha[:7]}_{lab}")
         os.makedirs(d)
-        open(os.path.join(d, "INDEX.md"), "w").write(f"# Regression record\n\n- Commit: `{sha}`\n- Label: `{lab}`\n\n**Totals:** 100 pass, {fail} fail, 0 skip\n")
+        pg = lab[:4]
+        # the raw outputs the gate recounts (the synthetic tree has no core suites): 40 + 52 (3 not tested) + 5 + 3 = 100
+        outs = {f"{pg}.run_g0": f"== {pg}: 40 PASS, 0 FAIL, 0 SKIP\n", f"{pg}.run_br_acceptance": f"== {pg}: leaves PASS 52, FAIL 0, NOT_TESTED 3 of 55\n",
+                "blackbox": "# pass 5\n# fail 0\n", f"pwa_{pg}": "# pass 3\n# fail 0\n"}
+        for n, t in outs.items():
+            open(os.path.join(d, n + ".txt"), "w").write(t)
+        open(os.path.join(d, "INDEX.md"), "w").write(f"# Regression record\n\n- Commit: `{sha}`\n- Label: `{lab}`\n\n**Totals:** 100 pass, 0 fail, 3 skip\n")
     return sha, mig
 
 
 @R.case("AT-BR-LIFE", "gates", "LIFE_lifecycle.json")
 def life_gates(server, fx, exp):
     """BR-OPS-3 and BR-OPS-4 (tools/s4/release_gate.py) on a synthetic repository: a complete test candidate and a complete,
-    signed and Owner-authorized production candidate pass; each missing or failing reference is refused as GATE_MISSING:<gate>;
-    the gate tool reads files and git only (no network, no database: no production action)."""
+    signed and Owner-authorized production candidate pass; each missing or failing reference is refused as GATE_MISSING:<gate>,
+    including a regression record whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
+    authorization that is only a date and a reference, forged after signing, signed by another key, expired or made for another
+    commit; the gate tool reads files and git only (no network, no database: no production action)."""
     import ast
     base = tempfile.mkdtemp(prefix="bnx-life-gates-")
     keys = tempfile.mkdtemp(prefix="bnx-life-keys-")
@@ -1071,15 +1079,33 @@ def life_gates(server, fx, exp):
                 "regression": [rid("pg16-c"), rid("pg17-c"), rid("pg17-icu-en-CA")],
                 "rollback": {"previous_release": "V9.0-R01", "procedure": "docs/Rollback.md"}, "log": "Balnexa_Daily_Log_2026-12 2026-12-20"}
         RSG.keygen(os.path.join(keys, "release.key"), os.path.join(base, "release", "release-signing.pub"))
-        unsigned = RG.check(base, dict(good, target="production", data_class="real", owner_authorization={"date": "2026-12-20", "reference": "synthetic"}))
-        RSG.sign(os.path.join(keys, "release.key"), os.path.join(base, "release", "manifest.json"))
-        prod = dict(good, target="production", data_class="real", owner_authorization={"date": "2026-12-20", "reference": "synthetic"})
+        man = os.path.join(base, "release", "manifest.json")
+
+        def authz(tag, **kw):            # the Owner's signed PRODUCTION_DEPLOY (synthetic key and instance uid)
+            arg = dict(release="V9.0-R02", commit=sha, instance_uid=str(uuid.uuid4()), out=os.path.join(keys, tag + ".json"), manifest=man)
+            arg.update(kw)
+            RSG.authorize(os.path.join(keys, "release.key"), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), arg.pop("out"), **arg)
+            return {"file": os.path.join(keys, tag + ".json")}
+        auth = authz("good")
+        unsigned = RG.check(base, dict(good, target="production", data_class="real", owner_authorization=auth))
+        RSG.sign(os.path.join(keys, "release.key"), man)
+        prod = dict(good, target="production", data_class="real", owner_authorization=auth)
         act = {"test": RG.check(base, good)["refusals"], "production": RG.check(base, prod)["refusals"],
                "production_unsigned": unsigned["refusals"]}
+        # a statement edited after signing, one for another commit, one that has expired, one signed by another key
+        forged = os.path.join(keys, "forged.json")
+        doc = json.load(open(auth["file"])); doc["statement"]["release"] = "V9.0-R03"; json.dump(doc, open(forged, "w"))
+        RSG.keygen(os.path.join(keys, "other.key"), os.path.join(keys, "other.pub"))
+        other = {"file": os.path.join(keys, "other.json")}
+        RSG.authorize(os.path.join(keys, "other.key"), "V9.0-R02", sha, str(uuid.uuid4()), other["file"], manifest=man)
+        old_day = __import__("datetime").date.today() - __import__("datetime").timedelta(days=20)
 
         def edit(path, mutate):
             p = os.path.join(base, path); old = open(p, "rb").read()
-            open(p, "wb").write(mutate(old))
+            if mutate is None:               # the file is taken away
+                os.remove(p)
+            else:
+                open(p, "wb").write(mutate(old))
             return lambda: open(p, "wb").write(old)
         cases = {
             "version": (dict(good, release="V9.0-R2"), None),
@@ -1096,6 +1122,13 @@ def life_gates(server, fx, exp):
             "log_missing": ({k: v for k, v in good.items() if k != "log"}, None),
             "data_class": (dict(good, data_class="real"), None),
             "authorization": (dict(prod, owner_authorization={}), None),
+            "authorization_reference_only": (dict(prod, owner_authorization={"date": "2026-12-20", "reference": "synthetic"}), None),
+            "authorization_forged": (dict(prod, owner_authorization={"file": forged}), None),
+            "authorization_other_commit": (dict(prod, owner_authorization=authz("commit", commit="1" * 40)), None),
+            "authorization_expired": (dict(prod, owner_authorization=authz("expired", valid_days=5, today=old_day)), None),
+            "authorization_other_key": (dict(prod, owner_authorization=other), None),
+            "regression_recount": (good, (f"EVIDENCE/regression/{rid('pg16-c')}/pwa_pg16.txt", lambda b: b.replace(b"# fail 0", b"# fail 1"))),
+            "regression_incomplete": (good, (f"EVIDENCE/regression/{rid('pg17-c')}/blackbox.txt", None)),
         }
         refused = {}
         for name, (cand, mut) in cases.items():
@@ -1124,7 +1157,10 @@ def life_gates(server, fx, exp):
                         "regression_failed": ["GATE_MISSING:regression"], "manifest": ["GATE_MISSING:manifest"],
                         "migrations": ["GATE_MISSING:migrations"], "rollback": ["GATE_MISSING:rollback"], "tag": ["GATE_MISSING:regression", "GATE_MISSING:tag"],
                         "log": ["GATE_MISSING:log"], "log_missing": ["GATE_MISSING:log"], "data_class": ["GATE_MISSING:data_class"],
-                        "authorization": ["GATE_MISSING:authorization"]}
+                        "authorization": ["GATE_MISSING:authorization"], "authorization_reference_only": ["GATE_MISSING:authorization"],
+                        "authorization_forged": ["GATE_MISSING:authorization"], "authorization_other_commit": ["GATE_MISSING:authorization"],
+                        "authorization_expired": ["GATE_MISSING:authorization"], "authorization_other_key": ["GATE_MISSING:authorization"],
+                        "regression_recount": ["GATE_MISSING:regression"], "regression_incomplete": ["GATE_MISSING:regression"]}
         # no production action: the gate tool and the signature module import no network or database client
         mods = set()
         for f in ("release_gate.py", "release_sign.py"):

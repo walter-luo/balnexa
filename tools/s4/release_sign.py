@@ -17,7 +17,17 @@ Usage:
   release_sign.py keygen --private PATH --public PATH     (Owner's machine; PATH for the private key must not be in the repo)
   release_sign.py sign --private PATH [--manifest M]       (writes M.sig)
   release_sign.py verify [--public PATH] [--manifest M]    (exit 0 valid, 1 invalid or missing, 2 no public key)
-  release_sign.py check-files [--manifest M]               (every migration file's SHA-256 equals the manifest's)"""
+  release_sign.py check-files [--manifest M]               (every migration file's SHA-256 equals the manifest's)
+  release_sign.py authorize --private PATH --release R --commit SHA40 --instance UID [--valid-days N] [--manifest M] --out FILE
+                                                           (Owner's machine: a signed PRODUCTION_DEPLOY authorization)
+  release_sign.py verify-authorization --file FILE [--public PATH]   (exit 0 valid, 1 invalid, 2 no public key)
+
+A release authorization (format bnx-release-authorization/1.0) is the Owner's PRODUCTION_DEPLOY of one release candidate for one
+instance, signed with the same key: {"statement": {"format", "purpose": "PRODUCTION_DEPLOY", "release", "commit",
+"manifest_sha256", "instance_uid", "authorized_on", "valid_until"}, "key_id", "signature"}; the signature is over the statement
+as canonical JSON (sorted keys, no spaces). The first production upgrade (deploy/upgrade_release.py) and the production release
+gate (tools/s4/release_gate.py) accept only a statement that verifies with the committed public key and names their release,
+commit, manifest and (upgrade) instance. The statement holds no household value: the instance uid is a random id."""
 import argparse, base64, hashlib, json, os, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -96,6 +106,88 @@ def verify(public=PUBLIC, manifest=MANIFEST):
     return True, "VALID"
 
 
+AUTH_FORMAT = "bnx-release-authorization/1.0"
+AUTH_KEYS = ("format", "purpose", "release", "commit", "manifest_sha256", "instance_uid", "authorized_on", "valid_until")
+
+
+def canonical(statement):
+    return json.dumps(statement, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+
+
+def authorize(private, release, commit, instance_uid, out, manifest=MANIFEST, valid_days=14, today=None):
+    """The Owner's signed PRODUCTION_DEPLOY of one release candidate for one instance (written to out, never into the repo)."""
+    import datetime as dt
+    import re
+    if not re.fullmatch(r"V[0-9]+\.[0-9]+-R[0-9]{2,}", release or ""):
+        raise ValueError("release: V<major>.<minor>-R<nn>")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
+        raise ValueError("commit: 40 hex")
+    if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", instance_uid or ""):
+        raise ValueError("instance: the instance uid (bnx.instance_identity)")
+    if not 1 <= int(valid_days) <= 30:
+        raise ValueError("valid-days: 1 to 30")
+    if os.path.abspath(out).startswith(ROOT + os.sep):
+        raise ValueError("the authorization is kept outside the repository")
+    priv_cls, _, ser = _crypto()
+    k = priv_cls.from_private_bytes(base64.b64decode(open(private).read().strip(), validate=True))
+    on = today or dt.date.today()
+    st = {"format": AUTH_FORMAT, "purpose": "PRODUCTION_DEPLOY", "release": release, "commit": commit,
+          "manifest_sha256": hashlib.sha256(open(manifest, "rb").read()).hexdigest(), "instance_uid": instance_uid,
+          "authorized_on": on.isoformat(), "valid_until": (on + dt.timedelta(days=int(valid_days))).isoformat()}
+    pub = k.public_key().public_bytes(ser.Encoding.Raw, ser.PublicFormat.Raw)
+    doc = {"statement": st, "key_id": key_id(pub), "signature": base64.b64encode(k.sign(canonical(st))).decode()}
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    return doc
+
+
+def verify_authorization(path, public=PUBLIC):
+    """(statement or None, reason): VALID only for a well-formed statement signed by the key in public. The caller checks
+    that the statement names its release, commit, manifest, instance and date."""
+    if not os.path.exists(public):
+        return None, "NO_PUBLIC_KEY"
+    _, pub_cls, _ = _crypto()
+    try:
+        raw = load_public(public)
+    except Exception:
+        return None, "PUBLIC_KEY_MALFORMED"
+    try:
+        doc = json.load(open(path))
+        st = doc["statement"]
+        if not isinstance(st, dict) or set(st) != set(AUTH_KEYS) or st["format"] != AUTH_FORMAT or st["purpose"] != "PRODUCTION_DEPLOY":
+            return None, "AUTHORIZATION_FORMAT"
+        if doc.get("key_id") != key_id(raw):
+            return None, "KEY_MISMATCH"
+        pub_cls.from_public_bytes(raw).verify(base64.b64decode(doc["signature"], validate=True), canonical(st))
+    except OSError:
+        return None, "AUTHORIZATION_MISSING"
+    except Exception as e:                       # InvalidSignature, bad base64, bad JSON, missing keys
+        return None, "SIGNATURE_INVALID" if type(e).__name__ == "InvalidSignature" else "AUTHORIZATION_MALFORMED"
+    return st, "VALID"
+
+
+def authorization_problems(st, release, commit, manifest, today, instance_uid=None):
+    """What does not match in a verified statement (empty when it authorizes this release here and now)."""
+    import datetime as dt
+    p = []
+    if st.get("release") != release:
+        p.append("release")
+    if st.get("commit") != commit:
+        p.append("commit")
+    if st.get("manifest_sha256") != hashlib.sha256(open(manifest, "rb").read()).hexdigest():
+        p.append("manifest")
+    if instance_uid is not None and st.get("instance_uid") != instance_uid:
+        p.append("instance")
+    try:
+        on, until = dt.date.fromisoformat(st["authorized_on"]), dt.date.fromisoformat(st["valid_until"])
+        if not (on <= today <= until) or until > on + dt.timedelta(days=30):
+            p.append("date")
+    except (KeyError, TypeError, ValueError):
+        p.append("date")
+    return p
+
+
 def check_files(manifest=MANIFEST, mig_dir=os.path.join(ROOT, "db", "migrations")):
     """Every migration listed in the manifest exists with the listed SHA-256, and no migration file is unlisted."""
     m = json.load(open(manifest))
@@ -120,7 +212,19 @@ def main():
     s = sub.add_parser("sign"); s.add_argument("--private", required=True); s.add_argument("--manifest", default=MANIFEST)
     v = sub.add_parser("verify"); v.add_argument("--public", default=PUBLIC); v.add_argument("--manifest", default=MANIFEST)
     c = sub.add_parser("check-files"); c.add_argument("--manifest", default=MANIFEST)
+    z = sub.add_parser("authorize"); z.add_argument("--private", required=True); z.add_argument("--release", required=True)
+    z.add_argument("--commit", required=True); z.add_argument("--instance", required=True); z.add_argument("--valid-days", type=int, default=14)
+    z.add_argument("--manifest", default=MANIFEST); z.add_argument("--out", required=True)
+    w = sub.add_parser("verify-authorization"); w.add_argument("--file", required=True); w.add_argument("--public", default=PUBLIC)
     a = ap.parse_args()
+    if a.cmd == "authorize":
+        d = authorize(a.private, a.release, a.commit, a.instance, a.out, a.manifest, a.valid_days)
+        print(f"authorization for {a.release} written to {a.out}, valid until {d['statement']['valid_until']}")
+        return 0
+    if a.cmd == "verify-authorization":
+        st, why = verify_authorization(a.file, a.public)
+        print(why if st is None else json.dumps(st, sort_keys=True))
+        return 0 if st else (2 if why == "NO_PUBLIC_KEY" else 1)
     if a.cmd == "keygen":
         print(f"key {keygen(a.private, a.public)} written; keep the private key offline")
         return 0

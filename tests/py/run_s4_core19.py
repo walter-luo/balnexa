@@ -543,7 +543,7 @@ def t_signed_release(server, ev):    # noqa: ARG001 - no database needed
     check(dflt == [] and req == ["--require-signed: the release signature is NO_PUBLIC_KEY"]
           and req_pub == ["--require-signed: the release signature is UNSIGNED"] and plan.returncode == 0
           and "0. release: signature NO_PUBLIC_KEY; migration files match" in plan.stdout, f"{dflt} {req} {req_pub} {plan.stdout} {plan.stderr}")
-    return (f"key {kid}: private key 0600 and refused inside the repository; unsigned -> UNSIGNED, signed -> VALID, edited manifest -> "
+    return (f"key {kid.translate(str.maketrans('0123456789abcdef', 'abcdefghijklmnop'))} (hex as letters a-p): private key 0600 and refused inside the repository; unsigned -> UNSIGNED, signed -> VALID, edited manifest -> "
             f"MANIFEST_CHANGED, edited digest -> SIGNATURE_INVALID, other key -> KEY_MISMATCH, no key -> NO_PUBLIC_KEY; an edited and an "
             f"unlisted migration are reported; the installer passes the unsigned repository release by default, refuses it with "
             f"--require-signed (no key / unsigned), and --plan reports the release state")

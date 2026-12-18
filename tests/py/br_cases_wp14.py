@@ -637,11 +637,12 @@ def _seed_verified_backup(H):
     with psycopg.connect(h.dsn(H.server, "postgres", H.db)) as cx:
         cx.execute("set session_replication_role = replica")
         lv = cx.execute("select version from bnx.ledger_state").fetchone()[0]
+        facts = cx.execute("select bnx.bkp_header_facts()").fetchone()[0]     # the facts of the data the backup holds
         run = str(uuid.uuid4())
         vals = {"backup_run": {"run_id": run, "staging_id": str(uuid.uuid4()), "local_date": "today", "tier": "DAILY", "policy": "P-A",
                                "destination": "OFF_PROVIDER", "outcome": "VERIFIED", "object_name": "bnx-vault-backups/seed.age",
                                "object_generation": "1", "dump_sha256": "a" * 64, "plaintext_sha256": "b" * 64, "header_file_sha256": "c" * 64,
-                               "header_facts": "{}", "owner_key_id": "owner-seed", "drill_key_id": "drill-seed", "anchor_check": "MATCH",
+                               "header_facts": None, "owner_key_id": "owner-seed", "drill_key_id": "drill-seed", "anchor_check": "MATCH",
                                "ledger_version": lv},
                 "restore_drill": {"drill_id": str(uuid.uuid4()), "staging_id": str(uuid.uuid4()), "backup_run_id": run, "kind": "DRILL",
                                   "target": "ISOLATED_DRILL", "decrypt_key_id": "drill-seed", "duration_seconds": 60, "reported_outcome": "PASS",
@@ -656,7 +657,7 @@ def _seed_verified_backup(H):
             st, en, ret = times[t]
             names = list(row) + ["started_at", "ended_at"] + (["retain_until"] if ret and "retain_until" in cols else [])
             exprs = ["%s" if k != "local_date" else local for k in row] + [st, en] + ([ret] if ret and "retain_until" in cols else [])
-            params = [v for k, v in row.items() if k != "local_date"]
+            params = [json.dumps(facts) if k == "header_facts" else v for k, v in row.items() if k != "local_date"]
             cx.execute(f"insert into bnx.{t}({', '.join(names)}) values ({', '.join(exprs)})", params)
         cx.commit()
     return run
@@ -665,9 +666,10 @@ def _seed_verified_backup(H):
 @R.case("AT-BR-LIFE", "upgrade_tool", "LIFE_lifecycle.json")
 def life_upgrade_tool(server, fx, exp):
     """BR-OPS-2, BR-OPS-3, BR-OPS-4: the production upgrade with deploy/upgrade_release.py. A household on exactly the
-    production release (schema 9060) has no in-app authorizations yet: the tool refuses without the Owner's authorization of
-    the release candidate, with a backup that is not the latest verified one, an authorization date older than 30 days, a
-    reference holding an excluded field, or a release that is not the manifest's, each before anything is applied; with them
+    production release (schema 9060) has no in-app authorizations yet: the tool refuses without the Owner's signed
+    authorization of the release candidate, with one that is forged, signed by another key, expired or made for another commit
+    or instance, with a backup that is not the latest verified one, with business data changed after the backup while the
+    ledger version stayed the same, or with a release that is not the manifest's, each before anything is applied; with them
     it upgrades to the release, records the run (RELEASE_CANDIDATE) and the used PRODUCTION_DEPLOY authorization, and leaves the
     ledger (fingerprint, version) and the audit chain intact; a second run applies nothing. The next release (a synthetic
     9090) needs an in-app PRODUCTION_DEPLOY authorization and a verified backup of the current data: a stale backup and a
@@ -677,6 +679,7 @@ def life_upgrade_tool(server, fx, exp):
     import br_cases_wp13 as W13
     import run_s4_core13 as C13
     import datetime as dt
+    import psycopg
     d, changed = W13.production_dir(fx)
     nxt = tempfile.mkdtemp(prefix="bnx-next-")
     H = None
@@ -691,9 +694,27 @@ def life_upgrade_tool(server, fx, exp):
         with H.definer() as cx:
             today = cx.execute("select (now() at time zone coalesce((select household_timezone from bnx.financial_policy "
                                "order by version desc limit 1), 'America/Toronto'))::date").fetchone()[0]
-        good = ["--release", rel, "--commit", commit, "--first-upgrade", "--authorized-on", str(today), "--reference",
-                "Synthetic release-candidate approval", "--backup-run-id", backup]
-        sin = markers()["SIN"]
+        # the Owner's release-signing key and signed PRODUCTION_DEPLOY, synthetic (made here, kept outside the repository)
+        sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
+        import release_sign as RS
+        pub = os.path.join(nxt, "release-signing.pub")
+        RS.keygen(os.path.join(nxt, "owner.key"), pub)
+        RS.keygen(os.path.join(nxt, "other.key"), os.path.join(nxt, "other.pub"))
+        with H.definer() as cx:
+            uid = cx.execute("select instance_uid::text from bnx.instance_identity").fetchone()[0]
+
+        def authz(tag, key="owner.key", **kw):
+            arg = dict(release=rel, commit=commit, instance_uid=uid)
+            arg.update(kw)
+            out = os.path.join(nxt, f"auth-{tag}.json")
+            RS.authorize(os.path.join(nxt, key), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), out, **arg)
+            return out
+        forged = os.path.join(nxt, "auth-forged.json")
+        doc = json.load(open(authz("to-forge")))
+        doc["statement"]["instance_uid"] = str(uuid.uuid4())
+        json.dump(doc, open(forged, "w"))
+        good = ["--release", rel, "--commit", commit, "--first-upgrade", "--authorization", authz("good"), "--public", pub,
+                "--backup-run-id", backup]
 
         def with_(**kw):
             g = list(good)
@@ -701,10 +722,22 @@ def life_upgrade_tool(server, fx, exp):
                 g[g.index("--" + k.replace("_", "-")) + 1] = v
             return g
         act = {"no_authorization": _tool(server, db, "--release", rel, "--commit", commit)[1],
+               "authorization_forged": _tool(server, db, *with_(authorization=forged))[1],
+               "authorization_other_key": _tool(server, db, *with_(authorization=authz("other-key", key="other.key")))[1],
+               "authorization_expired": _tool(server, db, *with_(authorization=authz("expired", valid_days=5, today=today - dt.timedelta(days=10))))[1],
+               "authorization_other_commit": _tool(server, db, *with_(authorization=authz("commit", commit="1" * 40)))[1],
+               "authorization_other_instance": _tool(server, db, *with_(authorization=authz("instance", instance_uid=str(uuid.uuid4()))))[1],
                "other_backup": _tool(server, db, *with_(backup_run_id=str(uuid.uuid4())))[1],
-               "authorization_too_old": _tool(server, db, *with_(authorized_on=str(today - dt.timedelta(days=40))))[1],
-               "reference_with_sin": _tool(server, db, *with_(reference="Approval " + sin))[1],
                "other_release": _tool(server, db, *with_(release="V2.0-R99"))[1]}
+        # business data changed after the backup with the ledger version unchanged (a row edited directly), then put back
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:
+            cx.execute("set session_replication_role = replica")
+            row = cx.execute("select id, label from bnx.account order by id limit 1").fetchone()
+            cx.execute("update bnx.account set label = label || ' (edited)' where id = %s", (row[0],))
+            cx.commit()
+            act["business_changed"] = _tool(server, db, *good)[1]
+            cx.execute("update bnx.account set label = %s where id = %s", (row[1], row[0]))
+            cx.commit()
         before = W13.ledger_state(H)
         act["head_after_refusals"] = before["schema_head"]
         rc, r = _tool(server, db, *good)
@@ -764,7 +797,10 @@ def life_upgrade_tool(server, fx, exp):
             act["audit"] = dict(cx.execute("select command, count(*) from bnx_audit.audit_event where command like 'release_upgrade%' "
                                            "group by 1 order by 1").fetchall())
         want = {"no_authorization": "FIRST_UPGRADE_AUTHORIZATION_REQUIRED", "other_backup": "PRE_UPGRADE_BACKUP_STALE",
-                "authorization_too_old": "VALIDATION_FAILED", "reference_with_sin": "VALIDATION_FAILED", "other_release": "RELEASE_MISMATCH",
+                "authorization_forged": "FIRST_UPGRADE_AUTHORIZATION_INVALID", "authorization_other_key": "FIRST_UPGRADE_AUTHORIZATION_INVALID",
+                "authorization_expired": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH", "authorization_other_commit": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH",
+                "authorization_other_instance": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH", "business_changed": "PRE_UPGRADE_BACKUP_STALE",
+                "other_release": "RELEASE_MISMATCH",
                 "head_after_refusals": fx["production"]["schema_head"], "first_upgrade": (0, "UPGRADED", fx["production"]["schema_head"], "9089", "RELEASE_CANDIDATE"),
                 "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE", "next.stale_backup": "PRE_UPGRADE_BACKUP_STALE",
                 "next.no_authorization": "OWNER_AUTHORIZATION_MISSING", "next.broken": (1, "FAILED", "9089", False),
