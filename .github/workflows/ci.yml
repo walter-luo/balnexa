@@ -2,11 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Balnexa CI (S4 INS-1, partial): secret scan + the full database and API test suites on PostgreSQL 16 and 17 (PGDG builds,
 # with pg_dump/pg_restore of the same major). Synthetic data only; no secrets, no cloud resources, no deployment.
+#
+# Full CI on every pull-request push again since the repository became public on 2026-12-16 (Owner): standard
+# GitHub-hosted runners are free for public repositories. The full-ci label is no longer needed.
 name: ci
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -49,7 +53,7 @@ jobs:
 
   db-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75   # the suites take 35 to 55 minutes since the BR acceptance step was added (runner speed varies)
     strategy:
       fail-fast: false
       matrix:
@@ -69,15 +73,19 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -q postgresql-16 postgresql-17
           sudo systemctl stop postgresql || true
-      - name: Start the test cluster (socket and port expected by tests/py/harness.py)
+      - name: Start the test clusters (socket and port expected by tests/py/harness.py)
+        # Both majors run in every job: the suites use only BNX_SERVER, but AT-BR-S12 (WP11) restores one backup into
+        # every major at or above the source's and refuses an older one, so it needs the other major's cluster too.
         run: |
-          V=${{ matrix.pg }}; D=/var/lib/postgresql/ci$V; S=/var/lib/postgresql/bnx$V
-          sudo install -d -o postgres -g postgres -m 0755 "$D" "$S"
           LP=""; if [ "${{ matrix.collation }}" = "icu-en-US" ]; then LP="--locale-provider=icu --icu-locale=en-US"; fi
-          sudo -u postgres /usr/lib/postgresql/$V/bin/initdb -D "$D/data" -U postgres --auth=trust -E UTF8 --locale=C.UTF-8 $LP > /dev/null
-          sudo -u postgres /usr/lib/postgresql/$V/bin/pg_ctl -D "$D/data" -o "-p 554$V -k $S -c listen_addresses=" -l "$D/server.log" -w start
-          psql "host=$S port=554$V user=postgres dbname=postgres" -Atc 'select version()'
-          psql "host=$S port=554$V user=postgres dbname=postgres" -Atc "select 'default collation: ' || datlocprovider::text || ' ' || datcollate from pg_database where datname = 'template1'"
+          for V in 16 17; do
+            D=/var/lib/postgresql/ci$V; S=/var/lib/postgresql/bnx$V
+            sudo install -d -o postgres -g postgres -m 0755 "$D" "$S"
+            sudo -u postgres /usr/lib/postgresql/$V/bin/initdb -D "$D/data" -U postgres --auth=trust -E UTF8 --locale=C.UTF-8 $LP > /dev/null
+            sudo -u postgres /usr/lib/postgresql/$V/bin/pg_ctl -D "$D/data" -o "-p 554$V -k $S -c listen_addresses=" -l "$D/server.log" -w start
+            psql "host=$S port=554$V user=postgres dbname=postgres" -Atc 'select version()'
+            psql "host=$S port=554$V user=postgres dbname=postgres" -Atc "select 'default collation: ' || datlocprovider::text || ' ' || datcollate from pg_database where datname = 'template1'"
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -95,6 +103,12 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
         working-directory: apps/worker
+      # before the BR step: AT-BR-FIELD (pwa) and AT-BR-UI drive the headless PWA from the BR runner (WP12)
+      - name: PWA dependencies (Playwright Chromium, axe-core)
+        working-directory: tests/pwa
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: R1 suite and S4 suites
         run: |
           set -o pipefail          # a failing suite must fail the job through | tee (found in CORE-8: the default shell has no pipefail)
@@ -106,14 +120,20 @@ jobs:
             python "$f" --server "$BNX_SERVER" --evidence "ci-evidence/$n" | tee "ci-evidence/$n.txt" || rc=1
           done
           exit $rc
+      - name: BR V2.0 acceptance (AT-BR-*, Draft-05 §8.1; oracle self-check first)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p ci-evidence
+          python tests/oracle/br_oracle.py
+          python tests/py/run_br_acceptance.py --server "$BNX_SERVER" --evidence ci-evidence/br | tee ci-evidence/br.txt
       - name: Black-box API
         run: BNX_PY="$(which python)" node --test tests/blackbox/api.test.mjs tests/blackbox/unit.test.mjs
       - name: PWA headless suite (CORE-9; all AI routes and other hosts blocked)
         working-directory: tests/pwa
-        run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
-          BNX_SERVER="$BNX_SERVER" BNX_PY="$(which python)" node --test --test-concurrency=1 pwa.test.mjs
+        # AT-BR-FIELD PWA, AT-BR-UI, AT-BR-S14 PWA, AT-BR-S20, AT-BR-S35 and AT-OFF-01 ran in the BR step (same code, same server):
+        # not run twice
+        run: BNX_SERVER="$BNX_SERVER" BNX_PY="$(which python)" node --test --test-concurrency=1 --test-skip-pattern "^(AT-BR-(FIELD PWA|UI|S14 PWA|S20|S35)|AT-OFF-01) " pwa.test.mjs
       - name: Dispatch simulation
         if: matrix.pg == '16'
         run: node tests/sim/dispatch_sim.mjs

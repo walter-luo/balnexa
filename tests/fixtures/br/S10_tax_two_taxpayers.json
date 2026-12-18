@@ -1,0 +1,186 @@
+{
+ "accounts": {
+  "G": {
+   "currency": "USD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "J": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-06-30",
+ "baselines": {},
+ "description": "AT-BR-S10: two taxpayers; joint deposit J with a documented 70/30 tax allocation for 2025 and none for 2026; USD account G held 50/50 beneficially but allocated 100/0 for tax by separate evidence; interest and a foreign dividend in two currencies; a duplicate and a missing slip; an assessment and its reassessment.",
+ "events": [
+  {
+   "account": "J",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "G",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "tax_documents.P1|2025|NOR|NOR1.revision": 2,
+  "tax_income.slips_after.P1|G": "MISSING_EVIDENCE",
+  "tax_income.slips_after.P2|J|T5#2": "DUPLICATE",
+  "tax_income.totals.P1|foreign_income": "27.00",
+  "tax_income.totals.P1|interest": "70.00",
+  "tax_income.totals.P2|interest": "30.00",
+  "tax_income_2026.unresolved.J|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+ },
+ "tax_income": {
+  "ai_view": [
+   "G"
+  ],
+  "allocation_periods": {
+   "G": [
+    {
+     "from": "2025-01-01",
+     "shares": {
+      "P1": "100"
+     },
+     "to": null
+    }
+   ],
+   "J": [
+    {
+     "from": "2025-01-01",
+     "shares": {
+      "P1": "70",
+      "P2": "30"
+     },
+     "to": "2025-12-31"
+    }
+   ]
+  },
+  "allocations": {},
+  "beneficial": {
+   "G": {
+    "P1": "50",
+    "P2": "50"
+   }
+  },
+  "distributions": [
+   {
+    "account": "G",
+    "amount": "20.00",
+    "character": "foreign_income",
+    "date": "2025-06-30",
+    "instrument": "S",
+    "kind": "cash",
+    "name": "D1"
+   }
+  ],
+  "documents": [
+   {
+    "doc_class": "NOA",
+    "issued_on": "2026-05-01",
+    "name": "NOA1",
+    "tax_year": 2025,
+    "taxpayer": "P1"
+   },
+   {
+    "doc_class": "NOR",
+    "issued_on": "2026-09-15",
+    "name": "NOR1",
+    "revision_of": "NOA1",
+    "tax_year": 2025,
+    "taxpayer": "P1"
+   },
+   {
+    "doc_class": "NOA",
+    "issued_on": "2026-05-02",
+    "name": "NOA2",
+    "tax_year": 2025,
+    "taxpayer": "P2"
+   },
+   {
+    "account": "G",
+    "doc_class": "ANNUAL_TAX_SUMMARY",
+    "issued_on": "2026-02-15",
+    "name": "SUMG",
+    "tax_year": 2025,
+    "taxpayer": "P1"
+   }
+  ],
+  "effective_from": "2025-01-01",
+  "instruments": {
+   "S": "5a11e0a1-0000-4000-8000-000000000021"
+  },
+  "interest": [
+   {
+    "account": "J",
+    "amount": "100.00",
+    "date": "2025-12-31",
+    "name": "I1"
+   },
+   {
+    "account": "J",
+    "amount": "100.00",
+    "date": "2026-06-30",
+    "name": "I2"
+   }
+  ],
+  "other_years": [
+   2026
+  ],
+  "parties": {
+   "P1": "Synthetic Taxpayer One",
+   "P2": "Synthetic Taxpayer Two"
+  },
+  "regimes": {
+   "G": "taxable",
+   "J": "taxable"
+  },
+  "slips": [
+   {
+    "account": "J",
+    "amounts": {
+     "interest": "70.00"
+    },
+    "currency": "CAD",
+    "name": "S1",
+    "slip_type": "T5",
+    "tax_year": 2025,
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J",
+    "amounts": {
+     "interest": "30.00"
+    },
+    "currency": "CAD",
+    "name": "S2",
+    "slip_type": "T5",
+    "tax_year": 2025,
+    "taxpayer": "P2"
+   },
+   {
+    "account": "J",
+    "amounts": {
+     "interest": "30.00"
+    },
+    "currency": "CAD",
+    "name": "S2B",
+    "slip_type": "T5",
+    "tax_year": 2025,
+    "taxpayer": "P2"
+   }
+  ],
+  "tax_rates": {
+   "USD": {
+    "2025-06-30": "1.35"
+   }
+  },
+  "tax_year": 2025
+ }
+}

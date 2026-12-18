@@ -5,16 +5,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
 import { evaluate } from '../../apps/worker/src/binding.js';
-import { jwksResolver, verifyGoogleIdToken, AuthError } from '../../apps/worker/src/jwt.js';
+import { jwksResolver, verifyGoogleIdToken, verifyGithubJobToken, GITHUB_ISSUER, AuthError } from '../../apps/worker/src/jwt.js';
 import { dispatch, handleItem, KINDS, DEFER, isBackstopTick } from '../../apps/worker/src/dispatch.js';
 import { RELEASE } from '../../apps/worker/src/release.js';
 import * as mcp from '../../apps/worker/src/mcp.js';
 import * as oauth from '../../apps/worker/src/oauth.js';
 import * as card from '../../apps/worker/src/card.js';
 import * as cf from '../../apps/worker/src/cloudflare.js';
+import * as fed from '../../apps/worker/src/federation.js';
 
 test('UT-PRESIGN-01 SigV4 query-string presigning equals the AWS documented example', async () => {
   // AWS S3 API Reference, "Authenticating Requests: Using Query Parameters (AWS Signature Version 4)", worked example 1.
@@ -57,21 +59,29 @@ test('UT-SCHEMA-01 JSON Schema subset: types, formats, patterns, required, addit
   assert.throws(() => checkSchema({ type: 'string', pattern: '(' }));
 });
 
-test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8 flags; codes', () => {
+test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8 flags, B9 data class; codes', () => {
+  // the database head this release serves and the next one, from the release's own range (not a literal per release)
+  const head = RELEASE.supports_schema.extension[1], next = String(Number(head) + 1).padStart(4, '0');
   const env = { BNX_PROJECT_ID: 'p1', BNX_INSTANCE_UID: 'u1', BNX_CONFIG_DIGEST: 'd'.repeat(64), BNX_MODULES: '{"Canada":"YES","International":"NO","CRA":"YES"}' };
   const facts = { identity: { project_id: 'p1', instance_uid: 'u1' }, deployable_sha256: ['d'.repeat(64)],
-                  schema_head: { core: '0109', extension: '9060' }, active: { flags: { CRA: 'YES', Canada: 'YES', International: 'NO' } } };
+                  schema_head: { core: '0109', extension: head }, active: { flags: { CRA: 'YES', Canada: 'YES', International: 'NO' } } };
   assert.deepEqual(evaluate(env, facts), { ok: true, failed: [], error: null });
   const cases = [
     [{ ...env, BNX_PROJECT_ID: 'p2' }, facts, ['B1'], 'BNX_BINDING_MISMATCH'],
     [{ ...env, BNX_INSTANCE_UID: undefined }, facts, ['B1'], 'BNX_BINDING_MISMATCH'],
     [{ ...env, BNX_CONFIG_DIGEST: 'e'.repeat(64) }, facts, ['B2'], 'BNX_BINDING_MISMATCH'],
-    [env, { ...facts, schema_head: { core: '0109', extension: '9061' } }, ['B3'], 'BNX_BINDING_MISMATCH'],       // newer database than this release
+    [env, { ...facts, schema_head: { core: '0109', extension: next } }, ['B3'], 'BNX_BINDING_MISMATCH'],         // newer database than this release
     [env, { ...facts, schema_head: { core: '0109', extension: '9016' } }, ['B3'], 'BNX_BINDING_MISMATCH'],       // older than N-1
     [{ ...env, BNX_MODULES: '{"Canada":"YES","International":"YES","CRA":"YES"}' }, facts, ['B8'], 'BNX_FLAG_BINDING_MISMATCH'],
     [{ ...env, BNX_MODULES: 'not json' }, facts, ['B8'], 'BNX_FLAG_BINDING_MISMATCH'],
     [{}, null, ['B1', 'B2', 'B3', 'B8'], 'BNX_BINDING_MISMATCH'],
+    // B9 (9086, AT-BR-LIFE): mixed test and production resources fail closed; unset means synthetic on both sides
+    [{ ...env, BNX_DATA_CLASS: 'real' }, facts, ['B9'], 'BNX_BINDING_MISMATCH'],
+    [env, { ...facts, data_class: 'real' }, ['B9'], 'BNX_BINDING_MISMATCH'],
+    [{ ...env, BNX_DATA_CLASS: 'owner_test' }, { ...facts, data_class: 'real' }, ['B9'], 'BNX_BINDING_MISMATCH'],
   ];
+  assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'real' }, { ...facts, data_class: 'real' }), { ok: true, failed: [], error: null });
+  assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'synthetic' }, facts), { ok: true, failed: [], error: null });
   for (const [e, f, failed, error] of cases) assert.deepEqual(evaluate(e, f), { ok: false, failed, error }, JSON.stringify(e));
 });
 
@@ -130,6 +140,48 @@ test('UT-DISPATCH-01 unknown work-item kind is deferred, never completed; known 
   assert.deepEqual(fns.filter(([f]) => f === 'wrk_complete'), [['wrk_complete', 8]], 'the unknown item is never completed');
 });
 
+test('UT-DISPATCH-02 the recurring tick runs on backstop ticks only, with the tick instant; a failure does not stop the dispatcher (CR-07)', async () => {
+  const run = async (iso, fail) => {
+    const db = mockDb([]);
+    const one = db.one;
+    if (fail) db.one = async (role, sql, params) => { if (sql.includes('wrk_recurring_tick')) throw new Error('boom'); return one(role, sql, params); };
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) } };
+    const r = await dispatch(env, new Date(iso).getTime());
+    return { r, ticks: db.calls.filter((c) => c[1] === 'wrk_recurring_tick') };
+  };
+  const quiet = await run('2026-10-30T13:20:00Z');
+  assert.equal(quiet.ticks.length, 0, 'a hinted tick never runs the recurring tick');
+  assert.equal(quiet.r.recurring, null);
+  const back = await run('2026-11-01T06:02:00Z');
+  assert.equal(isBackstopTick(new Date('2026-11-01T06:02:00Z').getTime()), true);
+  assert.deepEqual(back.ticks.map((c) => [c[0], JSON.parse(c[2][0])]), [['bnx_worker', { now: '2026-11-01T06:02:00.000Z' }]]);
+  const failed = await run('2026-11-01T06:02:00Z', true);
+  assert.equal(failed.r.neon, true);
+  assert.match(failed.r.recurring.error, /boom/);
+});
+
+test('UT-DISPATCH-03 the dispatch watch runs before any claim on every tick that reads the database, with the backstop flag (9086)', async () => {
+  const run = async (iso, fail) => {
+    const db = mockDb([]);
+    const one = db.one;
+    if (fail) db.one = async (role, sql, params) => { if (sql.includes('wrk_dispatch_watch')) throw new Error('boom'); return one(role, sql, params); };
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) } };
+    const r = await dispatch(env, new Date(iso).getTime());
+    return { r, names: db.calls.map((c) => c[1]), watch: db.calls.filter((c) => c[1] === 'wrk_dispatch_watch') };
+  };
+  const quiet = await run('2026-10-30T13:20:00Z');
+  assert.ok(quiet.names.indexOf('wrk_dispatch_watch') >= 0 && quiet.names.indexOf('wrk_dispatch_watch') < quiet.names.indexOf('wrk_claim'));
+  assert.deepEqual(quiet.watch.map((c) => [c[0], JSON.parse(c[2][0])]), [['bnx_worker', { now: '2026-10-30T13:20:00.000Z', backstop: false }]]);
+  const back = await run('2026-11-01T06:02:00Z');
+  assert.deepEqual(back.watch.map((c) => JSON.parse(c[2][0]).backstop), [true]);
+  const failed = await run('2026-11-01T06:02:00Z', true);
+  assert.equal(failed.r.neon, true);
+  assert.match(failed.r.watch.error, /boom/);
+  assert.ok(failed.names.includes('wrk_claim'), 'a failed watch never blocks the work');
+});
+
 test('UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)', async () => {
   const { EXEC_SCHEMAS, schemaFor } = await import('../../apps/worker/src/exec_schemas.js');
   for (const s of Object.values(EXEC_SCHEMAS)) checkSchema(s);
@@ -160,6 +212,13 @@ test('UT-MCP-01 MCP tool set from the catalog: mcp channel and RC-READ/RC-DRAFT 
   assert.deepEqual(names(['read']), ['fin_balances_as_of', 'sys_whoami']);                  // legacy R1 read (CROSS-02)
   assert.deepEqual(names(['propose']), ['fin_draft_create_transaction', 'sys_whoami']);      // legacy R1 propose
   assert.deepEqual(names([]), ['sys_whoami']);
+  // 9082: module flags off in this instance hide the tool; no features (an older Core) hides nothing
+  const slip = { ...e('tax.rp16', 'RC-READ', ['tax.read']), module_flags: ['CRA', 'CRA.slips'] };
+  assert.equal(mcp.moduleOn(slip, { CRA: true, 'CRA.slips': true }), true);
+  assert.equal(mcp.moduleOn(slip, { CRA: true, 'CRA.slips': false }), false);
+  assert.equal(mcp.moduleOn(slip, { CRA: false, 'CRA.slips': false }), false);
+  assert.equal(mcp.moduleOn(slip, undefined), true);
+  assert.equal(mcp.moduleOn(e('fin.balances.as_of', 'RC-READ', []), { CRA: false }), true);
   const d = mcp.describe(tools.get('fin_balances_as_of'));
   assert.deepEqual([d.title, d.annotations.destructiveHint, d.annotations.readOnlyHint, d.annotations.idempotentHint], ['fin.balances.as_of', false, true, true]);
   assert.ok(['TR-01', 'TR-02', 'TR-03', 'TR-04', 'TR-05', 'TR-06', 'TR-07', 'TR-08', 'TR-09', 'TR-10', 'TR-11', 'TR-12', 'TR-13', 'TR-14'].every((x) => mcp.INSTRUCTIONS.includes(x)));
@@ -174,8 +233,10 @@ test('UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC
     ['https://h.example', 'https://h.example/oauth/register', ['S256'], ['none']]);
   assert.deepEqual(oauth.prMetadata(env, 'api'), { resource: 'https://h.example/api', authorization_servers: ['https://h.example'], scopes_supported: oauth.SCOPES,
     bearer_methods_supported: ['header'], resource_name: 'Balnexa Business API' });
-  assert.ok(oauth.CONSENTABLE.every((s) => oauth.SCOPES.includes(s)) && !oauth.CONSENTABLE.some((s) => s.startsWith('tax.')));
-  assert.equal(oauth.challenge(env, true), 'Bearer resource_metadata="https://h.example/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read handoff.read review.write offline_access", error="invalid_token"');
+  // 9080: tax.read is consentable (the screen offers its taxpayer subset); tax.propose and documents.* are not
+  assert.ok(oauth.CONSENTABLE.every((s) => oauth.SCOPES.includes(s)) && oauth.CONSENTABLE.includes('tax.read')
+            && !oauth.CONSENTABLE.some((s) => s === 'tax.propose' || s.startsWith('documents.')));
+  assert.equal(oauth.challenge(env, true), 'Bearer resource_metadata="https://h.example/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read tax.read handoff.read review.write offline_access", error="invalid_token"');
 });
 
 test('UT-CARD-01 confirmation card (AIH-4): the instance URL cannot break out of its JSON element; the card has no network or tool API; sealed link format', () => {
@@ -200,6 +261,7 @@ test('UT-CF-01 production entry (M0-A): one Neon client per held role from its s
   assert.deepEqual(await db.one('bnx_worker', 'select 2 r'), { ok: 'u-worker' });
   await assert.rejects(db.one('bnx_migrator', 'select 3 r'), /ROLE_NOT_HELD/);
   await assert.rejects(cf.makeNeonDb({}, connect).one('bnx_app', 'select 4 r'), /DB_URL_MISSING/);
+  await assert.rejects(db.one('bnx_fed_reader', 'select 5 r'), /DB_URL_MISSING/);   // only where the installer enabled EXT-FED
   assert.deepEqual(seen.map((s) => s[0]), ['u-app', 'u-worker']);
   assert.equal(cf.platformEnv(env, connect), cf.platformEnv(env, connect), 'same wrapped env for the same binding object');
 });
@@ -242,4 +304,129 @@ test('UT-MCP-OUT-01 output schemas (2.8 part 3): advertised in tools/list; a con
   entry.output_schema = { type: 'object' };
   result = [1, 2];
   assert.deepEqual((await call('tools/call', { name: 'fin_draft_create_transaction', arguments: {} })).structuredContent, { result: [1, 2] });
+});
+
+test('UT-FED-01 federation (WP10): signed peer query answered only for a registered key with a valid signature; the view asks active peers, verifies answers and nonce, maps failures', async () => {
+  const pair = () => { const k = crypto.generateKeyPairSync('ed25519'); const jwk = k.privateKey.export({ format: 'jwk' });
+    return { jwk, x: jwk.x, sha: crypto.createHash('sha256').update(Buffer.from(jwk.x, 'base64url')).digest('hex'), pub: k.publicKey }; };
+  const A = { ...pair(), uid: '00000000-0000-4000-8000-00000000000a' }, B = { ...pair(), uid: '00000000-0000-4000-8000-00000000000b' };
+  const calls = [];
+  const dbB = { async one(role, sql, params) {
+    calls.push([role, sql.match(/bnx\.(\w+)/)[1]]);
+    if (sql.includes('fed_peer_key')) return params[0] === A.uid ? { peer_id: 'p-a', public_key: A.x, key_sha256: A.sha } : null;
+    if (sql.includes('fed_query')) { const q = JSON.parse(params[0]); assert.equal(params[1], A.sha);
+      return { v: 1, instance_uid: B.uid, to: q.from, request_nonce: q.nonce, as_of: q.as_of, date_from: q.date_from, accounts: [], flows: [], legs: [] }; }
+    throw new Error('unexpected ' + sql); } };
+  const envB = { BNX_FED_PRIVATE_KEY: JSON.stringify(B.jwk), DB_URL_BNX_FED_READER: 'u-fed', db: dbB };
+  const signA = (b) => crypto.sign(null, Buffer.from(b), crypto.createPrivateKey({ key: A.jwk, format: 'jwk' })).toString('base64url');
+  const ask = (bodyObj, hdr = {}) => { const b = JSON.stringify(bodyObj);
+    return fed.answer(new Request('https://b.test/fed/v1/query', { method: 'POST', body: b,
+      headers: { 'x-bnx-fed-key': A.sha, 'x-bnx-fed-signature': signA(b), ...hdr } }), envB); };
+  const q0 = { v: 1, from: A.uid, to: B.uid, nonce: 'n'.repeat(22), ts: new Date().toISOString(), as_of: '2026-03-31', date_from: '2026-03-01', reporting_currency: 'CAD' };
+  // answering side
+  assert.equal((await fed.answer(new Request('https://b.test/fed/v1/query', { method: 'POST', body: '{}' }), { db: dbB })).status, 404, 'not configured');
+  let r = await ask({ ...q0, pad: 'x'.repeat(fed.MAX_REQUEST) });
+  assert.equal(r.status, 413);
+  r = await ask({ ...q0, from: '00000000-0000-4000-8000-0000000000ff' });
+  assert.deepEqual([r.status, (await r.json()).error], [403, 'FED_PEER_UNKNOWN']);
+  r = await ask(q0, { 'x-bnx-fed-key': 'f'.repeat(64) });
+  assert.deepEqual([r.status, (await r.json()).error], [403, 'FED_KEY_MISMATCH']);
+  calls.length = 0;
+  r = await ask(q0, { 'x-bnx-fed-signature': signA('{"other":1}') });
+  assert.deepEqual([r.status, (await r.json()).error], [401, 'BAD_SIGNATURE']);
+  assert.ok(!calls.some((c) => c[1] === 'fed_query'), 'no query before the signature holds');
+  r = await ask(q0);
+  assert.equal(r.status, 200);
+  const raw = Buffer.from(await r.arrayBuffer());
+  assert.ok(crypto.verify(null, raw, B.pub, Buffer.from(r.headers.get('x-bnx-fed-signature'), 'base64url')), 'answer signed by B');
+  assert.ok(calls.every((c) => c[0] === 'bnx_fed_reader'), 'answering side uses bnx_fed_reader only');
+  // asking side
+  const setup = { instance_uid: A.uid, enabled: true, public_key: A.x, key_sha256: A.sha, today: '2026-03-31', reporting_currency: 'CAD',
+    peers: [{ instance_uid: B.uid, state: 'active', public_key: B.x, gateway_origin: 'https://b.test' },
+            { instance_uid: '00000000-0000-4000-8000-00000000000c', state: 'active', public_key: B.x, gateway_origin: 'https://c.test' },
+            { instance_uid: '00000000-0000-4000-8000-00000000000d', state: 'ended', public_key: B.x, gateway_origin: 'https://d.test' }] };
+  const seen = [];
+  const dbA = { async one(role, sql, params) {
+    if (sql.includes('q_fed_setup')) { assert.equal(role, 'bnx_app'); return setup; }
+    if (sql.includes('wrk_federation_view')) { assert.equal(role, 'bnx_worker'); return { q: JSON.parse(params[1]), peers: JSON.parse(params[2]) }; }
+    if (sql.includes('q_federation_view')) return { fallback: true };
+    throw new Error('unexpected ' + sql); } };
+  const envA = { BNX_FED_PRIVATE_KEY: JSON.stringify(A.jwk), DB_URL_BNX_FED_READER: 'u-fed', db: dbA };
+  const net = (mode) => async (url, init) => {
+    seen.push(url);
+    if (url.startsWith('https://c.test')) throw new TypeError('fetch failed');
+    if (mode === 'disabled') return new Response('{"error":"FED_DISABLED"}', { status: 404 });
+    const res = await fed.answer(new Request(url, init), envB);
+    if (mode !== 'tamper') return res;
+    const t = Buffer.from(await res.arrayBuffer()).toString().replace('"v":1', '"v":2');
+    return new Response(t, { status: 200, headers: res.headers });
+  };
+  const cred = { kind: 'session', secret: 's' };
+  let v = await fed.view(envA, cred, {}, net('ok'));
+  assert.deepEqual(v.q, { as_of: '2026-03-31', date_from: '2026-01-01', reporting_currency: 'CAD' }, 'defaults resolved before the peers are asked');
+  assert.deepEqual(v.peers.map((x) => [x.instance_uid.slice(-1), x.status]), [['b', 'ok'], ['c', 'UNREACHABLE']], 'ended peer not asked');
+  assert.equal(v.peers[0].response.as_of, '2026-03-31');
+  assert.deepEqual(seen.sort(), ['https://b.test/fed/v1/query', 'https://c.test/fed/v1/query']);
+  v = await fed.view(envA, cred, { as_of: '2026-02-28', date_from: '2026-02-01', ledger_version: 7 }, net('tamper'));
+  assert.deepEqual([v.peers[0].status, v.q.ledger_version], ['BAD_SIGNATURE', 7]);
+  v = await fed.view(envA, cred, {}, net('disabled'));
+  assert.deepEqual(v.peers.map((x) => x.status), ['DISABLED', 'UNREACHABLE']);
+  seen.length = 0;
+  v = await fed.view({ ...envA, BNX_FED_PRIVATE_KEY: JSON.stringify(B.jwk) }, cred, {}, net('ok'));
+  assert.deepEqual([v, seen.length], [{ fallback: true }, 0], 'a secret that is not the installed key asks no peer');
+  v = await fed.view({ db: dbA }, cred, {}, net('ok'));
+  assert.deepEqual([v, seen.length], [{ fallback: true }, 0], 'without federation the view is this instance only');
+});
+
+test('UT-GH-OIDC-01 WP11: a GitHub Actions OIDC token leases only for the pinned repository, workflow and ref (BR-BKP-5)', async () => {
+  const k = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...k.publicKey.export({ format: 'jwk' }), kid: 'gh1', alg: 'RS256' };
+  const pin = { issuer: 'github', repository: 'owner/ops', workflow_ref: 'owner/ops/.github/workflows/backup.yml@refs/heads/main', ref: 'refs/heads/main' };
+  const tok = (claims = {}, kid = 'gh1') => {
+    const now = Math.floor(Date.now() / 1000);
+    const h = b64u(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' }));
+    const p = b64u(JSON.stringify({ iss: GITHUB_ISSUER, aud: 'exec-aud', sub: 'repo:owner/ops:ref:refs/heads/main', repository: pin.repository,
+      workflow_ref: pin.workflow_ref, ref: pin.ref, event_name: 'schedule', iat: now, nbf: now - 5, exp: now + 300, ...claims }));
+    return `${h}.${p}.${b64u(crypto.sign('RSA-SHA256', Buffer.from(`${h}.${p}`), k.privateKey))}`;
+  };
+  const opt = { jwks: { keys: [jwk] }, audience: 'exec-aud', pin };
+  const c = await verifyGithubJobToken(tok(), opt);
+  assert.deepEqual([c.sub, c.email, c.azp], ['repo:owner/ops:ref:refs/heads/main', 'github-actions@balnexa.invalid', pin.workflow_ref]);
+  for (const bad of [{ repository: 'fork/ops' }, { workflow_ref: 'owner/ops/.github/workflows/other.yml@refs/heads/main' }, { ref: 'refs/heads/dev' },
+                     { iss: 'https://accounts.google.com' }, { aud: 'other' }, { exp: Math.floor(Date.now() / 1000) - 3600 }]) {
+    await assert.rejects(verifyGithubJobToken(tok(bad), opt), AuthError, JSON.stringify(bad));
+  }
+  await assert.rejects(verifyGithubJobToken(tok({}, 'unknown'), opt), AuthError);
+  await assert.rejects(verifyGithubJobToken(tok(), { ...opt, pin: { ...pin, issuer: undefined } }), AuthError, 'a Google pin never accepts a GitHub token');
+  await assert.rejects(verifyGithubJobToken(tok({ event_name: 'push' }), { ...opt, pin: { ...pin, event_names: ['schedule', 'workflow_dispatch'] } }), AuthError);
+});
+
+test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the backup watch runs on backstop ticks only; release range', async () => {
+  const { schemaFor } = await import('../../apps/worker/src/exec_schemas.js');
+  const h = 'b'.repeat(64), id = '7f0c2a52-9b1e-4c56-8a51-3b2d9c0e1f10', t = '2026-12-17T08:15:00+00:00';
+  const ok = { run_id: id, started_at: t, ended_at: t, local_date: '2026-12-17', tier: 'LATEST', destination: 'OFF_PROVIDER', outcome: 'VERIFIED',
+    attempt: 1, object: { generation: '1AbC_def-123', remote_sha256: h }, sizes: { compressed_kib: 10, wire_kib: 40 }, dump_sha256: h,
+    plaintext_sha256: h, header_sha256: h, access: { ok: true, owner_only: true, link_sharing: false, permissions: 1 },
+    manifest: { format: 'bnx-backup-manifest/1', counts: { originals: 2 }, keys: ['owner-k2a', 'drill-k2a'] }, manifest_sha256: h };
+  const s = schemaFor('BACKUP', 'backup_recorded');
+  assert.equal(validate(s, ok), null);
+  assert.equal(validate(s, { ...ok, tier: 'DAILY', retain_until: t }), null, 'the 9083 database of the release range');
+  assert.equal(validate(s, { ...ok, object: { generation: '../x' } }).path, '$.object.generation');
+  assert.equal(validate(s, { ...ok, access: { ok: true, owner_only: true } }).path, '$.access.link_sharing');
+  assert.equal(validate(s, { ...ok, manifest: { ...ok.manifest, files: [] } }).path, '$.manifest.files');
+  const m = schemaFor('BACKUP_MAINT', 'backup_recorded');
+  assert.equal(validate(m, { started_at: t, ended_at: t, trash: [{ run_id: id, result: 'TRASHED' }], neon: [{ op: 'DELETED', snapshot_ref: 'br-snap-1' }] }), null);
+  assert.equal(validate(m, { started_at: t, ended_at: t, trash: [{ run_id: id, result: 'DELETED' }] }).path, '$.trash[0].result');
+  const watch = async (iso) => {
+    const db = mockDb([]);
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) } };
+    await dispatch(env, new Date(iso).getTime());
+    return db.calls.filter((c) => c[1] === 'wrk_backup_watch');
+  };
+  assert.equal((await watch('2026-10-30T13:20:00Z')).length, 0);
+  assert.deepEqual((await watch('2026-11-01T06:02:00Z')).map((c) => JSON.parse(c[2][0])), [{ now: '2026-11-01T06:02:00.000Z' }]);
+  // the range ends at the newest migration and starts one earlier (N-1); derived from db/migrations, not a literal per package
+  const mig = fs.readdirSync(new URL('../../db/migrations/', import.meta.url)).filter((f) => /^9\d{3}_.*\.sql$/.test(f)).map((f) => f.slice(0, 4)).sort();
+  assert.deepEqual(RELEASE.supports_schema.extension, mig.slice(-2));
 });

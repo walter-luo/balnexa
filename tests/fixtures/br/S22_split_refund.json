@@ -1,0 +1,67 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank A",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-04-30",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "100.00",
+   "date": "2026-03-05",
+   "description": "SYNTHETIC MARKET",
+   "parts": [
+    {
+     "amount": "60.00",
+     "category": "Groceries"
+    },
+    {
+     "amount": "40.00",
+     "category": "Household"
+    }
+   ],
+   "type": "split_purchase"
+  },
+  {
+   "account": "A",
+   "amount": "10.00",
+   "category": "Groceries",
+   "date": "2026-03-12",
+   "description": "SYNTHETIC MARKET REFUND",
+   "type": "bank_refund"
+  },
+  {
+   "account": "A",
+   "amount": "50.00",
+   "date": "2026-04-03",
+   "description": "SYNTHETIC STORE",
+   "parts": [
+    {
+     "amount": "30.00",
+     "category": "Groceries"
+    },
+    {
+     "amount": "20.00",
+     "category": "Household"
+    }
+   ],
+   "type": "unverified_split"
+  }
+ ],
+ "literal": {
+  "final.balances.A": "910.00",
+  "final.movement_count": 2,
+  "final.spend_by_category.CAD:Groceries": "50.00",
+  "final.spend_by_category.CAD:Household": "40.00"
+ },
+ "title": "AT-BR-S22 split 100 into 60/40, refund 10 against the first category; an unverified split stays pending"
+}

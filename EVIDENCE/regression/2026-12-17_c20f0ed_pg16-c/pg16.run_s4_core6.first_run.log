@@ -1,0 +1,34 @@
+PASS AT-SIN-01-04 [Addendum A1 §7 AT-SIN-01..04, Rev 1 §5, DOC-SIN-01/02/03 (PDF: visible, under a box, earlier revision, Info, XMP, annotation, form field, hidden layer, embedded file)] (24.4s): 11 synthetic PDFs: visible value, value under a black box (text layer), value only in revision 0 of an incremental update (last revision clean), Info, XMP, annotation, form field, hidden optional-content layer and embedded file -> SIN_CANDIDATE, each through its own extraction path; clean and properly redacted -> PASSED; a field named 'sin' labels its value; graphics coordinates are not read as numbers. End to end: QUARANTINED, archive refused, Z3 rows [0, 0, 0], no value in staging, scans, notifications or audit
+PASS AT-SIN-05,07 [Addendum A1 §7 AT-SIN-05/07, Rev 1 A1-OD-3, DOC-SIN-05/06/12 (OCR scans; Owner-redacted copy admitted to Z3)] (18.5s): OCR: visible value in a PNG scan and in an image-only PDF -> SIN_CANDIDATE (R_OCR9); the same scans with a black box over the number -> PASSED. End to end: the visible scan is QUARANTINED; the redacted T4 waits in PENDING_DECLARATION (archive refused), the Owner declares it, the queue labels it 'Owner-redacted copy', and admission registers it in Z3: evidence_object (SHA-256 of the re-fetched bytes, drive_processed, verified, single_copy), evidence_file (drive_inbox, image/png, archived) and document_evidence (OWNER_REDACTED_SOURCE with the declaration); declaration_status, scan_result and sin_detector_version are separate fields; the redacted T4 PDF follows the same path; Z3 rows are write-once; audit_verify 0
+PASS AT-SIN-06 [Addendum A1 §7 AT-SIN-06, DOC-SIN-02 (XLSX very hidden sheet, comment, property; EML nested attachment; CSV, OFX)] (0.6s): 10 synthetic files: XLSX value in a very hidden sheet, a cell comment, a document property and under a 'SIN' column header (Mod-10-invalid) -> SIN_CANDIDATE; three-digit numbers in adjacent cells stay clean; EML value in an attachment of an attached message -> SIN_CANDIDATE; CSV and OFX scanned as text
+PASS AT-SIN-13 [Addendum A1 Rev 1 AT-SIN-13, §3.5 (OCR: any nine digits; 8/10-digit runs with a weak glyph); D-A1-4 t_ocr] (104.9s): tesseract on rendered synthetic lines: Mod-10-invalid nine digits -> R_OCR9; 8- and 10-digit runs containing a confusable glyph (S, B) -> R_OCR_RUN; a clean 8-digit run -> no hit; lowest clean digit confidence per size {18: 0.926, 24: 0.947, 32: 0.95, 44: 0.945} is above t_ocr 0.9
+PASS AT-SIN-29 [Addendum A1 Rev 1 AT-SIN-29, DOC-SIN-12 (bytes changed between scan and archive: nothing written)] (12.8s): bytes changed between scan and archive -> HASH_MISMATCH, back to DISCOVERED, no Z3 row; after a fresh scan the statement is admitted as AS_RECEIVED_FROM_OWNER without a declaration; the same bytes arriving by mail share the evidence object (one object, two evidence files, two links)
+Traceback (most recent call last):
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core6.py", line 429, in main
+    msg = fn(a.server, ev); status = "SKIP" if isinstance(msg, str) and msg.startswith("SKIP:") else "PASS"
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core6.py", line 325, in t_fail_closed
+    a1 = e2e_archive(H, d1, enc, i1, "Synthetic.pdf").get("reason")
+         ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core6.py", line 65, in e2e_archive
+    return C5.promote(H, "DOC_PROCESS", "doc_archived", V.archived_payload(did, refetched, ident, "processed-" + ident["source_file_id"], name))
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core5.py", line 191, in promote
+    return C4.one(H, "select result from bnx_intake.staging_payload where id = %s", (st["staging_id"],))[0]
+           ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core4.py", line 28, in one
+    return C2.one(H, q, p)
+           ~~~~~~^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core2.py", line 34, in one
+    with C1.migrator(H.server, H.db) as cx:
+         ~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core1.py", line 55, in migrator
+    cx = psycopg.connect(h.dsn(server, "bnx_migrator", db))
+  File "/usr/local/lib/python3.13/site-packages/psycopg/connection.py", line 119, in connect
+    raise last_ex.with_traceback(None)
+psycopg.OperationalError: connection failed: connection to server on socket "/var/lib/postgresql/bnx16/.s.PGSQL.55416" failed: FATAL:  database "bnx_s4c6fail" does not exist
+DETAIL:  It seems to have just been dropped or renamed.
+FAIL AT-SIN-30 [Addendum A1 Rev 1 AT-SIN-30, §3.7, DOC-SIN-07 (fail closed: SCAN_INCOMPLETE or PENDING_DECLARATION, never ADMISSIBLE)] (13.8s): OperationalError: connection failed: connection to server on socket "/var/lib/postgresql/bnx16/.s.PGSQL.55416" failed: FATAL:  database "bnx_s4c6fail" does not exist
+DETAIL:  It seems to have just been dropped or renamed.
+PASS AT-SIN-31 [Addendum A1 Rev 1 AT-SIN-31, §4 zone Z1 (no file on disk, no content in logs after success, quarantine, timeout or crash)] (4.9s): success, quarantine, OCR timeout and a SIGKILL during OCR: no file created or written (strace of every open/creat/mkdir/rename/link/unlink/truncate in the validator and its OCR child), TMPDIR, HOME and the working directory left empty, stdout and stderr hold no value
+PASS AT-SIN-11c [Addendum A1 Rev 1 guard C1 (the validator's text path gives the reference detector's verdict for every corpus case)] (1.3s): 94 native corpus cases as UTF-8 text files: verdict, rule codes and hit count identical to sin_detector.scan
+== pg16: 7 PASS, 1 FAIL, 0 SKIP in 181.2s

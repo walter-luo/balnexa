@@ -1,0 +1,440 @@
+{
+ "accounts": {},
+ "as_of": "2026-06-30",
+ "baselines": {},
+ "description": "AT-BR-S36: slips and receipts of two taxpayers over two tax years arrive in shuffled order; one receipt names nobody recorded and is held; the package of P1 2025 holds exactly its five originals with their SHA-256 and lists the one missing slip (the 2024 T5008); identical on re-creation; nothing sent; no ledger entry.",
+ "events": [],
+ "literal": {
+  "tax_filing.held": [
+   "U-2025-DONATION"
+  ],
+  "tax_filing.package.documents": 5,
+  "tax_filing.package.missing_rows": 1
+ },
+ "tax_filing": {
+  "arrival_order": [
+   "P2-2025-MEDICAL_RECEIPT",
+   "P2-2025-RRSP_RECEIPT",
+   "P1-2024-T5008",
+   "P2-2024-DONATION_RECEIPT",
+   "P2-2024-RRSP_RECEIPT",
+   "P2-2025-T5",
+   "P1-2025-RRSP_RECEIPT",
+   "P2-2024-MEDICAL_RECEIPT",
+   "P1-2025-MEDICAL_RECEIPT",
+   "P2-2025-T4",
+   "P1-2025-T5",
+   "U-2025-DONATION",
+   "P2-2024-T5",
+   "P1-2024-DONATION_RECEIPT",
+   "P1-2024-MEDICAL_RECEIPT",
+   "P1-2025-T4",
+   "P2-2025-DONATION_RECEIPT",
+   "P1-2024-RRSP_RECEIPT",
+   "P1-2025-DONATION_RECEIPT",
+   "P1-2024-T4",
+   "P1-2024-T5",
+   "P2-2024-T4"
+  ],
+  "documents": [
+   {
+    "amount": "52000.00",
+    "currency": "CAD",
+    "doc_class": "T4",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P1"
+    },
+    "file": "T4 2024 Synthetic Employer One.pdf",
+    "issuer": "E1",
+    "name": "P1-2024-T4",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "99f0c40fd67c2c05c74155662f2b742d0033cb16cd56e65f323b3ff7e13c6259",
+    "tax_year": 2024
+   },
+   {
+    "amount": "120.50",
+    "currency": "CAD",
+    "doc_class": "T5",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P1"
+    },
+    "file": "T5 2024 Synthetic Bank One.pdf",
+    "issuer": "B",
+    "name": "P1-2024-T5",
+    "printed_names": [
+     "S. T. One"
+    ],
+    "sha256": "049891b2bd819c9a5177df63c518efa616aab719a46c6f54a2b063455dca3a2f",
+    "tax_year": 2024
+   },
+   {
+    "amount": "3000.00",
+    "currency": "CAD",
+    "doc_class": "RRSP_RECEIPT",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P1"
+    },
+    "file": "RRSP_RECEIPT 2024 Synthetic Broker One.pdf",
+    "issuer": "K",
+    "name": "P1-2024-RRSP_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "a8750b396eead4af75c5f1593c51489d23586135cfcc19b91a327913e838b33a",
+    "tax_year": 2024
+   },
+   {
+    "amount": "240.00",
+    "currency": "CAD",
+    "doc_class": "MEDICAL_RECEIPT",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P1"
+    },
+    "file": "MEDICAL_RECEIPT 2024 Synthetic Clinic.pdf",
+    "issuer": "C",
+    "name": "P1-2024-MEDICAL_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "b4c733a62a043607ea1433aacd9da7e2243ac9c432e487be486d3fc499a575fa",
+    "tax_year": 2024
+   },
+   {
+    "amount": "150.00",
+    "currency": "CAD",
+    "doc_class": "DONATION_RECEIPT",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P1"
+    },
+    "file": "DONATION_RECEIPT 2024 Synthetic Charity, Inc..pdf",
+    "issuer": "D",
+    "name": "P1-2024-DONATION_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "49d0ab018f0a64feec8913a1da6c80db0bc1478a3350e3d68d3b8fd00507071a",
+    "tax_year": 2024
+   },
+   {
+    "amount": "52000.00",
+    "currency": "CAD",
+    "doc_class": "T4",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P1"
+    },
+    "file": "T4 2025 Synthetic Employer One.pdf",
+    "issuer": "E1",
+    "name": "P1-2025-T4",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "7d8cfe54466e3f7a1e9327c0bbdbcd3992c6dbabdda47b949ba4697c5b2a5a54",
+    "tax_year": 2025
+   },
+   {
+    "amount": "120.50",
+    "currency": "CAD",
+    "doc_class": "T5",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P1"
+    },
+    "file": "T5 2025 Synthetic Bank One.pdf",
+    "issuer": "B",
+    "name": "P1-2025-T5",
+    "printed_names": [
+     "S. T. One"
+    ],
+    "sha256": "01df3dc4a2edaeeb3474f986b53bb14a1ea5f9fbb38c6f51042d86c5a7a75d09",
+    "tax_year": 2025
+   },
+   {
+    "amount": "3000.00",
+    "currency": "CAD",
+    "doc_class": "RRSP_RECEIPT",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P1"
+    },
+    "file": "RRSP_RECEIPT 2025 Synthetic Broker One.pdf",
+    "issuer": "K",
+    "name": "P1-2025-RRSP_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "2d8a05ef825da67ad3462aeb99eaa3f5095cad22a6ea67062cdac1827ed0ffa9",
+    "tax_year": 2025
+   },
+   {
+    "amount": "240.00",
+    "currency": "CAD",
+    "doc_class": "MEDICAL_RECEIPT",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P1"
+    },
+    "file": "MEDICAL_RECEIPT 2025 Synthetic Clinic.pdf",
+    "issuer": "C",
+    "name": "P1-2025-MEDICAL_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "f0c52aa8e2d7326536fa6b4c4480f2d82d6472dd7cec25eeeca5f21646a932f9",
+    "tax_year": 2025
+   },
+   {
+    "amount": "150.00",
+    "currency": "CAD",
+    "doc_class": "DONATION_RECEIPT",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P1"
+    },
+    "file": "DONATION_RECEIPT 2025 Synthetic Charity, Inc..pdf",
+    "issuer": "D",
+    "name": "P1-2025-DONATION_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "7b112099bc0a335472c031c44423b75388de6e6e9dade489cc6a6f4ec07cc24c",
+    "tax_year": 2025
+   },
+   {
+    "amount": "52000.00",
+    "currency": "CAD",
+    "doc_class": "T4",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P2"
+    },
+    "file": "T4 2024 Synthetic Employer Two.pdf",
+    "issuer": "E2",
+    "name": "P2-2024-T4",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "8c7f9465192ce3df00e6c49d9d5a4dd50b93ed496c85b6811c19d23bc48d72dd",
+    "tax_year": 2024
+   },
+   {
+    "amount": "120.50",
+    "currency": "CAD",
+    "doc_class": "T5",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P2"
+    },
+    "file": "T5 2024 Synthetic Bank One.pdf",
+    "issuer": "B",
+    "name": "P2-2024-T5",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "df01354e4bff90ea6198584f97df8937b866c664ac3b5cd39dfe862a845e5661",
+    "tax_year": 2024
+   },
+   {
+    "amount": "3000.00",
+    "currency": "CAD",
+    "doc_class": "RRSP_RECEIPT",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P2"
+    },
+    "file": "RRSP_RECEIPT 2024 Synthetic Broker One.pdf",
+    "issuer": "K",
+    "name": "P2-2024-RRSP_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "2350cb58e310db42d03feba357cef4ab0d05f29d8d8108b13e86abf490c43f2f",
+    "tax_year": 2024
+   },
+   {
+    "amount": "240.00",
+    "currency": "CAD",
+    "doc_class": "MEDICAL_RECEIPT",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P2"
+    },
+    "file": "MEDICAL_RECEIPT 2024 Synthetic Clinic.pdf",
+    "issuer": "C",
+    "name": "P2-2024-MEDICAL_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "dcd6b44ab59c1be0bc8ae6e40c6fd3580bdaec057bc0c9af69037f438d19c0b6",
+    "tax_year": 2024
+   },
+   {
+    "amount": "150.00",
+    "currency": "CAD",
+    "doc_class": "DONATION_RECEIPT",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P2"
+    },
+    "file": "DONATION_RECEIPT 2024 Synthetic Charity, Inc..pdf",
+    "issuer": "D",
+    "name": "P2-2024-DONATION_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "1a4fcab7f341b7677efbb65f67a6450d30cfab7a8afe07dab60b70758835a7a0",
+    "tax_year": 2024
+   },
+   {
+    "amount": "52000.00",
+    "currency": "CAD",
+    "doc_class": "T4",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P2"
+    },
+    "file": "T4 2025 Synthetic Employer Two.pdf",
+    "issuer": "E2",
+    "name": "P2-2025-T4",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "e1e84cbac61efcbd9254657caa81b14f373e6b792710392f2c1f48acf3de3e9c",
+    "tax_year": 2025
+   },
+   {
+    "amount": "120.50",
+    "currency": "CAD",
+    "doc_class": "T5",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P2"
+    },
+    "file": "T5 2025 Synthetic Bank One.pdf",
+    "issuer": "B",
+    "name": "P2-2025-T5",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "d0981a85f786fede1dbcd989682a32b242df0a1c3505020d666372118c39261d",
+    "tax_year": 2025
+   },
+   {
+    "amount": "3000.00",
+    "currency": "CAD",
+    "doc_class": "RRSP_RECEIPT",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P2"
+    },
+    "file": "RRSP_RECEIPT 2025 Synthetic Broker One.pdf",
+    "issuer": "K",
+    "name": "P2-2025-RRSP_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "678503df9fbf5ae6c4da99a58e68ed4fceb88fc192cb3e8ee2c15a6f209e85e0",
+    "tax_year": 2025
+   },
+   {
+    "amount": "240.00",
+    "currency": "CAD",
+    "doc_class": "MEDICAL_RECEIPT",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P2"
+    },
+    "file": "MEDICAL_RECEIPT 2025 Synthetic Clinic.pdf",
+    "issuer": "C",
+    "name": "P2-2025-MEDICAL_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "468466a7501093574c1d84cbab2c236b8b333d3028e467e8c420fa5116550dd0",
+    "tax_year": 2025
+   },
+   {
+    "amount": "150.00",
+    "currency": "CAD",
+    "doc_class": "DONATION_RECEIPT",
+    "expect": {
+     "tax_year": 2025,
+     "taxpayer": "P2"
+    },
+    "file": "DONATION_RECEIPT 2025 Synthetic Charity, Inc..pdf",
+    "issuer": "D",
+    "name": "P2-2025-DONATION_RECEIPT",
+    "printed_names": [
+     "Synthetic Taxpayer Two"
+    ],
+    "sha256": "0478025d023a5f79f88a55b98900b7f2f2b7ed3384db342a531e4f5243062d0a",
+    "tax_year": 2025
+   },
+   {
+    "amount": "1800.00",
+    "currency": "CAD",
+    "doc_class": "T5008",
+    "expect": {
+     "tax_year": 2024,
+     "taxpayer": "P1"
+    },
+    "file": "T5008 2024 Synthetic Broker One.pdf",
+    "issuer": "K",
+    "name": "P1-2024-T5008",
+    "printed_names": [
+     "Synthetic Taxpayer One"
+    ],
+    "sha256": "86f38c207ade5a9c6fcecd27e0b5e24f48716fb4b37a397ee70ff4b1cdd7ce89",
+    "tax_year": 2024
+   },
+   {
+    "amount": "75.00",
+    "currency": "CAD",
+    "doc_class": "DONATION_RECEIPT",
+    "expect": {
+     "held": "TAXPAYER_UNKNOWN"
+    },
+    "file": "Receipt, unnamed.pdf",
+    "issuer": "D",
+    "name": "U-2025-DONATION",
+    "printed_names": [
+     "Someone Not Recorded"
+    ],
+    "sha256": "92082fa639e29825cbbda64d519ac4252ffa674dac0c7e0114aa5bf5dc55928a",
+    "tax_year": 2025
+   }
+  ],
+  "issuers": {
+   "B": "Synthetic Bank One",
+   "C": "Synthetic Clinic",
+   "D": "Synthetic Charity, Inc.",
+   "E1": "Synthetic Employer One",
+   "E2": "Synthetic Employer Two",
+   "K": "Synthetic Broker One"
+  },
+  "package": {
+   "jurisdiction": "CA",
+   "tax_year": 2025,
+   "taxpayer": "P1"
+  },
+  "parties": {
+   "P1": {
+    "aliases": [
+     "S. T. One"
+    ],
+    "display_name": "Synthetic Taxpayer One"
+   },
+   "P2": {
+    "aliases": [],
+    "display_name": "Synthetic Taxpayer Two"
+   }
+  }
+ }
+}

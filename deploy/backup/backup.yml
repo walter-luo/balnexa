@@ -1,0 +1,105 @@
+# Copyright 2026 Walter Luo
+# SPDX-License-Identifier: Apache-2.0
+#
+# INACTIVE TEMPLATE (WP11, 9084; BR-BKP-1, BR-BKP-2, BR-BKP-5, BR-BKP-6). This file is NOT under .github/workflows and does
+# nothing in this repository. Activation needs the Owner's explicit OK and the steps in docs/v2/WP11_Backup_Restore.md
+# ("Activation"): copy it to .github/workflows/backup.yml on the default branch of a separate PRIVATE ops repository (the code
+# repository is public: its run history would be public and its schedules stop after 60 days without activity), create the
+# secrets and variables below, and set the Worker's EXEC_JOBS pin for OPLOG_APPEND, BACKUP, BACKUP_MAINT and RESTORE_DRILL to
+# {"issuer": "github", "repository": <ops repository>, "workflow_ref", "ref", "event_names": ["schedule", "workflow_dispatch"]}.
+# The ops repository holds only this workflow; the job checks out the public code at the deployed release commit.
+#
+# What it does: four firings in the Toronto early morning (local time, so DST needs no cron change). Each firing runs
+# tools/s4/scheduled_backup.py once: OPLOG_APPEND (the operating-log lines of earlier runs), BACKUP_MAINT, then BACKUP if wrk_backup_due says due (one verified point per local
+# date; a firing after the day's verified backup does nothing but maintenance), then the monthly RESTORE_DRILL into the
+# job's own postgres service when the work order says a drill is due. Missed or failed days are detected by the Worker's
+# backstop tick (wrk_backup_watch), not by this workflow. GitHub schedules may be delayed or dropped under load; the later
+# firings and the watch cover that.
+#
+# Never in logs or artifacts: household rows, dump or backup plaintext, document text, credentials. The script prints one
+# JSON line per step (counts, codes, ids). No artifact is uploaded. The Owner's age identity is never here: the job
+# encrypts to the Owner and drill recipients and holds only the drill identity (K2 drill key) for verification and drills.
+name: balnexa-backup
+
+on:
+  schedule:
+    - cron: '15 3 * * *'
+      timezone: 'America/Toronto'
+    - cron: '15 4 * * *'
+      timezone: 'America/Toronto'
+    - cron: '15 5 * * *'
+      timezone: 'America/Toronto'
+    - cron: '15 6 * * *'
+      timezone: 'America/Toronto'
+  workflow_dispatch: {}            # a manual catch-up run by the Owner (same pin; the database decides what is due)
+
+permissions:
+  contents: read
+  id-token: write                  # GitHub OIDC token for the Gateway lease (BNX_TOKEN_SOURCE=github)
+
+concurrency:
+  group: balnexa-backup
+  cancel-in-progress: false        # never two runs at once; a queued firing waits for the running one
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      drill:                       # isolated drill target, discarded with the job (no household data outlives it)
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: drill-only-${{ github.run_id }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4      # the public code repository at the deployed release commit (no token needed)
+        with:
+          repository: ${{ vars.BNX_CODE_REPOSITORY }}
+          ref: ${{ vars.BNX_RELEASE_REF }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: PostgreSQL client of the server's major (PGDG) and age
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-client-17 age
+          python -m pip install --quiet --require-hashes -r apps/executor/requirements.txt
+      - name: Drill identity (K2 drill key only; removed with the runner)
+        env:
+          DRILL_IDENTITY: ${{ secrets.BNX_AGE_DRILL_IDENTITY }}
+        run: |
+          umask 077
+          printf '%s\n' "$DRILL_IDENTITY" > "$RUNNER_TEMP/drill.key"
+      - name: Scheduled backup run
+        env:
+          BNX_TOKEN_SOURCE: github
+          BNX_GATEWAY_URL: ${{ vars.BNX_GATEWAY_URL }}
+          BNX_EXEC_AUDIENCE: ${{ vars.BNX_EXEC_AUDIENCE }}
+          BNX_BACKUP_DSN: ${{ secrets.BNX_BACKUP_DSN }}                 # Neon, role bnx_backup (read-only), sslmode=require
+          BNX_AGE_OWNER_RECIPIENT: ${{ vars.BNX_AGE_OWNER_RECIPIENT }}   # public key
+          BNX_AGE_DRILL_RECIPIENT: ${{ vars.BNX_AGE_DRILL_RECIPIENT }}   # public key
+          BNX_AGE_DRILL_IDENTITY_FILE: ${{ runner.temp }}/drill.key
+          BNX_DRILL_KEY_ID: ${{ vars.BNX_DRILL_KEY_ID }}
+          BNX_DRILL_CONNINFO: host=localhost port=5432 user=postgres password=drill-only-${{ github.run_id }}
+          BNX_VAULT_KIND: drive
+          BNX_DRIVE_VAULT_FOLDER_ID: ${{ vars.BNX_DRIVE_VAULT_FOLDER_ID }}
+          BNX_BACKUP_DOC_FOLDERS: ${{ vars.BNX_BACKUP_DOC_FOLDERS }}     # kind:folderId;... (bkp.DOC_KINDS)
+          BNX_DRIVE_CLIENT_ID: ${{ secrets.BNX_DRIVE_CLIENT_ID }}
+          BNX_DRIVE_CLIENT_SECRET: ${{ secrets.BNX_DRIVE_CLIENT_SECRET }}
+          BNX_DRIVE_REFRESH_TOKEN: ${{ secrets.BNX_DRIVE_REFRESH_TOKEN }}
+          BNX_NEON_API_KEY: ${{ secrets.BNX_NEON_API_KEY }}             # only for Neon mode MANAGED; leave unset for NATIVE_ONLY
+          BNX_NEON_PROJECT_ID: ${{ vars.BNX_NEON_PROJECT_ID }}
+          BNX_NEON_BRANCH_ID: ${{ vars.BNX_NEON_BRANCH_ID }}
+          BNX_SCRATCH: ${{ runner.temp }}/bnx
+        run: |
+          mkdir -p "$BNX_SCRATCH"
+          python tools/s4/scheduled_backup.py
+      - name: Remove the drill identity and scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/drill.key" "$RUNNER_TEMP/bnx"

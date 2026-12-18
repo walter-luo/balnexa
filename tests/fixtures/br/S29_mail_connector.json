@@ -1,0 +1,430 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "USD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Three",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-03-31",
+ "baselines": {
+  "A": {
+   "amount": "1000.00",
+   "date": "2025-12-31"
+  },
+  "B": {
+   "amount": "500.00",
+   "date": "2025-12-31"
+  },
+  "C": {
+   "amount": "300.00",
+   "date": "2025-12-31"
+  }
+ },
+ "description": "AT-BR-S29 (BR-IN-6): mail connector fixtures. A Gmail mailbox whose two authorized folders @Banking and @Banking International have three pages each; the host lists them page by page, a page of @Banking International fails once and is retried, other folders (INBOX, Receipts) are never listed. A February statement is attached twice (a resend in the other folder): one durable intake. A March statement is an HTML body saved as a source document. A personal Outlook mailbox the connector cannot read yields a limitation and the manual file path: the Owner saves its statement to Drive and the batch reads it. A second intake lists the folders again and reads no message twice. All names, addresses and amounts are synthetic.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2025-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "500.00",
+   "date": "2025-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "300.00",
+   "date": "2025-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "mail.fallback.intake.final.balances.C": "255.00",
+  "mail.fallback.limitations": "[{'mailbox_ref': 'owner-outlook', 'provider': 'outlook', 'reason': 'connector_unsupported', 'fallback': 'manual_file_intake'}]",
+  "mail.pagination.durable_intakes": 5,
+  "mail.pagination.mailbox_writes": 0,
+  "mail.pagination.out_of_scope_reads": 0,
+  "mail.pagination.pages.owner-gmail:@Banking": 3,
+  "mail.pagination.pages.owner-gmail:@Banking International": 3,
+  "mail.pagination.repeat.messages_read": 0,
+  "mail.pagination.unique_attachment_files": 5
+ },
+ "mail": {
+  "files": [
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s29 a-2026-01",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "2700.00",
+      "lines": [
+       {
+        "amount": "2000.00",
+        "counter": "cat:income:Salary",
+        "date": "2026-01-15",
+        "description": "Synthetic salary January"
+       },
+       {
+        "amount": "-300.00",
+        "counter": "cat:expense:Groceries",
+        "date": "2026-01-22",
+        "description": "Synthetic groceries January"
+       }
+      ],
+      "opening": "1000.00",
+      "period_from": "2026-01-01",
+      "period_to": "2026-01-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2026-01",
+    "outcome": "read"
+   },
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s29 a-2026-02",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "4579.50",
+      "lines": [
+       {
+        "amount": "-120.50",
+        "counter": "cat:expense:Groceries",
+        "date": "2026-02-08",
+        "description": "Synthetic card payment February"
+       },
+       {
+        "amount": "2000.00",
+        "counter": "cat:income:Salary",
+        "date": "2026-02-15",
+        "description": "Synthetic salary February"
+       }
+      ],
+      "opening": "2700.00",
+      "period_from": "2026-02-01",
+      "period_to": "2026-02-28"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2026-02",
+    "outcome": "read"
+   },
+   {
+    "content": "<html><body>SYNTHETIC BALNEXA TEST FILE s29 a-2026-03 (statement in the message body)</body></html>",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "6499.50",
+      "lines": [
+       {
+        "amount": "-80.00",
+        "counter": "cat:expense:Groceries",
+        "date": "2026-03-03",
+        "description": "Synthetic groceries March"
+       },
+       {
+        "amount": "2000.00",
+        "counter": "cat:income:Salary",
+        "date": "2026-03-15",
+        "description": "Synthetic salary March"
+       }
+      ],
+      "opening": "4579.50",
+      "period_from": "2026-03-01",
+      "period_to": "2026-03-31"
+     }
+    ],
+    "media_type": "text/html",
+    "name": "a-2026-03",
+    "outcome": "read"
+   },
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s29 b-2026-01",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "750.00",
+      "lines": [
+       {
+        "amount": "250.00",
+        "counter": "cat:income:Salary",
+        "date": "2026-01-31",
+        "description": "Synthetic USD income January"
+       }
+      ],
+      "opening": "500.00",
+      "period_from": "2026-01-01",
+      "period_to": "2026-01-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2026-01",
+    "outcome": "read"
+   },
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s29 b-2026-02",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "710.00",
+      "lines": [
+       {
+        "amount": "-40.00",
+        "counter": "cat:expense:Groceries",
+        "date": "2026-02-14",
+        "description": "Synthetic USD groceries February"
+       }
+      ],
+      "opening": "750.00",
+      "period_from": "2026-02-01",
+      "period_to": "2026-02-28"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2026-02",
+    "outcome": "read"
+   },
+   {
+    "content": "SYNTHETIC BALNEXA TEST FILE s29 o-2026-01 (saved by the Owner from personal Outlook)",
+    "drive": "drv-s29-o-2026-01",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "255.00",
+      "lines": [
+       {
+        "amount": "-45.00",
+        "counter": "cat:expense:Groceries",
+        "date": "2026-01-10",
+        "description": "Synthetic groceries January"
+       }
+      ],
+      "opening": "300.00",
+      "period_from": "2026-01-01",
+      "period_to": "2026-01-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "o-2026-01",
+    "outcome": "read"
+   }
+  ],
+  "mailboxes": {
+   "owner-gmail": {
+    "address": "owner.s29@example.invalid",
+    "folders": {
+     "@Banking": [
+      [
+       "msg-s29-a01",
+       "msg-s29-a02"
+      ],
+      [
+       "msg-s29-a03",
+       "msg-s29-n01"
+      ],
+      [
+       "msg-s29-k01"
+      ]
+     ],
+     "@Banking International": [
+      [
+       "msg-s29-b01"
+      ],
+      [
+       "msg-s29-b02",
+       "msg-s29-dup"
+      ],
+      [
+       "msg-s29-o01"
+      ]
+     ],
+     "INBOX": [
+      [
+       "msg-s29-x01",
+       "msg-s29-x02"
+      ]
+     ],
+     "Receipts": [
+      [
+       "msg-s29-x03"
+      ]
+     ]
+    },
+    "provider": "gmail",
+    "transient": {
+     "folder": "@Banking International",
+     "page": 2,
+     "times": 1
+    }
+   },
+   "owner-outlook": {
+    "address": "owner.s29@example-personal.invalid",
+    "folders": {
+     "@Banking": [
+      [
+       "msg-s29-ol1"
+      ]
+     ]
+    },
+    "provider": "outlook",
+    "unsupported": "connector_unsupported"
+   }
+  },
+  "messages": {
+   "msg-s29-a01": {
+    "attachments": [
+     {
+      "file": "a-2026-01",
+      "part": "2"
+     }
+    ],
+    "kind": "document",
+    "received_on": "2026-02-03"
+   },
+   "msg-s29-a02": {
+    "attachments": [
+     {
+      "file": "a-2026-02",
+      "part": "2"
+     }
+    ],
+    "kind": "document",
+    "received_on": "2026-03-03"
+   },
+   "msg-s29-a03": {
+    "attachments": [
+     {
+      "file": "a-2026-03",
+      "part": "body"
+     }
+    ],
+    "kind": "document",
+    "received_on": "2026-04-02"
+   },
+   "msg-s29-b01": {
+    "attachments": [
+     {
+      "file": "b-2026-01",
+      "part": "2"
+     }
+    ],
+    "kind": "document",
+    "received_on": "2026-02-04"
+   },
+   "msg-s29-b02": {
+    "attachments": [
+     {
+      "file": "b-2026-02",
+      "part": "2"
+     }
+    ],
+    "kind": "document",
+    "received_on": "2026-03-04"
+   },
+   "msg-s29-dup": {
+    "attachments": [
+     {
+      "file": "a-2026-02",
+      "part": "3"
+     }
+    ],
+    "kind": "document",
+    "received_on": "2026-03-05"
+   },
+   "msg-s29-k01": {
+    "kind": "other_notice",
+    "knowledge": [
+     {
+      "account": "A",
+      "effective_on": "2026-05-01",
+      "kind": "fee_change",
+      "note": "Synthetic notice: the monthly account fee changes to 4.00 on 2026-05-01"
+     }
+    ],
+    "received_on": "2026-03-20"
+   },
+   "msg-s29-n01": {
+    "clues": [
+     {
+      "account": "A",
+      "amount": "-120.50",
+      "date": "2026-02-09"
+     }
+    ],
+    "kind": "transaction_notice",
+    "received_on": "2026-02-09"
+   },
+   "msg-s29-o01": {
+    "kind": "not_financial",
+    "received_on": "2026-03-06"
+   },
+   "msg-s29-ol1": {
+    "attachments": [
+     {
+      "file": "o-2026-01",
+      "part": "2"
+     }
+    ],
+    "kind": "document"
+   },
+   "msg-s29-x01": {
+    "kind": "not_financial"
+   },
+   "msg-s29-x02": {
+    "attachments": [
+     {
+      "file": "a-2026-01",
+      "part": "2"
+     }
+    ],
+    "kind": "document"
+   },
+   "msg-s29-x03": {
+    "kind": "not_financial"
+   }
+  },
+  "runs": {
+   "fallback": {
+    "fallback_files": [
+     "o-2026-01"
+    ],
+    "mailboxes": [
+     "owner-outlook"
+    ],
+    "order": 2
+   },
+   "pagination": {
+    "mailboxes": [
+     "owner-gmail"
+    ],
+    "order": 1,
+    "repeat": true
+   }
+  },
+  "selection": {
+   "years": [
+    2026
+   ]
+  }
+ }
+}

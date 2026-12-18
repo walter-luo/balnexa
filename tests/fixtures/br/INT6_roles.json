@@ -1,0 +1,94 @@
+{
+ "description": "Install and upgrade by the restricted migrator; refused upgrades leave the schema and the migration record unchanged; role and operation matrix; the backup role reads existing and new tables, rows and sequences and cannot write; runtime roles cannot migrate.",
+ "expect": {
+  "backup_reads": {
+   "extra_rows": 5,
+   "extra_sequence_last_value": 1004,
+   "header_has_extra_table": true
+  },
+  "backup_writes": {
+   "create_table": "25006",
+   "insert_extra": "25006",
+   "nextval": "42501",
+   "truncate_extra": "25006"
+  },
+  "grant_refusal_reason": "privilege audit",
+  "install_exit": 0,
+  "matrix": {
+   "bnx_app": {
+    "create_table": "denied",
+    "insert_extra": "denied",
+    "nextval": "denied",
+    "read_sequence": "denied",
+    "select_extra": "denied",
+    "select_journal": "denied",
+    "truncate_extra": "denied"
+   },
+   "bnx_authn": {
+    "create_table": "denied",
+    "insert_extra": "denied",
+    "nextval": "denied",
+    "read_sequence": "denied",
+    "select_extra": "denied",
+    "select_journal": "denied",
+    "truncate_extra": "denied"
+   },
+   "bnx_backup": {
+    "create_table": "denied",
+    "insert_extra": "denied",
+    "nextval": "denied",
+    "read_sequence": "allowed",
+    "select_extra": "allowed",
+    "select_journal": "allowed",
+    "truncate_extra": "denied"
+   },
+   "bnx_migrator": {
+    "create_table": "denied",
+    "insert_extra": "denied",
+    "nextval": "denied",
+    "read_sequence": "denied",
+    "select_extra": "denied",
+    "select_journal": "denied",
+    "truncate_extra": "denied"
+   },
+   "bnx_worker": {
+    "create_table": "denied",
+    "insert_extra": "denied",
+    "nextval": "denied",
+    "read_sequence": "denied",
+    "select_extra": "denied",
+    "select_journal": "denied",
+    "truncate_extra": "denied"
+   }
+  },
+  "privilege_violations": 0,
+  "refusals": {
+   "backup_write_drift": 7,
+   "backup_write_grant": 6,
+   "bad_order": 4,
+   "changed_checksum": 5,
+   "injected_error": 6,
+   "runtime_app": 3,
+   "runtime_backup": 3,
+   "runtime_worker": 3
+  },
+  "unchanged_after_refusals": true,
+  "upgrade_exit": 0
+ },
+ "extra_migration": {
+  "rows": [
+   "synthetic extra 1",
+   "synthetic extra 2",
+   "synthetic extra 3",
+   "synthetic extra 4",
+   "synthetic extra 5"
+  ],
+  "sequence": "bnx.br_wp11_seq",
+  "start": 1000,
+  "table": "bnx.br_wp11_extra",
+  "version": "9990"
+ },
+ "id": "INT6",
+ "note": "A migration that grants a write to bnx_backup fails inside its own transaction (exit 6, 'privilege audit', rolled back); a write grant made outside the migrator is found by the end-of-run audit (exit 7). In the backup role's read-only snapshot, statements are refused as read-only (25006) except nextval(), where PostgreSQL checks the USAGE/UPDATE privilege first (42501).",
+ "source": "BR V2.1 BR-INT-6; AT-BR-INT-6 (synthetic data only)"
+}

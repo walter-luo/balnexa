@@ -1,0 +1,79 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-04-30",
+ "events": [
+  {
+   "account": "A",
+   "amount": "100.00",
+   "at": "2026-03-31",
+   "name": "O1",
+   "source": "MEMBER",
+   "type": "observe"
+  },
+  {
+   "account": "A",
+   "amount": "105.00",
+   "at": "2026-03-31",
+   "name": "O2",
+   "source": "EXPORT",
+   "type": "observe"
+  },
+  {
+   "name": "R1",
+   "observation": "O1",
+   "type": "reconcile"
+  },
+  {
+   "name": "R2",
+   "observation": "O2",
+   "type": "reconcile"
+  },
+  {
+   "account": "A",
+   "amount": "100.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "10.00",
+   "category": "Interest",
+   "date": "2026-04-10",
+   "type": "income"
+  },
+  {
+   "account": "A",
+   "amount": "111.00",
+   "at": "2026-04-30",
+   "name": "O3",
+   "source": "EXPORT",
+   "type": "observe"
+  },
+  {
+   "name": "R3",
+   "observation": "O3",
+   "type": "reconcile"
+  }
+ ],
+ "id": "S24",
+ "literal": {
+  "recon.R1.adjustments": 0,
+  "recon.R1.conflicts": "['O2']",
+  "recon.R1.state": "no_opening",
+  "recon.R2.conflicts": "['O1']",
+  "recon.R2.state": "no_opening",
+  "recon.R3.adjustments": 0,
+  "recon.R3.difference": "1.00",
+  "recon.R3.ledger": "110.00",
+  "recon.R3.observed": "111.00",
+  "recon.R3.state": "difference_open"
+ },
+ "source": "BR V2.0 Draft-05 §8.2 AT-BR-S24 (BR-ACC-8)",
+ "variant": "worked"
+}

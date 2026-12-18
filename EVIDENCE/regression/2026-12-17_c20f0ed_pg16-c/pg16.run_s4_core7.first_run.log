@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core7.py", line 344, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/run_s4_core7.py", line 320, in main
+    h.drop_all(a.server)
+    ~~~~~~~~~~^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/23b690e9-3b9e-5247-bfba-66c8ffbccfa1/scratchpad/wt_r16/tests/py/harness.py", line 43, in drop_all
+    cx.execute(f'drop role "{r}"')
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/psycopg/connection.py", line 251, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.DependentObjectsStillExist: role "bnx_fed_reader" cannot be dropped because some objects depend on it
+DETAIL:  7 objects in database bnx_c29dri

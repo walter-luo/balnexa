@@ -14,6 +14,7 @@ import { validate } from '../../apps/worker/src/schema.js';
 import { resetBindings } from '../../apps/worker/src/binding.js';
 import fs from 'node:fs';
 import os from 'node:os';
+import zlib from 'node:zlib';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = process.env.BNX_SERVER || 'pg16';
@@ -129,10 +130,10 @@ const R_MCP = `${ORIGIN}/mcp`, R_API = `${ORIGIN}/api`;
 const pkce = () => { const v = crypto.randomBytes(40).toString('base64url'); return { v, c: crypto.createHash('sha256').update(v).digest('base64url') }; };
 // consent through the PWA route (session + same origin) and code redemption, as an AI host would do it after the consent screen
 async function consent({ client = 'chatgpt-test', redirect = 'https://host.example/cb', scopes = ['finance.read'], resource = R_MCP,
-                         acs = [S.ac.account_currency_id], cookie = S.owner } = {}) {
+                         acs = [S.ac.account_currency_id], cookie = S.owner, extra = {} } = {}) {
   const k = pkce();
   const az = await call('/oauth/authorize', { body: { client_id: client, redirect_uri: redirect, code_challenge: k.c, code_challenge_method: 'S256',
-    scopes, account_currency_ids: acs, resource, state: 'st-abc' }, cookie, headers: { origin: ORIGIN } });
+    scopes, account_currency_ids: acs, resource, state: 'st-abc', ...extra }, cookie, headers: { origin: ORIGIN } });
   assert.equal(az.status, 200, az.text);
   const u = new URL(az.json.redirect);
   assert.equal(u.searchParams.get('state'), 'st-abc');
@@ -221,7 +222,7 @@ test('BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope', as
   assert.deepEqual([rest.status, rest.json.error], [403, 'FORBIDDEN_CHANNEL']);
   const noBearer = await call('/mcp', { body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, cookie: S.owner });
   assert.equal(noBearer.status, 401);
-  assert.equal(noBearer.headers.get('www-authenticate'), `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read handoff.read review.write offline_access"`);
+  assert.equal(noBearer.headers.get('www-authenticate'), `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="finance.read finance.draft reports.read tax.read handoff.read review.write offline_access"`);
 });
 
 test('BB-PLAN-01 import plan approved via REST is activated by the scheduled dispatcher (KV hint path) ', async () => {
@@ -348,9 +349,11 @@ test('BB-SCHEMA-01 body validated against the catalog input schema; error codes 
   assert.deepEqual([c.status, c.json.error, c.json.field], [422, 'VALIDATION_FAILED', '$.settled_rate']);
   const arr = await call('/api/v1/queries/f1_balances', { body: [1, 2], cookie: S.owner });
   assert.deepEqual([arr.status, arr.json.error], [422, 'VALIDATION_FAILED']);
-  // a value the schema does not type is judged by the database, which answers with the same code
+  // a value the schema does not type is judged by the field rule table (WP12, BR-PWA-6), with the same code, the field and
+  // the rule class; the value is never echoed
   const db = await cmd('register_evidence', { size: '-1', sha256_declared: '00', name: 'x.pdf' }, S.owner, { 'idempotency-key': 'bb-sch-0002' });
-  assert.deepEqual([db.status, db.json.error, db.json.field], [422, 'VALIDATION_FAILED', undefined]);
+  assert.deepEqual([db.status, db.json.error, db.json.field, db.json.rule], [422, 'VALIDATION_FAILED', 'size', 'COUNT']);
+  assert.ok(!db.text.includes('-1'), 'the refused value is not echoed');
   const noKey = await cmd('create_category', { kind: 'expense', currency: 'CAD', name_en: 'x' }, S.owner);
   assert.deepEqual([noKey.status, noKey.json.error], [422, 'IDEMPOTENCY_KEY_REQUIRED']);
   const ok = await call('/api/v1/queries/f1_balances', { body: { as_of: '2026-12-31' }, cookie: S.owner });
@@ -478,6 +481,7 @@ test('BB-EXEC-02 Executor end to end over HTTP: lease with work order, render, c
 
 // ------------------------------------------------------------------------------------------------ AIH-1 / AIH-2 (AI hosts)
 let IP = 0;
+const HOST_IDENTITY_FIELDS = ['connection_id'];                 // sys_whoami fields that name the connection (AT-BR-HOST)
 const ip = () => `198.51.100.${++IP}`;                        // one client address per registration: the DCR limit is per address
 
 test('BB-EXEC-03 Executor due list (DOC-2, 9025): pinned job identity; DOC_PROCESS items; other kinds refused', async () => {
@@ -591,14 +595,17 @@ test('AT-AIH-07 a host connects end to end: DCR, authorize -> PWA consent, deny,
   const pwa = (b, o = { origin: ORIGIN }) => call('/oauth/authorize', { body: { client_id: cid, redirect_uri: CB, ...b }, cookie: S.owner, headers: o });
   const d = await pwa({ action: 'describe' });
   assert.deepEqual([d.json.client_name, d.json.host_profile, d.json.resources.mcp], ['Claude', 'claude_remote_mcp', R_MCP]);
-  assert.ok(!d.json.consentable.includes('tax.read') && d.json.consentable.includes('offline_access'));
+  // 9080: tax.read is consentable with its taxpayer subset; documents.read (no AI tool) is not
+  assert.ok(d.json.consentable.includes('tax.read') && !d.json.consentable.includes('documents.read') && d.json.consentable.includes('offline_access'));
   assert.equal((await pwa({ action: 'describe' }, {})).status, 403, 'no Origin: refused (CSRF)');
   assert.equal((await pwa({ action: 'describe', redirect_uri: 'https://evil.example/cb' })).status, 400);
   const du = new URL((await pwa({ action: 'deny', state: 'st-host' })).json.redirect);
   assert.deepEqual([du.origin + du.pathname, du.searchParams.get('error'), du.searchParams.get('state'), du.searchParams.get('code')], [CB, 'access_denied', 'st-host', null]);
   const approve = (b) => pwa({ code_challenge: k.c, code_challenge_method: 'S256', resource: R_MCP, account_currency_ids: [S.ac.account_currency_id], state: 'st-host', ...b });
-  const bs = await approve({ scopes: ['tax.read'] });
+  const bs = await approve({ scopes: ['documents.read'] });
   assert.deepEqual([bs.status, bs.json.error], [400, 'invalid_scope']);
+  const bt = await approve({ scopes: ['tax.read'] });                 // 9080: tax.read needs at least one consented taxpayer
+  assert.deepEqual([bt.status, bt.json.error], [422, 'SUBSET_REQUIRED']);
   const ap = await approve({ scopes: ['finance.read', 'reports.read', 'offline_access'] });
   assert.equal(ap.status, 200, ap.text);
   const au = new URL(ap.json.redirect);
@@ -690,6 +697,57 @@ test('AT-AIH-04 tool classes: no RC-POST/RC-ADMIN tool is listed; read-only conn
   assert.deepEqual(bal, bal0, 'nothing posted');
   const bad = await rpcAt(S.bearer, 'tools/call', { name: 'fin_balances_as_of', arguments: [1] });
   assert.deepEqual([bad.json.result.isError, bad.json.result.structuredContent.error], [true, 'VALIDATION_FAILED']);
+});
+
+test('AT-BR-FIELD backend (BR-INT-3, BR-PWA-6): a value the field rule table forbids is refused on REST and MCP with the same pinned error, field and rule; the value is never echoed and nothing changes', async () => {
+  const base = { account_currency_id: S.ac.account_currency_id, transaction_date: '2026-03-07', economic_type: 'consumption_expense', amount: '-3.00',
+    counter_ledger_account_id: S.groc, description: 'field rule case' };
+  // oracle: the rule class of each field as listed in docs/v2/Field_Rule_Table.md (reviewed by the Owner), not read from the code
+  // (each value passes the catalog's JSON schema, so the refusal is the rule's own)
+  const cases = [['amount', '012.00', 'MONEY'], ['amount', '-007.50', 'MONEY'],
+    ['description', 'card 4520 1234 5678 9010', 'TEXT_LONG'], ['description', ' leading space', 'TEXT_LONG'],
+    ['transaction_date', '1980-01-01', 'DATE'], ['transaction_date', '2100-01-01', 'DATE']];
+  const plans0 = (await call('/api/v1/queries/review_queue', { body: {}, cookie: S.owner })).json.plans.length;
+  let n = 0;
+  for (const [field, value, rule] of cases) {
+    const body = { ...base, [field]: value };
+    const r = await call('/api/v1/commands/draft_create_transaction', { body, bearer: S.bearerApi, headers: { 'idempotency-key': `bb-field-rest-${'abcdefgh'[n]}` } });
+    assert.deepEqual([r.status, r.json.error, r.json.field, r.json.rule], [422, 'VALIDATION_FAILED', field, rule], `REST ${field}=${value}`);
+    const m = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_create_transaction', arguments: { ...body, idempotency_key: `bb-field-mcp-${'abcdefgh'[n]}` } })).json.result;
+    assert.deepEqual([m.isError, m.structuredContent.error, m.structuredContent.field, m.structuredContent.rule], [true, 'VALIDATION_FAILED', field, rule], `MCP ${field}=${value}`);
+    for (const t of [r.text, JSON.stringify(m)]) assert.ok(!t.includes(value.trim()), `the refused value is not echoed (${field})`);
+    n++;
+  }
+  // a query parameter is checked as well (LIMIT 1..500)
+  const q = await call('/api/v1/queries/report', { body: { report_code: 'RP-01', limit: 0 }, cookie: S.owner });
+  assert.deepEqual([q.status, q.json.field, q.json.rule], [422, 'limit', 'LIMIT']);
+  assert.equal((await call('/api/v1/queries/review_queue', { body: {}, cookie: S.owner })).json.plans.length, plans0, 'no draft was created');
+});
+
+test('AT-MOD-01 CRA feature groups (9082, BR-INST-3, BR-TAX-6): a group the Owner switches off is named by whoami, left out of the MCP tool list and refused by the Core on both surfaces; switched on, the same tools return', async () => {
+  const party = (await cmd('create_party', { kind: 'person', display_name: 'Synthetic Taxpayer BB', idempotency_key: 'bb-mod-party-one' }, S.owner)).json.party_id;
+  const t = await consent({ scopes: ['finance.read', 'tax.read'], extra: { taxpayer_ids: [party] } });
+  const names = async () => (await rpcAt(t.access_token, 'tools/list')).json.result.tools.map((x) => x.name).sort();
+  const before = await names();
+  assert.ok(['fin_reports_tax_income', 'fin_tax_documents', 'fin_investments_tax_cost_pools'].every((n) => before.includes(n)), before.join());
+  const who0 = (await call('/api/v1/queries/whoami', { body: {}, cookie: S.owner })).json.features;
+  const off = await cmd('set_cra_features', { slips: false, idempotency_key: 'bb-mod-slips-off' }, S.owner);
+  assert.equal(off.status, 200, off.text);
+  assert.deepEqual(off.json.changed, { slips: false });
+  const who = (await call('/api/v1/queries/whoami', { body: {}, cookie: S.owner })).json.features;
+  assert.deepEqual(who, { ...who0, 'CRA.slips': false });
+  const after = await names();
+  assert.deepEqual(before.filter((n) => !after.includes(n)), ['fin_reports_tax_income']);
+  const r = (await rpcAt(t.access_token, 'tools/call', { name: 'fin_reports_tax_income', arguments: { tax_year: 2026, taxpayer_party_id: party } })).json.result;
+  assert.ok(r.isError && JSON.stringify(r).includes('SCOPE_DISABLED'), JSON.stringify(r));
+  const rest = await call('/api/v1/queries/rp16_tax_income', { body: { tax_year: 2026, taxpayer_party_id: party }, cookie: S.owner });
+  assert.deepEqual([rest.status, rest.json.error], [403, 'SCOPE_DISABLED']);
+  const docs = await call('/api/v1/queries/tax_documents', { body: { tax_year: 2026, taxpayer_party_id: party }, cookie: S.owner });
+  assert.equal(docs.status, 200, 'another group stays available');
+  const on = await cmd('set_cra_features', { slips: true, idempotency_key: 'bb-mod-slips-on' }, S.owner);
+  assert.equal(on.status, 200, on.text);
+  assert.deepEqual(await names(), before);
+  assert.deepEqual((await call('/api/v1/queries/whoami', { body: {}, cookie: S.owner })).json.features, who0);
 });
 
 test('AT-AIH-06b CIMD: an allowlisted client-id URL is fetched once and registered; any other URL is never fetched', async () => {
@@ -888,6 +946,297 @@ test('RV-AIH-01…12 review remediation: consent only through /oauth/authorize; 
     const r = await reg({ redirect_uris: ['https://claude.ai/api/mcp/auth_callback'], client_name: n });
     assert.deepEqual([r.status, r.json.error], [400, 'invalid_client_metadata'], JSON.stringify(n));
   }
+});
+
+// BR-PWA-7 (9085): the logo through the Business API and GET /app/logo. Synthetic images from the AT-BR-S35 fixture; distinct
+// valid PNGs are made by inserting an ancillary chunk after IHDR.
+const S35 = JSON.parse(fs.readFileSync(path.join(here, '..', 'fixtures', 'br', 'S35_logos.json'), 'utf8'));
+const PNG0 = Buffer.from(S35.accepted[0].base64, 'base64');
+function pngWith(tag, n) {
+  const type = Buffer.from('bnXp', 'latin1'), data = Buffer.concat([Buffer.from(tag, 'latin1'), Buffer.alloc(Math.max(0, n - tag.length))]);
+  const len = Buffer.alloc(4), crc = Buffer.alloc(4);
+  len.writeUInt32BE(data.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([type, data])) >>> 0);
+  return Buffer.concat([PNG0.subarray(0, 33), len, type, data, crc, PNG0.subarray(33)]);
+}
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+test('BB-LOGO-01 logo (BR-PWA-7, 9085): pinned refusals, the image served to a session with its type and SHA-256, previews for the Owner only, one key per body, at most 10', async () => {
+  const up = (b, key, extra = {}) => cmd('logo_upload', { content_base64: Buffer.from(b).toString('base64'), activate: true, ...extra }, S.owner, { 'idempotency-key': key });
+  assert.equal((await call('/app/logo', { method: 'GET' })).status, 401, 'no session, no image');
+  const none = await call('/app/logo', { method: 'GET', cookie: S.owner });
+  assert.deepEqual([none.status, none.json.error], [404, 'NO_LOGO']);
+  for (const x of S35.refused) {
+    const b = x.kind === 'oversize' ? pngWith('big', x.size_bytes - PNG0.length - 12) : Buffer.from(x.base64, 'base64');
+    if (x.size_bytes) assert.equal(b.length, x.size_bytes);
+    const r = await up(b, `bb-logo-refused-${x.kind}`);
+    assert.deepEqual([r.status, r.json.error], [422, x.error], x.name);
+    assert.ok(!r.text.includes(b.toString('base64').slice(0, 40)), 'the content is never echoed');
+  }
+  const bad = await cmd('logo_upload', { content_base64: '***', activate: true }, S.owner, { 'idempotency-key': 'bb-logo-bad-base' });
+  assert.deepEqual([bad.status, bad.json.error], [422, 'VALIDATION_FAILED']);
+  const ok = await up(PNG0, 'bb-logo-png-first');
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual([ok.json.sha256, ok.json.media_type, ok.json.size_bytes, ok.json.active, ok.json.replayed], [sha(PNG0), 'image/png', PNG0.length, true, false]);
+  assert.equal((await up(PNG0, 'bb-logo-png-first')).json.replayed, true, 'the same key and bytes: the same receipt');
+  const conflict = await up(pngWith('other', 8), 'bb-logo-png-first');
+  assert.deepEqual([conflict.status, conflict.json.error], [409, 'IDEMPOTENCY_CONFLICT'], 'the same key with other bytes');
+  const img = await call('/app/logo', { method: 'GET', cookie: S.owner });
+  const bytes = Buffer.from(await (await fetch(`${base}/app/logo`, { headers: { cookie: `bnx_session=${S.owner}` } })).arrayBuffer());
+  assert.equal(img.status, 200);
+  assert.equal(sha(bytes), sha(PNG0), 'served bytes = uploaded bytes');
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(img.headers.get('content-security-policy'), "default-src 'none'");
+  assert.match(img.headers.get('cache-control'), /private/);
+  assert.equal(img.headers.get('etag'), `"${sha(PNG0)}"`);
+  const again = await call('/app/logo', { method: 'GET', cookie: S.owner, headers: { 'if-none-match': `"${sha(PNG0)}"` } });
+  assert.equal(again.status, 304);
+  assert.deepEqual([(await call('/app/logo?id=nope', { method: 'GET', cookie: S.owner })).status], [422]);
+  assert.equal((await call(`/app/logo?id=${ok.json.logo_id}`, { method: 'GET', cookie: S.owner })).status, 200);
+  assert.equal((await call(`/app/logo?id=${crypto.randomUUID()}`, { method: 'GET', cookie: S.owner })).status, 404);
+  // at most 10 logos; the 11th is refused and nothing changes
+  for (let i = 2; i <= 10; i += 1) assert.equal((await up(pngWith(`n${'abcdefghij'[i - 1]}`, 4), `bb-logo-more-${'abcdefghij'[i - 1]}`, { activate: false })).status, 200);
+  const list = await call('/api/v1/queries/logo_list', { body: {}, cookie: S.owner });
+  assert.deepEqual([list.json.logos.length, list.json.limit, list.json.active_logo_id], [10, 10, ok.json.logo_id]);
+  const eleventh = await up(pngWith('eleventh', 4), 'bb-logo-eleventh');
+  assert.deepEqual([eleventh.status, eleventh.json.error], [409, 'LOGO_LIMIT']);
+  assert.equal((await call('/api/v1/queries/logo_list', { body: {}, cookie: S.owner })).json.logos.length, 10);
+  // the logo is a PWA command only: an AI connection is not offered it
+  const tools = (await rpcAt(S.bearer, 'tools/list')).json.result.tools.map((t) => t.name);
+  assert.ok(!tools.some((n) => /logo/.test(n)), tools.join());
+});
+
+// AT-BR-S14 (BR-MEM-1..3; V2.1 D2): a viewer invited and signed in sees only the granted account, with totals labelled
+// partial; reads outside the grant, posts, corrections, approvals, self-grants, grant edits and an AI consent are refused
+// with no private hint, and every refusal is audited (tool and code only); after revocation the first request is denied.
+test('AT-BR-S14 gateway (BR-MEM-1..3): viewer reads only the granted account (partial label); other reads and every write refused and audited without a hint; revocation on the next request', async () => {
+  const k = (s) => ({ 'idempotency-key': `bb-sfourteen-${s}` });
+  const joint = (await cmd('create_account', { kind: 'bank_deposit', ...INST, label: 'BB Joint', currencies: ['CAD'] }, S.owner, k('joint'))).json;
+  const priv = (await cmd('create_account', { kind: 'bank_deposit', ...INST, label: 'BB Hidden savings', currencies: ['CAD'] }, S.owner, k('hidden'))).json;
+  const jac = joint.account_currencies[0], hac = priv.account_currencies[0];
+  await cmd('set_opening', { account_currency_id: jac.account_currency_id, anchor_date: '2026-01-01', amount: '300.00' }, S.owner, k('open-joint'));
+  await cmd('set_opening', { account_currency_id: hac.account_currency_id, anchor_date: '2026-01-01', amount: '777.77' }, S.owner, k('open-hidden'));
+  const inv = await cmd('invite_member', { display_name: 'BB Viewer', role: 'viewer', google_sub: 'g-bb-viewer' }, S.owner, k('invite'));
+  assert.equal(inv.status, 200, inv.text);
+  const vid = inv.json.member_id;
+  assert.equal((await cmd('set_grant', { member_id: vid, account_id: joint.account_id, can_view: true, can_post: false }, S.owner, k('grant'))).status, 200);
+  const si = await call('/auth/google/callback', { body: { id_token: idToken({ sub: 'g-bb-viewer' }) }, headers: { origin: ORIGIN } });
+  assert.equal(si.status, 200);
+  const V = decodeURIComponent(si.headers.get('set-cookie').match(/bnx_session=([^;]+)/)[1]);
+  const vq = (name, body = {}) => call(`/api/v1/queries/${name}`, { body, cookie: V });
+  const before = (await call('/api/v1/queries/audit_trail', { body: { command: 'access_refused', limit: 500 }, cookie: S.owner })).json.events.length;
+  // only the granted account and its totals; the totals are labelled partial
+  const la = (await vq('ledger_accounts')).json.accounts.filter((a) => a.kind !== 'category' && a.account_currency_id);
+  const labels = [...new Set(la.map((a) => a.label))];
+  assert.ok(labels.includes('BB Joint') && !labels.includes('BB Hidden savings'), labels.join());
+  const f1 = (await vq('f1_balances', { as_of: '2026-12-31' })).json;
+  assert.ok(f1.rows.every((r) => r.account_label !== 'BB Hidden savings') && f1.rows.some((r) => r.account_label === 'BB Joint'));
+  const rp = (await vq('report', { report_code: 'RP-01', as_of: '2026-12-31' })).json;
+  assert.ok(!JSON.stringify(rp).includes('777.77') && !JSON.stringify(rp).includes('BB Hidden'), 'no hint of the hidden account in the totals');
+  assert.equal(rp.completeness.partial_view.value, true);
+  assert.ok(rp.completeness.partial_view.reasons.includes('GRANTS'), JSON.stringify(rp.completeness));
+  // refused, with no private hint: a read of the hidden account, a post, a correction, an approval, a self-grant, a grant edit,
+  // an invitation and an AI consent
+  const hidden = await vq('f2_transactions', { account_currency_id: hac.account_currency_id, date_from: '2026-01-01', date_to: '2026-12-31' });
+  const post = await cmd('post_transaction', { economic_type: 'consumption_expense', transaction_date: '2026-02-02', description: 'viewer',
+    lines: [{ ledger_account_id: jac.ledger_account_id, currency: 'CAD', amount: '-1.00' }, { ledger_account_id: S.groc, currency: 'CAD', amount: '1.00' }] }, V, k('v-post'));
+  const dbody = (ac, amt, desc) => ({ account_currency_id: ac.account_currency_id, transaction_date: '2026-02-03', economic_type: 'consumption_expense',
+    amount: `-${amt}`, description: desc, lines: [{ ledger_account_id: ac.ledger_account_id, currency: 'CAD', amount: `-${amt}` }, { ledger_account_id: S.groc, currency: 'CAD', amount: amt }] });
+  const draft = await cmd('draft_create_transaction', dbody(jac, '2.00', 'owner draft'), S.owner, k('o-draft'));
+  assert.equal(draft.status, 200, draft.text);
+  const appr = await cmd('approve_plan', { plan_id: draft.json.plan_id, plan_hash: draft.json.plan_hash, scope_digest: draft.json.scope_digest }, V, k('v-approve'));
+  const corr = await cmd('correct_transaction', { journal_id: crypto.randomUUID(), description: 'x' }, V, k('v-correct'));
+  const self = await cmd('set_grant', { member_id: vid, account_id: priv.account_id, can_view: true, can_post: false }, V, k('v-self'));
+  const edit = await cmd('set_grant', { member_id: vid, account_id: joint.account_id, can_view: true, can_post: true }, V, k('v-edit'));
+  const invite = await cmd('invite_member', { display_name: 'X', role: 'owner', google_sub: 'g-bb-x' }, V, k('v-invite'));
+  const pk = pkce();
+  const consent = await call('/oauth/authorize', { body: { client_id: 'chatgpt-test', redirect_uri: 'https://host.example/cb', code_challenge: pk.c,
+    code_challenge_method: 'S256', scopes: ['finance.read'], account_currency_ids: [jac.account_currency_id], state: 'st-viewer', resource: R_MCP }, cookie: V, headers: { origin: ORIGIN } });
+  const out = { hidden, post, appr, corr, self, edit, invite, consent };
+  const want = { hidden: [404, 'NOT_AVAILABLE'], post: [403, 'FORBIDDEN_ROLE'], appr: [403, 'FORBIDDEN_ROLE'], corr: [403, 'FORBIDDEN_ROLE'],
+    self: [403, 'FORBIDDEN_ROLE'], edit: [403, 'FORBIDDEN_ROLE'], invite: [403, 'FORBIDDEN_ROLE'], consent: [403, 'FORBIDDEN_ROLE'] };
+  assert.deepEqual(Object.fromEntries(Object.entries(out).map(([n, r]) => [n, [r.status, r.json && r.json.error]])), want);
+  for (const [n, r] of Object.entries(out)) assert.ok(!/BB Hidden|777\.77/.test(r.text), `${n}: no hint of the hidden account`);
+  assert.equal((await call('/api/v1/queries/draft_get_for_confirmation', { body: { plan_id: draft.json.plan_id }, cookie: S.owner })).json.state, 'frozen',
+    'the viewer\'s approval changed nothing');
+  // audited: one access_refused entry per refusal, with the viewer, the tool and the code only (never the request)
+  const tr = (await call('/api/v1/queries/audit_trail', { body: { command: 'access_refused', limit: 500 }, cookie: S.owner })).json.events;
+  const mine = tr.slice(0, tr.length - before).filter((e) => e.member_id === vid).reverse();
+  assert.deepEqual(mine.map((e) => [e.channel, e.subject.code]), Object.values(want).map(([, c]) => ['pwa', c]), JSON.stringify(mine.map((e) => e.subject)));
+  assert.equal(mine[7].subject.tool, 'oauth_authorize');
+  for (const e of mine) assert.deepEqual(Object.keys(e.subject).sort(), ['code', 'tool']);
+  // revocation: the first request after the grant is withdrawn is denied
+  assert.equal((await cmd('set_grant', { member_id: vid, account_id: joint.account_id, can_view: false, can_post: false }, S.owner, k('revoke'))).status, 200);
+  const after = await vq('f2_transactions', { account_currency_id: jac.account_currency_id, date_from: '2026-01-01', date_to: '2026-12-31' });
+  assert.ok([403, 404].includes(after.status), after.text);
+  assert.ok(!(await vq('f1_balances', { as_of: '2026-12-31' })).json.rows.some((r) => r.account_label === 'BB Joint'));
+  // an AI connection that tries a tool outside its consent is refused by the Core and audited on the mcp channel
+  const mcpOut = await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_create_transaction', arguments: { ...dbody(hac, '3.00', 'outside consent'),
+    idempotency_key: 'bb-sfourteen-mcp-outside' } });
+  assert.deepEqual([mcpOut.json.result.isError, mcpOut.json.result.structuredContent.error], [true, 'NOT_AVAILABLE']);
+  const last = (await call('/api/v1/queries/audit_trail', { body: { command: 'access_refused', limit: 3 }, cookie: S.owner })).json.events;
+  assert.deepEqual([last[0].channel, last[0].subject.tool, last[0].subject.code], ['mcp', 'fin_draft_create_transaction', 'NOT_AVAILABLE']);
+  assert.deepEqual([last[1].member_id, last[1].subject.code], [vid, 'NOT_AVAILABLE'], 'the denied first request after revocation is audited');
+});
+
+// ------------------------------------------------------------------------------------------------ WP13 (9086)
+// BR-INT-3 and BR-BKP-2 through the Gateway and the scheduled dispatcher. Balances are read back through the API; amounts are
+// synthetic. The QUEUE cases drive worker.scheduled with simulated tick times: the lost-hint case uses past ticks (the queue's
+// enqueue times are real), the outage case uses ticks a day ahead of the real clock so that queued work is overdue.
+const balOf = async () => {
+  const q = await call('/api/v1/queries/balances', { body: { as_of: '2026-12-31' }, cookie: S.owner });
+  assert.equal(q.status, 200, q.text);
+  const row = q.json.balances.find((x) => x.account_currency_id === S.ac.account_currency_id);
+  assert.ok(row, 'balance row of the test account');
+  return Number(row.amount);
+};
+const notesOf = async (kind) => (await call('/api/v1/queries/notifications', { body: {}, cookie: S.owner })).json.notifications
+  .filter((x) => x.metadata && x.metadata.kind === kind);
+
+test('AT-BR-INT-3 gateway (BR-INT-3): unknown command, query and tool refused; malformed bodies refused without effect, never 500; concurrent exact retries post once; a changed body conflicts', async () => {
+  const b0 = await balOf();
+  // unknown names: 404 on REST, "Unknown tool" on MCP
+  for (const p of ['/api/v1/commands/no_such_command', '/api/v1/queries/no_such_query']) {
+    const r = await call(p, { body: {}, cookie: S.owner, headers: { origin: ORIGIN, 'idempotency-key': 'bb-int3-unknown-1' } });
+    assert.deepEqual([r.status, r.json.error], [404, 'NOT_FOUND'], p);
+  }
+  const un = await rpcAt(S.bearer, 'tools/call', { name: 'fin_no_such_tool', arguments: {} });
+  assert.deepEqual([un.status, un.json.error.code, un.json.error.message], [200, -32602, 'Unknown tool']);
+  // malformed bodies: a pinned 4xx refusal, nothing posted
+  const raw = async (p, text, hd) => {
+    const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...hd }, body: text });
+    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
+    return { status: r.status, json: j };
+  };
+  const seen = {};
+  for (const t of ['{"economic_type":', 'not json', '[1,2]', '"text"', 'null', '{"lines":"x"}', '{"lines":[{"amount":{}}]}']) {
+    const r = await raw('/api/v1/commands/post_transaction', t, { origin: ORIGIN, cookie: `bnx_session=${S.owner}`, 'idempotency-key': 'bb-int3-malformed' });
+    assert.ok(r.status >= 400 && r.status < 500 && r.json && typeof r.json.error === 'string', `${t} -> ${r.status}`);
+    seen[t] = [r.status, r.json.error];
+  }
+  for (const [t, v] of Object.entries(seen)) assert.deepEqual(v, [422, 'VALIDATION_FAILED'], t);
+  const mp = await raw('/mcp', '{"jsonrpc":"2.0",', { authorization: `Bearer ${S.bearer}` });
+  assert.deepEqual([mp.status, mp.json.error.code], [400, -32700]);
+  assert.equal(await balOf(), b0, 'no refused request changed the ledger');
+  // concurrent exact retries under one key: one journal, one first execution, the same receipt
+  const post = (amt) => ({ economic_type: 'consumption_expense', transaction_date: '2026-02-03', description: 'int3',
+    lines: [{ ledger_account_id: S.ac.ledger_account_id, currency: 'CAD', amount: `-${amt}` }, { ledger_account_id: S.groc, currency: 'CAD', amount: amt }] });
+  const rs = await Promise.all([1, 2, 3].map(() => cmd('post_transaction', post('3.00'), S.owner, { 'idempotency-key': 'bb-int3-concurrent' })));
+  assert.deepEqual(rs.map((r) => r.status), [200, 200, 200], rs.map((r) => r.text).join(' | '));
+  assert.equal(new Set(rs.map((r) => r.json.journal_id)).size, 1, 'one receipt');
+  assert.deepEqual(rs.map((r) => r.json.replayed).sort(), [false, true, true]);
+  assert.equal(await balOf(), b0 - 3, 'posted once');
+  // a changed body under the same key: 409, no effect
+  const c = await cmd('post_transaction', post('4.00'), S.owner, { 'idempotency-key': 'bb-int3-concurrent' });
+  assert.deepEqual([c.status, c.json.error], [409, 'IDEMPOTENCY_CONFLICT']);
+  assert.equal(await balOf(), b0 - 3);
+});
+
+async function approvedPlan(month, amount, key) {
+  const p = await cmd('create_import_plan', { account_currency_id: S.ac.account_currency_id, date_from: `2026-${month}-01`, date_to: `2026-${month}-28`,
+    items: [{ transaction_date: `2026-${month}-07`, amount: `-${amount}`, counter_ledger_account_id: S.groc, description: 'queue' }] }, S.owner,
+    { 'idempotency-key': `${key}-plan` });
+  assert.equal(p.status, 200, p.text);
+  const ap = await cmd('approve_plan', { plan_id: p.json.plan_id, plan_hash: p.json.plan_hash, scope_digest: p.json.scope_digest }, S.owner,
+    { 'idempotency-key': `${key}-appr` });
+  assert.equal(ap.status, 200, ap.text);
+  return ap.json;
+}
+const HOUR = 3600000, MIN = 60000;
+
+test('AT-BR-HOST equivalence (BR-AI-1, BR-AI-3, 9087): a Claude and a ChatGPT connection with the same consent see the same tools/list and get the same structuredContent; only the host identity differs', async () => {
+  const CBS = { claude_remote_mcp: 'https://claude.ai/api/mcp/auth_callback', chatgpt_plugin_mcp: 'https://chatgpt.com/connector_platform_oauth_redirect' };
+  const tok = {}, cids = {};
+  for (const [prof, cb] of Object.entries(CBS)) {
+    const reg = await call('/oauth/register', { body: { client_name: 'Synthetic host', redirect_uris: [cb] }, headers: { 'cf-connecting-ip': ip() } });
+    assert.equal(reg.status, 201, reg.text);
+    const d = await call('/oauth/authorize', { body: { action: 'describe', client_id: reg.json.client_id, redirect_uri: cb }, cookie: S.owner, headers: { origin: ORIGIN } });
+    assert.deepEqual([d.status, d.json.host_profile], [200, prof]);
+    tok[prof] = (await consent({ client: reg.json.client_id, redirect: cb, scopes: ['finance.read', 'reports.read'] })).access_token;
+    cids[prof] = reg.json.client_id;
+  }
+  const [a, b] = Object.values(tok);
+  const list = async (t) => { const r = await rpcAt(t, 'tools/list'); assert.equal(r.status, 200, r.text); return r.json.result.tools; };
+  const la = await list(a), lb = await list(b);
+  assert.ok(la.length > 10, `${la.length} tools`);
+  assert.deepEqual(lb, la, 'the same tools, input and output schemas and annotations');
+  const names = la.map((t) => t.name);
+  for (const n of ['sys_session_start', 'sys_session_end', 'sys_instructions_status', 'sys_instructions_check', 'sys_skills_report_copies', 'sys_oplog_check_entry', 'fin_evidence_check']) {
+    assert.ok(names.includes(n), `${n} listed`);
+  }
+  assert.ok(!names.includes('sys_instructions_record') && !names.includes('sys_instructions_rollback'), 'a read-only connection sees no instruction change tool');
+  const same = [['fin_balances_as_of', { as_of: '2026-12-31' }], ['fin_ledger_accounts', {}], ['sys_instructions_status', {}],
+    ['sys_instructions_check', { drive_revision_id: 'SyntheticRev0001', export_sha256: '0'.repeat(64) }],
+    ['fin_evidence_check', { claim_kind: 'figure', citations: [{ kind: 'operating_log', id: '2026-12' }] }],
+    ['sys_oplog_check_entry', { entry: ['Operating events: synthetic review.', 'Current status: synthetic.', 'Open items: none.', 'Unfinished work: none.', 'Planned items: none.'].join('\n') }]];
+  for (const [n, args] of same) {
+    const ra = await rpcAt(a, 'tools/call', { name: n, arguments: args }), rb = await rpcAt(b, 'tools/call', { name: n, arguments: args });
+    assert.ok(ra.status === 200 && !ra.json.result.isError, `${n}: ${ra.text}`);
+    const at = (r) => { const { at: _t, ...rest } = r.json.result.structuredContent; return rest; };     // the time of the call itself
+    assert.deepEqual(at(rb), at(ra), n);
+  }
+  const who = [];
+  for (const t of [a, b]) who.push((await rpcAt(t, 'tools/call', { name: 'sys_whoami', arguments: {} })).json.result.structuredContent);
+  const differ = Object.keys({ ...who[0], ...who[1] }).filter((k) => JSON.stringify(who[0][k]) !== JSON.stringify(who[1][k])).sort();
+  assert.deepEqual(differ, HOST_IDENTITY_FIELDS, 'only the connection identity differs');
+  const conns = (await call('/api/v1/queries/ai_connections', { body: {}, cookie: S.owner })).json.connections;
+  for (const [prof, cid] of Object.entries(cids)) {
+    const row = conns.find((c) => c.client_id === cid);
+    assert.deepEqual([row.state, row.host_profile, row.account_currency_ids], ['active', prof, [S.ac.account_currency_id]], prof);
+  }
+});
+
+test('AT-BR-QUEUE lost hint (BR-BKP-2, 9086): approved work whose hint is lost is processed once by the next backstop scan, within one backstop period plus one tick; quiet ticks never read the database', async () => {
+  const t0 = Date.parse('2026-11-02T00:00:00Z');
+  assert.equal((await worker.scheduled({ scheduledTime: t0 }, env, null)).backstop, true);     // a backstop drains what is queued
+  const b0 = await balOf();
+  await approvedPlan('07', '6.00', 'bb-queue-lost');
+  await env.KV.put('bnx:hint', String(await env.KV.get('bnx:drained')));                       // the producer's hint is lost
+  const real = env.db.one; let calls = 0, quiet = 0;
+  env.db.one = async (...a) => { calls++; return real.apply(env.db, a); };
+  try {
+    for (let t = t0 + 5 * MIN; t < t0 + 3 * HOUR; t += 5 * MIN) {
+      const r = await worker.scheduled({ scheduledTime: t }, env, null);
+      assert.deepEqual([r.neon, r.backstop], [false, false], new Date(t).toISOString());
+      quiet++;
+    }
+  } finally { env.db.one = real; }
+  assert.deepEqual([quiet, calls], [35, 0], 'quiet ticks make no database call');
+  assert.equal(await balOf(), b0, 'not processed before the backstop');
+  const back = await worker.scheduled({ scheduledTime: t0 + 3 * HOUR }, env, null);
+  assert.deepEqual([back.neon, back.backstop, back.watch.gap_alerted], [true, true, false]);
+  assert.ok(back.processed >= 1);
+  assert.equal(await balOf(), b0 - 6, 'processed by the backstop, 180 min after the loss (bound 185 min)');
+  const next = await worker.scheduled({ scheduledTime: t0 + 6 * HOUR }, env, null);
+  assert.equal(next.backstop, true);
+  assert.equal(await balOf(), b0 - 6, 'processed once');
+});
+
+test('AT-BR-QUEUE scheduler outage (BR-BKP-2, 9086): after missed backstops the Owner is alerted once (SCHEDULER_GAP), each overdue item once (QUEUE_DELAYED), and the work is processed once on catch-up', async () => {
+  const t1 = (Math.floor(Date.now() / (3 * HOUR)) + 8) * 3 * HOUR;                             // a backstop tick a day ahead
+  assert.equal((await worker.scheduled({ scheduledTime: t1 }, env, null)).backstop, true);     // the last tick before the outage
+  const gapKey = new Date(t1).toISOString().slice(0, 16) + 'Z';
+  const g0 = (await notesOf('SCHEDULER_GAP')).length, d0 = (await notesOf('QUEUE_DELAYED')).length;
+  const b0 = await balOf();
+  await approvedPlan('08', '7.00', 'bb-queue-outage');
+  // the scheduler is down for two backstop periods: no tick at all until the backstop 6 h later
+  const t2 = t1 + 6 * HOUR;
+  const r = await worker.scheduled({ scheduledTime: t2 }, env, null);
+  assert.deepEqual([r.neon, r.backstop, Number(r.watch.gap_minutes), r.watch.gap_alerted], [true, true, 360, true], JSON.stringify(r.watch));
+  assert.ok(r.watch.delayed_items.length >= 1, 'the approved item is overdue');
+  assert.equal(await balOf(), b0 - 7, 'processed on catch-up');
+  const gap = (await notesOf('SCHEDULER_GAP')).filter((x) => x.metadata.record_key === gapKey);
+  assert.deepEqual([gap.length, Number(gap[0].metadata.count)], [1, 360]);
+  const delayed = await notesOf('QUEUE_DELAYED');
+  assert.equal(delayed.length - d0, r.watch.delayed_items.length);
+  for (const id of r.watch.delayed_items) assert.equal(delayed.filter((x) => x.metadata.record_key === String(id)).length, 1, `item ${id}`);
+  // the same tick delivered twice, then the next backstop on time: no second alert, nothing processed again
+  const dup = await worker.scheduled({ scheduledTime: t2 }, env, null);
+  const t3 = await worker.scheduled({ scheduledTime: t2 + 3 * HOUR }, env, null);
+  assert.deepEqual([dup.watch.gap_alerted, t3.watch.gap_alerted], [false, false]);
+  assert.equal((await notesOf('SCHEDULER_GAP')).length, g0 + 1, 'one alert per gap');
+  const delayed2 = await notesOf('QUEUE_DELAYED');
+  for (const id of new Set(delayed2.map((x) => x.metadata.record_key))) assert.equal(delayed2.filter((x) => x.metadata.record_key === id).length, 1, `item ${id} reported once`);
+  assert.equal(await balOf(), b0 - 7, 'processed once');
 });
 
 test('BB-AUTH-02 logout revokes the session server-side', async () => {

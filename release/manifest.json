@@ -1,5 +1,10 @@
 {
- "executor": "bnx-exec-0.1.0-core8",
+ "ai_entry_template": {
+  "path": "skills/BALNEXA-AI-ENTRY.template.md",
+  "schema": "ai-entry/2.2",
+  "sha256": "50429fa7723eeb27dce1ec1e85f58474caac4e1a0b976d3fa8dd18b39d5836cc"
+ },
+ "executor": "bnx-exec-0.2.0-wp11",
  "format": "bnx-release-manifest/1.0",
  "migrations": [
   {
@@ -433,9 +438,183 @@
    "min_worker_release": "V1.0-R24",
    "sha256": "ae08f2c3a274faa481913b22294e214e0d10cf00c4c089a8d8f5556d3c8a410e",
    "version": "9060"
+  },
+  {
+   "file": "9061_v2_account_identity_candidates.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "e31d126ba3c0842a28565961ad78bf39b2d65158315623b2f327323339f3ce29",
+   "version": "9061"
+  },
+  {
+   "file": "9062_v2_rp01_net_worth.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "1a7287e1ed865924d4491e38b7ff5e2e780865cf43e2df3af5080c7f65a085d4",
+   "version": "9062"
+  },
+  {
+   "file": "9063_v2_unresolved_funds.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "d64ed258eff40885713cf0d577b4c9b8777a01e99b768f5655fb0fc2cd81a923",
+   "version": "9063"
+  },
+  {
+   "file": "9064_v2_fx_conversion_currency_position.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "3227ae68a70f893af0eba1db6ceb181f699474ae82cdce533fda18c13b1427e2",
+   "version": "9064"
+  },
+  {
+   "file": "9065_v2_receipt_source_match.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "ff759fceabcd2b575f00412f6cb91f265784167f8fe1e33bfa439ca5d360fad1",
+   "version": "9065"
+  },
+  {
+   "file": "9066_v2_batch_confirmation.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "c69e8db7ef69c8ad65d84c2f98bdbc9aaea64f5b342d3aaefe40c06aaa1675f1",
+   "version": "9066"
+  },
+  {
+   "file": "9067_v2_fx_contexts.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "281be85ff5239bf505e6e417400545c9c71d5aa4dd274c956e00c483394bc95e",
+   "version": "9067"
+  },
+  {
+   "file": "9068_v2_bulk_intake.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "2a1942839d96d51328510544052695001bc29a68de07f4a541e4bfc43f5c9dca",
+   "version": "9068"
+  },
+  {
+   "file": "9069_v2_single_approval_scope.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "107cbdc63e22b8561d44d49b5bd9e3cb268115e6ca6c833b04b2c31b7408e233",
+   "version": "9069"
+  },
+  {
+   "file": "9070_v2_tax_cost_pools.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "69c54b54c99afce8080fa9845f82b326f14a12ada99bde6d17db255e970b5945",
+   "version": "9070"
+  },
+  {
+   "file": "9071_v2_ownership_view.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "bb9cb8aa16b68b06df5bd1015d94f7eb5878b0c9b3f33fae577fef8cb6e380eb",
+   "version": "9071"
+  },
+  {
+   "file": "9072_v2_tax_income_slips.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "48e7a197f2e722a5178d0c5dfdb4b056d8472e8dd029927b5f0b84aef21a6314",
+   "version": "9072"
+  },
+  {
+   "file": "9073_v2_tax_documents.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "9e6f2f8b1e4073ee124b35e92afd9ea09a0867c527577c5f9c45d1adee74a43f",
+   "version": "9073"
+  },
+  {
+   "file": "9074_v2_tax_package.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "042dbb6ced87200db2777137c4ab0ae54dfa09eb0a407313a9eefabaa1de8172",
+   "version": "9074"
+  },
+  {
+   "file": "9075_v2_saved_reports_stale.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "bf9fbeabf81d86a400029c5d29279e0d3087907a5df7cc478400f4b32fc35af6",
+   "version": "9075"
+  },
+  {
+   "file": "9076_v2_report_catalog.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "fa9e8f37e77b6ddef37c05f92720cb963956320031694daac8de72b832a9aece",
+   "version": "9076"
+  },
+  {
+   "file": "9077_v2_r34_correlation.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "63d4dfd6e7ed09d2dfec7e1945438cca5d539a34c0dfb4b68d86a5b0a25759ff",
+   "version": "9077"
+  },
+  {
+   "file": "9078_v2_recurring_series.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "a230928b7e661f76d55b17ebcdb9c1860978a6e98009a64849127346e6614842",
+   "version": "9078"
+  },
+  {
+   "file": "9079_v2_recurring_defaults.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "f4d343312197b9e463a975a1700cd40a583944c79af754ac83c6afc42edfb461",
+   "version": "9079"
+  },
+  {
+   "file": "9080_v2_ai_consent_subsets.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "335d324f42e4a3df4a8ae536f593344481984a5da6aa418c14b3128eb4651b0c",
+   "version": "9080"
+  },
+  {
+   "file": "9081_v2_federation.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "6f18a69f7903e7605ed01b6cc0830302839ccbe549abaef3c9e037074f9ccee5",
+   "version": "9081"
+  },
+  {
+   "file": "9082_v2_cra_feature_groups.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "75e4087b9647325b86ce81cf3f77df1642b86e15995de727fe6065cd2cc2af90",
+   "version": "9082"
+  },
+  {
+   "file": "9083_v2_read_only_mail.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "456f5600593b15ce03f5ff82e413a28b9e1cc25263dfd93e10f555d5302f1f5b",
+   "version": "9083"
+  },
+  {
+   "file": "9084_v2_backup_latest_only.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "b0b601bc540addfb872a7fc235f116fc72dd2b0a4d5d1919520a7a50afd915ea",
+   "version": "9084"
+  },
+  {
+   "file": "9085_v2_pwa_logo_offline.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "bbe4acaeb898213c91aebca07484bfeab9dbfe3620d2aeef80469681484f826d",
+   "version": "9085"
+  },
+  {
+   "file": "9086_v2_integrity_queue_lifecycle.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "1ac558981fdf5568954acdfe678f6918966727fea142d742bbcf573862ad7bf9",
+   "version": "9086"
+  },
+  {
+   "file": "9087_v2_host_instructions_oplog.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "d31bc731638c169522933284fe23546ef08c3859e7147de39d5a8b0a72a3b133",
+   "version": "9087"
+  },
+  {
+   "file": "9088_v2_clean_start.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "7fc9b0d8cc64b5958c5107bc9988725cc5bcd1bedc9db6f295f47b4daba88820",
+   "version": "9088"
+  },
+  {
+   "file": "9089_v2_release_privacy_guards.sql",
+   "min_worker_release": "V2.0-R01",
+   "sha256": "a0181dcc640f96a240ec76f77c613dfe15f5f661f76fbe25f165a75373f5bcf6",
+   "version": "9089"
   }
  ],
- "pwa_shell": "bnx-shell-V1.0-R24",
+ "pwa_shell": "bnx-shell-V2.0-R02",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -619,6 +798,428 @@
    "version": "4.12.2"
   }
  ],
+ "skills": [
+  {
+   "name": "balnexa-entry",
+   "sha256": "9c5d7ee1a7d7b3d22e5d65d55de38bd6bca42b60fce0a1d952cb24fcfe72cafa",
+   "status": "active",
+   "version": "0.2.0"
+  },
+  {
+   "name": "balnexa-filing",
+   "sha256": "eacb5190ad968b206ac7d4c56d17da1ff718809e75f6cb41fb4e03a3f7580f50",
+   "status": "active",
+   "version": "0.1.1"
+  },
+  {
+   "name": "balnexa-history",
+   "sha256": "f3a128709c0e6d42d96e860cb1e98fa8d6f5a8d850c95633b2f27cb717aa4bd8",
+   "status": "active",
+   "version": "0.5.0"
+  },
+  {
+   "name": "balnexa-mail-intake",
+   "sha256": "27b3e845ac7dee4e2a329453078c58dff637743a31f9b86485875c6b647e80ae",
+   "status": "candidate",
+   "version": "0.1.0"
+  },
+  {
+   "name": "balnexa-operating-log",
+   "sha256": "a0f9bf051b9ee0370f7683416fa0a2b38d1a97728e7ae0dbf5f9dc0cb77141ef",
+   "status": "candidate",
+   "version": "0.1.0"
+  },
+  {
+   "name": "balnexa-reconcile",
+   "sha256": "54f829287a83d7e306fb24d9c74e2cdff3ce7e7b1a219190c632cc4b3250158d",
+   "status": "active",
+   "version": "0.1.1"
+  },
+  {
+   "name": "balnexa-reports",
+   "sha256": "c0cf13d67795d3704d158857d8f7880a775f6e140763769bd06a21373aa1875c",
+   "status": "active",
+   "version": "0.1.2"
+  },
+  {
+   "name": "balnexa-review",
+   "sha256": "c46062cfee3fa6d69617b7d75fa4d0b31487dd0c19e641622b49e65de6a6665e",
+   "status": "active",
+   "version": "0.2.3"
+  },
+  {
+   "name": "balnexa-statement-intake",
+   "sha256": "e98c3f74c519f1bf45769e8ad3c0c572cb6642bbff0458827147a63994ae0415",
+   "status": "active",
+   "version": "0.7.0"
+  }
+ ],
+ "source": {
+  "files": [
+   {
+    "path": "apps/executor/Dockerfile",
+    "sha256": "ece0ec3d83cc47ce93f58e58db248d425a40dfcae0a0ada5788484878af56d07"
+   },
+   {
+    "path": "apps/executor/NOT_IMPLEMENTED.md",
+    "sha256": "d96c642cb16be409adaba14af635f414e87f616d72a71a620cfa2f9a1e9c5c50"
+   },
+   {
+    "path": "apps/executor/bnx_exec/__init__.py",
+    "sha256": "aa506934a23b0839fe72c1e5264b3f82a2cf518c04f35a6d9250e0fa9901b2a6"
+   },
+   {
+    "path": "apps/executor/bnx_exec/__main__.py",
+    "sha256": "d118de94efafb2c31bce4ae7dbb617236bc611b1ebaa860a93453dc33fccbe23"
+   },
+   {
+    "path": "apps/executor/bnx_exec/agecli.py",
+    "sha256": "84ec1a645dca6c836f734b8e19285fbfe99b8762dc349dfe20fc041324bcf351"
+   },
+   {
+    "path": "apps/executor/bnx_exec/airun.py",
+    "sha256": "78262a84dd9685cd07817d7e3bddfaf9ecfa9537ca34ad33d6ef4ecc123f34a4"
+   },
+   {
+    "path": "apps/executor/bnx_exec/bkp.py",
+    "sha256": "868b6d53dbf2b4ab8725ebd7a4bff0cfee240746c581a859fa804f8fbec1af1d"
+   },
+   {
+    "path": "apps/executor/bnx_exec/copydump.py",
+    "sha256": "62e7e19f4701298baec81535940f195351b5095563b2129e716c62c774c86d94"
+   },
+   {
+    "path": "apps/executor/bnx_exec/doc_validator.py",
+    "sha256": "b75444c34cb03addf3cebdec4e5f157c0bbbef4b967291166b079d1238bae3eb"
+   },
+   {
+    "path": "apps/executor/bnx_exec/docformats.py",
+    "sha256": "43f3abca2fc15d398901c86db8618224ff090ac109f9351c14ab82bba48d5e7c"
+   },
+   {
+    "path": "apps/executor/bnx_exec/docjobs.py",
+    "sha256": "e0b169d6985d08615ff87f0176de0ae241fdd3080a7e06a0cbf727bce4724310"
+   },
+   {
+    "path": "apps/executor/bnx_exec/drive.py",
+    "sha256": "94cda5bcd306a2047ee80246fe702897be8b1d61465b188a145e75d24eaf0795"
+   },
+   {
+    "path": "apps/executor/bnx_exec/gateway.py",
+    "sha256": "a1b404d31d124ee9fb8aa0583a67331e9c27f76c679bef4baa85c02da95a925c"
+   },
+   {
+    "path": "apps/executor/bnx_exec/hashing.py",
+    "sha256": "e947bb17330a0a5efc2df8da159864dbc2227095182e3ffac91817783aa2f82c"
+   },
+   {
+    "path": "apps/executor/bnx_exec/intjobs.py",
+    "sha256": "498335bd7b3d7e4e1fea0ce1ee8a5f75bb4c06282c6a38ddb70c985106e3b485"
+   },
+   {
+    "path": "apps/executor/bnx_exec/jobs.py",
+    "sha256": "b8ebf50981736b3cbd0c554a1963d11c3c9e138b491854cf9cbeda6266257940"
+   },
+   {
+    "path": "apps/executor/bnx_exec/neon.py",
+    "sha256": "f3c23dd7f63d7c15d3d27bbb131e21aee11b18342de5673b35f45b2891494d1f"
+   },
+   {
+    "path": "apps/executor/bnx_exec/oplog.py",
+    "sha256": "b100b6509ecbbeaa62e8857566f71f88087b1522e8369076c7f680c9ff31126a"
+   },
+   {
+    "path": "apps/executor/bnx_exec/pan_detector.py",
+    "sha256": "c9b1bc4600e4adbb7df9c73ffe6a8e5ec79f58020413fa3fec7201e2c18ad48b"
+   },
+   {
+    "path": "apps/executor/bnx_exec/pgtools.py",
+    "sha256": "5c1516c48f984e3afce98e9bc8894f2a2cf943c7e6bd94e3854a25a3cb68b30a"
+   },
+   {
+    "path": "apps/executor/bnx_exec/providers.py",
+    "sha256": "3adc5771b961948b3e09928aae34f5fe52585f0938bbac1a1b2d5b2369fa9d25"
+   },
+   {
+    "path": "apps/executor/bnx_exec/render.py",
+    "sha256": "4d7e1a2c7241a717bf748f80c31b23e2734395d10bd3a0e059b4675d1b48a2d6"
+   },
+   {
+    "path": "apps/executor/bnx_exec/restore.py",
+    "sha256": "913ae29a79048e3faa76a077724352d55334ffbffb799bb7df813028dfb9b381"
+   },
+   {
+    "path": "apps/executor/bnx_exec/runner.py",
+    "sha256": "2ac3079df78c9bd1ea97cc3f570fc34284cbab25b7ded5cc6c961004948f0193"
+   },
+   {
+    "path": "apps/executor/bnx_exec/sin_detector.py",
+    "sha256": "a233710dc70d16d792e98bccbf708531f560ae372dad5dbb7f361d35b9cb86b7"
+   },
+   {
+    "path": "apps/executor/bnx_exec/store.py",
+    "sha256": "cf3f3bd795849570cc53ca44b423ef557eb2d2848602b2528285885d9e4524db"
+   },
+   {
+    "path": "apps/executor/requirements.txt",
+    "sha256": "c66202d4c51f75b5d2541e2081d7c5de3cf6f551d0d9940a4cd82362f3b935ca"
+   },
+   {
+    "path": "apps/pwa/public/app/app.css",
+    "sha256": "0f59e5fc798e43910f3349b6acf82c627274ff08f04d1a8a041bd0244b08f047"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/OFL-DM-Serif-Display.txt",
+    "sha256": "e9d4ced9825bf03a6b634c37fe8ae974f6d1b80fbb0bd3ae9b089987e4dc541b"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/OFL-Source-Sans-3.txt",
+    "sha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/dm-serif-display-latin-400-normal.woff2",
+    "sha256": "fdf61e20fd2c0108e0ea28da4daca0035205b4b7fc031a3974b865b704de160a"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/dm-serif-display-latin-ext-400-normal.woff2",
+    "sha256": "3af47815d6183efcee27a5717970acfe31153365e9b842e62d30c04e86c0613a"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/source-sans-3-latin-400-normal.woff2",
+    "sha256": "0f73f35e08cde0a2f10c109c6e01d71459d97e4099ecd9a50f1b6c0209e4de2b"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/source-sans-3-latin-600-normal.woff2",
+    "sha256": "14527d193b0e30bc32ef931549a246cdfd286573bb12869b7e052b8101a39d38"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/source-sans-3-latin-ext-400-normal.woff2",
+    "sha256": "f5706bb057951632456ecbc496dfd01f0e1598718cb31c464c74a6b1fe79c837"
+   },
+   {
+    "path": "apps/pwa/public/app/fonts/source-sans-3-latin-ext-600-normal.woff2",
+    "sha256": "5727d1da676bb59d22a985ccb0506219e25e847738214fec4eb00c17bed81ffc"
+   },
+   {
+    "path": "apps/pwa/public/app/i18n/en.json",
+    "sha256": "2fcd75b58604767f4241e498f326c1370de7a6bc3ca3b8f9d470db75f2f52217"
+   },
+   {
+    "path": "apps/pwa/public/app/i18n/zh-Hans.json",
+    "sha256": "e17355f4d46d1a97433e3b62c7982cfa04e8c25b397a0d13c4152c3e80155437"
+   },
+   {
+    "path": "apps/pwa/public/app/icon.svg",
+    "sha256": "996bf22e2d11568ae31dbc2430c0970f18f1c3ee5667a05d9462c3b80f960bf4"
+   },
+   {
+    "path": "apps/pwa/public/app/index.html",
+    "sha256": "7153f2980340c976a415fc01b4db3df5665e424bb732d3e9bd5e2f0a3be53c0b"
+   },
+   {
+    "path": "apps/pwa/public/app/js/api.js",
+    "sha256": "65247f10dfeff55869beab91a5bf37b9920cabb969088d5c317e5ae7bde24fd1"
+   },
+   {
+    "path": "apps/pwa/public/app/js/field_check.js",
+    "sha256": "77fccf1a249238ab676fd3c128db6b376b73f484df59219c9c182c72d8f06709"
+   },
+   {
+    "path": "apps/pwa/public/app/js/field_rules.js",
+    "sha256": "c9adcc3ac2fa4ae4d723a0a7c15f2099472ace28e291fb2071088f418d5167ef"
+   },
+   {
+    "path": "apps/pwa/public/app/js/fields.js",
+    "sha256": "beed86ce7be2d3434b7173ad5c2c7c98be938e3fd55311edfce437b68e8bee00"
+   },
+   {
+    "path": "apps/pwa/public/app/js/i18n.js",
+    "sha256": "4e79b2f8cdb60c182840b96fcfbefa612dc6881d2257cb0c1e23a938309332ec"
+   },
+   {
+    "path": "apps/pwa/public/app/js/main.js",
+    "sha256": "f3a8426d89149e7c593900a8ccf8bd313ca168bdc3b4b79766ca16f68bbbb87e"
+   },
+   {
+    "path": "apps/pwa/public/app/js/offline.js",
+    "sha256": "57c13c869f88238325ae691c208775f2f853877ae03e8f9b0d32fa06f08b2eb0"
+   },
+   {
+    "path": "apps/pwa/public/app/js/queue.js",
+    "sha256": "96738d5067208140a4e8b35cf77c0622a7c22fb8abc91428614ff83bc5d1af31"
+   },
+   {
+    "path": "apps/pwa/public/app/js/render.js",
+    "sha256": "1aac18f9eeebc80b3776ad4328d97e4708131a34c5ade1fcac0b73b91ee65ae4"
+   },
+   {
+    "path": "apps/pwa/public/app/manifest.webmanifest",
+    "sha256": "0e8bcfdd16ba11ebcd94ebc75293145198ba2181ea0809e43cb30d4547eb93fa"
+   },
+   {
+    "path": "apps/pwa/public/app/menu.json",
+    "sha256": "162ad6ab97de7ddc521ffe1961ebda1f5660847c315b2df7ca117bd9b3d0af8d"
+   },
+   {
+    "path": "apps/pwa/public/app/sw.js",
+    "sha256": "cd8830d706c7e265336b67947c5c13b1628088160248d766b0a07d1c2aab6fad"
+   },
+   {
+    "path": "apps/worker/node/adapter.mjs",
+    "sha256": "d29a8ba1a32a1a6066e4f80b56d8b35b7dd13eae3e360fa1733caf19e69f3b53"
+   },
+   {
+    "path": "apps/worker/package-lock.json",
+    "sha256": "f807317e0ea28e5125c3cc73989153294017f147ca31e715eba511435bec70e2"
+   },
+   {
+    "path": "apps/worker/package.json",
+    "sha256": "5d59e5bdbfe1fa1241915cca923b4787e6713f82008b730cad36c05078a18608"
+   },
+   {
+    "path": "apps/worker/src/binding.js",
+    "sha256": "4a37d0b6afe3a8606ae3dc286e98358b692be4e79f2b1bc96096b589227025ba"
+   },
+   {
+    "path": "apps/worker/src/card.js",
+    "sha256": "132421eed26f55822f836d75289984b7c7e151714f4185295f0b7cbb2e55d14e"
+   },
+   {
+    "path": "apps/worker/src/cloudflare.js",
+    "sha256": "ce3a53c02e9f580afcf595aa8ccf0d9a8ce1864736571a057d82dfbba43c1202"
+   },
+   {
+    "path": "apps/worker/src/dispatch.js",
+    "sha256": "f4f5224a1d0769e851545399e85e86e43d757cf9eb9367f7cb3dcc4b5177a79e"
+   },
+   {
+    "path": "apps/worker/src/exec_schemas.js",
+    "sha256": "244b815cdd12b5606b7628889e313430708c134c07c677f071d7fc5d75e018e7"
+   },
+   {
+    "path": "apps/worker/src/federation.js",
+    "sha256": "874e6ec2c1ee8c6a91ff0f317b10e146af96ed1df41bceb243b10eb6c67fa1ab"
+   },
+   {
+    "path": "apps/worker/src/field_check.js",
+    "sha256": "77fccf1a249238ab676fd3c128db6b376b73f484df59219c9c182c72d8f06709"
+   },
+   {
+    "path": "apps/worker/src/field_rules.js",
+    "sha256": "c9adcc3ac2fa4ae4d723a0a7c15f2099472ace28e291fb2071088f418d5167ef"
+   },
+   {
+    "path": "apps/worker/src/http.js",
+    "sha256": "455ff8188d1ab23f940bb8de68221f2717e10eef55b0f3b97deb2e389bddd154"
+   },
+   {
+    "path": "apps/worker/src/index.js",
+    "sha256": "5ce16cad3ff298dd610540e382c48b96872def0a44e208658791f01f479b7abf"
+   },
+   {
+    "path": "apps/worker/src/jwt.js",
+    "sha256": "a32a005827c5b76c7cafff7cc82dcf962b15c7fbe6e780acc14ea9ffa76374ad"
+   },
+   {
+    "path": "apps/worker/src/mcp.js",
+    "sha256": "82f6c7d6860c99e38d3a5927828a1c9dba254f7b35a4b191ab3163d5485a6f28"
+   },
+   {
+    "path": "apps/worker/src/oauth.js",
+    "sha256": "ba0e9f32daaaf9947337b51cf428593010de56b2d3dcb23adb286d1b5ea7f5b6"
+   },
+   {
+    "path": "apps/worker/src/r2presign.js",
+    "sha256": "10e93cc41822a4421b5957b34d208fe317a35e74221378dfca66157bbf97df8f"
+   },
+   {
+    "path": "apps/worker/src/release.js",
+    "sha256": "69984aef38a55ba60e6907dbfcd327895e61960df2e2192a46876ca664a4abdc"
+   },
+   {
+    "path": "apps/worker/src/schema.js",
+    "sha256": "796d37095ecb151e6fa462738f089d884f9d8136769d48ccc74e0d3827622cbe"
+   },
+   {
+    "path": "apps/worker/src/sin_detector.js",
+    "sha256": "c7cfcd43c1921a65e8b93d7877d1a4e60cd09fca4927f9fdcd8f8dce8e79eded"
+   },
+   {
+    "path": "apps/worker/wrangler.template.toml",
+    "sha256": "daec25f7008bdbd6a5d3be6d25c919c0bec77a230c73b09db0ad55ae1ea26819"
+   },
+   {
+    "path": "db/bootstrap/B001_bootstrap.sql",
+    "sha256": "9d3654378cc92a96719e91b0a704bc55459c49857a014a8e67aab2e8ac70c7dd"
+   },
+   {
+    "path": "db/bootstrap/B002_bootstrap_s4.sql",
+    "sha256": "d8a2fb3bfdb581abf3d771fe484137ad188beb7b109b0a029c996296ef70d0d1"
+   },
+   {
+    "path": "db/bootstrap/B003_audit_owner.sql",
+    "sha256": "2f4679aefa665c72d7023c558a95bf4a461dd8a1578aa61643451d5207f77254"
+   },
+   {
+    "path": "db/tools/run_migrations.py",
+    "sha256": "902241b78251c7ffdc0815335d0c4a055054d4905545f1e7f6cbf9d3dc31141c"
+   },
+   {
+    "path": "deploy/README_owner_deploy_zh.txt",
+    "sha256": "a1276c265fc81459a8147a4276fa693b413852b49eaf898ef77391bf68577e59"
+   },
+   {
+    "path": "deploy/backup/backup.yml",
+    "sha256": "02b67546526e1abd706ae196f4f8c19d599d6626c40a1c7942bb35269c334c28"
+   },
+   {
+    "path": "deploy/clean_start.py",
+    "sha256": "95a44f90b8694b2836f9c212d0630bc371f744991ac62f620dd789f80f6b20a0"
+   },
+   {
+    "path": "deploy/install_instance.py",
+    "sha256": "6e7f2011107f1e91981cf1df82f38c60e7f2029a0857289715394c090e90853c"
+   },
+   {
+    "path": "deploy/neon_ws_bridge.mjs",
+    "sha256": "909e0a1cc6656ad806e087975c82669ecc680920f9ddabab1c59bfe603f6580e"
+   },
+   {
+    "path": "deploy/owner_deploy.mjs",
+    "sha256": "622e2115a81d44294cd0351f3c13f2b08ad33216a20857c7f62996de7c5730fb"
+   },
+   {
+    "path": "deploy/package-lock.json",
+    "sha256": "dea6ca3aaac9236eee61200de2f10da72df8178de42dc70e6128b4172bc812bf"
+   },
+   {
+    "path": "deploy/package.json",
+    "sha256": "0fb29c5a22d6d19881dab5c66bf6b78fdf65fc1efa0db012ed094c05488f246c"
+   },
+   {
+    "path": "deploy/upgrade_release.py",
+    "sha256": "9930a73880289c44d9a243b20eb436f6f840efc2180ef0de86d37672d70a533e"
+   },
+   {
+    "path": "tools/s4/release_sign.py",
+    "sha256": "7efab9cb6718784462db9f4df2bb022d2bbe990b089d3f0669f8282597e2794f"
+   }
+  ],
+  "roots": [
+   "apps/executor",
+   "apps/pwa/public",
+   "apps/worker/src",
+   "apps/worker/node",
+   "apps/worker/package.json",
+   "apps/worker/package-lock.json",
+   "apps/worker/wrangler.template.toml",
+   "deploy",
+   "db/bootstrap",
+   "db/tools",
+   "tools/s4/release_sign.py"
+  ],
+  "sha256": "941bc04985635668c6f78e8fe4f2d8970e9496d3ff0e0f600bb1fbac70118ffc"
+ },
  "worker": {
   "supports_schema": {
    "core": [
@@ -626,11 +1227,11 @@
     "0109"
    ],
    "extension": [
-    "9059",
-    "9060"
+    "9088",
+    "9089"
    ]
   },
-  "version": "V1.0-R24",
+  "version": "V2.0-R01",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

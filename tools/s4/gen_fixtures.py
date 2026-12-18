@@ -2,7 +2,7 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
 """TST-1 synthetic fixture generator (WP matrix V1.2 phase 2.7): fills a mock provider root (BNX_MOCK_ROOT) with a household's
-worth of synthetic inputs for the Executor jobs, so DOC_DISCOVER/DOC_PROCESS, INDEX_CONSUME and MAIL_EXACT_FETCH can be run
+worth of synthetic inputs for the Executor jobs, so DOC_DISCOVER/DOC_PROCESS and INDEX_CONSUME can be run
 end to end without any cloud account.
 
 Every value is synthetic. Identification numbers are generated from the test corpus generator (tests/py/sin_corpus.py) and
@@ -12,7 +12,6 @@ Writes:
   drive/   Inbox: N monthly chequing statements (CSV), N card statements (PDF), one Owner-redacted slip (PDF, label kept,
            number removed), one slip with a visible number (to be QUARANTINED), one ZIP (SCAN_INCOMPLETE)
   index/   index-ref.json: one record per filed Inbox file (contract bnx-shared-index-consumer/1.0) + a CRA notice record
-  mail/    mbx-owner-gmail: one statement notice per month with a PDF attachment (digit-free Message-IDs, L-INT-1)
   MANIFEST.json  what was written (ids, kinds, expected verdicts); no values
 
 Usage: gen_fixtures.py --root DIR [--months 3] [--seed 1]"""
@@ -48,8 +47,8 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     rnd = random.Random(a.seed)
-    drive, index, mb = P.MockDrive(a.root), P.MockIndex(a.root), P.MockMailbox(a.root, "mbx-owner-gmail")
-    man = {"seed": a.seed, "drive": [], "index": [], "mail": []}
+    drive, index = P.MockDrive(a.root), P.MockIndex(a.root)      # no mailbox: the Executor never opens one (9086, BR-IN-6)
+    man = {"seed": a.seed, "drive": [], "index": []}
     base = {k: "" for k in P.INDEX_COLUMNS}
     recs = []
     for m in range(1, a.months + 1):
@@ -60,10 +59,6 @@ def main():
                      "Processed Date": f"2026-{m:02d}-28"})
         g = drive.put_inbox(DF.pdf_clean(), f"Synthetic card statement 2026-{m:02d}.pdf")
         man["drive"].append({"file_id": g["source_file_id"], "kind": "card_pdf", "expect": "PENDING_DECLARATION (no classifier)"})
-        raw = P.eml_bytes("Statements <statements@synthbank.example>", "owner@family.example", "Your synthetic statement is ready",
-                          f"<statement-{word(rnd)}@synthbank.example>", attachments=[("statement.pdf", DF.pdf_clean(), "application/pdf")])
-        pid = mb.put(raw)
-        man["mail"].append({"provider_message_id": pid, "kind": "statement_notice_with_pdf"})
     r = drive.put_inbox(DF.pdf_redacted_t4(), "Synthetic slip redacted.pdf")
     man["drive"].append({"file_id": r["source_file_id"], "kind": "redacted_slip_pdf", "expect": "PENDING_DECLARATION; admissible after the Owner declares"})
     v = drive.put_inbox(DF.pdf_visible(DF.v("luhn", a.seed + 100)), "Synthetic slip.pdf")
@@ -77,7 +72,7 @@ def main():
     man["index"] = [{"location": "index-ref", "records": len(recs), "note": "register with location_secret_ref sm://synthetic/index-ref"}]
     with open(os.path.join(os.path.abspath(a.root), "MANIFEST.json"), "w") as fh:
         json.dump(man, fh, indent=1)
-    print(f"ok: {len(man['drive'])} Inbox files, {len(recs)} index records, {len(man['mail'])} messages under {os.path.abspath(a.root)}")
+    print(f"ok: {len(man['drive'])} Inbox files, {len(recs)} index records under {os.path.abspath(a.root)}")
 
 
 if __name__ == "__main__":

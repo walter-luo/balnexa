@@ -1,0 +1,1202 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "USD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {
+  "A": {
+   "amount": "5000.00",
+   "date": "2022-12-31"
+  },
+  "B": {
+   "amount": "1000.00",
+   "date": "2022-12-31"
+  },
+  "C": {
+   "amount": "200.00",
+   "date": "2022-12-31"
+  }
+ },
+ "description": "AT-BR-S08: three years, two banks, two currencies, cross-bank transfers, a mail duplicate, a split statement, a multi-statement file, a failing file, a protected file, an out-of-scope file, a coverage gap and one scanned statement. Synthetic only.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "5000.00",
+   "date": "2022-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "1000.00",
+   "date": "2022-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "200.00",
+   "date": "2022-12-31",
+   "type": "opening"
+  }
+ ],
+ "intake": {
+  "chronological": [
+   "protected-statement",
+   "a-2022q4",
+   "b-2023-all",
+   "a-2023q1",
+   "c-2023q1",
+   "a-2023q2",
+   "c-2023q2",
+   "a-2023q3",
+   "a-2023q4",
+   "c-2023q4",
+   "a-2024q1",
+   "b-2024q1",
+   "c-2024q1",
+   "a-2024q2-part1",
+   "a-2024q2-part2",
+   "b-2024q2",
+   "c-2024q2",
+   "a-2024q3",
+   "b-2024q3",
+   "c-2024q3",
+   "a-2024q4",
+   "b-2024q4",
+   "c-2024q4",
+   "a-2025q1",
+   "b-2025q1",
+   "c-2025q1",
+   "a-2025q2",
+   "b-2025q2",
+   "c-2025q2",
+   "a-2025q3",
+   "b-2025q3",
+   "c-2025q3",
+   "a-2025q4",
+   "b-2025q4",
+   "c-2025q4"
+  ],
+  "files": [
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2023q1",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "6799.55",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2023-01-15",
+        "description": "Synthetic salary 2023 Q1"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2023-03-20",
+        "description": "Synthetic groceries 2023 Q1"
+       }
+      ],
+      "opening": "5000.00",
+      "period_from": "2023-01-01",
+      "period_to": "2023-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2023q1",
+    "origin": "drv-a-2023q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2023q2",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "8099.10",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2023-04-15",
+        "description": "Synthetic salary 2023 Q2"
+       },
+       {
+        "amount": "-500.00",
+        "counter": "acct:B",
+        "date": "2023-05-10",
+        "description": "Synthetic transfer to Bank Two 2023"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2023-06-20",
+        "description": "Synthetic groceries 2023 Q2"
+       }
+      ],
+      "opening": "6799.55",
+      "period_from": "2023-04-01",
+      "period_to": "2023-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2023q2",
+    "origin": "drv-a-2023q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2023q3",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "9898.65",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2023-07-15",
+        "description": "Synthetic salary 2023 Q3"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2023-09-20",
+        "description": "Synthetic groceries 2023 Q3"
+       }
+      ],
+      "opening": "8099.10",
+      "period_from": "2023-07-01",
+      "period_to": "2023-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2023q3",
+    "origin": "drv-a-2023q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2023q4",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "11698.20",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2023-10-15",
+        "description": "Synthetic salary 2023 Q4"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2023-12-20",
+        "description": "Synthetic groceries 2023 Q4"
+       }
+      ],
+      "opening": "9898.65",
+      "period_from": "2023-10-01",
+      "period_to": "2023-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2023q4",
+    "origin": "drv-a-2023q4",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2024q1",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "13497.75",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2024-01-15",
+        "description": "Synthetic salary 2024 Q1"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2024-03-20",
+        "description": "Synthetic groceries 2024 Q1"
+       }
+      ],
+      "opening": "11698.20",
+      "period_from": "2024-01-01",
+      "period_to": "2024-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2024q1",
+    "origin": "drv-a-2024q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2024q2-part1",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2024-04-15",
+        "description": "Synthetic salary 2024 Q2"
+       },
+       {
+        "amount": "-500.00",
+        "counter": "acct:B",
+        "date": "2024-05-10",
+        "description": "Synthetic transfer to Bank Two 2024"
+       }
+      ],
+      "opening": "13497.75",
+      "part": {
+       "count": 2,
+       "index": 1,
+       "key": "a-2024q2"
+      },
+      "period_from": "2024-04-01",
+      "period_to": "2024-05-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2024q2-part1",
+    "origin": "drv-a-2024q2-part1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2024q2-part2",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "14797.30",
+      "lines": [
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2024-06-20",
+        "description": "Synthetic groceries 2024 Q2"
+       }
+      ],
+      "part": {
+       "count": 2,
+       "index": 2,
+       "key": "a-2024q2"
+      },
+      "period_from": "2024-06-01",
+      "period_to": "2024-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2024q2-part2",
+    "origin": "drv-a-2024q2-part2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2024q3",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "16596.85",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2024-07-15",
+        "description": "Synthetic salary 2024 Q3"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2024-09-20",
+        "description": "Synthetic groceries 2024 Q3"
+       }
+      ],
+      "opening": "14797.30",
+      "period_from": "2024-07-01",
+      "period_to": "2024-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2024q3",
+    "origin": "drv-a-2024q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2024q4",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "18396.40",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2024-10-15",
+        "description": "Synthetic salary 2024 Q4"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2024-12-20",
+        "description": "Synthetic groceries 2024 Q4"
+       }
+      ],
+      "opening": "16596.85",
+      "period_from": "2024-10-01",
+      "period_to": "2024-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2024q4",
+    "origin": "drv-a-2024q4",
+    "outcome": "read"
+   },
+   {
+    "also": [
+     {
+      "channel": "mail",
+      "origin": "mail-msg-0042-att-1"
+     }
+    ],
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2025q1",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "20195.95",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2025-01-15",
+        "description": "Synthetic salary 2025 Q1"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2025-03-20",
+        "description": "Synthetic groceries 2025 Q1"
+       }
+      ],
+      "opening": "18396.40",
+      "period_from": "2025-01-01",
+      "period_to": "2025-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2025q1",
+    "origin": "drv-a-2025q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2025q2",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "21495.50",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2025-04-15",
+        "description": "Synthetic salary 2025 Q2"
+       },
+       {
+        "amount": "-500.00",
+        "counter": "acct:B",
+        "date": "2025-05-10",
+        "description": "Synthetic transfer to Bank Two 2025"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2025-06-20",
+        "description": "Synthetic groceries 2025 Q2"
+       }
+      ],
+      "opening": "20195.95",
+      "period_from": "2025-04-01",
+      "period_to": "2025-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2025q2",
+    "origin": "drv-a-2025q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2025q3",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "23295.05",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2025-07-15",
+        "description": "Synthetic salary 2025 Q3"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2025-09-20",
+        "description": "Synthetic groceries 2025 Q3"
+       }
+      ],
+      "opening": "21495.50",
+      "period_from": "2025-07-01",
+      "period_to": "2025-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2025q3",
+    "origin": "drv-a-2025q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2025q4",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "25094.60",
+      "lines": [
+       {
+        "amount": "3000.00",
+        "counter": "cat:income:Salary",
+        "date": "2025-10-15",
+        "description": "Synthetic salary 2025 Q4"
+       },
+       {
+        "amount": "-1200.45",
+        "counter": "cat:expense:Groceries",
+        "date": "2025-12-20",
+        "description": "Synthetic groceries 2025 Q4"
+       }
+      ],
+      "opening": "23295.05",
+      "period_from": "2025-10-01",
+      "period_to": "2025-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2025q4",
+    "origin": "drv-a-2025q4",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2023-all",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "919.90",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2023-03-05",
+        "description": "Synthetic utilities 2023 Q1"
+       }
+      ],
+      "opening": "1000.00",
+      "period_from": "2023-01-01",
+      "period_to": "2023-03-31"
+     },
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1339.80",
+      "lines": [
+       {
+        "amount": "500.00",
+        "counter": "acct:A",
+        "date": "2023-05-12",
+        "description": "Synthetic transfer from Bank One 2023"
+       },
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2023-06-05",
+        "description": "Synthetic utilities 2023 Q2"
+       }
+      ],
+      "opening": "919.90",
+      "period_from": "2023-04-01",
+      "period_to": "2023-06-30"
+     },
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1259.70",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2023-09-05",
+        "description": "Synthetic utilities 2023 Q3"
+       }
+      ],
+      "opening": "1339.80",
+      "period_from": "2023-07-01",
+      "period_to": "2023-09-30"
+     },
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1179.60",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2023-12-05",
+        "description": "Synthetic utilities 2023 Q4"
+       }
+      ],
+      "opening": "1259.70",
+      "period_from": "2023-10-01",
+      "period_to": "2023-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2023-all",
+    "origin": "drv-b-2023-all",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2024q1",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1099.50",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2024-03-05",
+        "description": "Synthetic utilities 2024 Q1"
+       }
+      ],
+      "opening": "1179.60",
+      "period_from": "2024-01-01",
+      "period_to": "2024-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2024q1",
+    "origin": "drv-b-2024q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2024q2",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1519.40",
+      "lines": [
+       {
+        "amount": "500.00",
+        "counter": "acct:A",
+        "date": "2024-05-12",
+        "description": "Synthetic transfer from Bank One 2024"
+       },
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2024-06-05",
+        "description": "Synthetic utilities 2024 Q2"
+       }
+      ],
+      "opening": "1099.50",
+      "period_from": "2024-04-01",
+      "period_to": "2024-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2024q2",
+    "origin": "drv-b-2024q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2024q3",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1439.30",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2024-09-05",
+        "description": "Synthetic utilities 2024 Q3"
+       }
+      ],
+      "opening": "1519.40",
+      "period_from": "2024-07-01",
+      "period_to": "2024-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2024q3",
+    "origin": "drv-b-2024q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2024q4",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1359.20",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2024-12-05",
+        "description": "Synthetic utilities 2024 Q4"
+       }
+      ],
+      "opening": "1439.30",
+      "period_from": "2024-10-01",
+      "period_to": "2024-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2024q4",
+    "origin": "drv-b-2024q4",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2025q1",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1279.10",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2025-03-05",
+        "description": "Synthetic utilities 2025 Q1"
+       }
+      ],
+      "opening": "1359.20",
+      "period_from": "2025-01-01",
+      "period_to": "2025-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2025q1",
+    "origin": "drv-b-2025q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2025q2",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1699.00",
+      "lines": [
+       {
+        "amount": "500.00",
+        "counter": "acct:A",
+        "date": "2025-05-12",
+        "description": "Synthetic transfer from Bank One 2025"
+       },
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2025-06-05",
+        "description": "Synthetic utilities 2025 Q2"
+       }
+      ],
+      "opening": "1279.10",
+      "period_from": "2025-04-01",
+      "period_to": "2025-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2025q2",
+    "origin": "drv-b-2025q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2025q3",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1618.90",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2025-09-05",
+        "description": "Synthetic utilities 2025 Q3"
+       }
+      ],
+      "opening": "1699.00",
+      "period_from": "2025-07-01",
+      "period_to": "2025-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "b-2025q3",
+    "origin": "drv-b-2025q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE b-2025q4",
+    "extracts": [
+     {
+      "account": "B",
+      "amount_source": "text_layer",
+      "closing": "1538.80",
+      "lines": [
+       {
+        "amount": "-80.10",
+        "counter": "cat:expense:Utilities",
+        "date": "2025-12-05",
+        "description": "Synthetic utilities 2025 Q4"
+       }
+      ],
+      "opening": "1618.90",
+      "period_from": "2025-10-01",
+      "period_to": "2025-12-31"
+     }
+    ],
+    "fail_first": 2,
+    "media_type": "application/pdf",
+    "name": "b-2025q4",
+    "origin": "drv-b-2025q4",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2023q1",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "201.25",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2023-03-28",
+        "description": "Synthetic interest 2023 Q1"
+       }
+      ],
+      "opening": "200.00",
+      "period_from": "2023-01-01",
+      "period_to": "2023-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2023q1",
+    "origin": "drv-c-2023q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2023q2",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "202.50",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2023-06-28",
+        "description": "Synthetic interest 2023 Q2"
+       }
+      ],
+      "opening": "201.25",
+      "period_from": "2023-04-01",
+      "period_to": "2023-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2023q2",
+    "origin": "drv-c-2023q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2023q4",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "203.75",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2023-12-28",
+        "description": "Synthetic interest 2023 Q4"
+       }
+      ],
+      "opening": "202.50",
+      "period_from": "2023-10-01",
+      "period_to": "2023-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2023q4",
+    "origin": "drv-c-2023q4",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2024q1",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "205.00",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2024-03-28",
+        "description": "Synthetic interest 2024 Q1"
+       }
+      ],
+      "opening": "203.75",
+      "period_from": "2024-01-01",
+      "period_to": "2024-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2024q1",
+    "origin": "drv-c-2024q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2024q2",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "206.25",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2024-06-28",
+        "description": "Synthetic interest 2024 Q2"
+       }
+      ],
+      "opening": "205.00",
+      "period_from": "2024-04-01",
+      "period_to": "2024-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2024q2",
+    "origin": "drv-c-2024q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2024q3",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "207.50",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2024-09-28",
+        "description": "Synthetic interest 2024 Q3"
+       }
+      ],
+      "opening": "206.25",
+      "period_from": "2024-07-01",
+      "period_to": "2024-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2024q3",
+    "origin": "drv-c-2024q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2024q4",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "208.75",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2024-12-28",
+        "description": "Synthetic interest 2024 Q4"
+       }
+      ],
+      "opening": "207.50",
+      "period_from": "2024-10-01",
+      "period_to": "2024-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2024q4",
+    "origin": "drv-c-2024q4",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2025q1",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "210.00",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2025-03-28",
+        "description": "Synthetic interest 2025 Q1"
+       }
+      ],
+      "opening": "208.75",
+      "period_from": "2025-01-01",
+      "period_to": "2025-03-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2025q1",
+    "origin": "drv-c-2025q1",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2025q2",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "211.25",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2025-06-28",
+        "description": "Synthetic interest 2025 Q2"
+       }
+      ],
+      "opening": "210.00",
+      "period_from": "2025-04-01",
+      "period_to": "2025-06-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2025q2",
+    "origin": "drv-c-2025q2",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2025q3",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "text_layer",
+      "closing": "212.50",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2025-09-28",
+        "description": "Synthetic interest 2025 Q3"
+       }
+      ],
+      "opening": "211.25",
+      "period_from": "2025-07-01",
+      "period_to": "2025-09-30"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2025q3",
+    "origin": "drv-c-2025q3",
+    "outcome": "read"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE c-2025q4",
+    "extracts": [
+     {
+      "account": "C",
+      "amount_source": "ocr",
+      "closing": "213.75",
+      "lines": [
+       {
+        "amount": "1.25",
+        "counter": "cat:income:Interest",
+        "date": "2025-12-28",
+        "description": "Synthetic interest 2025 Q4"
+       }
+      ],
+      "opening": "212.50",
+      "period_from": "2025-10-01",
+      "period_to": "2025-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "c-2025q4",
+    "origin": "drv-c-2025q4",
+    "outcome": "read",
+    "scanned": true
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE protected-statement",
+    "media_type": "application/pdf",
+    "name": "protected-statement",
+    "origin": "drv-protected",
+    "outcome": "password_protected"
+   },
+   {
+    "channel": "drive",
+    "content": "SYNTHETIC BALNEXA TEST FILE a-2022q4",
+    "extracts": [
+     {
+      "account": "A",
+      "amount_source": "text_layer",
+      "closing": "5000.00",
+      "lines": [],
+      "opening": "5000.00",
+      "period_from": "2022-10-01",
+      "period_to": "2022-12-31"
+     }
+    ],
+    "media_type": "application/pdf",
+    "name": "a-2022q4",
+    "origin": "drv-a-2022q4",
+    "outcome": "out_of_scope"
+   }
+  ],
+  "ocr_confirm": {
+   "c-2025q4": []
+  },
+  "selection": {
+   "years": [
+    2023,
+    2024,
+    2025
+   ]
+  },
+  "shuffled": [
+   "a-2023q1",
+   "a-2022q4",
+   "a-2024q3",
+   "b-2024q4",
+   "c-2024q2",
+   "a-2023q4",
+   "c-2025q1",
+   "a-2025q3",
+   "protected-statement",
+   "a-2023q3",
+   "a-2025q4",
+   "c-2023q4",
+   "a-2024q2-part2",
+   "c-2023q2",
+   "b-2025q3",
+   "c-2023q1",
+   "a-2025q2",
+   "c-2025q4",
+   "b-2025q1",
+   "a-2025q1",
+   "b-2024q3",
+   "b-2024q1",
+   "c-2024q1",
+   "b-2025q4",
+   "c-2025q2",
+   "a-2023q2",
+   "a-2024q4",
+   "b-2025q2",
+   "a-2024q2-part1",
+   "b-2024q2",
+   "c-2024q3",
+   "c-2025q3",
+   "b-2023-all",
+   "c-2024q4",
+   "a-2024q1"
+  ]
+ },
+ "literal": {
+  "intake.final.balances.A": "25094.60",
+  "intake.final.balances.B": "1538.80",
+  "intake.final.balances.C": "213.75",
+  "intake.statement_count": 35,
+  "intake.transfer_pairs": 3,
+  "intake.unique_files": 35
+ }
+}

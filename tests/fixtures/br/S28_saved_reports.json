@@ -1,0 +1,70 @@
+{
+ "name": "S28 saved reports: each dependency marks stale, revocation first; INT-5 historical replay",
+ "note": "Synthetic. BR-RPT-4, BR-INT-5; AT-BR-S28, AT-BR-INT-5. Every step saves a fresh report just before its change (start afresh) and expects exactly the dependency's reason among the reasons; the saved result re-displays byte for byte and recomputes to the same SHA-256 at its ledger version under its saved scope.",
+ "as_of": "2026-01-31",
+ "accounts": {
+  "A": {"kind": "bank_deposit", "currency": "CAD", "institution": "Synthetic Bank A"},
+  "B": {"kind": "bank_deposit", "currency": "CAD", "institution": "Synthetic Bank B"},
+  "D": {"kind": "bank_deposit", "currency": "USD", "institution": "Synthetic Bank D"},
+  "E": {"kind": "bank_deposit", "currency": "CAD", "institution": "Synthetic Bank E"},
+  "I": {"kind": "investment", "currency": "CAD", "institution": "Synthetic Broker I"}
+ },
+ "events": [
+  {"type": "opening", "account": "A", "amount": "1000.00", "date": "2026-01-01"},
+  {"type": "opening", "account": "B", "amount": "0.00", "date": "2026-01-01"},
+  {"type": "opening", "account": "D", "amount": "100.00", "date": "2026-01-01"},
+  {"type": "opening", "account": "E", "amount": "0.00", "date": "2026-01-01"},
+  {"type": "opening", "account": "I", "amount": "0.00", "date": "2026-01-01"},
+  {"type": "income", "account": "A", "amount": "500.00", "date": "2026-01-15", "category": "Salary", "name": "J_SALARY"},
+  {"type": "bank_purchase", "account": "A", "amount": "120.00", "date": "2026-01-20", "category": "Groceries", "name": "J1"},
+  {"type": "internal_transfer", "from": "A", "to": "B", "amount": "200.00", "date": "2026-01-25"},
+  {"type": "income", "account": "E", "amount": "50.00", "date": "2026-01-10", "category": "Interest", "name": "J_E"},
+  {"type": "internal_transfer", "from": "A", "to": "I", "amount": "100.00", "date": "2026-01-12", "name": "J_BUY", "investment_subscription": true}
+ ],
+ "investments": {"instrument": "FUND1", "lot": {"account": "I", "units": "10", "cost": "100.00", "date": "2026-01-12"},
+                 "price": {"date": "2026-01-29", "price": "10.50"}},
+ "saved_reports": {
+  "steps": [
+   {"dependency": "ledger", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "bank_purchase", "account": "A", "amount": "30.00", "date": "2026-01-28", "category": "Groceries"}},
+   {"dependency": "correction", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "correct", "target": "J1", "amount": "125.00"}},
+   {"dependency": "opening", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "opening_revision", "account": "B", "amount": "10.00", "date": "2026-01-01"}},
+   {"dependency": "ownership", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "ownership", "account": "A", "party": "P1", "kind": "legal_owner", "share": "1", "effective_from": "2026-01-01"}},
+   {"dependency": "tax_allocation", "report": "RP-16", "params": {"tax_year": 2026, "taxpayer": "P1"},
+    "change": {"type": "ownership", "account": "A", "party": "P1", "kind": "tax_allocation", "share": "1", "effective_from": "2026-01-01"}},
+   {"dependency": "coverage", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "statement", "account": "E", "period_from": "2026-01-01", "period_to": "2026-01-31", "opening": "0.00", "closing": "50.00",
+               "rows": [{"date": "2026-01-10", "amount": "50.00", "description": "Synthetic interest", "matches": "J_E"}]}},
+   {"dependency": "fx", "report": "RP-13", "params": {"as_of": "2026-01-31", "reporting_currency": "CAD"},
+    "change": {"type": "fx_quote", "base": "USD", "quote": "CAD", "as_of": "2026-01-30", "rate": "1.3500"}},
+   {"dependency": "price", "report": "RP-10", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "price", "instrument": "FUND1", "date": "2026-01-30", "price": "10.80"}},
+   {"dependency": "definition", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "definition", "report": "RP-01"}}
+  ],
+  "unchanged": [
+   {"name": "posting after the report date", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "bank_purchase", "account": "A", "amount": "15.00", "date": "2026-02-05", "category": "Groceries"}},
+   {"name": "FX quote for a native report", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "fx_quote", "base": "USD", "quote": "CAD", "as_of": "2026-01-29", "rate": "1.3400"}},
+   {"name": "statement of a later period", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+    "change": {"type": "statement", "account": "E", "period_from": "2026-02-01", "period_to": "2026-02-28", "opening": "50.00", "closing": "55.00",
+               "rows": [{"date": "2026-02-10", "amount": "5.00", "description": "Synthetic interest",
+                         "post": {"type": "income", "account": "E", "amount": "5.00", "date": "2026-02-10", "category": "Interest"}}]}}
+  ],
+  "revocation": {"member_account": "A", "report": "RP-01", "params": {"as_of": "2026-01-31"},
+                 "change": {"type": "bank_purchase", "account": "A", "amount": "12.00", "date": "2026-01-27", "category": "Groceries"},
+                 "artifact_ref": "drive:synthetic/saved-report-rp01.pdf"}
+ },
+ "literal": {
+  "int5.before.balances.A": "1080.00", "int5.before.known_net.CAD": "1280.00",
+  "int5.after.balances.A": "1075.00", "int5.after.known_net.CAD": "1275.00",
+  "int5.after_widened.known_net.CAD": "1325.00",
+  "saved_reports.steps.correction.reason": "BACKDATED_CORRECTION", "saved_reports.revocation.status_after": "ACCESS_REVOKED"
+ },
+ "int5": {"report": "RP-01", "params": {"as_of": "2026-01-31"}, "member_accounts": ["A", "B"], "widen": "E",
+          "correction": {"target": "J1", "amount": "125.00"}}
+}

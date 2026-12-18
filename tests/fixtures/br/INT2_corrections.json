@@ -1,0 +1,106 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  },
+  "U": {
+   "currency": "USD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  }
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "U",
+   "amount": "500.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "amount": "120.00",
+   "card": "C",
+   "category": "Groceries",
+   "date": "2026-02-03",
+   "id": "p1",
+   "type": "card_purchase"
+  },
+  {
+   "account": "A",
+   "amount": "300.00",
+   "category": "Salary",
+   "date": "2026-02-15",
+   "id": "p2",
+   "type": "income"
+  },
+  {
+   "amount": "50.00",
+   "card": "C",
+   "checkpoint": "before",
+   "date": "2026-02-20",
+   "from": "A",
+   "id": "p3",
+   "type": "card_repayment"
+  },
+  {
+   "date": "2026-03-01",
+   "reason": "Synthetic amount read wrongly",
+   "replacement": {
+    "amount": "102.00",
+    "card": "C",
+    "category": "Groceries",
+    "date": "2026-02-03",
+    "id": "p1r",
+    "type": "card_purchase"
+   },
+   "target": "p1",
+   "type": "correct"
+  }
+ ],
+ "expect": {
+  "correction": {
+   "replacement_type": "correction_replacement",
+   "reversal_type": "correction_reversal",
+   "second correction of the same journal": "ALREADY_CORRECTED"
+  },
+  "direct": {
+   "delete journal_correction": "APPEND_ONLY",
+   "delete journal_entry": "APPEND_ONLY",
+   "delete journal_line": "APPEND_ONLY",
+   "insert line into posted journal": "LATE_LINE",
+   "runtime role delete": "42501",
+   "runtime role insert": "42501",
+   "runtime role update": "42501",
+   "update journal_correction": "APPEND_ONLY",
+   "update journal_entry": "APPEND_ONLY",
+   "update journal_line": "APPEND_ONLY"
+  }
+ },
+ "id": "INT2",
+ "literal": {
+  "final.balances.A": "1250.00",
+  "final.balances.C": "52.00",
+  "final.by_currency.CAD.consumption": "102.00",
+  "final.by_currency.CAD.liabilities": "52.00",
+  "steps.before.balances.C": "70.00"
+ },
+ "source": "BR V2.1 §3.1A BR-INT-2 and §8.2 AT-BR-INT-2"
+}

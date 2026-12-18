@@ -86,7 +86,8 @@ def t_trail(server, ev):
             f"{mcp.split(':')[0]}")
 
 
-@test("AT-CAT-02", "D-CORE9-2 (catalog delta blocks: committed migrations are never edited; merged blocks = derivation)")
+@test("AT-CAT-02", "D-CORE9-2 (catalog delta blocks: committed migrations are never edited; merged blocks = derivation; "
+                  "a later block retires a dropped function by name, 9083)")
 def t_delta(server, ev):
     H = C1.v2_household(server, "bnx_c16cat")
     db = H.db
@@ -98,7 +99,8 @@ def t_delta(server, ev):
         src = open(os.path.join(h.ROOT, "db", "migrations", f)).read()
         if "@@CATALOG-BEGIN" in src:
             fns = re.findall(r"^comment on function ([a-z0-9_.]+)\(", src, re.M)
-            blocks[f[:4]] = len(fns); names.update(fns)
+            gone = re.findall(r"^-- retired: ([a-z0-9_.]+)\(", src, re.M)          # 9083: dropped by the same migration
+            blocks[f[:4]] = len(fns) + len(gone); names.update(fns); names.difference_update(gone)
     with psycopg.connect(h.dsn(server, "bnx_migrator", db)) as cx:
         live = cx.execute("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
                           "where n.nspname = 'bnx' and obj_description(p.oid, 'pg_proc') like '{\"channels\"%'").fetchone()[0]

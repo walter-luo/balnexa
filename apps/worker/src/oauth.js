@@ -15,14 +15,16 @@ import { json, errCode, letters } from './http.js';
 
 export const SCOPES = ['finance.read', 'finance.draft', 'documents.read', 'documents.propose', 'tax.read', 'tax.propose', 'reports.read',
   'handoff.read', 'handoff.prepare', 'alerts.summary.read', 'offline_access', 'review.write'];
-// what the consent screen can grant in this release (D-AIH-6): documents.read needs a document-class subset and tax.* the
-// taxpayer subset of WP-TAX (G-CRA-1), neither of which the consent screen offers yet; alerts.summary.read has no tool
-export const CONSENTABLE = ['finance.read', 'finance.draft', 'reports.read', 'handoff.read', 'handoff.prepare', 'offline_access', 'review.write'];  // review.write: 9055
+// what the consent screen can grant in this release (D-AIH-6): tax.read with its taxpayer subset and tax document classes
+// (9080, BR-MEM-4: the screen offers both); documents.read (no AI tool reads documents) and tax.propose (no tool) stay out;
+// alerts.summary.read has no tool
+export const CONSENTABLE = ['finance.read', 'finance.draft', 'reports.read', 'tax.read', 'handoff.read', 'handoff.prepare', 'offline_access',
+  'review.write'];  // review.write: 9055; tax.read: 9080
 // D-AIH-16 (9044): the hint names finance.draft too. Claude requests exactly the hinted scopes, so without it the consent screen
 // could never offer drafting; the screen still starts with draft scopes unticked (D-AIH-11), so the member decides.
 // R18 (ISS-20261124-027): ChatGPT also requests exactly the hinted scopes, so the hint names handoff.read and review.write (9055)
 // too; the screen starts review.write unticked (9057: it may be combined with finance.draft).
-export const HINT_SCOPE = 'finance.read finance.draft reports.read handoff.read review.write offline_access';
+export const HINT_SCOPE = 'finance.read finance.draft reports.read tax.read handoff.read review.write offline_access';   // tax.read: 9080
 
 export const instanceUrl = (env) => String(env.BNX_PUBLIC_URL || env.APP_ORIGIN || '').replace(/\/+$/, '');
 export const resources = (env) => ({ mcp: `${instanceUrl(env)}/mcp`, api: `${instanceUrl(env)}/api` });

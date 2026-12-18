@@ -1,0 +1,36 @@
+{
+ "id": "AT-BR-FIELD",
+ "variant": "table",
+ "fixture": null,
+ "status": "PASS",
+ "expected": {
+  "catalog_parameters": 664,
+  "without_rule": [],
+  "unknown_class": [],
+  "gateway_equals_pwa": true,
+  "generator_problems": [],
+  "pwa_fields": 25,
+  "classes_without_texts": []
+ },
+ "actual": {
+  "catalog_parameters": 664,
+  "without_rule": [],
+  "unknown_class": [],
+  "gateway_equals_pwa": true,
+  "generator_problems": [],
+  "pwa_fields": 25,
+  "classes_without_texts": []
+ },
+ "negative": "a catalog parameter without a rule, a class without texts, or differing Gateway/PWA copies fail the case",
+ "schema_version": null,
+ "db": null,
+ "duration_s": 12.06,
+ "environment": {
+  "commit": "ddee8eedf2d567f894b0c3adf93dc48029ccbbe0",
+  "server": "pg16",
+  "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "oracle_version": "br-oracle/1.23",
+  "fixture_manifest_sha256": "e02d2eec133c45a51eb9989fa2c4ea054c5cfa69263676076f374f42a621e95d",
+  "label": "author-run"
+ }
+}

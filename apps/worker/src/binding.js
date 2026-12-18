@@ -1,6 +1,7 @@
 // Copyright 2026 Walter Luo
 // SPDX-License-Identifier: Apache-2.0
-// Binding checks B1/B2/B3/B8 (Amendment 03 §5.2; AE V1.2 §6) and the bnx-tools/1.0 catalog cache (CORE-7).
+// Binding checks B1/B2/B3/B8 (Amendment 03 §5.2; AE V1.2 §6), B9 (data class, WP13 9086; BR-INST-1) and the bnx-tools/1.0
+// catalog cache (CORE-7).
 // Run on the first request of an isolate and again at most every 10 minutes (isolate memory, never KV). A failure answers
 // every route except GET /api/v1/health with 503 (fail closed, ISO-4) and is re-checked after 60 s so a corrected deploy
 // recovers quickly. B7 (audience) is enforced per call by bnx.resolve_actor (9017) with the audience the Gateway sends.
@@ -33,6 +34,10 @@ export function evaluate(env, facts, release = RELEASE) {
   const sh = (facts && facts.schema_head) || {};
   if (!within(sh.core, release.supports_schema.core) || !within(sh.extension, release.supports_schema.extension)) failed.push('B3');
   if (!sameFlags(modulesOf(env), facts && facts.active && facts.active.flags)) failed.push('B8');
+  // B9 (9086): the data class the Worker was deployed for (BNX_DATA_CLASS; synthetic when unset) equals the database's
+  // (household_setting data_class; synthetic when unset): a test Worker never serves a real instance and a production Worker
+  // never serves a synthetic one. Mixed test and production resources fail closed.
+  if ((env.BNX_DATA_CLASS || 'synthetic') !== ((facts && facts.data_class) || 'synthetic')) failed.push('B9');
   const error = failed.some((f) => f !== 'B8') ? 'BNX_BINDING_MISMATCH' : failed.length ? 'BNX_FLAG_BINDING_MISMATCH' : null;
   return { ok: failed.length === 0, failed, error };
 }

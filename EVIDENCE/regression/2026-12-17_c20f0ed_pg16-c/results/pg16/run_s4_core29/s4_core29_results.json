@@ -1,0 +1,23 @@
+{
+ "server": "pg16",
+ "seconds": 110.8,
+ "pass": 1,
+ "fail": 1,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-BKP-COPY-01",
+   "ref": "9053; UA V1.2 \u00a79.3 steps 1-8 in the copy/1 format (COPY inside the exported snapshot; K2 age; Drive round trip; copy check; promoter VERIFIED; lease as ai-runtime)",
+   "status": "PASS",
+   "detail": "copy/1 backup: COPY of every registered schema inside the snapshot of the header facts, K2 age, handed off and returned (Drive round trip), decrypted with the drill identity and checked; lease as ai-runtime; promoter VERIFIED (copy/1 psycopg 3.2.3 libpq 170000, anchor MATCH); only ciphertext handed off; refused: copy check false -> NOT_VERIFIED, no client or naming pg_dump -> TOOL_MAJOR",
+   "seconds": 18.12
+  },
+  {
+   "id": "AT-BKP-COPY-DRILL",
+   "ref": "9053; UA V1.2 \u00a79.3 step 9 (drill of a copy/1 backup: isolated target, generated preamble, header facts equal; a tampered Drive copy fails)",
+   "status": "FAIL",
+   "detail": "Fail: [{'kind': 'RESTORE_DRILL', 'item_id': 'a40c8715-5c7f-4900-ba70-bf565999a049', 'lease_id': 'b06c6f4a-c8e7-4c22-acf1-2424227e9c48', 'status': 'STAGED', 'staging_id': '339b381e-8d31-4898-a6b3-de63218d9ee0', 'stg_kind': 'restore_drill_recorded', 'outcome': 'FAIL', 'replayed': False}] ('FAIL', ['TimeoutError', 'NO_RESTORED_HEADER']) 0",
+   "seconds": 92.65
+  }
+ ]
+}

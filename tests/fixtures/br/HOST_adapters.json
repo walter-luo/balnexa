@@ -1,0 +1,344 @@
+{
+ "id": "HOST",
+ "note": "AT-BR-HOST (BR-AI-2, BR-AI-5; V4-12). Two host adapters, claude_remote_mcp and chatgpt_plugin_mcp, each through its own registered OAuth client, with identical grants (scopes, account-currencies, taxpayers) on one synthetic instance; a second synthetic instance for the binding refusal. Instruction texts, skill versions and slip amounts are synthetic; SHA-256 values are computed from these texts at run time. Live host qualification is a provider case.",
+ "hosts": {
+  "claude_remote_mcp": "host-claude",
+  "chatgpt_plugin_mcp": "host-chatgpt"
+ },
+ "grants": {
+  "scopes": [
+   "finance.read",
+   "finance.draft",
+   "tax.read"
+  ],
+  "taxpayers": [
+   "P1"
+  ],
+  "document_classes": []
+ },
+ "taxpayers": {
+  "P1": "Synthetic Taxpayer One",
+  "P2": "Synthetic Taxpayer Two"
+ },
+ "opening": {
+  "anchor_date": "2026-01-01",
+  "amount": "1000.00"
+ },
+ "entries": [
+  {
+   "amount": "45.67",
+   "date": "2026-02-10",
+   "category": "Synthetic groceries"
+  },
+  {
+   "amount": "12.30",
+   "date": "2026-03-05",
+   "category": "Synthetic groceries"
+  }
+ ],
+ "slips": [
+  {
+   "taxpayer": "P1",
+   "tax_year": 2026,
+   "slip_type": "T5",
+   "amounts": {
+    "interest": "12.34"
+   }
+  },
+  {
+   "taxpayer": "P2",
+   "tax_year": 2026,
+   "slip_type": "T5",
+   "amounts": {
+    "interest": "5.67"
+   }
+  }
+ ],
+ "queries": [
+  {
+   "name": "balances",
+   "q": "balances",
+   "args": {
+    "as_of": "2026-12-31",
+    "account_currency_ids": [
+     "$AC"
+    ]
+   }
+  },
+  {
+   "name": "ledger_accounts",
+   "q": "ledger_accounts",
+   "args": {}
+  },
+  {
+   "name": "f2_transactions",
+   "q": "f2_transactions",
+   "args": {
+    "account_currency_id": "$AC",
+    "date_from": "2026-01-01",
+    "date_to": "2026-12-31"
+   }
+  },
+  {
+   "name": "rp16_tax_income",
+   "q": "rp16_tax_income",
+   "args": {
+    "tax_year": 2026,
+    "taxpayer_party_id": "$P1"
+   }
+  },
+  {
+   "name": "instructions_status",
+   "q": "runtime_instructions",
+   "args": {}
+  }
+ ],
+ "identity_fields": [],
+ "instructions": {
+  "drive_file_id": "SyntheticInstrDoc0001",
+  "steps": [
+   {
+    "label": "owner base",
+    "op": "record",
+    "by": "owner",
+    "rev": "r1",
+    "text": "Synthetic runtime instructions v1",
+    "kind": "BASE",
+    "change_class": "ROUTINE",
+    "reason": "Initial runtime instructions"
+   },
+   {
+    "label": "claude routine change",
+    "op": "record",
+    "by": "claude_remote_mcp",
+    "rev": "r2",
+    "text": "Synthetic runtime instructions v2",
+    "kind": "BASE",
+    "change_class": "ROUTINE",
+    "reason": "Clarify the statement step",
+    "issue_ref": "#101",
+    "tests": "AT-BR-S34 instructions"
+   },
+   {
+    "label": "chatgpt temporary change for approval",
+    "op": "record",
+    "by": "chatgpt_plugin_mcp",
+    "rev": "r3",
+    "text": "Synthetic runtime instructions v3 (temporary)",
+    "kind": "TEMPORARY",
+    "expires_in_days": 30,
+    "change_class": "OWNER_APPROVAL",
+    "reason": "Temporary year-end rule",
+    "issue_ref": "#102",
+    "tests": "AT-BR-HOST expiry"
+   },
+   {
+    "label": "owner approves",
+    "op": "decide",
+    "version": 3,
+    "decision": "APPROVE"
+   },
+   {
+    "label": "expiry probe",
+    "op": "probe_expiry"
+   },
+   {
+    "label": "claude rolls back",
+    "op": "rollback",
+    "by": "claude_remote_mcp",
+    "reason": "The temporary rule is withdrawn"
+   }
+  ],
+  "expiring": {
+   "rev": "r4",
+   "text": "Synthetic runtime instructions v4 (ends today)",
+   "reason": "Temporary rule for today only"
+  }
+ },
+ "release": "v2.1.0-synthetic",
+ "skills": [
+  {
+   "name": "balnexa-entry",
+   "version": "1.2.0",
+   "status": "active"
+  },
+  {
+   "name": "balnexa-reports",
+   "version": "1.1.0",
+   "status": "active"
+  },
+  {
+   "name": "balnexa-operating-log",
+   "version": "0.1.0",
+   "status": "candidate"
+  }
+ ],
+ "stale_skill": "balnexa-reports",
+ "unknown_copy": {
+  "name": "synthetic-old-helper",
+  "version": "0.1.0"
+ },
+ "expect": {
+  "other_instance_refused": [
+   "UNAUTHENTICATED",
+   "UNAUTHENTICATED"
+  ],
+  "citations": {
+   "tax_uncited": [
+    "UNCITED",
+    [
+     "TAX_EVIDENCE_REQUIRED"
+    ]
+   ],
+   "tax_other_taxpayer": [
+    "UNCITED",
+    [
+     "NOT_AVAILABLE",
+     "TAX_EVIDENCE_REQUIRED"
+    ]
+   ],
+   "tax_cited": [
+    "CITED",
+    []
+   ],
+   "figure_log_only": [
+    "REFUSED",
+    [
+     "EVIDENCE_NOT_ACCEPTED",
+     "LEDGER_VERSION_REQUIRED",
+     "RECORD_REQUIRED"
+    ]
+   ],
+   "figure_index_summary": [
+    "REFUSED",
+    [
+     "EVIDENCE_NOT_ACCEPTED",
+     "RECORD_REQUIRED"
+    ]
+   ]
+  },
+  "instruction_states": [
+   [
+    "owner base",
+    1,
+    1
+   ],
+   [
+    "claude routine change",
+    2,
+    1
+   ],
+   [
+    "chatgpt temporary change for approval",
+    2,
+    1
+   ],
+   [
+    "owner approves",
+    3,
+    1
+   ],
+   [
+    "expiry probe",
+    3,
+    1
+   ],
+   [
+    "claude rolls back",
+    2,
+    1
+   ],
+   [
+    "temporary today",
+    4,
+    1
+   ]
+  ],
+  "one_active_always": true,
+  "temporary_expiry": {
+   "before": 3,
+   "at": 2
+  },
+  "rollback": {
+   "to_revision": "r2",
+   "to_text": "Synthetic runtime instructions v2",
+   "from_revision": "r3"
+  },
+  "expiry_ticks": [
+   0,
+   1,
+   0
+  ],
+  "events": [
+   [
+    1,
+    "ACTIVATED"
+   ],
+   [
+    2,
+    "ACTIVATED"
+   ],
+   [
+    3,
+    "PENDING_OWNER"
+   ],
+   [
+    3,
+    "APPROVED"
+   ],
+   [
+    2,
+    "ROLLED_BACK_TO"
+   ],
+   [
+    4,
+    "ACTIVATED"
+   ],
+   [
+    4,
+    "EXPIRED"
+   ]
+  ],
+  "skill_reports": {
+   "in_step": [
+    0,
+    []
+   ],
+   "stale": [
+    2,
+    [
+     [
+      "balnexa-reports",
+      "STALE"
+     ],
+     [
+      "synthetic-old-helper",
+      "UNKNOWN"
+     ]
+    ]
+   ],
+   "stale_again": [
+    2,
+    [
+     [
+      "balnexa-reports",
+      "STALE"
+     ],
+     [
+      "synthetic-old-helper",
+      "UNKNOWN"
+     ]
+    ]
+   ]
+  },
+  "skill_notifications": [
+   2
+  ],
+  "owner_cannot_report_copies": "FORBIDDEN_CHANNEL",
+  "balance": "942.0300",
+  "projection_differences": {}
+ },
+ "call_time_fields": [
+  "at"
+ ]
+}
