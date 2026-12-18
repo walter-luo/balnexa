@@ -629,7 +629,10 @@ def _tool(server, db, *argv):
 def _seed_verified_backup(H):
     """A VERIFIED backup and a PASS restore drill of it, as the backup job of the production release records them, seeded on
     a 9060 schema (the V1 job is not part of this tree; AT-BR-S12 and the core backup suites produce real ones). Replica
-    mode skips the foreign keys to the staging rows and key registry the job would also have written."""
+    mode skips the foreign keys to the staging rows and key registry the job would also have written. The backup is of the
+    day before, on the household's local date of its start: one VERIFIED backup is kept per local date, so the backup of the
+    upgraded data recorded later in the case (now) must fall on another date. The first version stamped it today, on the
+    UTC date, and passed only while the UTC date was already the next local day (19:00-24:00 in Toronto)."""
     import psycopg
     with psycopg.connect(h.dsn(H.server, "postgres", H.db)) as cx:
         cx.execute("set session_replication_role = replica")
@@ -643,14 +646,16 @@ def _seed_verified_backup(H):
                 "restore_drill": {"drill_id": str(uuid.uuid4()), "staging_id": str(uuid.uuid4()), "backup_run_id": run, "kind": "DRILL",
                                   "target": "ISOLATED_DRILL", "decrypt_key_id": "drill-seed", "duration_seconds": 60, "reported_outcome": "PASS",
                                   "outcome": "PASS", "reasons": "{}", "header_mismatches": "[]", "cleanup_verified": True}}
-        times = {"backup_run": ("now() - interval '20 minutes'", "now() - interval '19 minutes'", "now() + interval '30 days'"),
-                 "restore_drill": ("now() - interval '18 minutes'", "now() - interval '17 minutes'", None)}
+        times = {"backup_run": ("now() - interval '1 day 20 minutes'", "now() - interval '1 day 19 minutes'", "now() + interval '29 days'"),
+                 "restore_drill": ("now() - interval '1 day 18 minutes'", "now() - interval '1 day 17 minutes'", None)}
+        local = ("((now() - interval '1 day 20 minutes') at time zone coalesce((select household_timezone from bnx.financial_policy "
+                 "order by version desc limit 1), 'America/Toronto'))::date")
         for t, row in vals.items():
             cols = {r[0] for r in cx.execute("select column_name from information_schema.columns where table_schema = 'bnx' and table_name = %s", (t,))}
             row = {k: v for k, v in row.items() if k in cols}
             st, en, ret = times[t]
             names = list(row) + ["started_at", "ended_at"] + (["retain_until"] if ret and "retain_until" in cols else [])
-            exprs = ["%s" if k != "local_date" else "current_date" for k in row] + [st, en] + ([ret] if ret and "retain_until" in cols else [])
+            exprs = ["%s" if k != "local_date" else local for k in row] + [st, en] + ([ret] if ret and "retain_until" in cols else [])
             params = [v for k, v in row.items() if k != "local_date"]
             cx.execute(f"insert into bnx.{t}({', '.join(names)}) values ({', '.join(exprs)})", params)
         cx.commit()

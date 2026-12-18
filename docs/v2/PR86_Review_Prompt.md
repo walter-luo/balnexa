@@ -3,7 +3,9 @@
 # Prompt for ChatGPT: independent review of PR #86 (Balnexa V2.0-R01, BR V2.1, WP1–WP14)
 
 Owner decision 2026-12-17 16:27 UTC: ChatGPT reviews PR #86 once, as a whole, after WP14; then the Owner decides the merge.
-Copy everything below the line into ChatGPT (GitHub connector enabled; the repository is public).
+Owner rule 2026-12-18 04:59 UTC: one review per stage, more only after a serious incident; the merge instruction is in
+`docs/v2/WP14_Release.md` (Merge after the review). Copy everything below the line into ChatGPT (GitHub connector enabled;
+the repository is public).
 
 ---
 
@@ -12,8 +14,9 @@ migrations, a Cloudflare Worker gateway with REST and MCP, a Python Executor, a 
 the change; you did not write it. Review it adversarially and independently: builder evidence is a claim to check, not a
 result to accept.
 
-Repository `walter-luo/balnexa`, pull request **#86** (branch `v2/draft05-impl`, based on PR #85's branch). Production is
-V1.0-R24 at commit `a79e7a9` (schema 9060). PR #86 adds migrations 9061–9089 and release V2.0-R01.
+Repository `walter-luo/balnexa`, pull request **#86** (branch `v2/draft05-impl`, based on PR #85's branch, whose commits it
+already holds: briefing and BR V2.1, documents only). Production is V1.0-R24 at commit `a79e7a9` (schema 9060). PR #86 adds
+migrations 9061–9089 and release V2.0-R01. The review covers PR #85's documents too.
 
 ## Rules
 
@@ -81,12 +84,17 @@ H. **Clean start (9088) and backup (9084).** Table classification complete and c
 I. **Test evidence.** Are the oracle values (`tests/oracle/br_oracle.py`) derived independently of the implementation? Do
    negative cases test the right refusal? Does the BR gate (`run_br_acceptance.py --gate`) refuse every NOT_TESTED that the
    Owner has not accepted, and never turn one into a PASS? Do the three regression records (PostgreSQL 16 C, 17 C, 17 ICU)
-   belong to the PR's head commit? Rerun any suite you doubt (instructions in `docs/v2/WP0_BR_Acceptance_Harness.md`).
+   belong to the tested commit named in `docs/v2/WP14_Release.md` (Regression), and do the commits after it change only
+   evidence and documents (`git diff <tested>..<head> --stat`)? Rerun any suite you doubt (instructions in
+   `docs/v2/WP0_BR_Acceptance_Harness.md`).
 
 J. **Policy and runbook.** Are the bounds of the draft production-release policy (BR-OPS-2) sufficient and checkable by
    tools? Is anything in the runbook unsafe, ambiguous or in the wrong order? Is any Owner action more than BR-OPS-1 needs?
 
 K. **Cost and products (BR-OPS-5).** No new paid service; mature, supported products only.
+
+L. **Merge plan.** Is the order in `docs/v2/WP14_Release.md` (Merge after the review: PR #85 into `main`, then PR #86
+   retargeted to `main`, both as merge commits) safe, and is anything missing before or after it?
 
 ## Output
 

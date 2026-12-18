@@ -179,6 +179,34 @@ The open items of WP1–WP13 notes that remain are listed in those notes; none o
 10. The matrices are generated from the documents and checked, not written by hand.
 11. AT-BR-INT-9 and AT-BR-REG were implemented in WP14 (they were the last two leaves without cases).
 
+## Merge after the review (Owner)
+
+Owner rule 2026-12-18 04:59 UTC: ChatGPT reviews once per stage (more only after a serious incident); Claude says when a
+review is due, gives the prompt (`docs/v2/PR86_Review_Prompt.md`) and gives an explicit merge instruction. This is that
+instruction for V2.0-R01.
+
+The chain today: `main` (`a79e7a9`, V1.0-R24) ← PR #85 (`s4/briefing-2026-12-11`: briefing and BR V2.1, documents only)
+← PR #86 (`v2/draft05-impl`: WP0–WP14). PR #86's branch already holds every commit of PR #85 (merged in on 2026-12-18), so
+the tree that lands on `main` is the reviewed one. PR #87 (`oss/readiness-v1`, open-source readiness documents) shares no
+file with them and is not part of this release.
+
+Merge only when ChatGPT's verdict is "ready to merge", or "ready after the listed changes" and Claude has made and checked
+the changes, and the five CI jobs on PR #86 are green. Owner decisions 1–6 above govern the release and go-live, not the
+merge. Then, in this order:
+
+1. **PR #85 into `main`.** "Ready for review", then **Create a merge commit**. Do not delete its branch yet.
+2. **PR #86 onto `main`.** Edit the PR (next to the title) and change the base from `s4/briefing-2026-12-11` to `main`.
+   Wait until the five CI jobs are green again. "Ready for review", then **Create a merge commit**. Not "Squash and merge"
+   and not "Rebase and merge": the release note, the regression records and the evidence name the branch's commits by id.
+3. Delete the branches `s4/briefing-2026-12-11` and `v2/draft05-impl` if you wish (GitHub keeps the PR history).
+4. PR #87 stays a draft under its own review gate.
+
+A merge deploys nothing. If `main` has moved before step 1, Claude merges it into the branch and runs the checks again
+first. After step 2, tell Claude "merged": Claude runs the regression again on the merge commit (the release gate needs
+records of the tagged commit), and with your OK on decision 5 tags `V1.0-R24` on `a79e7a9` and `V2.0-R01` on the merge
+commit, then runs the release gate. The production upgrade follows the runbook and needs its own PRODUCTION_DEPLOY
+authorization.
+
 ## Open items
 
 - `run_br_acceptance.py --gate` is not in CI (CI runs the BR suite without the gate); the release gate and the runbook call it.

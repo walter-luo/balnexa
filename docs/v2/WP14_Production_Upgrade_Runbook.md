@@ -42,6 +42,9 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
    restore drill into an isolated database. Both must be recorded: `outcome = VERIFIED` and a restore drill `PASS` of that run.
 2. Note the backup run id. No posting may happen between the backup and the upgrade (production is frozen until go-live,
    BR-RST-3; the Worker is fail-closed from step 3.1 on).
+3. One VERIFIED backup is kept per local date (household time zone; a second one that day is refused,
+   `DUPLICATE_LOCAL_DATE`). If a VERIFIED backup is already recorded today, it is the pre-upgrade backup when its drill
+   passed and nothing was posted since (the tool checks the ledger version); otherwise upgrade on another day.
 
 ## 3. Upgrade
 
@@ -97,7 +100,8 @@ restored head and not the upgraded one, the release's Worker the reverse).
 
 1. `clean_start.py plan`: every table classified, the final archive (latest VERIFIED backup with a PASS drill, business
    tables equal to now), no blocker. A V2 backup is needed here, so the WP11 scheduled backup (step 6 of the table) or a
-   manual V2 backup run comes first.
+   manual V2 backup run comes first, on a later local date than the pre-upgrade backup of section 2 (one VERIFIED backup
+   per local date).
 2. Owner records `ARCHIVE_MOVE` in the app; `clean_start.py archive --root <data root> --mode move|verify`.
 3. Owner records `RESET`; `clean_start.py reset --confirm <database name>` (at least 20 minutes after a backup firing).
 4. Dry-run checks of BR-RST-1: zero old business rows and markers, valid configuration, tools work.
