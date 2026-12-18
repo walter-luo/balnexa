@@ -14,3 +14,7 @@ c131a69f6caa6d5ddaca30831b11050b4663cb90 18 R_MOD10   # docs/s4/S4_CORE4_Impleme
 # The test now prints the whole 64-hex fingerprint (machine token); the record's two files were replaced by a re-run.
 13d114e23495ea1b2f19f2e210669203186c4286 5 R_ITN   # EVIDENCE/regression/2026-12-17_4bf9b48_pg17-c/pg17.run_s4_core1.txt, fingerprint prefix
 4d264a38893050ef467b7ada1a06d29a4c555b70 43 R_ITN   # EVIDENCE/regression/2026-12-17_4bf9b48_pg17-c/results/pg17/run_s4_core1/s4_core1_results.json, fingerprint prefix
+# 2026-12-18 (detector v1.1.3): the WP14 release note's regression table at b06430b had the pass counts of the three
+# servers written as one slash-separated 3-3-3 run, in the row after a row naming a 9089 command-guard function whose name
+# begins with the label word; the two were read as a labelled SIN. The current file writes each count with its server name.
+656b71aaf46edefa253e5ba704963fa03d90816a 282 R_LABEL   # docs/v2/WP14_Release.md, server pass counts near a function name
