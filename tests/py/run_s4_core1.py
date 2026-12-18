@@ -345,8 +345,9 @@ def t_upgrade_r1_head(server, ev):
     H.expense(H.owner, "1.00", date="2026-04-01")                 # R1 posting path still works after the upgrade
     H.close()
     json.dump({"fingerprint": fp_pre, "config_status": st2}, open(os.path.join(ev, "AT-MIG-10_result.json"), "w"), indent=1, default=str)
+    # the whole fingerprint (64 hex): a short prefix can read as a 9-digit government number to guard C6 (sin_repo_scan)
     return (f"R1 head (15 migrations) with data -> B002 -> 9002..9004 (0 violations) -> adopt (PENDING_DEPLOY, not active) -> "
-            f"install_activate_config -> ACTIVE v{cv}; ledger fingerprint pre = post = bnx.ledger_fingerprint() ({fp_pre[:12]}…); "
+            f"install_activate_config -> ACTIVE v{cv}; ledger fingerprint pre = post = bnx.ledger_fingerprint() ({fp_pre}); "
             f"account fail-closed (region UNKNOWN, balances hidden with EXCLUDED_SCOPE:UNKNOWN) until the Owner verifies the R1 free-text "
             f"institution; then q_balances identical to R1; audit chain intact (+2 installer events, +1 verification); R1 posting works afterwards")
 
@@ -610,11 +611,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     # 9024 F-M0A-01 digit-free generated ids, not in the V1.2 register (D-M0A-1)
     "bnx.digitless_id",
     # 9025 DOC-2 Executor due list, not in the V1.2 register (D-DOC2-1)
-    "bnx.wrk_exec_due", "bnx.mail_route_folder",
+    "bnx.wrk_exec_due",                                   # bnx.mail_route_folder (9025) dropped by 9083
     # 9027 CORE-9 onboarding job list (D-ONB-1)
     "bnx.q_onboarding_jobs",
-    # 9028 mail routes (D-MRT-1)
-    "bnx.cmd_set_mail_route", "bnx.q_mail_routes",
+    # 9028 mail routes (D-MRT-1): bnx.cmd_set_mail_route and bnx.q_mail_routes dropped by 9083 (mail is read-only, BR-IN-6)
     # 9041 card-number guard (D-PAN-1; register row 9041, docs/s4/S4_PAN_Guard_2026-11-14.md)
     "bnx.pan_luhn", "bnx.pan_scheme_ok", "bnx.pan_is", "bnx.pan_letter", "bnx.pan_spans", "bnx.pan_has", "bnx.pan_mask",
     "bnx.pan_json_has", "bnx.pan_mask_json",
@@ -635,6 +635,98 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.plan_review", "bnx.plan_review_current", "bnx.cmd_review_record", "bnx.q_account_drafts",  # 9055 (G5)
     "bnx.valid_account_last4", "bnx.reference_last4",  # 9059 (ISS-20261204-036)
     "bnx.label_last4",  # 9060 (ISS-20261204-041)
+    # BR V2.0 Draft-05 (register update with the V2.0 data model, docs/v2/WP1_Account_Identity.md and WP3_Unresolved_Funds.md)
+    "bnx.account_candidates", "bnx.account_identity_exception", "bnx.account_reference_event", "bnx.cmd_record_account_reference",
+    "bnx.display_last4", "bnx.q_account_resolve", "bnx.trg_account_reference_initial",  # 9061 WP1 account identity
+    "bnx.q_rp01_net_worth",  # 9062 RP-01
+    "bnx.unresolved_ledger_account", "bnx.clearing_item_journals", "bnx.clearing_item_exposure", "bnx.visible_clearing_items",
+    "bnx.cmd_open_unresolved", "bnx.cmd_resolve_unresolved", "bnx.cmd_reverse_unresolved_resolution", "bnx.unresolved_position",
+    "bnx.q_rp15_unresolved_funds",  # 9063 WP3 Unresolved Funds
+    "bnx.fx_bridge_account", "bnx.cmd_record_fx_conversion", "bnx.q_rp13_currency_position",  # 9064 WP8 FX
+    "bnx.receipt_fact", "bnx.receipt_event", "bnx.trg_receipt_event_append_only", "bnx.receipt_settle", "bnx.cmd_record_receipt",
+    "bnx.cmd_match_receipt", "bnx.q_receipts", "bnx.trg_receipt_fact_write_once", "bnx.receipt_allocation", "bnx.allocation_event",
+    "bnx.trg_allocation_event_rules", "bnx.receipt_mark", "bnx.allocation_append", "bnx.allocation_decide",
+    "bnx.cmd_reserve_allocation", "bnx.cmd_link_allocation", "bnx.cmd_release_allocation",  # 9065 WP4 receipts and allocations
+    "bnx.approval_set", "bnx.approval_set_item", "bnx.approval_set_event", "bnx.trg_approval_set_event_append_only",
+    "bnx.plan_live_set", "bnx.plan_set_hash", "bnx.approval_set_log", "bnx.plan_set_close", "bnx.trg_posting_plan_leaves_set",
+    "bnx.plan_approve", "bnx.q_approval_summary", "bnx.cmd_approve_plan_set", "bnx.draft_scope_delta", "bnx.plan_activate_at",
+    "bnx.plan_set_activate",  # 9066 WP4 batch confirmation
+    "bnx.fx_basis_at", "bnx.fx_contexts", "bnx.fx_convert", "bnx.q_fx_contexts", "bnx.fx_valuation_run",
+    "bnx.trg_fx_valuation_run_append_only", "bnx.cmd_fx_valuation_run", "bnx.q_fx_valuation_runs",  # 9067 WP8 FX bases
+    "bnx.intake_batch", "bnx.intake_file", "bnx.intake_file_origin", "bnx.intake_file_event", "bnx.intake_extract",
+    "bnx.intake_ocr_confirmation", "bnx.intake_statement", "bnx.intake_transfer_pair", "bnx.trg_intake_file_transition",
+    "bnx.intake_file_state", "bnx.intake_batch_of", "bnx.intake_hash", "bnx.intake_amount", "bnx.intake_effective_lines",
+    "bnx.intake_selected", "bnx.intake_candidates", "bnx.intake_previous_outside", "bnx.intake_latest_statements",
+    "bnx.intake_pair_of", "bnx.intake_set_problem", "bnx.intake_summary", "bnx.cmd_intake_open_batch",
+    "bnx.cmd_intake_register_files", "bnx.cmd_intake_file_result", "bnx.cmd_intake_confirm_document",
+    "bnx.cmd_intake_plan", "bnx.q_intake_batch",  # 9068 WP4 bulk intake
+    "bnx.account_tax_regime_event", "bnx.tax_regime_at", "bnx.cmd_record_tax_regime", "bnx.journal_income_credit",
+    "bnx.q_tax_cost_pools", "bnx.tax_pool_out", "bnx.q_investment_maturities",  # 9070 WP7 tax cost pools
+    "bnx.q_rp01_ownership",  # 9071 WP7 ownership view
+    "bnx.investment_distribution", "bnx.cmd_record_distribution", "bnx.tax_pool_roc", "bnx.cmd_record_tax_slip",
+    "bnx.q_rp16_tax_income",  # 9072 WP6 tax income and slips
+    "bnx.tax_documents_at", "bnx.cmd_file_tax_document", "bnx.tax_document_revision",
+    "bnx.q_tax_documents",  # 9073 WP6 tax document index
+    "bnx.name_key", "bnx.party_alias", "bnx.cmd_record_party_alias", "bnx.tax_names_resolve", "bnx.tax_file",
+    "bnx.tax_extract_args", "bnx.tax_slip_class", "bnx.csv_field", "bnx.tax_package", "bnx.tax_package_content",
+    "bnx.cmd_create_tax_package", "bnx.q_tax_package",  # 9074 WP6 filing on arrival and tax package
+    "bnx.report_definition_dependency", "bnx.report_snapshot_result",  # 9075 WP9 saved RP reports and stale dependencies
+    "bnx.q_report", "bnx.q_report_drill", "bnx.report_label", "bnx.rpt_acclines", "bnx.rpt_acmeta", "bnx.rpt_b01", "bnx.rpt_b02",
+    "bnx.rpt_b03", "bnx.rpt_b04", "bnx.rpt_b05", "bnx.rpt_b06", "bnx.rpt_b07", "bnx.rpt_b08", "bnx.rpt_b09", "bnx.rpt_b10",
+    "bnx.rpt_b11", "bnx.rpt_b12", "bnx.rpt_b13", "bnx.rpt_b14", "bnx.rpt_b15", "bnx.rpt_b16", "bnx.rpt_b17", "bnx.rpt_b18",
+    "bnx.rpt_call", "bnx.rpt_cat", "bnx.rpt_cat_label", "bnx.rpt_cat_parent", "bnx.rpt_cat_path", "bnx.rpt_cat_tree",
+    "bnx.rpt_catlines", "bnx.rpt_coverage", "bnx.rpt_explines", "bnx.rpt_filters", "bnx.rpt_fxq", "bnx.rpt_inst_label",
+    "bnx.rpt_jfilter", "bnx.rpt_jholders", "bnx.rpt_journal_row", "bnx.rpt_jset", "bnx.rpt_jvis", "bnx.rpt_m", "bnx.rpt_mfix",
+    "bnx.rpt_mkt", "bnx.rpt_nw", "bnx.rpt_periods", "bnx.rpt_scope", "bnx.rpt_sources",  # 9076 WP9 report catalog RP-01..RP-18
+    "bnx.q_r34_correlation",  # 9077 WP9 optional R34 correlation view
+    "bnx.recurring_series", "bnx.recurring_series_event", "bnx.recurring_match", "bnx.recurring_flag", "bnx.recurring_reminder",
+    "bnx.rcr_payee_key", "bnx.rcr_dates", "bnx.rcr_current", "bnx.rcr_charges", "bnx.rcr_cadence", "bnx.rcr_today", "bnx.rcr_row",
+    "bnx.rcr_terms", "bnx.q_recurring_candidates", "bnx.cmd_propose_recurring_series", "bnx.q_recurring_series",
+    "bnx.cmd_review_recurring_series", "bnx.cmd_set_recurring_series_status", "bnx.q_upcoming", "bnx.wrk_recurring_tick",
+    "bnx.trg_rcr_reminder_close", "bnx.rpt_b20", "bnx.rpt_b20_series",  # 9078 V2.1 CR-07 recurring series and RP-20
+    "bnx.ai_subset_values", "bnx.ai_taxpayer_set", "bnx.q_consent_choices",  # 9080 WP10 AI consent subsets
+    "bnx.federation_key_bytes", "bnx.federation_own_key", "bnx.federation_peers", "bnx.federation_granted", "bnx.federation_pairs",
+    "bnx.federation_figures", "bnx.federation_view", "bnx.install_federation_key", "bnx.fed_peer_key", "bnx.fed_query",
+    "bnx.q_fed_setup", "bnx.q_federation_view", "bnx.wrk_federation_view", "bnx.cmd_fed_register_peer", "bnx.cmd_fed_end_peer",
+    "bnx.cmd_fed_confirm_pair", "bnx.cmd_fed_withdraw_pair",  # 9081 WP10 federation between instances (V4-01)
+    "bnx.cra_features", "bnx.cra_require", "bnx.cmd_set_cra_features",  # 9082 WP10 CRA master switch and feature groups
+    "bnx.mail_read", "bnx.mail_read_page", "bnx.mail_message", "bnx.mail_attachment", "bnx.mail_clue", "bnx.mail_knowledge",
+    "bnx.mail_read_end", "bnx.mail_folders", "bnx.mail_message_key", "bnx.mail_read_of", "bnx.mail_read_progress",
+    "bnx.cmd_mail_read_start", "bnx.cmd_mail_record_page", "bnx.cmd_mail_record_message", "bnx.cmd_mail_read_end",
+    "bnx.mail_clue_links", "bnx.intake_mail_summary",  # 9083 WP5 read-only mail (BR-IN-6)
+    "bnx.backup_regime", "bnx.backup_object_event", "bnx.backup_neon_copy", "bnx.backup_regime_at", "bnx.backup_reference",
+    "bnx.backup_superseded_at", "bnx.backup_trash_due", "bnx.backup_neon_live", "bnx.bkp_originals", "bnx.wrk_backup_maint_state",
+    "bnx.wrk_backup_watch", "bnx.cmd_set_backup_regime",  # 9084 WP11 latest-only backup (BR V2.1 §3.11)
+    "bnx.instance_logo", "bnx.instance_logo_choice", "bnx.trg_instance_logo_write_once", "bnx.logo_media_type", "bnx.logo_owner",
+    "bnx.logo_active", "bnx.logo_row", "bnx.cmd_logo_upload", "bnx.cmd_logo_select", "bnx.q_logo_list", "bnx.q_logo_active",
+    "bnx.wrk_logo_archived", "bnx.unresolved_note", "bnx.unresolved_note_current", "bnx.cmd_set_unresolved_note",
+    "bnx.q_unresolved_notes", "bnx.wrk_audit_access_refusal",  # 9085 WP12 logo (BR-PWA-7), Unresolved Funds notes (BR-PWA-3), refusal audit (BR-MEM-2)
+    "bnx.dispatcher_state", "bnx.wrk_dispatch_watch", "bnx.ai_entry_schemas",  # 9086 WP13 dispatcher watch (BR-QUEUE), AI-ENTRY compatibility (BR-AI-7)
+    # 9087 WP13 runtime instructions (BR-AI-2), skill copies, AI sessions and the operating log (BR-AI-7, BR-BKP-4), citations
+    "bnx.instance_tz", "bnx.instance_month", "bnx.gov_text", "bnx.ri_owner_pwa",
+    "bnx.runtime_instructions_version", "bnx.runtime_instructions_event", "bnx.ri_identity", "bnx.ri_boundary", "bnx.ri_expired",
+    "bnx.ri_active_event", "bnx.ri_state", "bnx.ri_housekeep", "bnx.cmd_record_runtime_instructions",
+    "bnx.cmd_decide_runtime_instructions", "bnx.cmd_rollback_runtime_instructions", "bnx.q_runtime_instructions",
+    "bnx.q_runtime_instructions_check",
+    "bnx.skill_release", "bnx.skill_release_current", "bnx.install_skill_release", "bnx.skill_copy_report", "bnx.skill_copy_status",
+    "bnx.cmd_report_skill_copies", "bnx.q_skill_copies",
+    "bnx.ai_session", "bnx.ai_session_actor", "bnx.ai_session_row", "bnx.trg_ai_session_write_once", "bnx.cmd_ai_session_start",
+    "bnx.cmd_ai_session_end", "bnx.q_ai_sessions",
+    "bnx.oplog_line", "bnx.oplog_add", "bnx.oplog_code", "bnx.oplog_text_problems", "bnx.trg_oplog_line_write_once",
+    "bnx.trg_oplog_backup_run", "bnx.trg_oplog_restore_drill", "bnx.wrk_oplog_appended", "bnx.q_oplog_lines",
+    "bnx.q_oplog_entry_check", "bnx.q_citation_check",
+    # 9088 WP13 clean start (BR-RST-1, BR-RST-2)
+    "bnx.owner_authorization", "bnx.owner_authorization_use", "bnx.owner_authorization_state", "bnx.owner_authorization_json",
+    "bnx.owner_authorization_take", "bnx.cmd_record_owner_authorization", "bnx.cmd_withdraw_owner_authorization",
+    "bnx.clean_start_class", "bnx.clean_start_event", "bnx.clean_start_classification", "bnx.clean_start_final_archive",
+    "bnx.clean_start_fail_archive", "bnx.clean_start_hold", "bnx.clean_start_archive_state", "bnx.clean_start_partial_supported",
+    "bnx.clean_start_qname", "bnx.clean_start_plan", "bnx.clean_start_archive_begin", "bnx.clean_start_archive_record",
+    "bnx.clean_start_reset", "bnx.trg_first_real_intake", "bnx.q_clean_start_status",
+    # 9089 WP14 release record and privacy guards (BR-OPS-2, BR-ACC-1)
+    "bnx.release_upgrade", "bnx.release_upgrade_end", "bnx.release_schema_head", "bnx.release_upgrade_json", "bnx.release_upgrade_open",
+    "bnx.release_check_args", "bnx.release_upgrade_begin", "bnx.release_upgrade_record_first", "bnx.release_upgrade_complete",
+    "bnx.release_upgrade_status", "bnx.trg_account_not_payment_method", "bnx.sin_key_is_id", "bnx.sin_ids_blanked",
+    "bnx.owner_authorization_scope", "bnx.sin_command_has", "bnx.note_text_problems",
     "bnx.audit_canonical_v2",
     "bnx.audit_head",
     "bnx.brand_issuer_at",

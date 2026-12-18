@@ -1,0 +1,30 @@
+{
+ "server": "pg17",
+ "seconds": 18.4,
+ "pass": 3,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-COVER-01",
+   "ref": "ISS-018; 9050 V-14 (a transaction or transfer draft inside the period of a live statement of an account it touches is held HOLD:COVERED; outside the period, or once the statement draft is withdrawn, V-14 is ok; statement drafts keep V-05 and show V-14 ok when no line moves another account (9051))",
+   "status": "PASS",
+   "detail": "inside the March statement held (also a transfer touching it, and a pending April statement); after it ok; approval refused",
+   "seconds": 6.26
+  },
+  {
+   "id": "AT-COVER-02",
+   "ref": "ISS-018; 9050 (a direct posting inside the period of a live statement of an account it touches is refused COVERED_BY_STATEMENT and nothing is posted; outside the period it posts)",
+   "status": "PASS",
+   "detail": "direct posting on 2026-03-10 refused (statement 2026-03-01..2026-03-31), ledger unchanged; 2026-04-10 posted",
+   "seconds": 6.31
+  },
+  {
+   "id": "AT-R09-02",
+   "ref": "ISS-019; 9050 (R09: an account that opens inside the period counts as 0 at the opening; opening, closing and reconciles are given, with the warning BALANCE_BEFORE_OPENING)",
+   "status": "PASS",
+   "detail": "Feb: 1000 -> 1000 with the wallet before opening; Mar: 1000 -> 1070 (wallet opens with 100), reconciles; warning given",
+   "seconds": 5.87
+  }
+ ]
+}

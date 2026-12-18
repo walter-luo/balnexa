@@ -1,0 +1,109 @@
+{
+ "environment": {
+  "commit": "ddee8eedf2d567f894b0c3adf93dc48029ccbbe0",
+  "dirty": true,
+  "python": "3.13.18",
+  "node": "v22.23.5",
+  "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+  "server": "pg16",
+  "ci_run_id": null,
+  "ci_job": null,
+  "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "collation": "c C.UTF-8",
+  "oracle_version": "br-oracle/1.23",
+  "oracle_sha256": "1168ce8b9def2e7f5a579d36a9e0eb3abf8e4e3bc7ffa43c5b79de9a0b201b0b",
+  "fixture_manifest_sha256": "e02d2eec133c45a51eb9989fa2c4ea054c5cfa69263676076f374f42a621e95d",
+  "registry_sha256": "5dc820337459384b5d973f247860b2322020f2eb771a241b7bca8b5d1d0479ba",
+  "command": "tests/py/run_br_acceptance.py --server pg16 --only AT-BR-FIELD",
+  "cwd": "/home/user/balnexa",
+  "started_at": "2026-12-17T06:51:37+00:00",
+  "label": "author-run"
+ },
+ "manifest_ok": true,
+ "manifest_problems": [],
+ "counts_by_result": {
+  "PASS": 3,
+  "FAIL": 0,
+  "NOT_TESTED": 0
+ },
+ "counts_by_leaf": {
+  "PASS": 1,
+  "FAIL": 0,
+  "NOT_TESTED": 0
+ },
+ "registered_leaves": 55,
+ "selected_leaves": 1,
+ "results": [
+  {
+   "id": "AT-BR-FIELD",
+   "variant": "table",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "catalog_parameters": 664,
+    "without_rule": [],
+    "unknown_class": [],
+    "gateway_equals_pwa": true,
+    "generator_problems": [],
+    "pwa_fields": 25,
+    "classes_without_texts": []
+   },
+   "actual": {
+    "catalog_parameters": 664,
+    "without_rule": [],
+    "unknown_class": [],
+    "gateway_equals_pwa": true,
+    "generator_problems": [],
+    "pwa_fields": 25,
+    "classes_without_texts": []
+   },
+   "negative": "a catalog parameter without a rule, a class without texts, or differing Gateway/PWA copies fail the case",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 12.06
+  },
+  {
+   "id": "AT-BR-FIELD",
+   "variant": "gateway",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "field_cases": 1,
+    "setup_cases": 3
+   },
+   "actual": {
+    "field_cases": 1,
+    "setup_cases": 3,
+    "names": [
+     "BB-AUTH-01 Google sign-in: forged, expired, wrong-audience and unknown-subject tokens are rejected",
+     "BB-API-01 account, category, opening and posting through /api/v1 with idempotency",
+     "BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope",
+     "AT-BR-FIELD backend (BR-INT-3, BR-PWA-6): a value the field rule table forbids is refused on REST and MCP with the same pinned error, field and rule; the value is never echoed and nothing changes"
+    ]
+   },
+   "negative": "leading 0 amounts, card numbers and leading spaces in text, dates outside 1990-2099, LIMIT 0: refused on REST and MCP with field and rule, value not echoed, no draft created",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 13.93
+  },
+  {
+   "id": "AT-BR-FIELD",
+   "variant": "pwa",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "node_cases": 1
+   },
+   "actual": {
+    "node_cases": 1,
+    "names": [
+     "AT-BR-FIELD PWA (BR-PWA-2, BR-PWA-6): every field of every screen has its rule from the table; letters and a leading 0 are blocked as typed with the rule text in both languages; a refused value is never sent"
+    ]
+   },
+   "negative": "12a -> 12, 012 -> 0, a pasted card number -> empty with the rule text (en and zh); a value set around the typing check is stopped at Send and nothing is sent",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 172.71
+  }
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "id": "S13",
+ "description": "Clean-start dry run on a synthetic instance (migration 9088, deploy/clean_start.py): a trial ledger with accounts, postings, an intake batch with Drive originals, a mail read, a pending draft, a discovered institution, an AI consent with taxpayer and document-class subsets and an index source; a mock Google Drive data folder. Each missing Owner authorization and each unverified final archive is refused; the old managed derived folders are archived (moved, not destroyed); the reset clears every trial class and marker; kept tables keep their hashes; the final archive stays pinned and is restored from Drive alone; the first real intake waits for its own authorization, makes a draft with no journal, then one approved movement.",
+ "source": "BR V2.1 §3.12 BR-RST-1, BR-RST-2; AT-BR-S13 (synthetic data only; no production target)",
+ "accounts": {
+  "A": {"currency": "CAD", "institution": "Synthetic Bank One", "kind": "bank_deposit"},
+  "C": {"currency": "CAD", "institution": "Synthetic Bank One", "kind": "credit_card"}
+ },
+ "events": [
+  {"account": "A", "amount": "2000.00", "date": "2026-06-01", "type": "opening"},
+  {"account": "C", "amount": "0.00", "date": "2026-06-01", "type": "opening"},
+  {"account": "A", "amount": "1800.00", "category": "Salary", "date": "2026-06-05", "type": "income"},
+  {"amount": "64.30", "card": "C", "category": "Groceries", "date": "2026-06-10", "type": "card_purchase"},
+  {"amount": "64.30", "card": "C", "checkpoint": "first_backup", "date": "2026-06-20", "from": "A", "type": "card_repayment"},
+  {"amount": "12.75", "card": "C", "category": "Consumption", "checkpoint": "final_archive", "concurrent": true, "date": "2026-06-25", "type": "card_purchase"}
+ ],
+ "as_of": "2026-06-30",
+ "literal": {
+  "steps.first_backup.balances.A": "3735.70",
+  "steps.first_backup.balances.C": "0.00",
+  "steps.final_archive.balances.A": "3735.70",
+  "steps.final_archive.balances.C": "12.75"
+ },
+ "clean_start": {
+  "clock": {"day1": "2027-03-02", "day2": "2027-03-03", "day3": "2027-03-04", "firing": "03:15", "second_firing": "04:15"},
+  "drive": {
+   "root": "Balnexa_Data",
+   "vault": "Balnexa backup vault",
+   "folders": {
+    "00-Governance": [{"name": "BALNEXA-AI-ENTRY.md", "content": "Synthetic AI entry for the clean-start dry run."}],
+    "10-Index": [{"name": "Synthetic document index", "content": "kind,period,file\nstatement,2026-06,synthetic\n", "archive": true},
+                 {"name": "Synthetic skill index", "content": "name,version\nbalnexa-entry,1\n"}],
+    "20-Inbox": [{"name": "Synthetic statement June.pdf", "content": "%PDF-1.4 synthetic statement for June", "original": true},
+                 {"name": "Synthetic receipt June.pdf", "content": "%PDF-1.4 synthetic receipt for June", "original": true}],
+    "25-Mail-Intake": [{"name": "Synthetic mail attachment.pdf", "content": "%PDF-1.4 synthetic mail attachment"}],
+    "30-Processed": [{"name": "Synthetic processed statement.csv", "content": "date,amount\n2026-06-10,-64.30\n"},
+                     {"folder": "June", "files": [{"name": "Synthetic processed receipt.csv", "content": "date,amount\n2026-06-25,-12.75\n"},
+                                                  {"name": "Synthetic processed note.txt", "content": "synthetic note"}]}],
+    "40-Exports": [{"name": "Synthetic export.csv", "content": "account,balance\nA,3735.70\n"}],
+    "40-Reports": [{"name": "Synthetic net worth report.html", "content": "<p>synthetic report</p>"}],
+    "50-Skills": [{"name": "balnexa-entry.md", "content": "synthetic skill copy"}],
+    "60-Daily-Log": [{"name": "Synthetic daily log note.txt", "content": "synthetic log folder content"}],
+    "90-Review-exchange": [{"name": "Synthetic review output.md", "content": "synthetic review"}]
+   }
+  },
+  "authorization": {"reference": "Synthetic Owner instruction for the clean-start dry run", "note": "Synthetic, test only"},
+  "invalid_authorizations": {
+   "future_date": {"action": "RESET", "days": 1},
+   "too_old": {"action": "RESET", "days": -31},
+   "unknown_action": {"action": "DELETE_ALL", "days": 0},
+   "phone_in_reference": {"action": "RESET", "days": 0, "reference_with_excluded": "PHONE"},
+   "unknown_field": {"action": "RESET", "days": 0, "extra": "x"}
+  },
+  "trial": {
+   "pending_institution": "Synthetic Credit Union Pending",
+   "index_source": {"source_id": "idx-synthetic-s13", "adapter": "GSHEET", "location_secret_ref": "sm://synthetic/s13-index"},
+   "draft": {"account": "A", "date": "2026-06-28", "amount": "8.40", "category": "Groceries", "description": "Synthetic trial draft"},
+   "taxpayer": "Synthetic Taxpayer One",
+   "document_classes": ["statement"],
+   "mailbox": {"mailbox_ref": "owner-gmail", "provider": "gmail"}
+  },
+  "first_intake": {"label": "Synthetic chequing after the clean start", "institution": "Synthetic Bank One", "date": "2027-03-05",
+                   "amount": "42.10", "category": "Groceries", "description": "Synthetic first real intake"},
+  "archived_folders": ["30-Processed", "40-Exports", "40-Reports"],
+  "archived_items": ["Synthetic document index"]
+ },
+ "expect": {
+  "authorization_refusals": {
+   "ai_connection": "FORBIDDEN_CHANNEL",
+   "viewer": "FORBIDDEN_ROLE",
+   "future_date": "VALIDATION_FAILED",
+   "too_old": "VALIDATION_FAILED",
+   "unknown_action": "VALIDATION_FAILED",
+   "phone_in_reference": "VALIDATION_FAILED",
+   "unknown_field": "VALIDATION_FAILED",
+   "second_available": "AUTHORIZATION_EXISTS"
+  },
+  "runtime_roles": {"bnx_app": "42501", "bnx_worker": "42501", "bnx_backup": "42501"},
+  "tool_on_runtime_connection": "ERROR 42501",
+  "no_backup": {"final_archive": "MISSING", "archive": "FINAL_ARCHIVE_MISSING", "reset": "FINAL_ARCHIVE_MISSING"},
+  "first_backup": {"backup": "VERIFIED", "drill": "PASS", "final_archive": "VERIFIED"},
+  "without_archive_move": {"archive": "OWNER_AUTHORIZATION_MISSING:ARCHIVE_MOVE", "drive_moves": 0, "archive_folders": 0,
+                           "reset": "CLEAN_START_ARCHIVE_MISSING", "reset_still_available": true},
+  "job_running": "CLEAN_START_JOB_RUNNING",
+  "late_posting": {"final_archive": "STALE", "archive": "FINAL_ARCHIVE_STALE", "stale_includes": ["bnx.journal_entry", "bnx.journal_line"]},
+  "second_backup": {"backup": "VERIFIED", "final_archive": "UNVERIFIED", "archive": "FINAL_ARCHIVE_UNVERIFIED",
+                    "drill": "PASS", "final_archive_after_drill": "VERIFIED"},
+  "archive": {
+   "drive_file_scope": "DRIVE_ERROR 403", "state_after_drive_error": "STARTED", "archive_move_after_drive_error": "USED",
+   "protected_name": "PROTECTED_FOLDER", "protected_vault": "PROTECTED_FOLDER", "resumed": "RESUMED", "state": "ARCHIVED",
+   "archived": ["30-Processed", "40-Exports", "40-Reports", "Synthetic document index"], "files": 6,
+   "in_archive_folder_only": true, "contents_unchanged": true, "nothing_trashed": true,
+   "left_under_root": ["00-Governance", "10-Index", "20-Inbox", "25-Mail-Intake", "50-Skills", "60-Daily-Log", "90-Review-exchange", "Balnexa backup vault"],
+   "originals_unchanged": true, "again": "already archived", "moves_after_again": 4
+  },
+  "reset_refusals": {"wrong_confirm": "CLEAN_START_CONFIRM", "withdrawn": "OWNER_AUTHORIZATION_MISSING:RESET"},
+  "reset": {
+   "exit": 0, "clear_tables_with_rows": [], "keep_changed": ["bnx.clean_start_event", "bnx.ledger_state", "bnx.owner_authorization_use", "bnx_audit.audit_event"],
+   "partial": {
+    "institution": "KEPT_ROWS_ONLY", "institution_name": "KEPT_ROWS_ONLY", "institution_identifier": "KEPT_ROWS_ONLY",
+    "institution_relationship_event": "KEPT_ROWS_ONLY", "brand_issuer_event": "KEPT_ROWS_ONLY", "retired_code": "KEPT_ROWS_ONLY",
+    "ledger_account": "KEPT_ROWS_ONLY", "ai_connection_subset": "KEPT_ROWS_ONLY", "staging_payload": "KEPT_ROWS_ONLY", "exec_lease": "KEPT_ROWS_ONLY",
+    "ai_connection_consent_empty": true, "index_sources_disabled": true
+   },
+   "seed_institutions_kept": 29, "pending_institution_removed": true, "verified_institution_kept": true,
+   "categories_kept": true, "hold": "HOLD", "audit_chain_errors": 0, "privilege_violations": 0,
+   "config": {"schema_head": "9089", "active_unchanged": true, "ai_entry_compatible": true, "data_class": "synthetic"},
+   "old_ai_balances": "NOT_AVAILABLE", "used_reset_withdraw": "AUTHORIZATION_NOT_AVAILABLE", "production_deploy": "AVAILABLE"
+  },
+  "after_reset_backup": {"backup": "VERIFIED", "first_backup_trashed": true, "final_archive_pinned": true, "trash_due": 0,
+                         "hold_unchanged": "HOLD"},
+  "restored_final_archive": {"complete": true},
+  "first_intake": {
+   "account_created": true, "opening_refused": "OWNER_AUTHORIZATION_MISSING:FIRST_REAL_INTAKE",
+   "ai_draft_refused": "OWNER_AUTHORIZATION_MISSING:FIRST_REAL_INTAKE", "draft_state": "frozen", "journals_after_draft": 0,
+   "first_intake_table": "bnx.posting_plan", "hold_after": "OPEN", "journals_after_approval": 1, "movements": 1,
+   "first_real_intake": "USED"
+  },
+  "audit_commands": {"clean_start_archive": 1, "clean_start_archive_begin": 1, "clean_start_first_intake": 1, "clean_start_reset": 1,
+                     "record_owner_authorization": 6, "withdraw_owner_authorization": 2}
+ }
+}

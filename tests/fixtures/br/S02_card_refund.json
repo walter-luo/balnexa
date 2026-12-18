@@ -1,0 +1,82 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  }
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "amount": "100.00",
+   "card": "C",
+   "category": "Consumption",
+   "date": "2026-02-03",
+   "type": "card_purchase"
+  },
+  {
+   "amount": "100.00",
+   "card": "C",
+   "date": "2026-02-20",
+   "from": "A",
+   "type": "card_repayment"
+  },
+  {
+   "amount": "200.00",
+   "date": "2026-02-25",
+   "fee": "2.50",
+   "from": "A",
+   "to": "B",
+   "type": "internal_transfer"
+  },
+  {
+   "amount": "20.00",
+   "card": "C",
+   "category": "Consumption",
+   "date": "2026-02-27",
+   "type": "card_refund"
+  }
+ ],
+ "id": "S02",
+ "literal": {
+  "final.balances.A": "697.50",
+  "final.balances.B": "200.00",
+  "final.balances.C": "-20.00",
+  "final.by_currency.CAD.consumption": "80.00",
+  "final.by_currency.CAD.fee_expense": "2.50",
+  "final.by_currency.CAD.income": "0.00",
+  "final.by_currency.CAD.known_net": "917.50",
+  "final.by_currency.CAD.liabilities": "0.00",
+  "final.by_currency.CAD.total_expense": "82.50"
+ },
+ "source": "BR V2.0 Draft-05 \u00a78 S-02 and \u00a78.2 AT-BR-S02",
+ "variant": "card_refund"
+}

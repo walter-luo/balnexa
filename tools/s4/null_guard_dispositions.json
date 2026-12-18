@@ -1,10 +1,19 @@
 {
  "_about": "L-R2-1 NULL-guard sweep dispositions (tools/s4/null_guard_sweep.py). One entry per (function, key path) the sweep saw accepted with the key absent, null or empty. Verdicts: must_refuse (a defect; the check fails while it is still accepted), optional (a documented default or an optional field), fail_closed (accepted, but the result is a hold, FAIL or reject later), limitation (accepted for now, listed for Owner review). Synthetic data only; no values. DRAFT until the Owner confirms.",
  "_not_exercised": {
+  "cmd_ai_session_end": "static review: unknown keys refused; session_id absent, null or not a uuid -> VALIDATION_FAILED session_id; log_revision_id / log_export_sha256 absent, null or empty fail their patterns (VALIDATION_FAILED naming the field); exercised by AT-BR-S33 (BR suite)",
+  "cmd_ai_session_start": "static review: unknown keys refused; log_month, log_revision_id and log_export_sha256 absent, null or empty fail their patterns (VALIDATION_FAILED naming the field); exercised by AT-BR-S33 (BR suite)",
   "cmd_confirm_posting_date": "static review: journal_id absent -> NOT_FOUND; posting_date absent -> NOT NULL violation (refused, raw code)",
+  "cmd_decide_runtime_instructions": "static review: version absent, null or not an integer -> VALIDATION_FAILED version; decision absent or null -> VALIDATION_FAILED decision; note optional (gov_text, null -> none); exercised by AT-BR-S34 (BR suite)",
+  "cmd_record_owner_authorization": "static review: unknown keys refused; action absent, null or not one of ARCHIVE_MOVE, RESET, PRODUCTION_DEPLOY, FIRST_REAL_INTAKE -> VALIDATION_FAILED action; authorized_on absent, null, not a date, in the future or older than 30 days -> VALIDATION_FAILED authorized_on; reference required (gov_text, 1 to 120); note optional (gov_text, null -> none); excluded values in either -> VALIDATION_FAILED; release (9089) required for PRODUCTION_DEPLOY (absent, null or not V<major>.<minor>-R<nn> -> VALIDATION_FAILED release), refused for the other actions unless null; exercised by AT-BR-S13 and AT-BR-LIFE (BR suite)",
+  "cmd_record_runtime_instructions": "static review: unknown keys refused; drive_file_id, drive_revision_id, export_sha256 absent, null or empty fail their patterns; kind / change_class absent or null -> BASE / ROUTINE (documented defaults), any other value refused; expires_on null only outside TEMPORARY; reason required (gov_text); issue_ref and tests optional from the PWA, required from an AI host; exercised by AT-BR-S34 (BR suite)",
+  "cmd_report_skill_copies": "static review: unknown keys refused; copies absent, null or not an array -> VALIDATION_FAILED copies; each copy's name, version and sha256 absent, null or empty fail their patterns; an empty array is a valid report (every released skill MISSING); exercised by AT-BR-S34 (BR suite)",
   "cmd_revoke_session": "static review: reads no field of its JSON argument",
+  "cmd_rollback_runtime_instructions": "static review: unknown keys refused; to_version absent or null -> the version active before the current one (documented default); reason required (gov_text: absent, null or empty -> VALIDATION_FAILED reason); exercised by AT-BR-S34 (BR suite)",
+  "cmd_withdraw_owner_authorization": "static review: unknown keys refused; auth_id absent, null or not a uuid -> VALIDATION_FAILED auth_id; reason required (gov_text, 1 to 200); excluded values -> VALIDATION_FAILED; exercised by AT-BR-S13 (BR suite)",
   "wrk_ack_index_record": "static review: index_ack validates the status and the record version",
   "wrk_audit_sin_refusal": "static review: guards are NULL-safe (coalesce)",
+  "wrk_dispatch_watch": "static review: only keys now/backstop accepted; now absent or null -> transaction time; backstop absent or null -> false (no backstop work); called by the dispatcher only (AT-BR-QUEUE, node)",
   "wrk_onboarding_step": "static review: its jsonb argument is a free detail object"
  },
  "cmd_accept_instance_config": {
@@ -253,12 +262,6 @@
    "reason": "enabled defaults to true"
   }
  },
- "cmd_register_mail_source": {
-  "credential_state": {
-   "verdict": "optional",
-   "reason": "credential_state defaults to pending"
-  }
- },
  "cmd_run_reconciliation": {
   "accept_stage1_fail": {
    "verdict": "optional",
@@ -293,12 +296,6 @@
   "mapping_id": {
    "verdict": "optional",
    "reason": "no mapping_id creates a new mapping"
-  }
- },
- "cmd_set_mail_route": {
-  "effective_from": {
-   "verdict": "optional",
-   "reason": "effective_from defaults to now"
   }
  },
  "cmd_set_payment_attribute": {

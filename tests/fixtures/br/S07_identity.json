@@ -1,0 +1,192 @@
+{
+ "accounts": {
+  "K": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": null,
+   "kind": "cash",
+   "managed_reference": "WALLET-HOME"
+  },
+  "K1": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": null,
+   "kind": "cash",
+   "managed_reference": "ENVELOPE"
+  },
+  "K2": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": null,
+   "kind": "cash",
+   "managed_reference": "ENVELOPE"
+  },
+  "P": {
+   "currencies": [
+    "CAD",
+    "USD"
+   ],
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit",
+   "masked": "•••• 1234",
+   "references": [
+    "1234"
+   ]
+  },
+  "Q": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit",
+   "masked": "•••• 1234",
+   "references": [
+    "1234"
+   ]
+  },
+  "R1": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": "Synthetic Bank Three",
+   "kind": "credit_card",
+   "masked": "•••• 5678",
+   "references": [
+    "5678"
+   ]
+  },
+  "R2": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": "Synthetic Bank Three",
+   "kind": "credit_card",
+   "masked": "•••• 5678",
+   "references": [
+    "5678"
+   ]
+  },
+  "S": {
+   "currencies": [
+    "CAD"
+   ],
+   "institution": "Synthetic Bank Two",
+   "kind": "credit_card",
+   "later": [
+    {
+     "kind": "REPLACEMENT",
+     "last4": "2222"
+    },
+    {
+     "kind": "REPLACEMENT",
+     "last4": "3333"
+    },
+    {
+     "kind": "SUPPLEMENTARY",
+     "last4": "4444"
+    }
+   ],
+   "masked": "•••• 1111",
+   "references": [
+    "1111",
+    "2222",
+    "3333",
+    "4444"
+   ]
+  }
+ },
+ "id": "S07",
+ "literal": {},
+ "queries": {
+  "S07a_one": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "last4": "1234"
+  },
+  "S07a_second_currency": {
+   "currency": "USD",
+   "institution": "Synthetic Bank One",
+   "last4": "1234"
+  },
+  "S07a_two": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "last4": "1234"
+  },
+  "S07b_original": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "last4": "1111"
+  },
+  "S07b_replacement_1": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "last4": "2222"
+  },
+  "S07b_replacement_2": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "last4": "3333"
+  },
+  "S07b_shared": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Three",
+   "last4": "5678"
+  },
+  "S07b_supplementary": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "last4": "4444"
+  },
+  "S07c_alnum": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "last4": "542A"
+  },
+  "S07c_invalid_letters": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "last4": "ABCD"
+  },
+  "S07c_invalid_long": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "last4": "12345"
+  },
+  "S07c_unknown": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "last4": "9876"
+  },
+  "S07c_wrong_currency": {
+   "currency": "USD",
+   "institution": "Synthetic Bank Two",
+   "last4": "1234"
+  },
+  "S07d_colliding": {
+   "currency": "CAD",
+   "institution": null,
+   "managed_reference": "ENVELOPE"
+  },
+  "S07d_managed": {
+   "currency": "CAD",
+   "institution": null,
+   "managed_reference": "WALLET-HOME"
+  },
+  "S07d_missing": {
+   "currency": "CAD",
+   "institution": null,
+   "managed_reference": "UNDER-MATTRESS"
+  },
+  "S07d_no_tail_for_cash": {
+   "currency": "CAD",
+   "institution": null,
+   "last4": "1234"
+  }
+ },
+ "source": "BR V2.0 Draft-05 §8 S-07, §8.2 AT-BR-S07a…d, BR-ACC-2, BR-ACC-3",
+ "variant": "identity"
+}

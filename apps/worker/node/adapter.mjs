@@ -41,7 +41,8 @@ export function makeR2(root) {
 
 // Workers static-assets binding over a directory (the deployed Worker binds apps/pwa/public as ASSETS)
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
-  json: 'application/json; charset=utf-8', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', txt: 'text/plain' };
+  json: 'application/json; charset=utf-8', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', txt: 'text/plain',
+  woff2: 'font/woff2', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 export function makeAssets(root) {
   const base = path.resolve(root);
   return {

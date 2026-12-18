@@ -2,7 +2,12 @@
  "format": "bnx-pwa-menu/1",
  "note": "Closed V1 menu (OR-U-02 items 1-8) plus Settings (AE §6). Each task names a catalog core function; a task whose function is absent from the catalog or above the caller's tier is not shown (OR-U-01).",
  "reached_elsewhere": {
-  "bnx.cmd_approve_ai_connection": "AI-host consent: GET /oauth/authorize -> #/consent -> POST /oauth/authorize only; the generic command route refuses it (RV-AIH-01)"
+  "bnx.cmd_approve_ai_connection": "AI-host consent: GET /oauth/authorize -> #/consent -> POST /oauth/authorize only; the generic command route refuses it (RV-AIH-01)",
+  "bnx.q_consent_choices": "AI-host consent screen #/consent: the taxpayers and tax document classes offered with tax.read (9080)",
+  "bnx.q_logo_active": "The header logo: GET /app/logo serves the active logo image (BR-PWA-7, 9085); the generic renderer would only print its base64",
+  "bnx.cmd_ai_session_start": "AI host only (MCP sys.session.start, 9087): an AI work session starts after the host reads the month's operating log; the Owner sees sessions in Settings (bnx.q_ai_sessions)",
+  "bnx.cmd_ai_session_end": "AI host only (MCP sys.session.end, 9087): the host ends its session after appending its entry to the log",
+  "bnx.cmd_report_skill_copies": "AI host only (MCP sys.skills.report_copies, 9087): the host reports the skill copies it holds; the Owner sees the result in Settings (bnx.q_skill_copies)"
  },
  "items": [
   {
@@ -31,6 +36,7 @@
     "bnx.cmd_record_observation",
     "bnx.q_balance_observations",
     "bnx.cmd_record_ownership",
+    "bnx.cmd_record_tax_regime",
     "bnx.cmd_set_account_scope",
     "bnx.q_institutions_search",
     "bnx.cmd_propose_institution_candidate",
@@ -41,7 +47,10 @@
     "bnx.cmd_propose_account_from_statement",
     "bnx.cmd_propose_account",
     "bnx.cmd_resolve_account_proposal",
-    "bnx.cmd_create_party"
+    "bnx.cmd_create_party",
+    "bnx.cmd_record_party_alias",
+    "bnx.cmd_record_account_reference",
+    "bnx.q_account_resolve"
    ]
   },
   {
@@ -68,11 +77,27 @@
     "bnx.cmd_record_valuation",
     "bnx.cmd_record_investment_lot",
     "bnx.cmd_record_lot_disposal",
+    "bnx.cmd_record_distribution",
+    "bnx.cmd_record_tax_slip",
+    "bnx.cmd_file_tax_document",
+    "bnx.cmd_create_tax_package",
     "bnx.cmd_declare_loan",
     "bnx.cmd_declare_loan_terms",
     "bnx.cmd_link_loan_payment",
     "bnx.cmd_set_card_fee_policy",
-    "bnx.cmd_record_card_fee_event"
+    "bnx.cmd_record_card_fee_event",
+    "bnx.cmd_open_unresolved",
+    "bnx.cmd_resolve_unresolved",
+    "bnx.cmd_reverse_unresolved_resolution",
+    "bnx.cmd_record_fx_conversion",
+    "bnx.cmd_record_receipt",
+    "bnx.cmd_match_receipt",
+    "bnx.q_receipts",
+    "bnx.cmd_reserve_allocation",
+    "bnx.cmd_link_allocation",
+    "bnx.cmd_release_allocation",
+    "bnx.q_unresolved_notes",
+    "bnx.cmd_set_unresolved_note"
    ]
   },
   {
@@ -82,6 +107,18 @@
     "bnx.q_review_queue",
     "bnx.q_draft_get_for_confirmation",
     "bnx.cmd_approve_plan",
+    "bnx.q_approval_summary",
+    "bnx.cmd_approve_plan_set",
+    "bnx.q_intake_batch",
+    "bnx.cmd_intake_open_batch",
+    "bnx.cmd_intake_register_files",
+    "bnx.cmd_intake_file_result",
+    "bnx.cmd_intake_plan",
+    "bnx.cmd_intake_confirm_document",
+    "bnx.cmd_mail_read_start",
+    "bnx.cmd_mail_record_page",
+    "bnx.cmd_mail_record_message",
+    "bnx.cmd_mail_read_end",
     "bnx.cmd_validate_plan",
     "bnx.cmd_withdraw_plan",
     "bnx.cmd_draft_create_transaction",
@@ -98,7 +135,12 @@
     "bnx.cmd_review_statement_items",
     "bnx.cmd_check_statement",
     "bnx.q_account_drafts",
-    "bnx.cmd_review_record"
+    "bnx.cmd_review_record",
+    "bnx.q_recurring_series",
+    "bnx.cmd_review_recurring_series",
+    "bnx.cmd_set_recurring_series_status",
+    "bnx.q_recurring_candidates",
+    "bnx.cmd_propose_recurring_series"
    ]
   },
   {
@@ -114,7 +156,9 @@
     "bnx.cmd_match_source_rows",
     "bnx.cmd_cross_source_match",
     "bnx.cmd_match_clearing",
-    "bnx.q_f7_reconciliation"
+    "bnx.q_f7_reconciliation",
+    "bnx.cmd_fed_confirm_pair",
+    "bnx.cmd_fed_withdraw_pair"
    ]
   },
   {
@@ -131,14 +175,28 @@
     "bnx.q_r28_loan_position",
     "bnx.q_card_fee_progress",
     "bnx.q_investment_position",
+    "bnx.q_investment_maturities",
+    "bnx.q_tax_cost_pools",
     "bnx.q_fx_rate",
+    "bnx.q_fx_contexts",
     "bnx.cmd_create_report_snapshot",
     "bnx.q_snapshot_list",
     "bnx.q_snapshot_status",
     "bnx.q_snapshot_artifact",
     "bnx.q_replay_snapshot",
     "bnx.cmd_audit_replay_snapshot",
-    "bnx.q_evidence_trace"
+    "bnx.q_evidence_trace",
+    "bnx.q_report",
+    "bnx.q_report_drill",
+    "bnx.q_rp01_net_worth",
+    "bnx.q_rp01_ownership",
+    "bnx.q_rp13_currency_position",
+    "bnx.q_rp15_unresolved_funds",
+    "bnx.q_rp16_tax_income",
+    "bnx.q_tax_documents",
+    "bnx.q_tax_package",
+    "bnx.q_upcoming",
+    "bnx.q_federation_view"
    ]
   },
   {
@@ -149,10 +207,14 @@
     "bnx.q_evidence_trace",
     "bnx.q_backup_status",
     "bnx.q_cost_status",
+    "bnx.cmd_set_backup_regime",
     "bnx.cmd_backup_key_register",
     "bnx.cmd_backup_key_mark_compromised",
     "bnx.cmd_authorize_restore",
-    "bnx.cmd_set_cost_policy"
+    "bnx.cmd_set_cost_policy",
+    "bnx.q_oplog_lines",
+    "bnx.q_oplog_entry_check",
+    "bnx.q_citation_check"
    ]
   },
   {
@@ -162,7 +224,8 @@
     "bnx.cmd_handoff_prepare",
     "bnx.cmd_handoff_import",
     "bnx.cmd_handoff_mark_sent",
-    "bnx.q_handoff_status"
+    "bnx.q_handoff_status",
+    "bnx.q_r34_correlation"
    ]
   },
   {
@@ -172,19 +235,36 @@
     "bnx.q_config_status",
     "bnx.cmd_prepare_config_draft",
     "bnx.cmd_accept_instance_config",
+    "bnx.cmd_set_cra_features",
     "bnx.cmd_set_household_setting",
     "bnx.cmd_declare_financial_policy",
     "bnx.cmd_fx_override",
-    "bnx.cmd_register_mail_source",
-    "bnx.cmd_set_mail_route",
-    "bnx.q_mail_routes",
+    "bnx.cmd_fx_valuation_run",
+    "bnx.q_fx_valuation_runs",
     "bnx.cmd_register_index_source",
     "bnx.q_doc_redaction_queue",
     "bnx.cmd_doc_declare_redacted",
     "bnx.cmd_doc_tag_sin_bearing",
     "bnx.q_ai_connections",
     "bnx.cmd_revoke_ai_connection",
-    "bnx.cmd_grant_ai_connection_accounts"
+    "bnx.cmd_grant_ai_connection_accounts",
+    "bnx.q_fed_setup",
+    "bnx.cmd_fed_register_peer",
+    "bnx.cmd_fed_grant",
+    "bnx.cmd_fed_end_peer",
+    "bnx.q_logo_list",
+    "bnx.cmd_logo_upload",
+    "bnx.cmd_logo_select",
+    "bnx.q_runtime_instructions",
+    "bnx.q_runtime_instructions_check",
+    "bnx.cmd_record_runtime_instructions",
+    "bnx.cmd_decide_runtime_instructions",
+    "bnx.cmd_rollback_runtime_instructions",
+    "bnx.q_skill_copies",
+    "bnx.q_ai_sessions",
+    "bnx.q_clean_start_status",
+    "bnx.cmd_record_owner_authorization",
+    "bnx.cmd_withdraw_owner_authorization"
    ]
   }
  ]

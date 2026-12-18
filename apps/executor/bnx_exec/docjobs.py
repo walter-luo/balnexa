@@ -12,9 +12,9 @@ DOC_PROCESS   item = discovery id; the lease input names the step:
                         the hash, size and type. The database admits only if identity and hash are unchanged (DOC-SIN-12).
 
 No document class is assigned: there is no classifier yet (L-13), so every verdict is class_uncertain and the Owner declares
-(D-9011c-5). Nothing here logs a file name, content or message header (guard C3)."""
-import email
-import email.policy
+(D-9011c-5). The Executor never opens a mailbox (BR-IN-6; migration 9086): a "mail:" discovery item and a MAIL_ATTACHMENT
+discovery are refused by the database (JOB_RETIRED) and have no code path here. Nothing here logs a file name or content
+(guard C3)."""
 import hashlib
 
 from . import doc_validator as V
@@ -30,34 +30,8 @@ def _failed(code):
     return JobFailed(code)
 
 
-def mail_part(raw, mime_part):
-    """the bytes and file name of attachment number ``mime_part`` (1-based, in walk order of the parts that carry a file name).
-    The same numbering is used by the mail discovery (INT-3)."""
-    msg = email.message_from_bytes(raw, policy=email.policy.default)
-    n = 0
-    for part in msg.walk():
-        if part.is_multipart() or not part.get_filename():
-            continue
-        n += 1
-        if str(n) == str(mime_part):
-            return part.get_payload(decode=True) or b"", part.get_filename()
-    raise _failed("MIME_PART_GONE")
-
-
-def mail_attachments(raw):
-    """[(mime_part, name, size_bytes)] of a message, numbered as in mail_part"""
-    msg = email.message_from_bytes(raw, policy=email.policy.default)
-    out, n = [], 0
-    for part in msg.walk():
-        if part.is_multipart() or not part.get_filename():
-            continue
-        n += 1
-        out.append((str(n), part.get_filename(), len(part.get_payload(decode=True) or b"")))
-    return out
-
-
 def _fetch(ctx, inp):
-    """the exact bytes of the discovered revision (Drive) or attachment (mail), and the name for format detection"""
+    """the exact bytes of the discovered Drive revision, and the name for format detection"""
     if inp["source_kind"] == "DRIVE_INBOX":
         drv = P.drive(ctx.config)
         try:
@@ -68,21 +42,11 @@ def _fetch(ctx, inp):
             raise _failed("MD5_MISMATCH")
         head = drv.head(inp["source_file_id"]) or {}
         return data, head.get("name")
-    if inp["source_kind"] == "MAIL_ATTACHMENT":
-        if not inp.get("mail_source_ref"):
-            raise _failed("MAIL_SOURCE_UNKNOWN")
-        mb = P.mailbox(ctx.config, inp["mail_source_ref"], inp.get("mail_provider"))
-        m = mb.fetch_exact(inp["mail_message_id"])
-        if not m:
-            raise _failed("MESSAGE_GONE")
-        return mail_part(m["raw"], inp["mime_part"])
     raise _failed("SOURCE_KIND")
 
 
 def doc_discover(ctx, lease):
     item = lease.item_id or ""
-    if item.startswith("mail:"):
-        return _discover_mail_part(ctx, lease, item[len("mail:"):])
     if not item.startswith("drive:"):
         raise _failed("ITEM")
     drv = P.drive(ctx.config)
@@ -93,26 +57,6 @@ def doc_discover(ctx, lease):
                                                                        "source_mtime")}}
     module = ident.get("module") or "FINANCE"
     return "doc_discovered", V.discovered_payload(identity, ident.get("name"), module, ident.get("period_key"))
-
-
-def _discover_mail_part(ctx, lease, rest):
-    """item "mail:<source_ref>|<Message-ID>|<part>": an attachment of a message fetched by MAIL_EXACT_FETCH (INT-3). The
-    lease input (9026) carries the mailbox provider; the identity is the message id and part number, no bytes."""
-    try:
-        src, mid, part = rest.split("|")
-    except ValueError:
-        raise _failed("ITEM") from None
-    inp = lease.input or {}
-    mb = P.mailbox(ctx.config, src, inp.get("provider"))
-    m = mb.fetch_exact(mid)
-    if not m:
-        raise _failed("MESSAGE_GONE")
-    found = [a for a in mail_attachments(m["raw"]) if a[0] == part]
-    if not found:
-        raise _failed("MIME_PART_GONE")
-    _, name, size = found[0]
-    identity = {"source_kind": "MAIL_ATTACHMENT", "mail_message_id": mid, "mime_part": part, "size_bytes": size}
-    return "doc_discovered", V.discovered_payload(identity, name, inp.get("module") or "FINANCE")
 
 
 def doc_process(ctx, lease):
@@ -130,17 +74,12 @@ def doc_process(ctx, lease):
         if sha != inp.get("scan_sha256"):
             # the bytes changed since the scan: stage them anyway; the gate returns the document to DISCOVERED (HASH_MISMATCH)
             ctx.log("doc_archive_hash_changed", discovery_id=inp["discovery_id"])
-        identity = {k: inp.get(k) for k in ("source_file_id", "head_revision_id", "md5", "mail_message_id", "mime_part")}
-        if inp["source_kind"] == "DRIVE_INBOX":
-            drv = P.drive(ctx.config)
-            aid = drv.copy_to_processed(inp["source_file_id"], inp["head_revision_id"], data, name)
-            back = drv.processed_bytes(aid)
-            if hashlib.sha256(back).hexdigest() != sha:
-                raise _failed("ARCHIVE_REHASH_MISMATCH")
-        else:
-            # a mail attachment's archived copy is the evidence object itself (mail_exact_fetch); the id names the part
-            aid = "mail-" + hashlib.sha256((inp["mail_message_id"] + "#" + inp["mime_part"]).encode()).hexdigest()[:40]
-            aid = aid.translate(str.maketrans("0123456789", "ghijklmnop"))   # no digit run in a staged id (F-M0A-01)
+        identity = {k: inp.get(k) for k in ("source_file_id", "head_revision_id", "md5")}
+        drv = P.drive(ctx.config)
+        aid = drv.copy_to_processed(inp["source_file_id"], inp["head_revision_id"], data, name)
+        back = drv.processed_bytes(aid)
+        if hashlib.sha256(back).hexdigest() != sha:
+            raise _failed("ARCHIVE_REHASH_MISMATCH")
         return "doc_archived", V.archived_payload(inp["discovery_id"], data, identity, aid, name)
     raise _failed("STEP")
 

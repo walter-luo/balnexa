@@ -27,11 +27,53 @@ export const EXEC_SCHEMAS = {
     required: ['run_id', 'started_at', 'ended_at', 'outcome'],
     properties: {
       run_id: UUIDS, started_at: TS, ended_at: TS, local_date: { type: 'string', format: 'date' },
-      tier: { enum: ['DAILY', 'WEEKLY', 'MONTHLY'] }, retain_until: TS, destination: { enum: ['OFF_PROVIDER'] },
+      // WP11 (9084): tier LATEST (no retain_until; the 9083 database still sends the tier model within the release range);
+      // a Drive generation is the file id; the Drive-reported SHA-256, the access check, the manifest summary and the attempt
+      tier: { enum: ['DAILY', 'WEEKLY', 'MONTHLY', 'LATEST'] }, retain_until: TS, destination: { enum: ['OFF_PROVIDER'] },
       outcome: { enum: ['VERIFIED', 'FAILED'] }, failure_reason: { type: 'string', maxLength: 200 },
-      object: { type: 'object', additionalProperties: false, properties: { generation: { type: 'string', pattern: '^[0-9]{1,24}$' } } },
+      object: { type: 'object', additionalProperties: false,
+        properties: { generation: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' }, remote_sha256: HEX } },
       sizes: { type: 'object', additionalProperties: false, properties: { compressed_kib: KIB, wire_kib: KIB } },
       dump_sha256: HEX, plaintext_sha256: HEX, header_sha256: HEX, tools: OBJ, verify: OBJ, recipients: OBJ, header: OBJ, usage: USAGE,
+      attempt: { type: 'integer', minimum: 1, maximum: 12 },
+      access: { type: 'object', additionalProperties: false, required: ['ok', 'owner_only', 'link_sharing'],
+        properties: { ok: { type: 'boolean' }, owner_only: { type: 'boolean' }, link_sharing: { type: 'boolean' }, permissions: KIB } },
+      manifest: { type: 'object', additionalProperties: false, required: ['format', 'counts', 'keys'],
+        properties: { format: { enum: ['bnx-backup-manifest/1'] }, counts: OBJ,
+          keys: { type: 'array', maxItems: 20, items: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{2,63}$' } } } },
+      manifest_sha256: HEX,
+    },
+  },
+  // WP11 (9084): maintenance result (superseded objects to the Drive trash; Neon application copies); wrk_backup_maint_state
+  'BACKUP_MAINT/backup_recorded': {
+    type: 'object', additionalProperties: false, required: ['started_at', 'ended_at'],
+    properties: {
+      started_at: TS, ended_at: TS, usage: USAGE,
+      trash: { type: 'array', maxItems: 50, items: { type: 'object', additionalProperties: false, required: ['run_id', 'result'],
+        properties: { run_id: UUIDS, result: { enum: ['TRASHED', 'TRASH_FAILED'] }, reason: { type: 'string', maxLength: 120 } } } },
+      neon: { type: 'array', maxItems: 20, items: { type: 'object', additionalProperties: false, required: ['op', 'snapshot_ref'],
+        properties: { op: { enum: ['CREATED', 'DELETED', 'CREATE_FAILED', 'DELETE_FAILED'] },
+          snapshot_ref: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' }, run_id: UUIDS, reason: { type: 'string', maxLength: 120 } } } },
+    },
+  },
+  // 9085: the Drive copy of one logo (BR-PWA-7); the promoter binds it only when Drive's SHA-256 equals the logo's own
+  'LOGO_ARCHIVE/backup_recorded': {
+    type: 'object', additionalProperties: false, required: ['logo_id', 'result', 'started_at', 'ended_at'],
+    properties: {
+      logo_id: UUIDS, result: { enum: ['COPIED', 'COPY_FAILED'] }, started_at: TS, ended_at: TS, usage: USAGE,
+      drive_file_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' }, drive_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+      reason: { type: 'string', maxLength: 120 },
+    },
+  },
+  // 9087: the operating log's job lines appended to their month Docs (BR-BKP-4, BR-AI-7); wrk_oplog_appended binds each once
+  'OPLOG_APPEND/backup_recorded': {
+    type: 'object', additionalProperties: false, required: ['started_at', 'ended_at', 'lines'],
+    properties: {
+      started_at: TS, ended_at: TS, usage: USAGE,
+      lines: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', additionalProperties: false, required: ['line_id', 'result'],
+        properties: { line_id: UUIDS, result: { enum: ['APPENDED', 'PRESENT', 'FAILED'] },
+          doc_file_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' }, revision_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' },
+          doc_created: { type: 'boolean' }, reason: { type: 'string', maxLength: 120 } } } },
     },
   },
   'EVIDENCE_VERIFY/backup_recorded': {

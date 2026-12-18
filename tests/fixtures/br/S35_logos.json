@@ -1,0 +1,50 @@
+{
+ "s35": true,
+ "note": "AT-BR-S35 (BR-PWA-7, V2.1 CR-05, D8). Synthetic logo images drawn by a script (Pillow); the expected SHA-256 and media type of each are computed from these bytes alone. Refused inputs: an SVG, a PNG padded with an ancillary chunk to 1 MB plus one byte (built from logo-forest.png at run time), and text named .png.",
+ "max_bytes": 1048576,
+ "limit": 10,
+ "accepted": [
+  {
+   "name": "logo-forest.png",
+   "media_type": "image/png",
+   "size_bytes": 350,
+   "sha256": "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAGAAAAAwCAIAAABhdOiYAAABJUlEQVR4nO2bMQ7CMAxFU9QjMDFxH67BymlYuQb3Y4iEOqT9sVPUOLw3tbDUr7+ujcR0vl4SrHM6+gJ6B0ECBAnm5cn7eT/qOrri9nh9j0mQAEGCufjpMmP/Q7HDkCABggQIEiBIUG7S9RQb20g93i9oY6rMX42hySOocuAeQ5O5B1nXkejri02Qr9rQjgyCWuqM64jXvKBWUHsEgoaIBAmqBO118yOGiAQJWleNXTgwWXKOJUECBAkQJOiiB/W80FYlaK8CehaxBo+YoFZQ+82PGJ9EgiQGQS0RCBqfZE2Qr864dpLjEbNWG9pO8s1BuWa5QEVXk/EPihuaxlCTaZ2kR3JRhNe8AEECBAnKPSjij8c/ggQJECSY+K/GNiRIgCABggQf9QhBZcreNx4AAAAASUVORK5CYII="
+  },
+  {
+   "name": "logo-moss.jpg",
+   "media_type": "image/jpeg",
+   "size_bytes": 2639,
+   "sha256": "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+   "base64": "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"
+  },
+  {
+   "name": "logo-brass.webp",
+   "media_type": "image/webp",
+   "size_bytes": 128,
+   "sha256": "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+   "base64": "UklGRngAAABXRUJQVlA4TGsAAAAvX8ALAA9wo7bDZF6HaP4DD2wiSbZy/DNOwpOCJSQgDSlPwguJ3kTvauswENF/o23buHCo266w9DSCuO6OJucfqke+K9KJwDR6YBm9cGgquKZB0TWAkknvqO8k3pu2T+uo+6/+301zfsayYwA="
+  }
+ ],
+ "refused": [
+  {
+   "name": "logo.svg",
+   "kind": "svg",
+   "base64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI0OCI+PHJlY3Qgd2lkdGg9Ijk2IiBoZWlnaHQ9IjQ4IiBmaWxsPSIjMTQyMDFhIi8+PC9zdmc+Cg==",
+   "error": "LOGO_TYPE_REFUSED"
+  },
+  {
+   "name": "logo-big.png",
+   "kind": "oversize",
+   "from": "logo-forest.png",
+   "size_bytes": 1048577,
+   "error": "LOGO_TOO_LARGE"
+  },
+  {
+   "name": "not-an-image.png",
+   "kind": "text_png",
+   "base64": "U3ludGhldGljIHRleHQsIG5vdCBhbiBpbWFnZS4gQmFsbmV4YSBXUDEyIEFULUJSLVMzNSByZWZ1c2FsIGNhc2UuCg==",
+   "error": "LOGO_TYPE_REFUSED"
+  }
+ ]
+}

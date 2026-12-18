@@ -1,0 +1,49 @@
+{
+ "accounts": {
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank C",
+   "kind": "bank_deposit"
+  },
+  "L": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank C",
+   "kind": "loan_payable"
+  }
+ },
+ "as_of": "2026-03-31",
+ "events": [
+  {
+   "account": "C",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "L",
+   "amount": "10000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "100.00",
+   "date": "2026-03-15",
+   "description": "SYNTHETIC MORTGAGE PAYMENT",
+   "fee": "5.00",
+   "interest": "15.00",
+   "interest_category": "Mortgage interest",
+   "loan": "L",
+   "principal": "80.00",
+   "type": "mortgage_payment"
+  }
+ ],
+ "literal": {
+  "final.balances.C": "900.00",
+  "final.balances.L": "9920.00",
+  "final.by_currency.CAD.consumption": "15.00",
+  "final.by_currency.CAD.fee_expense": "5.00",
+  "final.movement_count": 1
+ },
+ "title": "AT-BR-S22 mortgage payment 100 = principal 80 + interest 15 + fee 5"
+}

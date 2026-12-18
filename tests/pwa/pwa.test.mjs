@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
+import zlib from 'node:zlib';
 import { start, context, ROOT } from './harness.mjs';
 
 let S, B, owner, member, viewer, ac, ac2, groceries, salary;
@@ -113,11 +114,13 @@ test('AT-NOAI-02 item 2: accounts and balances; account creation through the gen
   await p.click('form button[type=submit]');
   await p.waitForSelector('#res-h');
   assert.match(await p.textContent('main'), /account currencies/);
-  await open(p, 'home');
+  await open(p, 'accounts');
   const t = await p.textContent('main table');
   assert.match(t, /Joint chequing/);
   assert.match(t, /Wallet cash/);
   assert.match(t, /1000\.00/);
+  await open(p, 'home');                                       // Home lists the same balances as rows (style B, WP12)
+  assert.match(await p.textContent('#home-balances'), /Joint chequing[\s\S]*CAD 1000\.00/);
   assert.deepEqual(p.errors, []);
 });
 
@@ -146,7 +149,8 @@ test('AT-NOAI-03 item 3: Quick Entry posts an expense and an income; reversal fr
   await p.click(`tr.clickable:has-text("Synthetic groceries")`);
   await p.waitForSelector('main h1:has-text("Transaction")');
   await p.fill('#rv-reason', 'entered twice');
-  await p.click('form button[type=submit]');
+  await p.click('#tx-reverse button[type=submit]');
+  await p.click('dialog.confirm .cf-ok');                     // a risky action asks first (BR-PWA-2)
   await p.waitForFunction(() => /Reversed\. Journal/.test(document.querySelector('#status').textContent));
   const after = await S.q(owner, 'f2_transactions', { date_from: `${MONTH}-01`, date_to: `${MONTH}-28` });
   assert.equal(after.rows.find((r) => r.journal_id === jExpense).corrected, true);
@@ -286,10 +290,14 @@ test('AT-NOAI-08 + AT-HX-01…08 item 8 handoff screens: prepare, privacy, mark 
   assert.equal(await p.inputValue('#hp-j'), j.journal_id);
   await p.fill('#hp-l', 'Tambition CFO AI');
   await p.fill('#hp-c', 'tcfo');
-  // AT-HX-06 privacy minimization: a full account number is refused
+  // AT-HX-06 privacy minimization: a full account number is refused as typed (field rule, BR-PWA-6) and by the Gateway
   await p.fill('#hp-n', 'acct 9999000011112222');
-  await p.click('form button[type=submit]');
-  await p.waitForFunction(() => /check the field/.test(document.querySelector('#status').textContent));
+  assert.equal(await p.inputValue('#hp-n'), '');
+  assert.match(await p.textContent('#hp-n-err'), /no account numbers/);
+  const gw = await S.call('/api/v1/commands/handoff_prepare', { cookie: owner, key: 'pwa-hxsixrefusedaccountnumber',
+    body: { journal_id: j.journal_id, note: 'acct 9999000011112222', recipient: { label: 'Tambition CFO AI', system_code: 'TCFO' } } });
+  assert.deepEqual([gw.status, gw.json.error, gw.json.field, gw.json.rule], [422, 'VALIDATION_FAILED', 'note', 'TEXT_LONG']);
+  assert.doesNotMatch(gw.text, /9999000011112222/);
   await p.fill('#hp-n', 'to corporate');
   await p.click('form button[type=submit]');
   await p.waitForSelector('#handoff-text');
@@ -386,19 +394,47 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   const pwa = cat.filter((e) => e.channels.includes('pwa') && e.risk_class !== 'RC-PUBLIC').map((e) => e.core_function);
   assert.deepEqual(pwa.filter((f) => !listed.has(f)), [], 'every PWA catalog entry is in the closed menu');
   assert.deepEqual([...listed].filter((f) => !pwa.includes(f)), [], 'no menu task without a catalog entry');
-  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection']);
+  assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices', 'bnx.q_logo_active',
+    'bnx.cmd_ai_session_start', 'bnx.cmd_ai_session_end', 'bnx.cmd_report_skill_copies']);   // 9087: AI host only (MCP)
   assert.ok(!menu.items.some((i) => i.tasks.includes('bnx.cmd_approve_ai_connection')), 'consent is not a generic menu task');
-  // a catalog without handoff entries: item 8 disappears instead of becoming a dead end
+  // a catalog without handoff entries: item 8 disappears instead of becoming a dead end (the R34 correlation view of 9077
+  // lines up handoff messages and is listed under item 8, so it goes with them)
   const p = await page(owner);
   await p.route('**/api/v1/catalog', async (route) => {
     const r = await route.fetch(); const j = await r.json();
-    j.entries = j.entries.filter((e) => !e.core_function.includes('handoff'));
+    j.entries = j.entries.filter((e) => !e.core_function.includes('handoff') && e.core_function !== 'bnx.q_r34_correlation');
     await route.fulfill({ response: r, json: j });
   });
   await open(p, 'menu');
   assert.equal(await p.locator('section[data-item=handoff]').count(), 0);
   assert.equal(await p.locator('section[data-item]').count(), 8);
   assert.deepEqual(p.errors, []);
+});
+
+test('AT-MOD-02 CRA feature groups (9082): tasks of a group that is off, or of every group while CRA is off, are not in the menu; the others stay', async () => {
+  const shown = async (features) => {
+    const p = await page(owner);
+    if (features) {
+      await p.route('**/api/v1/queries/whoami', async (route) => {
+        const r = await route.fetch(); const j = await r.json();
+        await route.fulfill({ response: r, json: { ...j, features: { ...j.features, ...features } } });
+      });
+    }
+    await open(p, 'menu');
+    const tasks = await p.$$eval('a[data-task]', (as) => as.map((a) => a.dataset.task));
+    assert.deepEqual(p.errors, []);
+    return tasks;
+  };
+  const cra = ['bnx.cmd_record_tax_slip', 'bnx.q_rp16_tax_income', 'bnx.cmd_file_tax_document', 'bnx.cmd_create_tax_package', 'bnx.q_tax_documents',
+    'bnx.q_tax_package', 'bnx.cmd_record_tax_regime', 'bnx.q_tax_cost_pools'];
+  const all = await shown(null);
+  assert.deepEqual(cra.filter((t) => !all.includes(t)), [], 'every CRA task is shown while its group is on');
+  assert.ok(all.includes('bnx.cmd_set_cra_features'));
+  const slipsOff = await shown({ 'CRA.slips': false });
+  assert.deepEqual(all.filter((t) => !slipsOff.includes(t)), ['bnx.cmd_record_tax_slip', 'bnx.q_rp16_tax_income']);
+  const craOff = await shown({ CRA: false, 'CRA.slips': false, 'CRA.tax_package': false, 'CRA.cost_pools': false });
+  assert.deepEqual(all.filter((t) => !craOff.includes(t)).sort(), [...cra].sort());
+  assert.ok(craOff.includes('bnx.cmd_set_cra_features') && craOff.includes('bnx.q_config_status'), 'settings stay to switch them back');
 });
 
 test('AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day in Toronto and Shanghai', async () => {
@@ -421,12 +457,13 @@ test('AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day 
 
 test('AT-UI-01 bilingual: 中文 switches every screen label and the document language; identities and amounts unchanged', async () => {
   const p = await page(owner);
-  await open(p, 'home');
+  await open(p, 'accounts');
   const en = await p.textContent('main table tbody');
-  await p.click('#user button');
+  await p.click('#lang');
   await p.waitForFunction(() => document.documentElement.lang === 'zh-Hans');
   await open(p, 'home');
   assert.match(await p.textContent('main h1'), /首页/);
+  await open(p, 'accounts');
   assert.equal(await p.textContent('main table tbody'), en);
   await open(p, 'menu');
   assert.match(await p.textContent('main'), /8\. 与其他项目交接/);
@@ -440,7 +477,7 @@ test('AT-A11Y-01/02 accessibility: axe-core finds no serious or critical violati
   const axe = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8');
   const found = {};
   for (const [who, routes] of [[owner, ['home', 'add', `activity?m=${MONTH}`, `activity?m=${MONTH}&mode=calendar`, 'review', 'reports', 'menu',
-    'task/bnx.cmd_create_account', 'settings', 'setup']], [null, ['home']]]) {
+    'task/bnx.cmd_create_account', 'settings', 'setup', 'accounts']], [null, ['home']]]) {
     const p = await page(who, { bypassCSP: true });           // bypass only to inject the axe-core script; the page itself is unchanged
     for (const r of routes) {
       if (who) await open(p, r); else { await p.goto(`${S.base}/app/#/${r}`); await p.waitForSelector('main h1'); }
@@ -459,13 +496,15 @@ test('AT-A11Y-01/02 accessibility: axe-core finds no serious or critical violati
   await p.keyboard.press('Enter');
   assert.equal(await p.evaluate(() => document.activeElement.id), 'view');
   await p.click('nav a[href="#/menu"]');
-  await p.waitForSelector('main h1:has-text("Menu")');
+  await p.waitForSelector('main h1:has-text("More")');
   assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H1');   // after a navigation focus moves to the new heading
   assert.equal(await p.evaluate(() => location.hash), '#/menu');
 });
 
-test('AT-UI-02 offline: the service worker serves the shell and the app says it is offline; no figure is shown from a cache', async () => {
-  const p = await page(owner, { serviceWorkers: 'allow' });
+// V2.1 (BR-PWA-3, D2a): offline figures are the Owner's only (AT-BR-S20); a member session keeps nothing, so offline it sees
+// the shell and the offline notice and no figure at all
+test('AT-UI-02 offline: the service worker serves the shell and the app says it is offline; a member sees no figure from a cache', async () => {
+  const p = await page(member, { serviceWorkers: 'allow' });
   await open(p, 'home');
   await p.evaluate(async () => { await navigator.serviceWorker.ready; });
   await p.reload(); await p.waitForSelector('main h1');                              // the worker now controls the page
@@ -485,7 +524,7 @@ test('AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes an
   const verifier = crypto.randomBytes(40).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const authorize = (state) => `${S.base}/oauth/authorize?${new URLSearchParams({ response_type: 'code', client_id: cid, redirect_uri: CB, code_challenge: challenge,
-    code_challenge_method: 'S256', state, scope: 'finance.read finance.draft reports.read tax.read offline_access', resource: `${S.base}/mcp` })}`;
+    code_challenge_method: 'S256', state, scope: 'finance.read finance.draft reports.read tax.read documents.read offline_access', resource: `${S.base}/mcp` })}`;
   const ctx = await context(B, S.base, owner, { bypassCSP: true }, { aiPaths: ['/oauth/authorize'], capture: ['https://claude.ai'] });
   aiContexts.push(ctx);
   let p = await ctx.newPage();
@@ -511,9 +550,12 @@ test('AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes an
   await p.waitForSelector('#cs-allow');
   // RV-AIH-09: the verified host comes first; the client's self-chosen name is marked unverified
   assert.match(await p.textContent('#cs-who'), /^Verified host: Claude\. The app calls itself “Claude” — that name is not verified\.$/);
-  assert.match(await p.textContent('#cs-absent'), /Read tax status/);
+  assert.match(await p.textContent('#cs-absent'), /Read masked documents/);
   const ticked = await p.$$eval('input[name=scope]', (xs) => Object.fromEntries(xs.map((x) => [x.value, x.checked])));
-  assert.deepEqual(ticked, { 'finance.read': true, 'finance.draft': false, 'reports.read': true, 'offline_access': true });
+  assert.deepEqual(ticked, { 'finance.read': true, 'finance.draft': false, 'reports.read': true, 'tax.read': false, 'offline_access': true });
+  // 9080 (BR-MEM-4): tax.read comes with its taxpayer and tax document class choices, nothing pre-selected
+  assert.ok(await p.$('#cs-taxpayers') && await p.$('#cs-classes'));
+  assert.equal(await p.locator('input[name=tp]:checked').count(), 0);
   assert.equal(await p.locator('input[name=ac]:checked').count(), 0);
   assert.deepEqual(await a11y(), []);
   await p.click('#cs-allow');
@@ -648,36 +690,383 @@ test('AT-UP-01 / AT-DOC-UI-01 upload widget and Documents screen: uploads not se
   assert.equal(await m.$('main table'), null);
 });
 
-test('AT-OFF-01 offline drafts only (Owner decision 2026-11-12): a member draft is queued on the device and sent once back online; an Owner posting is never queued', async () => {
-  const qcount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('bnx-queue', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'key' });
-    r.onsuccess = () => { const t = r.result.transaction('drafts').objectStore('drafts').count(); t.onsuccess = () => { res(t.result); r.result.close(); }; }; }));
+// device storage of the page's origin: the Owner's offline store (offline.js), the V1 draft queue and the logo cache
+const deviceRows = (p) => p.evaluate(async () => {
+  const out = { meta: 0, snap: 0, pending: 0, queue: 0, logo: false };
+  const names = (await indexedDB.databases()).map((d) => d.name);
+  const openDb = (n) => new Promise((res, rej) => { const r = indexedDB.open(n); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const count = (db, st) => new Promise((res) => { const r = db.transaction(st).objectStore(st).count(); r.onsuccess = () => res(r.result); r.onerror = () => res(-1); });
+  if (names.includes('bnx-offline')) {
+    const db = await openDb('bnx-offline');
+    for (const st of ['meta', 'snap', 'pending']) if (db.objectStoreNames.contains(st)) out[st] = await count(db, st);
+    db.close();
+  }
+  if (names.includes('bnx-queue')) { const db = await openDb('bnx-queue'); if (db.objectStoreNames.contains('drafts')) out.queue = await count(db, 'drafts'); db.close(); }
+  out.logo = self.caches ? (await caches.keys()).includes('bnx-logo') : false;
+  return out;
+});
+const pendingRows = (p) => p.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('bnx-offline');
+  r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('pending')) { db.close(); return res([]); }
+    const g = db.transaction('pending').objectStore('pending').getAll();
+    g.onsuccess = () => { db.close(); res(g.result.sort((x, y) => x.created_at.localeCompare(y.created_at)).map((x) => ({ name: x.name, state: x.state, error: x.error, body: x.body, key: x.key, result: x.result }))); }; };
+}));
+// a hash navigation inside the running app (no reload, so it works offline without the service worker)
+async function go(p, route) {
+  await p.evaluate((r) => { location.hash = `#/${r}`; }, route);
+  await p.waitForFunction((r) => document.body.dataset.route === `#/${r}` && document.querySelector('main h1')
+    && !document.querySelector('main .hint')?.textContent.includes('Loading'), route);
+}
+// a reload that waits, like open(), until the app has booted and rendered its screen
+async function reloadReady(p) {
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector('main h1') && !document.querySelector('main .hint')?.textContent.includes('Loading'));
+  await p.waitForLoadState('networkidle');
+}
+async function quickEntry(p, amount, desc, type = 'expense') {
+  await go(p, 'add');
+  if (type !== 'expense') await p.check(`input[name=type][value=${type}]`);
+  await p.fill('#q-amt', amount);
+  await p.fill('#q-date', `${MONTH}-23`);
+  await p.fill('#q-desc', desc);
+  await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+  await p.click('form button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('#status').textContent.trim().length > 0);
+  return statusText(p);
+}
+
+test('AT-OFF-01 offline drafts only (Owner decision 2026-11-12; V2.1 BR-PWA-3, D2a): offline, the Owner\'s Quick Entry is kept as a draft, never a posting; a member\'s entry is not kept on the device', async () => {
   const before = (await S.q(owner, 'review_queue', {})).plans.length;
   const m = await page(member);
   await open(m, 'add');
   await m.context().setOffline(true);
-  await m.fill('#q-amt', '7.00');
-  await m.fill('#q-date', `${MONTH}-21`);
-  await m.fill('#q-desc', 'Offline member entry');
-  await m.click('form button[type=submit]');
-  await m.waitForFunction(() => /kept on this device/.test(document.querySelector('#status').textContent));
-  assert.equal(await qcount(m), 1);
-  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before);          // nothing reached the server offline
+  assert.match(await quickEntry(m, '7.00', 'Offline member entry'), /needs a connection\. Nothing was saved/);
+  assert.equal(await m.inputValue('#q-amt'), '7.00', 'the form keeps the entry');
+  assert.deepEqual(await deviceRows(m), { meta: 0, snap: 0, pending: 0, queue: 0, logo: false });
   await m.context().setOffline(false);
-  await m.waitForFunction(() => /draft\(s\) sent for approval/.test(document.querySelector('#status').textContent));
-  assert.match(await statusText(m), /1 draft\(s\) sent for approval; 0 refused/);
-  assert.equal(await qcount(m), 0);
-  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before + 1);
-  // the Owner posts directly: offline, nothing is queued and the screen says the request failed
   const o = await page(owner);
   await open(o, 'add');
   await o.context().setOffline(true);
-  await o.fill('#q-amt', '3.00');
-  await o.click('form button[type=submit]');
-  await o.waitForFunction(() => document.querySelector('#status').textContent.trim().length > 0);
-  assert.doesNotMatch(await statusText(o), /kept on this device/);
-  assert.equal(await qcount(o), 0);
+  assert.match(await quickEntry(o, '3.00', 'Offline owner entry'), /kept on this device as a draft/);
+  const rows = await pendingRows(o);
+  assert.deepEqual(rows.map((x) => [x.name, x.state, x.body.amount]), [['draft_create_transaction', 'pending', '-3.00']]);
+  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before, 'nothing reached the server offline');
   await o.context().setOffline(false);
+  await o.waitForFunction(() => /Sent: 1\./.test(document.querySelector('#status').textContent));
+  assert.equal((await S.q(owner, 'review_queue', {})).plans.length, before + 1, 'one draft, approved on Review; no posting');
+  assert.equal((await pendingRows(o))[0].state, 'synced');
+  assert.deepEqual(m.errors.concat(o.errors), []);
+});
+
+// AT-BR-S20 (BR-PWA-3): mobile emulation, Owner only. Context A runs with the service worker: the synced view and two entries
+// and a note survive a restart offline; storage failure is reported; nothing is approved, corrected or reported offline; on
+// reconnect each entry gets one server receipt; an actor switch leaves zero rows. Context B (no service worker, so the
+// network can be shaped): a response lost after the server stored the draft is retried with the same key and gives the same
+// receipt; a changed body under that key and a note edited elsewhere are refused as conflicts with the server version
+// unchanged; logout asks about unsent entries and then leaves zero rows.
+const MOBILE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+test('AT-BR-S20 offline (BR-PWA-3): last-sync view, entries across restart, one receipt per key, changed body and conflicting edit refused, storage failure shown, no offline approval/correction/report, actor switch and logout leave zero rows', async () => {
+  await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: `${MONTH}-12`, description: 'Synthetic S20 groceries',
+    lines: [{ ledger_account_id: ac.ledger_account_id, currency: 'CAD', amount: '-11.00' }, { ledger_account_id: groceries, currency: 'CAD', amount: '11.00' }] });
+  const uf = await S.cmd(owner, 'open_unresolved', { account_currency_id: ac2.account_currency_id, amount: '-42.00', transaction_date: `${MONTH}-14`, description: 'Synthetic unknown debit' });
+  const ufB = await S.cmd(owner, 'open_unresolved', { account_currency_id: ac2.account_currency_id, amount: '-8.00', transaction_date: `${MONTH}-15`, description: 'Synthetic unknown debit B' });
+  const plans = async () => (await S.q(owner, 'review_queue', {})).plans;
+  const noteOf = async (id) => (await S.q(owner, 'unresolved_notes', { as_of: '2026-12-31' })).items.find((x) => x.clearing_item_id === id);
+  // ---------------------------------------------------------------- A: synced view, restart offline, reconnect
+  const p = await page(owner, { serviceWorkers: 'allow', ...MOBILE });
+  await open(p, 'home');
+  await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await p.reload(); await p.waitForSelector('main h1');                                // the worker controls the page now
+  for (const r of ['add', `activity?m=${MONTH}`, 'review', 'unresolved', 'accounts', 'home']) await go(p, r);
+  await p.waitForLoadState('networkidle');
+  const balances = await p.textContent('#home-balances');
+  assert.equal(await p.locator('#sync-banner').count(), 0, 'online: no last-sync label');
+  const r0 = await deviceRows(p);
+  assert.ok(r0.meta >= 3 && r0.snap >= 5 && r0.pending === 0, JSON.stringify(r0));
+  const n0 = (await plans()).length;
+  await p.context().setOffline(true);
+  await p.reload(); await p.waitForSelector('#sync-banner');                           // restart offline: the Owner's last sync
+  assert.match(await p.textContent('#sync-banner'), /Offline: these figures are from the last sync, \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+  assert.equal(await p.textContent('#home-balances'), balances, 'cached view = last synced view');
+  assert.match(await quickEntry(p, '12.34', 'Offline entry one'), /kept on this device as a draft.*\(1 waiting\)/);
+  assert.match(await quickEntry(p, '56.78', 'Offline entry two', 'income'), /kept on this device as a draft.*\(2 waiting\)/);
+  await go(p, 'unresolved');
+  assert.match(await p.textContent('#sync-banner'), /last sync/);
+  await p.click(`li[data-item="${uf.clearing_item_id}"] .uf-edit`);
+  await p.fill(`#uf-n-${uf.clearing_item_id}`, 'Asked the bank about it');
+  await p.click(`li[data-item="${uf.clearing_item_id}"] .uf-save`);
+  await p.waitForFunction(() => /note is kept on this device/.test(document.querySelector('#status').textContent));
+  // storage failure: the browser refuses the write; the app says so and keeps the form
+  await p.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); }; });
+  assert.match(await quickEntry(p, '9.99', 'Not stored'), /Not saved on this device/);
+  assert.equal(await p.inputValue('#q-amt'), '9.99');
+  // restart again offline: the three entries are still there, pending
+  await p.reload(); await p.waitForSelector('main h1');
+  await go(p, 'pending');
+  assert.deepEqual((await pendingRows(p)).map((x) => [x.name, x.state]),
+    [['draft_create_transaction', 'pending'], ['draft_create_transaction', 'pending'], ['set_unresolved_note', 'pending']]);
+  assert.match(await p.textContent('#pending-sync'), /Last synced: \d{4}-/);
+  assert.equal(await p.locator('#pending-list li[data-state=pending]').count(), 3);
+  assert.match(await p.textContent('main'), /Nothing is posted or approved offline/);
+  // no offline approval, correction or current report; nothing reached the server
+  await go(p, 'review');
+  assert.equal(await p.locator('#review-offline').count(), 1);
+  assert.equal(await p.locator('main table tbody tr[tabindex], main a[href^="#/confirm"], #rv-batch').count(), 0);
+  await go(p, 'confirm/00000000-0000-4000-8000-000000000000');
+  assert.match(await p.textContent('#confirm-offline'), /Approving needs a connection/);
+  await go(p, `activity?m=${MONTH}`);
+  await p.locator('main table tbody tr').first().click();
+  await p.waitForFunction(() => document.body.dataset.route.startsWith('#/tx/'));
+  assert.equal(await p.locator('#tx-offline').count(), 1);
+  assert.equal(await p.locator('#tx-edit, #tx-reverse').count(), 0);
+  await go(p, 'reports');
+  assert.match(await p.textContent('#reports-offline'), /Reports need a connection/);
+  assert.doesNotMatch(await p.textContent('main'), /\bAI\b/, 'no AI function is offered offline');
+  assert.equal((await plans()).length, n0);
+  assert.equal((await noteOf(uf.clearing_item_id)).note_version, 0);
+  // reconnect: one receipt per entry
+  await p.context().setOffline(false);
+  await p.waitForFunction(() => /Sent: 3\. Refused: 0\. Conflicts: 0\./.test(document.querySelector('#status').textContent));
+  const after = await plans();
+  assert.equal(after.length, n0 + 2);
+  const synced = await pendingRows(p);
+  assert.deepEqual(synced.map((x) => x.state), ['synced', 'synced', 'synced']);
+  const ids = synced.filter((x) => x.result.plan_id).map((x) => x.result.plan_id);
+  for (const id of ids) {
+    const d = await S.q(owner, 'draft_get_for_confirmation', { plan_id: id });
+    assert.notEqual(d.state, 'posted', 'an offline entry is a draft, never a posting');
+  }
+  const amounts = [];
+  for (const id of ids) amounts.push((await S.q(owner, 'draft_get_for_confirmation', { plan_id: id })).items[0].payload.amount);
+  assert.deepEqual(amounts.map(String), ['-12.34', '56.78']);
+  assert.deepEqual([(await noteOf(uf.clearing_item_id)).note, (await noteOf(uf.clearing_item_id)).note_version], ['Asked the bank about it', 1]);
+  // a second send of the same entries (another tab, a retry) gives the same receipts: nothing new on the server
+  for (const it of synced) {
+    const again = await S.call(`/api/v1/commands/${it.name}`, { cookie: owner, body: it.body, key: it.key });
+    assert.equal(again.status, 200);
+    if (it.result.plan_id) assert.equal(again.json.plan_id, it.result.plan_id);
+  }
+  assert.equal((await plans()).length, n0 + 2);
+  // actor switch on this device: the member's session wipes the Owner's rows before anything is shown
+  await p.context().addCookies([{ name: 'bnx_session', value: member, domain: new URL(S.base).hostname, path: '/', httpOnly: true, secure: true, sameSite: 'Strict' }]);
+  await p.reload(); await p.waitForSelector('main h1');
+  await p.waitForLoadState('networkidle');
+  const r1 = await deviceRows(p);
+  assert.deepEqual([r1.meta, r1.snap, r1.pending, r1.queue], [0, 0, 0, 0], 'actor switch: zero prior rows');
+  // ---------------------------------------------------------------- B: lost response, changed body, conflicting edit, logout
+  const owner2 = await S.login('g-owner');                        // its own session: the sign-out below ends this one only
+  const q = await page(owner2, MOBILE);
+  await open(q, 'unresolved');
+  await open(q, 'add');
+  await q.context().setOffline(true);
+  assert.match(await quickEntry(q, '5.00', 'Lost reply entry'), /as a draft.*\(1 waiting\)/);
+  assert.match(await quickEntry(q, '6.00', 'Changed body entry'), /as a draft.*\(2 waiting\)/);
+  await go(q, 'unresolved');
+  await q.click(`li[data-item="${ufB.clearing_item_id}"] .uf-edit`);
+  await q.fill(`#uf-n-${ufB.clearing_item_id}`, 'Offline note B');
+  await q.click(`li[data-item="${ufB.clearing_item_id}"] .uf-save`);
+  await q.waitForFunction(() => /note is kept on this device/.test(document.querySelector('#status').textContent));
+  // meanwhile the note is changed elsewhere (another device): the offline edit must not overwrite it
+  await S.cmd(owner, 'set_unresolved_note', { clearing_item_id: ufB.clearing_item_id, note: 'Set on another device', base_version: 0 });
+  // reconnect with every draft reply lost after the server stored the draft
+  const n1 = (await plans()).length;
+  let lost = 0;
+  await q.route('**/api/v1/commands/draft_create_transaction', async (route) => { lost += 1; await route.fetch(); await route.abort('internetdisconnected'); });
+  await q.context().setOffline(false);
+  await q.waitForFunction(() => /Conflicts: 1\. Still waiting: 2\./.test(document.querySelector('#status').textContent));
+  assert.equal(lost, 2);
+  assert.equal((await plans()).length, n1 + 2, 'the server stored both drafts once');
+  await q.unroute('**/api/v1/commands/draft_create_transaction');
+  let rows = await pendingRows(q);
+  assert.deepEqual(rows.map((x) => [x.name, x.state, x.error]), [['draft_create_transaction', 'pending', null], ['draft_create_transaction', 'pending', null],
+    ['set_unresolved_note', 'conflict', 'NOTE_CONFLICT']]);
+  assert.deepEqual([(await noteOf(ufB.clearing_item_id)).note, (await noteOf(ufB.clearing_item_id)).note_version], ['Set on another device', 1], 'server version unchanged');
+  // the second entry is edited before it is sent again: same key, changed body
+  await go(q, 'pending');
+  await q.locator('#pending-list li').nth(1).locator('.pd-edit').click();
+  await q.fill('#pe-amt', '6.50');
+  await q.click('#pe-save');
+  await q.waitForFunction(() => /Saved on this device/.test(document.querySelector('#status').textContent));
+  await q.evaluate(() => { document.querySelector('#status').textContent = ''; });
+  await q.click('#pending-send-all');
+  await q.waitForFunction(() => /Sent: 1\. Refused: 0\. Conflicts: 1\./.test(document.querySelector('#status').textContent));
+  rows = await pendingRows(q);
+  assert.deepEqual(rows.map((x) => [x.state, x.error]), [['synced', null], ['conflict', 'IDEMPOTENCY_CONFLICT'], ['conflict', 'NOTE_CONFLICT']]);
+  assert.equal((await plans()).length, n1 + 2, 'one receipt per key: the retry of the lost reply made no second draft');
+  assert.equal(rows[1].body.amount, '-6.50');
+  const first = await S.call('/api/v1/commands/draft_create_transaction', { cookie: owner, body: { ...rows[1].body, amount: '-6.00' }, key: rows[1].key });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.replayed, true, 'the first body under that key is the stored one');
+  const kept = await S.q(owner, 'draft_get_for_confirmation', { plan_id: first.json.plan_id });
+  assert.equal(String(kept.items[0].payload.amount), '-6.00', 'the server kept the first body; the changed one was refused');
+  // the conflicted draft can be sent as a new draft (a new key); the Owner reviews it like any other
+  await go(q, 'pending');
+  await q.evaluate(() => { document.querySelector('#status').textContent = ''; });
+  await q.locator('#pending-list li[data-state=conflict] .pd-new').first().click();
+  await q.waitForFunction(() => /Sent: 1\. Refused: 0\. Conflicts: 0\./.test(document.querySelector('#status').textContent));
+  assert.equal((await plans()).length, n1 + 3);
+  // logout with an unsent entry asks first; Cancel keeps everything; Sign out leaves zero rows and no logo copy
+  assert.equal((await pendingRows(q)).filter((x) => x.state !== 'synced').length, 1);
+  await go(q, 'settings');
+  await q.click('#signout');
+  assert.match(await q.textContent('dialog.confirm'), /1 entry\(ies\) made offline have not been sent/);
+  await q.click('dialog.confirm .cf-cancel');
+  assert.ok((await deviceRows(q)).pending > 0);
+  await q.click('#signout');
+  await q.click('dialog.confirm .cf-ok');
+  await q.waitForFunction(() => /Signed out/i.test(document.querySelector('#status').textContent) || document.querySelector('#gsi'));
+  assert.deepEqual(await deviceRows(q), { meta: 0, snap: 0, pending: 0, queue: 0, logo: false }, 'logout: zero rows');
+  // the sign-in screen after sign-out is the only place that loads Google Identity Services (blocked here; as in AT-NOAI-01)
+  await q.waitForSelector('main h1:has-text("Sign in")');
+  await q.waitForFunction(() => [...document.scripts].some((x) => x.src.startsWith('https://accounts.google.com/gsi/')));
+  await q.waitForTimeout(300);
+  assert.ok(q.context().log.external.every((u) => u.startsWith('https://accounts.google.com/gsi/')), q.context().log.external.join());
+  q.context().log.external.length = 0;
+  assert.deepEqual(p.errors.concat(q.errors).filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []);
+});
+
+// AT-BR-S35 (BR-PWA-7; V2.1 CR-05, D8): the synthetic logos of tests/fixtures/br/S35_logos.json, whose SHA-256 and type were
+// computed from the bytes alone. The image of 1 MB plus one byte is the fixture's PNG with an ancillary chunk inserted after
+// IHDR (a valid PNG, so only its size refuses it).
+const S35 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'br', 'S35_logos.json'), 'utf8'));
+const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
+function s35Bytes(x) {
+  if (x.kind !== 'oversize') return Buffer.from(x.base64, 'base64');
+  const png = Buffer.from(S35.accepted.find((a) => a.name === x.from).base64, 'base64');
+  const type = Buffer.from('bnXp', 'latin1'), data = Buffer.alloc(x.size_bytes - png.length - 12);
+  const len = Buffer.alloc(4), crc = Buffer.alloc(4);
+  len.writeUInt32BE(data.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([type, data])) >>> 0);
+  return Buffer.concat([png.subarray(0, 33), len, type, data, crc, png.subarray(33)]);
+}
+const FILE_TYPE = { svg: 'image/svg+xml', oversize: 'image/png', text_png: 'image/png' };
+test('AT-BR-S35 logo (BR-PWA-7): PNG, JPEG and WebP uploaded and selected in turn, the active logo in the header offline; SVG, 1 MB plus one byte and text named .png refused in the PWA and by the API with the pinned error; zero ledger rows and report projections changed; install icon unchanged; stored SHA-256 = uploaded bytes', async () => {
+  const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => (/_at$/.test(k) ? undefined : v)));
+  const projection = async () => JSON.stringify(strip([await S.q(owner, 'f1_balances', { as_of: '2026-12-31' }),
+    await S.q(owner, 'report', { report_code: 'RP-01', as_of: '2026-12-31' }), await S.q(owner, 'f2_transactions', { date_from: '2026-01-01', date_to: '2026-12-31' })]));
+  const manifest0 = (await S.call('/app/manifest.webmanifest', { method: 'GET' })).text;
+  assert.doesNotMatch(manifest0, /\/app\/logo/, 'the install icon is not the logo');
+  const pr0 = await projection();
+  const n0 = (await S.q(owner, 'logo_list', {})).logos.length;
+  // ---- refused by the API with the pinned error; nothing stored
+  for (const x of S35.refused) {
+    const b = s35Bytes(x);
+    if (x.size_bytes) assert.equal(b.length, x.size_bytes);
+    const r = await S.call('/api/v1/commands/logo_upload', { cookie: owner, body: { content_base64: b.toString('base64'), activate: true }, key: `s-refused-${x.kind}-key` });
+    assert.equal(r.status, 422, `${x.name}: ${r.text}`);
+    assert.equal(r.json.error, x.error, x.name);
+  }
+  assert.equal((await S.q(owner, 'logo_list', {})).logos.length, n0);
+  // ---- the PWA, with the service worker (mobile emulation)
+  const p = await page(owner, { serviceWorkers: 'allow', ...MOBILE });
+  await open(p, 'home');
+  await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await reloadReady(p);                                                               // the worker controls the page now
+  await go(p, 'logo');
+  await p.waitForSelector('#logo-file', { timeout: 10000 }).catch(async (e) => {
+    throw new Error(`logo screen not shown: ${await p.textContent('main')} | ${await statusText(p)} | ${e.message}`); });
+  assert.equal(await p.getAttribute('#logo-file', 'data-field'), 'ui.logo_file');
+  // refused in the PWA: the type from the content (never the name), the size before anything is read; nothing is sent
+  for (const x of S35.refused) {
+    await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await p.setInputFiles('#logo-file', { name: x.name, mimeType: FILE_TYPE[x.kind], buffer: s35Bytes(x) });
+    await p.waitForFunction(() => document.querySelector('#status').textContent.trim().length > 0);
+    assert.match(await statusText(p), x.error === 'LOGO_TOO_LARGE' ? /larger than 1 MB|1 MB/ : /PNG, JPEG or WebP/, x.name);
+    assert.equal(await p.locator('#logo-upload').isDisabled(), true, `${x.name}: nothing can be sent`);
+    assert.equal(await p.locator('#logo-preview').isHidden(), true);
+  }
+  assert.ok(!p.context().log.requests.some((r) => r === 'POST /api/v1/commands/logo_upload'), 'a refused file is never sent');
+  // upload each valid image (PNG, JPEG, WebP): it becomes the active logo and the header shows it
+  const fetchLogo = (q = '') => p.evaluate(async (u) => {
+    const r = await fetch(u, { cache: 'no-store' });
+    const b = new Uint8Array(await r.arrayBuffer());
+    const d = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('');
+    return { status: r.status, type: r.headers.get('content-type'), sha: d, n: b.length };
+  }, `/app/logo${q}`);
+  const ids = {};
+  for (const x of S35.accepted) {
+    await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await p.setInputFiles('#logo-file', { name: x.name, mimeType: x.media_type, buffer: Buffer.from(x.base64, 'base64') });
+    await p.waitForFunction(() => !document.querySelector('#logo-upload').disabled);
+    assert.match(await statusText(p), /ready to upload/);
+    await p.waitForFunction(() => { const i = document.querySelector('#logo-preview'); return !i.hidden && i.naturalWidth > 0; });
+    await p.click('#logo-upload');
+    await p.waitForFunction(() => /Logo uploaded and in use\./.test(document.querySelector('#status').textContent));
+    await p.waitForFunction((s) => document.querySelector('#logo').getAttribute('src') === `/app/logo?v=${s}` && !document.querySelector('#logo').hidden
+      && document.querySelector('#logo').naturalWidth > 0, x.sha256);
+    const got = await fetchLogo();
+    assert.deepEqual([got.status, got.type, got.sha, got.n], [200, x.media_type, x.sha256, x.size_bytes], x.name);
+    const L = await S.q(owner, 'logo_list', {});
+    const row = L.logos.find((y) => y.sha256 === x.sha256);
+    assert.ok(row && L.active_logo_id === row.logo_id, `${x.name} stored and active`);
+    assert.deepEqual([row.media_type, row.size_bytes], [x.media_type, x.size_bytes]);
+    ids[x.name] = row.logo_id;
+    assert.equal(await p.locator(`#logo-list li[data-logo="${row.logo_id}"][data-active=true]`).count(), 1);
+  }
+  // the same bytes again: no second copy
+  await p.setInputFiles('#logo-file', { name: 'again.png', mimeType: 'image/png', buffer: Buffer.from(S35.accepted[0].base64, 'base64') });
+  await p.waitForFunction(() => !document.querySelector('#logo-upload').disabled);
+  await p.click('#logo-upload');
+  await p.waitForFunction(() => /already stored/.test(document.querySelector('#status').textContent));
+  assert.equal((await S.q(owner, 'logo_list', {})).logos.length, n0 + 3);
+  // select each in turn on the logo screen; the header follows; the previews are the Owner's (?id=)
+  for (const x of [S35.accepted[1], S35.accepted[0], S35.accepted[2]]) {
+    await p.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await p.locator(`#logo-list li[data-logo="${ids[x.name]}"] .logo-use`).click();
+    await p.waitForFunction(() => /Logo changed\./.test(document.querySelector('#status').textContent));
+    await p.waitForFunction((s) => document.querySelector('#logo').getAttribute('src') === `/app/logo?v=${s}` && document.querySelector('#logo').naturalWidth > 0, x.sha256);
+    assert.equal((await fetchLogo()).sha, x.sha256);
+    assert.equal((await fetchLogo(`?id=${ids[x.name]}`)).sha, x.sha256);
+  }
+  // a member's session sees the active logo, never a preview of another
+  const mlogo = await S.call('/app/logo', { method: 'GET', cookie: member });
+  assert.equal(mlogo.status, 200);
+  assert.equal((await S.call(`/app/logo?id=${ids['logo-forest.png']}`, { method: 'GET', cookie: member })).status, 403);
+  // reload offline with the WebP active: the header shows it from the device copy
+  await p.context().setOffline(true);
+  await p.reload(); await p.waitForSelector('main h1');
+  await p.waitForFunction(() => { const i = document.querySelector('#logo'); return i && !i.hidden && i.naturalWidth > 0; });
+  const off = await p.evaluate(async () => { const r = await fetch('/app/logo'); const b = new Uint8Array(await r.arrayBuffer());
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join(''); });
+  assert.equal(off, S35.accepted[2].sha256, 'offline header = the active WebP');
+  await p.context().setOffline(false);
+  // switching the logo changed no ledger row and no report projection; the install icon is unchanged
+  assert.equal(await projection(), pr0);
+  assert.equal((await S.call('/app/manifest.webmanifest', { method: 'GET' })).text, manifest0);
+  assert.deepEqual(p.errors.filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []);
+});
+
+// AT-BR-S14 (BR-MEM-1, BR-MEM-3; V2.1 D2a): the PWA part. A member and a viewer browse every screen they can reach with the
+// service worker on (mobile emulation); afterwards the device holds no ledger data: zero rows in IndexedDB and no API
+// response in Cache Storage (only the application shell and the instance's header image). The viewer sees only the granted
+// account. The API and AI refusals, the audit and the revocation are the Python variant of AT-BR-S14.
+test('AT-BR-S14 PWA (BR-MEM-1, D2a): a member or viewer session leaves zero ledger rows on the device; the viewer sees only granted rows', async () => {
+  for (const [who, cookie] of [['member', member], ['viewer', viewer]]) {
+    const p = await page(cookie, { serviceWorkers: 'allow', ...MOBILE });
+    await open(p, 'home');
+    await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await reloadReady(p);
+    for (const r of ['home', 'accounts', `activity?m=${MONTH}`, 'review', 'add', 'unresolved', 'pending', 'settings', 'menu']) await go(p, r);
+    await p.waitForLoadState('networkidle');
+    await go(p, 'home');
+    assert.match(await p.textContent('#home-scope'), /only the accounts shared with you.*partial/, `${who}: the totals are labelled partial`);
+    await go(p, 'accounts');
+    const t = await p.textContent('main');
+    assert.match(t, /Joint chequing/, `${who}: the granted account`);
+    assert.doesNotMatch(t, /Savings/, `${who}: no account without a grant`);
+    const rows = await deviceRows(p);
+    assert.deepEqual([rows.meta, rows.snap, rows.pending, rows.queue], [0, 0, 0, 0], `${who}: zero rows in device storage`);
+    const cached = await p.evaluate(async () => { const out = [];
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname);
+      return out; });
+    assert.ok(cached.length > 0, 'the service worker cached the shell');
+    assert.deepEqual(cached.filter((u) => !/^\/app\//.test(u) || /^\/api\//.test(u)), [], `${who}: no API response kept`);
+    // offline the session shows no figure and keeps no entry
+    await p.context().setOffline(true);
+    await p.reload(); await p.waitForSelector('main h1');
+    assert.equal(await p.locator('#sync-banner, #home-balances, table').count(), 0, `${who}: nothing from a cache`);
+    await p.context().setOffline(false);
+    assert.deepEqual(p.errors.filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []);
+  }
 });
 
 test('AT-ONB-UI-01 onboarding screen: start a job, see it listed with its state, pause and resume it, open its detail', async () => {
@@ -870,7 +1259,15 @@ test('AT-BATCH-UI-01 batch approval (G5, 9055): an account drafts oldest first w
   const rows = await o.locator('#bt-table tbody tr').allTextContents();
   assert.ok(rows.findIndex((x) => x.includes('2026-07-01')) < rows.findIndex((x) => x.includes('2026-08-01')), 'oldest first');
   assert.match(await o.textContent('#bt-approve'), /1/);
+  // AT-BR-UI: approving a batch asks first; a cancelled confirmation changes nothing
   await o.click('#bt-approve');
+  assert.match(await o.textContent('dialog.confirm'), /Approve 1 draft/);
+  assert.equal(await o.evaluate(() => document.activeElement.className), 'cf-cancel', 'the safe choice has the focus');
+  await o.keyboard.press('Escape');
+  await o.waitForFunction(() => /Cancelled/.test(document.querySelector('#status').textContent));
+  assert.equal((await mcp('fin_draft_get_for_confirmation', { plan_id: jul.plan_id })).structuredContent.state, 'frozen', 'cancel: still waiting');
+  await o.click('#bt-approve');
+  await o.click('dialog.confirm .cf-ok');
   await o.waitForFunction(() => /1 approved, 0 not approved/.test(document.querySelector('#status')?.textContent || ''));
   const st = (await mcp('fin_draft_get_for_confirmation', { plan_id: jul.plan_id })).structuredContent;
   assert.ok(['approved', 'executing', 'sealed', 'activated'].includes(st.state), st.state);
@@ -993,6 +1390,277 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   await p.waitForLoadState('networkidle');
   assert.equal(asked, 1, 'AI connections read the account list once, fresh');
   assert.deepEqual(p.errors, []);
+});
+
+test('AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal and an app proposal wait on Review; the Owner changes the terms of one and confirms it, and rejects the other, in batches; after the worker tick Home lists the Upcoming charge for the Owner only', async () => {
+  const torontoToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  const due = new Date(Date.parse(`${torontoToday}T00:00:00Z`) + 3 * 86400000).toISOString().slice(0, 10);
+  const pay = async (d, desc, amt) => (await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: d, description: desc,
+    lines: [{ ledger_account_id: ac2.ledger_account_id, currency: 'CAD', amount: `-${amt}` }, { ledger_account_id: groceries, currency: 'CAD', amount: amt }] })).journal_id;
+  const s1 = await pay('2026-10-15', 'SYNTHETIC STREAMING', '15.99');
+  const s2 = await pay('2026-11-15', 'SYNTHETIC STREAMING', '15.99');
+  const g1 = await pay('2026-11-03', 'SYNTHETIC GYM', '40.00');
+  const mcp = await aiConnect([ac2.account_currency_id]);
+  const cand = await mcp('fin_recurring_candidates', { account_currency_id: ac2.account_currency_id });
+  assert.ok(!cand.isError, JSON.stringify(cand));
+  const ai = await mcp('fin_recurring_propose', { account_currency_id: ac2.account_currency_id, payee: 'Synthetic Streaming', cadence: 'monthly', first_due: due,
+    expected_amount: '15.99', source_journal_ids: [s1, s2], idempotency_key: 'pwa-rcr-propose-streaming' });
+  assert.ok(!ai.isError, JSON.stringify(ai));
+  const stream = ai.structuredContent.series_id;
+  const gym = (await S.cmd(owner, 'propose_recurring_series', { account_currency_id: ac2.account_currency_id, payee: 'Synthetic Gym', cadence: 'monthly',
+    first_due: due, expected_amount: '40.00', source_journal_ids: [g1] })).series_id;
+  // nothing is a series before the Owner confirms: no reminder after a tick
+  const tick = () => S.env.db.one('bnx_worker', 'select bnx.wrk_recurring_tick($1::jsonb) r', [{ now: new Date().toISOString() }]);
+  await tick();
+  assert.equal((await S.q(owner, 'upcoming', {})).items.length, 0, 'no Upcoming before confirmation');
+  // a member has no confirmation section on Review
+  const m = await page(member);
+  await open(m, 'review');
+  assert.equal(await m.locator('#rc-table').count(), 0, 'member: no recurring confirmation');
+  // accessibility of the confirmation table with its term inputs, and later of the Upcoming list (AT-A11Y-01 rule)
+  const axeSrc = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8');
+  const ax = await page(owner, { bypassCSP: true });          // bypass only to inject the axe-core script
+  const axe = async (route, sel) => {
+    await open(ax, route); await ax.waitForSelector(sel); await ax.evaluate(axeSrc);
+    return ax.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+      .filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.length}`));
+  };
+  assert.deepEqual(await axe('review', '#rc-table'), [], 'Review with recurring proposals: no serious or critical violation');
+  const o = await page(owner);
+  await open(o, 'review');
+  await o.waitForSelector('#rc-table');
+  const box = (id) => o.locator(`#rc-table input[value="${id}"]`);
+  assert.ok(await box(stream).isChecked() && await box(gym).isChecked(), 'both proposals ticked');
+  const row = await o.locator(`#rc-table tr[data-series="${stream}"]`).textContent();
+  assert.match(row, /Synthetic Streaming/); assert.match(row, new RegExp(due)); assert.match(row, /AI connection/);
+  assert.match(await o.locator(`#rc-table tr[data-series="${gym}"]`).textContent(), /In the app/);
+  // the proposed terms are shown for editing (defaults of the Owner decision of 2026-12-16 for a monthly series)
+  const term = (id, k) => o.locator(`#rc-table tr[data-series="${id}"] input[data-term="${k}"]`);
+  assert.deepEqual([await term(gym, 'expected_amount').inputValue(), await term(gym, 'tolerance_pct').inputValue(),
+    await term(gym, 'grace_days').inputValue(), await term(gym, 'lead_days').inputValue()], ['40.00', '10', '5', '7']);
+  assert.equal(await term(stream, 'expected_amount').inputValue(), '15.99');
+  await term(stream, 'expected_amount').fill('16.49');
+  await term(stream, 'lead_days').fill('3');
+  await box(gym).uncheck();
+  assert.match(await o.textContent('#rc-confirm'), /\(1\)/);
+  await o.click('#rc-confirm');
+  await o.click('dialog.confirm .cf-ok');
+  await o.waitForFunction(() => /1 series confirmed, 0 rejected/.test(document.querySelector('#status')?.textContent || ''));
+  // Review is drawn again: the confirmed series leaves the list, the other one stays
+  await o.waitForFunction((id) => !document.querySelector(`#rc-table tr[data-series="${id}"]`), stream);
+  assert.equal(await o.locator(`#rc-table tr[data-series="${gym}"]`).count(), 1, 'the unticked proposal stays');
+  await o.click('#rc-reject');
+  await o.click('dialog.confirm .cf-ok');
+  await o.waitForFunction(() => /0 series confirmed, 1 rejected/.test(document.querySelector('#status')?.textContent || ''));
+  await o.waitForFunction(() => !document.querySelector('#rc-table'));
+  const all = (await S.q(owner, 'recurring_series', {})).series;
+  assert.deepEqual(Object.fromEntries(all.map((x) => [x.series_id, x.status])), { [stream]: 'active', [gym]: 'rejected' });
+  const st = all.find((x) => x.series_id === stream);
+  assert.deepEqual([st.expected_amount, st.tolerance_pct, st.grace_days, st.lead_days], ['16.49', '10', 5, 3], 'only the changed terms changed');
+  // the worker opens the reminder within the lead time; Home lists it as a forecast, the member (no grant on Savings) sees none
+  await tick();
+  await open(o, 'home');
+  const li = o.locator(`#home-upcoming li[data-series="${stream}"]`);
+  assert.equal(await li.count(), 1, 'Owner Home: one Upcoming item');
+  const txt = await li.textContent();
+  assert.match(txt, new RegExp(due)); assert.match(txt, /Synthetic Streaming/); assert.match(txt, /Savings/); assert.match(txt, /CAD 16\.49/);
+  assert.deepEqual(await axe('home', '#home-upcoming'), [], 'Home with Upcoming: no serious or critical violation');
+  await open(m, 'home');
+  assert.equal(await m.locator('#home-upcoming-none').count(), 1, 'member Home: nothing upcoming');
+  assert.deepEqual([...o.errors, ...m.errors], []);
+});
+
+// ------------------------------------------------------------------------------------------------------- WP12 (V2.1)
+// the Owner-approved style B "Forest atelier" (D8; docs/v2/PWA_Style_D8.md): the tests use these tokens (BR-PWA-1)
+const STYLE_B = { '--bg': '#14201a', '--card': '#1c2c24', '--line': '#30463a', '--fg': '#efe9dd', '--muted': '#b2bdb2', '--accent': '#c9b37e',
+  '--accent-fg': '#14201a', '--ok': '#a7d39a', '--err': '#efa08f', '--radius': '6px' };
+const SCREENS = ['home', 'add', `activity?m=${MONTH}`, `activity?m=${MONTH}&mode=calendar`, 'review', 'reports', 'menu', 'accounts', 'settings', 'setup'];
+
+test('AT-BR-FIELD PWA (BR-PWA-2, BR-PWA-6): every field of every screen has its rule from the table; letters and a leading 0 are blocked as typed with the rule text in both languages; a refused value is never sent', async () => {
+  const { FIELDS } = await import(new URL('../../apps/pwa/public/app/js/field_rules.js', import.meta.url));
+  const known = Object.keys(FIELDS);
+  const p = await page(owner);
+  // coverage: the hand-built screens and every catalog form the Owner can open from More
+  await open(p, 'menu');
+  const tasks = [...new Set(await p.$$eval('a[data-task]', (as) => as.map((a) => a.getAttribute('href').slice(2))))];
+  assert.ok(tasks.length > 40, `catalog forms: ${tasks.length}`);
+  const missing = {};
+  for (const r of [...SCREENS, `batch?ac=${ac.account_currency_id}`, 'handoff/prepare', 'handoff/import', ...tasks]) {
+    await open(p, r);
+    const bad = await p.$$eval('main input, main select, main textarea', (els, k) => els.filter((e) => e.type !== 'hidden')
+      .filter((e) => !e.dataset.field || !k.includes(e.dataset.field) || !e.dataset.rule).map((e) => e.name || e.id || e.dataset.field || e.type), known);
+    if (bad.length) missing[r] = bad;
+  }
+  assert.deepEqual(missing, {}, 'every field has a rule');
+  // as typed (Quick Entry amount, MONEY): letters and a leading 0 never reach the field; the rule's text says why
+  await open(p, 'add');
+  const amt = p.locator('#q-amt');
+  await amt.pressSequentially('12a');
+  assert.equal(await amt.inputValue(), '12');
+  assert.equal(await amt.getAttribute('aria-invalid'), 'true');
+  assert.match(await p.textContent('#q-amt-err'), /Use digits and one decimal point/);
+  await amt.pressSequentially('.345');
+  assert.equal(await amt.inputValue(), '12.34', 'two decimals for CAD');
+  await amt.fill('');
+  await amt.pressSequentially('012');
+  assert.equal(await amt.inputValue(), '0', 'a leading 0 followed by a digit is refused');
+  assert.match(await p.textContent('#q-amt-hint'), /Amount, e\.g\. 12\.50/);
+  // a pasted card number in the description is refused as typed; a value set around the typing check is stopped at Send
+  await p.fill('#q-desc', 'card 4520 1234 5678 9010');
+  assert.equal(await p.inputValue('#q-desc'), '');
+  assert.match(await p.textContent('#q-desc-err'), /no account numbers/);
+  await amt.fill('5.00');
+  const sent = () => p.context().log.requests.filter((x) => x.startsWith('POST /api/v1/commands/')).length;
+  const n0 = sent();
+  await p.evaluate(() => { document.getElementById('q-desc').value = 'ref 123456789'; });
+  await p.click('form button[type=submit]');
+  await p.waitForTimeout(300);
+  assert.equal(sent(), n0, 'nothing was sent');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'q-desc');
+  assert.equal(await p.getAttribute('#q-desc', 'aria-invalid'), 'true');
+  // an integer whose smallest value is 1 refuses a first 0 (q_report limit, LIMIT)
+  await open(p, 'task/bnx.q_report');
+  const lim = p.locator('input[name=limit]');
+  await lim.pressSequentially('05');
+  assert.equal(await lim.inputValue(), '5');
+  // the other language: the same rules with the Chinese text
+  await p.evaluate(() => localStorage.setItem('bnx.lang', 'zh'));
+  await open(p, 'add');
+  await p.locator('#q-amt').pressSequentially('x');
+  assert.equal(await p.inputValue('#q-amt'), '');
+  assert.match(await p.textContent('#q-amt-err'), /只能输入数字和一个小数点/);
+  await p.evaluate(() => localStorage.setItem('bnx.lang', 'en'));
+  assert.deepEqual(p.errors, []);
+});
+
+test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages and 200 % text at 360 px: no horizontal overflow or clipped control, 44 px targets, axe clean, style B tokens; Edit → Save and Reverse ask first and a cancelled confirmation changes nothing; the calendar equals RP-04 across the DST changes', async () => {
+  const axe = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8');
+  // tokens and self-hosted type
+  const t0 = await page(owner);
+  await open(t0, 'home');
+  const tok = await t0.evaluate((ks) => Object.fromEntries(ks.map((k) => [k, getComputedStyle(document.documentElement).getPropertyValue(k).trim()])), Object.keys(STYLE_B));
+  assert.deepEqual(tok, STYLE_B);
+  const fonts = await t0.evaluate(async () => { await document.fonts.ready;
+    return [getComputedStyle(document.body).fontFamily, getComputedStyle(document.querySelector('.brand')).fontFamily,
+      document.fonts.check('16px "Source Sans 3"'), document.fonts.check('16px "DM Serif Display"'), getComputedStyle(document.body).backgroundColor]; });
+  assert.match(fonts[0], /^"Source Sans 3"/); assert.match(fonts[1], /^"DM Serif Display"/);
+  assert.deepEqual(fonts.slice(2), [true, true, 'rgb(20, 32, 26)']);
+  assert.equal(await t0.locator('nav#nav li').count(), 5, 'five places at the bottom');
+  // layout checks per width, language and text size
+  const found = {};
+  const layout = () => {
+    const W = document.documentElement.clientWidth, out = [];
+    if (document.documentElement.scrollWidth > W + 1) out.push(`page ${document.documentElement.scrollWidth}>${W}`);
+    const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+    const name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}:${(e.textContent || e.name || '').trim().slice(0, 20)}`;
+    for (const e of document.querySelectorAll('header button, main button, nav a, main input:not([type=radio]):not([type=checkbox]), main select, main textarea, .cta, .tile, main label.radio')) {
+      if (!vis(e) || e.closest('.scroll')) continue;                     // a wide table scrolls inside its own region
+      const r = e.getBoundingClientRect();
+      if (r.left < -1 || r.right > W + 1) out.push(`outside ${name(e)}`);
+      if (r.height < 43.5) out.push(`small ${name(e)} ${Math.round(r.height)}`);
+      if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1) out.push(`clipped ${name(e)}`);
+    }
+    return out;
+  };
+  const runs = [[360, 'en', 1], [360, 'zh', 1], [390, 'en', 1], [390, 'zh', 1], [360, 'en', 2], [360, 'zh', 2]];
+  for (const [w, lang, ts] of runs) {
+    const p = await page(owner, { viewport: { width: w, height: 780 }, bypassCSP: true });
+    await p.addInitScript(([l, s]) => {                       // the app's own pages only (about:blank has no storage)
+      if (location.protocol.startsWith('http')) { localStorage.setItem('bnx.lang', l); localStorage.setItem('bnx.ts', String(s)); }
+    }, [lang, ts]);
+    for (const r of SCREENS) {
+      await open(p, r);
+      const bad = await p.evaluate(layout);
+      await p.evaluate(axe);
+      const ax = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+        .filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`));
+      if (bad.length || ax.length) found[`${w}/${lang}/${ts * 100}%/${r}`] = [...bad, ...ax];
+    }
+    if (ts === 2) assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).fontSize), '32px', '200 % text');
+    assert.deepEqual(p.errors, []);
+  }
+  assert.deepEqual(found, {});
+  // text size: the header button steps through 100-200 % and Settings sets it; the choice stays after a reload
+  const s = await page(owner, { viewport: { width: 360, height: 780 } });
+  await open(s, 'settings');
+  const ts = () => s.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ts').trim());
+  await s.click('#ts'); assert.equal(await ts(), '1.25');
+  await s.click('#set-ts input[value="2"]'); assert.equal(await ts(), '2');
+  assert.ok(await s.evaluate(() => document.documentElement.classList.contains('big')));
+  await s.reload(); await s.waitForSelector('main h1'); assert.equal(await ts(), '2');
+  await s.click('#set-ts input[value="1"]');
+  // Edit → Save (BR-PWA-4): Save asks first; Cancel changes nothing; confirmed, the database writes reversal + replacement
+  const j = await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: '2026-04-10', description: 'Synthetic bakery',
+    lines: [{ ledger_account_id: ac.ledger_account_id, currency: 'CAD', amount: '-18.00' }, { ledger_account_id: groceries, currency: 'CAD', amount: '18.00' }] });
+  const f2 = async () => (await S.q(owner, 'f2_transactions', { date_from: '2026-04-01', date_to: '2026-04-30' })).rows;
+  const e = await page(owner, { viewport: { width: 390, height: 844 } });
+  await open(e, 'activity?m=2026-04');
+  await e.click('tr.clickable:has-text("Synthetic bakery")');
+  await e.waitForSelector('#tx-edit');
+  assert.equal(await e.inputValue('#ed-amt'), '18.00', 'the amount with the currency\'s minor units');
+  assert.equal(await e.inputValue('#ed-cat'), groceries, 'the category is preselected');
+  await e.fill('#ed-amt', '19.25');
+  await e.fill('#ed-desc', 'Synthetic bakery, corrected');
+  await e.fill('#ed-reason', 'wrong amount');
+  const before = JSON.stringify(await f2());
+  await e.click('#ed-save');
+  assert.match(await e.textContent('dialog.confirm'), /Save this correction\?/);
+  await e.click('dialog.confirm .cf-cancel');
+  await e.waitForFunction(() => /Cancelled/.test(document.querySelector('#status').textContent));
+  assert.equal(JSON.stringify(await f2()), before, 'cancel: nothing changed');
+  await e.click('#ed-save');
+  await e.click('dialog.confirm .cf-ok');
+  await e.waitForFunction(() => /Saved\.|error/.test(`${document.querySelector('#status').textContent} ${document.querySelector('#status').className}`));
+  assert.match(await e.textContent('#status'), /Saved\. New journal/);
+  const rows = await f2();
+  const orig = rows.find((r) => r.journal_id === j.journal_id);
+  const repl = rows.find((r) => r.correction_of === j.journal_id && r.economic_type === 'consumption_expense');
+  const rev = rows.find((r) => r.correction_of === j.journal_id && r.economic_type === 'correction_reversal');
+  assert.ok(orig.corrected && repl && rev, JSON.stringify(rows.map((r) => [r.description, r.economic_type, r.correction_of])));
+  assert.equal(repl.description, 'Synthetic bakery, corrected');
+  assert.deepEqual(repl.lines.filter((l) => l.account_currency_id).map((l) => l.amount), ['-19.2500']);
+  assert.deepEqual(rev.lines.filter((l) => l.account_currency_id).map((l) => l.amount), ['18.0000']);
+  // Reverse asks first too; cancelled, nothing changes
+  await open(e, 'activity?m=2026-04');
+  await e.click(`tr.clickable:has-text("Synthetic bakery, corrected")`);
+  await e.fill('#rv-reason', 'test cancel');
+  const before2 = JSON.stringify(await f2());
+  await e.click('#tx-reverse button[type=submit]');
+  await e.click('dialog.confirm .cf-cancel');
+  await e.waitForFunction(() => /Cancelled/.test(document.querySelector('#status').textContent));
+  assert.equal(JSON.stringify(await f2()), before2, 'cancel: nothing changed');
+  // a restore asks first; cancelled, nothing is sent
+  await open(e, 'task/bnx.cmd_authorize_restore');
+  const n0 = e.context().log.requests.filter((x) => x.includes('/commands/authorize_restore')).length;
+  await e.click('form button[type=submit]');
+  await e.click('dialog.confirm .cf-cancel');
+  assert.equal(e.context().log.requests.filter((x) => x.includes('/commands/authorize_restore')).length, n0);
+  // calendar against RP-04 across the Toronto DST changes and month ends (2026-03-08, 2026-11-01): the same days, counts,
+  // net amounts and drill-down journals by native currency, on the transaction date basis
+  for (const [d, amt, et] of [['2026-03-07', '-11.00', 'consumption_expense'], ['2026-03-08', '-12.00', 'consumption_expense'], ['2026-03-08', '5.00', 'income'],
+    ['2026-03-31', '-13.00', 'consumption_expense'], ['2026-10-31', '-21.00', 'consumption_expense'], ['2026-11-01', '-22.00', 'consumption_expense'],
+    ['2026-11-01', '30.00', 'income']]) {
+    await S.cmd(owner, 'post_transaction', { economic_type: et, transaction_date: d, description: `Synthetic DST ${d}`,
+      lines: [{ ledger_account_id: ac.ledger_account_id, currency: 'CAD', amount: amt },
+              { ledger_account_id: et === 'income' ? salary : groceries, currency: 'CAD', amount: amt.startsWith('-') ? amt.slice(1) : `-${amt}` }] });
+  }
+  const c = await page(owner, { viewport: { width: 390, height: 844 } });
+  for (const [m, last] of [['2026-03', 31], ['2026-10', 31], ['2026-11', 30]]) {
+    const rp = await S.q(owner, 'report', { report_code: 'RP-04', mode: 'calendar', date_basis: 'transaction', date_from: `${m}-01`, date_to: `${m}-${last}` });
+    const want = Object.fromEntries(rp.rows.filter((x) => x.currency === 'CAD').map((x) => [x.date, [x.count, Number(x.net), [...x.drill.journals].sort()]]));
+    for (const day of ['2026-03-08', '2026-11-01'].filter((x) => x.startsWith(m))) assert.ok(want[day] && want[day][0] >= 2, `${day} is in RP-04 with both entries`);
+    await open(c, `activity?m=${m}&mode=calendar`);
+    const got = Object.fromEntries(await c.$$eval('ol.calendar li.has', (ls) => ls.map((l) => [l.dataset.date,
+      [Number(l.querySelector('.c').textContent.replace('×', '')), Number((l.querySelector('.tt').textContent.match(/CAD (-?[0-9.]+)/) || [])[1])]])));
+    assert.deepEqual(Object.keys(got).sort(), Object.keys(want).sort(), `${m}: the same days`);
+    for (const [day, [n, net]] of Object.entries(got)) assert.deepEqual([n, net], want[day].slice(0, 2), `${m} ${day}`);
+    for (const day of ['2026-03-08', '2026-11-01'].filter((x) => x.startsWith(m))) {
+      await open(c, `activity?m=${m}&mode=calendar&day=${day}`);
+      const ids = await c.$$eval('section[aria-labelledby=dayh] tbody tr', (trs) => trs.map((tr) => tr.querySelector('td[data-label="journal id"], td:last-child').textContent.trim()));
+      assert.deepEqual(ids.sort(), want[day][2], `${day}: drill-down journals`);
+    }
+  }
+  assert.deepEqual([...t0.errors, ...s.errors, ...e.errors, ...c.errors], []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {

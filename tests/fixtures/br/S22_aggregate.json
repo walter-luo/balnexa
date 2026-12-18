@@ -1,0 +1,114 @@
+{
+ "accounts": {
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank B",
+   "kind": "bank_deposit"
+  }
+ },
+ "allocation_receipts": [
+  {
+   "account": "B",
+   "amount": "10.00",
+   "category": "Books",
+   "date": "2026-03-02",
+   "name": "r10"
+  },
+  {
+   "account": "B",
+   "amount": "20.00",
+   "category": "Music",
+   "date": "2026-03-03",
+   "name": "r20"
+  },
+  {
+   "account": "B",
+   "amount": "30.00",
+   "category": "Games",
+   "date": "2026-03-04",
+   "name": "r30"
+  }
+ ],
+ "allocation_rows": [
+  {
+   "account": "B",
+   "amount": "60.00",
+   "date": "2026-03-08",
+   "name": "row60"
+  }
+ ],
+ "allocation_steps": [
+  {
+   "receipts": [
+    "r10",
+    "r20"
+   ],
+   "row": "row60",
+   "type": "reserve"
+  },
+  {
+   "receipts": [
+    "r10",
+    "r20",
+    "r30"
+   ],
+   "row": "row60",
+   "type": "reserve"
+  },
+  {
+   "row": "row60",
+   "type": "release"
+  },
+  {
+   "receipts": [
+    "r10",
+    "r20",
+    "r30"
+   ],
+   "row": "row60",
+   "type": "reserve"
+  },
+  {
+   "row": "row60",
+   "type": "link"
+  },
+  {
+   "row": "row60",
+   "type": "link"
+  }
+ ],
+ "as_of": "2026-03-31",
+ "events": [
+  {
+   "account": "B",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "60.00",
+   "category": "Uncategorized spending",
+   "date": "2026-03-08",
+   "description": "SYNTHETIC PAYMENT PROCESSOR",
+   "row": "row60",
+   "type": "aggregate_settlement"
+  }
+ ],
+ "literal": {
+  "allocation.allocated.row60": "60.00",
+  "allocation.history.row60": [
+   "reserved",
+   "released",
+   "reserved",
+   "linked"
+  ],
+  "allocation.refused": [
+   "row60:reserve:total",
+   "row60:link:transition"
+  ],
+  "final.balances.B": "940.00",
+  "final.movement_count": 1
+ },
+ "title": "AT-BR-S22 aggregate 10+20+30 once into one settled 60; reserve, release, reserve, link"
+}

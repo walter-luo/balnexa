@@ -1,13 +1,10 @@
 // Copyright 2026 Walter Luo
 // SPDX-License-Identifier: Apache-2.0
-// Offline draft queue (CORE-9 phase 2.5; Owner decision 2026-11-12: "同意你的建议" — only drafts are queued offline).
-// When the network is gone at the moment a Quick Entry draft (draft_create_transaction / draft_create_transfer) is sent, the
-// request is kept in IndexedDB with its idempotency key and sent again when the browser is back online. Nothing is posted
-// offline: a queued item becomes a draft that the Owner still approves. Postings and every other command are never queued.
-// The queue holds the draft's fields on this device only; it is emptied on sign-out, and the app shows only a count, never a
-// figure from it (AT-UI-02). A replay that the server refuses is dropped and reported; the same key makes a replay safe.
+// Legacy offline draft queue of V1 (CORE-9 phase 2.5; IndexedDB 'bnx-queue'). From WP12 the Owner's offline entries live in
+// offline.js and nothing is added here any more. A device upgraded from V1 may still hold drafts queued before the upgrade:
+// they are sent once more under the signed-in session with their own idempotency key (a replay is safe), and the store is
+// then removed. It is also removed at sign-out, so it never outlives a session.
 const DB = 'bnx-queue', STORE = 'drafts';
-export const QUEUEABLE = new Set(['draft_create_transaction', 'draft_create_transfer']);
 
 function open() {
   return new Promise((resolve, reject) => {
@@ -30,19 +27,20 @@ async function tx(mode, fn) {
   } finally { db.close(); }
 }
 
-export async function enqueue(name, body, key) {
-  if (!QUEUEABLE.has(name)) throw new Error('not queueable');
-  await tx('readwrite', (s) => s.put({ key, name, body, queued_at: new Date().toISOString() }));
-}
-
 export async function list() {
   try { return (await tx('readonly', (s) => s.getAll())) || []; } catch { return []; }
 }
 
 export async function count() { return (await list()).length; }
 
-export async function clear() {
-  try { await tx('readwrite', (s) => s.clear()); } catch { /* storage may be unavailable */ }
+// the whole store is deleted (not only emptied)
+export function drop() {
+  return new Promise((resolve) => {
+    try {
+      const r = indexedDB.deleteDatabase(DB);
+      r.onsuccess = r.onerror = r.onblocked = () => resolve();
+    } catch { resolve(); }
+  });
 }
 
 async function remove(key) { await tx('readwrite', (s) => s.delete(key)); }

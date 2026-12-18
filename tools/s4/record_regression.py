@@ -7,16 +7,42 @@ after go-live).
 
 Input: the output directory of one regression run (scratchpad regrun.sh: <suite>.txt per server and suite, blackbox.txt,
 pwa_<server>.txt, sim.txt, ev/<server>/<suite>/*_results.json). Output: EVIDENCE/regression/<date>_<short sha>/ with the raw
-outputs, the per-suite result JSON files and INDEX.md (commit, branch, time, per-suite pass/fail/skip, totals).
+outputs, the per-suite result JSON files and INDEX.md (commit, the SHA-256 of the release manifest at that commit, branch,
+time, per-suite pass/fail/skip, totals).
 
 Only text outputs and result JSON are kept (database dumps and other large artefacts are not); files over 2 MiB are skipped
 and listed. The repository SIN scan (guard C6) must stay clean before the record is committed.
 
 Usage: record_regression.py --from DIR --sha FULLSHA --branch NAME [--note TEXT]"""
-import argparse, datetime as dt, glob, json, os, re, shutil, sys
+import argparse, datetime as dt, glob, hashlib, json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MAX = 2 * 1024 * 1024
+
+
+def suite_counts(t):
+    """(pass, fail, skip, is_br) of one raw suite output; an output the counter cannot read counts as one failure
+    (tools/s4/release_gate.py recounts a record's outputs with this function)"""
+    m = re.search(r"== (pg1[67]): (\d+) PASS, (\d+) FAIL, (\d+) SKIP", t)
+    mb = re.search(r"== (pg1[67]): leaves PASS (\d+), FAIL (\d+), NOT_TESTED (\d+) of \d+", t)   # BR acceptance runner
+    if m:
+        return int(m.group(2)), int(m.group(3)), int(m.group(4)), False
+    if mb:
+        return int(mb.group(2)), int(mb.group(3)), int(mb.group(4)), True
+    mp, mf = re.findall(r"^# pass (\d+)$", t, re.M), re.findall(r"^# fail (\d+)$", t, re.M)
+    if mp:
+        return int(mp[-1]), int(mf[-1]) if mf else 0, 0, False
+    if '"result": "PASS"' in t:
+        return 1, 0, 0, False
+    return 0, 1, 0, False
+
+
+def manifest_sha(sha):
+    """SHA-256 of release/manifest.json at the tested commit: the release gate requires it to be the candidate's (PR86-F05)"""
+    r = subprocess.run(["git", "-C", ROOT, "show", f"{sha}:release/manifest.json"], capture_output=True)
+    if r.returncode:
+        sys.exit(f"cannot read release/manifest.json at {sha}")
+    return hashlib.sha256(r.stdout).hexdigest()
 
 
 def main():
@@ -36,24 +62,16 @@ def main():
         sys.exit("--label must be letters, digits and hyphens")
     out = os.path.join(ROOT, "EVIDENCE", "regression", f"{when:%Y-%m-%d}_{a.sha[:7]}" + (f"_{a.label}" if a.label else ""))
     os.makedirs(out, exist_ok=True)
-    rows, skipped, tot = [], [], {"pass": 0, "fail": 0, "skip": 0}
+    rows, skipped, tot, br_rows = [], [], {"pass": 0, "fail": 0, "skip": 0}, []
     for p in sorted(glob.glob(os.path.join(a.src, "*.txt"))):
         name = os.path.basename(p)
         if os.path.getsize(p) > MAX:
             skipped.append(name); continue
         shutil.copyfile(p, os.path.join(out, name))
         t = open(p, errors="replace").read()
-        m = re.search(r"== (pg1[67]): (\d+) PASS, (\d+) FAIL, (\d+) SKIP", t)
-        if m:
-            pa, fa, sk = int(m.group(2)), int(m.group(3)), int(m.group(4))
-        else:
-            mp, mf = re.findall(r"^# pass (\d+)$", t, re.M), re.findall(r"^# fail (\d+)$", t, re.M)
-            if mp:
-                pa, fa, sk = int(mp[-1]), int(mf[-1]) if mf else 0, 0
-            elif '"result": "PASS"' in t:
-                pa, fa, sk = 1, 0, 0
-            else:
-                pa, fa, sk = 0, 1, 0
+        pa, fa, sk, br = suite_counts(t)
+        if br:
+            br_rows.append(name[:-4])
         for k, v in (("pass", pa), ("fail", fa), ("skip", sk)):
             tot[k] += v
         rows.append((name[:-4], pa, fa, sk))
@@ -64,12 +82,14 @@ def main():
         os.makedirs(os.path.join(out, "results", os.path.dirname(rel)), exist_ok=True)
         shutil.copyfile(p, os.path.join(out, "results", rel))
     lines = [f"# Regression record {when:%Y-%m-%d %H:%M} UTC — commit `{a.sha}`", "",
-             f"- Branch: `{a.branch}`", f"- Commit: `{a.sha}`", f"- Finished: {when.isoformat()}", f"- Label: `{a.label}`" if a.label else "",
+             f"- Branch: `{a.branch}`", f"- Commit: `{a.sha}`", f"- Manifest: `{manifest_sha(a.sha)}`", f"- Finished: {when.isoformat()}", f"- Label: `{a.label}`" if a.label else "",
              "- Runner: author (`AUTHOR_RUNTIME_EVIDENCE`); local PostgreSQL 16 and 17, Node black-box and Playwright PWA suites, "
              "dispatcher simulation (scratchpad `regrun.sh`)", f"- Note: {a.note}" if a.note else "", "",
              f"**Totals:** {tot['pass']} pass, {tot['fail']} fail, {tot['skip']} skip", "",
              "| Suite | Pass | Fail | Skip |", "|---|---|---|---|"]
     lines += [f"| {n} | {p} | {f} | {s} |" for n, p, f, s in rows]
+    if br_rows:
+        lines += ["", "BR acceptance (" + ", ".join(br_rows) + ") counts leaves: Skip is NOT_TESTED (provider cases and later work packages)."]
     if skipped:
         lines += ["", "Not kept (over 2 MiB): " + ", ".join(skipped)]
     lines += ["", "Raw outputs are the `*.txt` files beside this index; per-suite result JSON files are under `results/`."]

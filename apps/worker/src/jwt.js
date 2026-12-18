@@ -40,6 +40,10 @@ export function jwksResolver({ url = GOOGLE_JWKS_URL, fetchFn = (u) => fetch(u),
   };
 }
 
+// WP11 (9084): GitHub Actions OIDC (a scheduled backup job; docs/v2/WP11_Backup_Restore.md). Same resolver, GitHub's key set.
+export const GITHUB_ISSUER = 'https://token.actions.githubusercontent.com';
+export const GITHUB_JWKS_URL = `${GITHUB_ISSUER}/.well-known/jwks`;
+
 async function keyFor(jwks, kid, now) {
   if (typeof jwks === 'function') return jwks(kid, now);
   return ((jwks && jwks.keys) || []).find((k) => k.kid === kid && k.kty === 'RSA') || null;
@@ -76,4 +80,33 @@ export async function verifyJobToken(token, { jwks, audience, pin, now = Date.no
   const c = await verifyGoogleIdToken(token, { jwks, audience, now });
   if (c.sub !== pin.sub || c.email !== pin.email || c.azp !== pin.azp) throw new AuthError('pin');
   return c;
+}
+
+// WP11 (9084): a GitHub Actions OIDC ID token (RS256, issuer token.actions.githubusercontent.com) of the scheduled backup
+// workflow, pinned to repository, workflow_ref and ref (a fork, another workflow or another branch never leases). The lease
+// records sub (repo:<owner>/<repo>:ref:<ref>), a synthetic e-mail form (exec_lease needs one, 9010) and azp = workflow_ref.
+export async function verifyGithubJobToken(token, { jwks, audience, pin, now = Date.now() }) {
+  if (!pin || pin.issuer !== 'github' || !pin.repository || !pin.workflow_ref || !pin.ref) throw new AuthError('pin');
+  if (typeof token !== 'string' || token.split('.').length !== 3) throw new AuthError('malformed');
+  const [h64, p64, s64] = token.split('.');
+  let header, payload;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64urlToBytes(h64)));
+    payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(p64)));
+  } catch { throw new AuthError('malformed'); }
+  if (header.alg !== 'RS256' || !header.kid) throw new AuthError('alg');
+  const jwk = await keyFor(jwks, header.kid, now);
+  if (!jwk) throw new AuthError('kid');
+  const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(s64), enc.encode(`${h64}.${p64}`))) throw new AuthError('signature');
+  const t = Math.floor(now / 1000);
+  if (payload.iss !== GITHUB_ISSUER) throw new AuthError('iss');
+  if (payload.aud !== audience) throw new AuthError('aud');
+  if (typeof payload.exp !== 'number' || payload.exp < t - 60) throw new AuthError('exp');
+  if (typeof payload.nbf === 'number' && payload.nbf > t + 60) throw new AuthError('nbf');
+  if (payload.repository !== pin.repository || payload.workflow_ref !== pin.workflow_ref || payload.ref !== pin.ref) throw new AuthError('pin');
+  if (pin.event_names && !pin.event_names.includes(payload.event_name)) throw new AuthError('pin');
+  if (!payload.sub) throw new AuthError('sub');
+  return { ...payload, sub: payload.sub, email: 'github-actions@balnexa.invalid', azp: payload.workflow_ref };
 }

@@ -1,0 +1,162 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-02-28",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  }
+ ],
+ "files": [
+  {
+   "account": "A",
+   "closing": "870.00",
+   "name": "jan",
+   "opening": "1000.00",
+   "period_from": "2026-01-01",
+   "period_to": "2026-01-31",
+   "rows": [
+    {
+     "amount": "-25.00",
+     "date": "2026-01-05",
+     "description": "Synthetic coffee"
+    },
+    {
+     "amount": "-25.00",
+     "date": "2026-01-05",
+     "description": "Synthetic coffee"
+    },
+    {
+     "amount": "-40.00",
+     "date": "2026-01-10",
+     "description": "Synthetic grocery",
+     "row_id": "SYN-0110-A"
+    },
+    {
+     "amount": "-40.00",
+     "date": "2026-01-10",
+     "description": "Synthetic grocery",
+     "row_id": "SYN-0110-B"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "870.00",
+   "name": "jan_again",
+   "opening": "1000.00",
+   "period_from": "2026-01-01",
+   "period_to": "2026-01-31",
+   "rows": [
+    {
+     "amount": "-25.00",
+     "date": "2026-01-05",
+     "description": "Synthetic coffee"
+    },
+    {
+     "amount": "-25.00",
+     "date": "2026-01-05",
+     "description": "Synthetic coffee"
+    },
+    {
+     "amount": "-40.00",
+     "date": "2026-01-10",
+     "description": "Synthetic grocery",
+     "row_id": "SYN-0110-A"
+    },
+    {
+     "amount": "-40.00",
+     "date": "2026-01-10",
+     "description": "Synthetic grocery",
+     "row_id": "SYN-0110-B"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "870.00",
+   "name": "jan_reexport",
+   "opening": "1000.00",
+   "period_from": "2026-01-01",
+   "period_to": "2026-01-31",
+   "rows": [
+    {
+     "amount": "-25.00",
+     "date": "2026-01-05",
+     "description": "SYNTHETIC   COFFEE"
+    },
+    {
+     "amount": "-25.00",
+     "date": "2026-01-05",
+     "description": "synthetic coffee"
+    },
+    {
+     "amount": "-40.00",
+     "date": "2026-01-10",
+     "description": "SYNTHETIC GROCERY #0110",
+     "row_id": "SYN-0110-A"
+    },
+    {
+     "amount": "-40.00",
+     "date": "2026-01-10",
+     "description": "SYNTHETIC GROCERY #0110",
+     "row_id": "SYN-0110-B"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "855.00",
+   "name": "feb",
+   "opening": "870.00",
+   "period_from": "2026-02-01",
+   "period_to": "2026-02-28",
+   "rows": [
+    {
+     "amount": "-15.00",
+     "date": "2026-02-03",
+     "description": "Synthetic bakery"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "825.00",
+   "name": "overlap",
+   "opening": "870.00",
+   "period_from": "2026-01-25",
+   "period_to": "2026-02-15",
+   "rows": [
+    {
+     "amount": "-15.00",
+     "date": "2026-02-03",
+     "description": "Synthetic bakery"
+    },
+    {
+     "amount": "-30.00",
+     "date": "2026-02-10",
+     "description": "Synthetic pharmacy"
+    }
+   ]
+  }
+ ],
+ "literal": {
+  "intake.files.feb.added": 1,
+  "intake.files.jan.added": 4,
+  "intake.files.jan_again.added": 0,
+  "intake.files.jan_reexport.added": 0,
+  "intake.files.overlap.outcome": "review",
+  "intake.files.overlap.rows_kept": 2,
+  "intake.movements": 5,
+  "intake.net_change.A": "-145.00"
+ },
+ "title": "AT-BR-S21 source-row identity: exact duplicate, re-export, distinct row ids, ambiguous identity"
+}

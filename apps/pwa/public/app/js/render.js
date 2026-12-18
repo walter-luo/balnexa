@@ -30,23 +30,24 @@ const LA_FIELDS = /ledger_account_id$/;
 
 function fieldFor(name, sch, opts) {
   const id = uid('f'), types = [].concat(sch.type || []);
+  const df = `${opts.fn}.${name}`;                       // the field rule (BR-PWA-6, fields.js)
   let input;
   if (AC_FIELDS.test(name) && opts.ledger) {
-    input = h('select', { id, name }, h('option', { value: '' }, '—'),
+    input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'),
       opts.ledger.accounts.map((a) => h('option', { value: a.account_currency_id }, `${a.label} · ${a.currency}`)));
   } else if (LA_FIELDS.test(name) && opts.ledger) {
-    input = h('select', { id, name }, h('option', { value: '' }, '—'),
+    input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'),
       opts.ledger.accounts.map((a) => h('option', { value: a.ledger_account_id }, `${a.label} · ${a.currency}`)),
       opts.ledger.categories.map((c) => h('option', { value: c.ledger_account_id }, `${c.name_en} / ${c.name_zh} · ${c.currency}`)));
   } else if (Array.isArray(sch.enum) && sch.enum.every((x) => typeof x === 'boolean' || x === 'true' || x === 'false')) {
-    input = h('select', { id, name }, h('option', { value: '' }, '—'), h('option', { value: 'true' }, 'true'), h('option', { value: 'false' }, 'false'));
+    input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'), h('option', { value: 'true' }, 'true'), h('option', { value: 'false' }, 'false'));
   } else if (Array.isArray(sch.enum)) {
-    input = h('select', { id, name }, h('option', { value: '' }, '—'), sch.enum.map((x) => h('option', { value: String(x) }, String(x))));
+    input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'), sch.enum.map((x) => h('option', { value: String(x) }, String(x))));
   } else if (types.includes('array') || types.includes('object')) {
-    input = h('textarea', { id, name, rows: 3, 'data-json': '1', spellcheck: 'false' });
+    input = h('textarea', { id, name, rows: 3, 'data-json': '1', spellcheck: 'false', 'data-field': df });
   } else {
     const type = sch.format === 'date' ? 'date' : sch.format === 'date-time' ? 'datetime-local' : 'text';
-    input = h('input', { id, name, type, inputmode: sch.pattern && /\[0-9\]/.test(sch.pattern) ? 'decimal' : null, autocomplete: 'off' });
+    input = h('input', { id, name, type, autocomplete: 'off', 'data-field': df });
   }
   return h('div', { class: 'field' }, h('label', { for: id }, label(name)), input);
 }
@@ -66,11 +67,12 @@ export function renderForm(entry, opts = {}) {
   const props = (entry.input_schema && entry.input_schema.properties) || {};
   const names = Object.keys(props).sort();
   const rawId = uid('raw');
+  opts = { ...opts, fn: String(entry.core_function || entry.name).replace(/^bnx\./, '') };
   const form = h('form', { class: 'task-form', novalidate: true },
     names.map((n) => fieldFor(n, props[n], opts)),
     h('details', {}, h('summary', {}, t('task.raw')),
       h('div', { class: 'field' }, h('label', { for: rawId }, t('task.raw')),
-        h('textarea', { id: rawId, name: '__raw', rows: 4, spellcheck: 'false', 'aria-describedby': `${rawId}-hint` }),
+        h('textarea', { id: rawId, name: '__raw', rows: 4, spellcheck: 'false', 'aria-describedby': `${rawId}-hint`, 'data-field': 'ui.raw_json' }),
         h('p', { id: `${rawId}-hint`, class: 'hint' }, t('task.raw_hint')))),
     h('button', { type: 'submit', class: 'primary' }, opts.submitLabel || t('task.run')));
   form.values = () => {
@@ -108,7 +110,7 @@ export function renderTable(rows, { caption, name = 'export', onRow } = {}) {
   let view = rows, sortCol = null, dir = 1;
   const tbody = h('tbody'), count = h('p', { class: 'hint', 'aria-live': 'polite' });
   const fid = uid('filter');
-  const filter = h('input', { id: fid, type: 'search', oninput: () => draw() });
+  const filter = h('input', { id: fid, type: 'search', oninput: () => draw(), 'data-field': 'ui.filter', 'aria-label': t('table.filter') });
   const thead = h('thead', {}, h('tr', {}, cols.map((c) => {
     const btn = h('button', { type: 'button', class: 'sort', onclick: () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); } }, label(c));
     return h('th', { scope: 'col', 'aria-sort': 'none', 'data-col': c }, btn);

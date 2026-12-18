@@ -1,0 +1,182 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "R": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "T": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "U": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {},
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "R",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "T",
+   "amount": "0.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "U",
+   "amount": "50.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "tax_income.economic.R": "7.00",
+  "tax_income.outside.R|NOT_TAXABLE_REGIME:tfsa|eligible_dividend": "7.00",
+  "tax_income.pools.P1|F.adjusted_cost_base": "106.00",
+  "tax_income.slips_after.P1|T|T3": "MATCHED",
+  "tax_income.totals.P1|eligible_dividend": "10.00"
+ },
+ "tax_income": {
+  "ai_view": [
+   "T"
+  ],
+  "allocations": {
+   "A": {
+    "P1": "100"
+   },
+   "R": {
+    "P1": "100"
+   },
+   "T": {
+    "P1": "100"
+   },
+   "U": {
+    "P1": "100"
+   }
+  },
+  "distributions": [
+   {
+    "account": "T",
+    "amount": "10.00",
+    "character": "eligible_dividend",
+    "date": "2025-06-30",
+    "instrument": "F",
+    "kind": "reinvested",
+    "name": "D1",
+    "units": "1"
+   },
+   {
+    "account": "T",
+    "amount": "4.00",
+    "cash_account": "A",
+    "character": "return_of_capital",
+    "date": "2025-09-30",
+    "instrument": "F",
+    "kind": "return_of_capital",
+    "name": "D2"
+   },
+   {
+    "account": "R",
+    "amount": "7.00",
+    "character": "eligible_dividend",
+    "date": "2025-12-15",
+    "instrument": "F",
+    "kind": "cash",
+    "name": "D3"
+   },
+   {
+    "account": "U",
+    "amount": "8.00",
+    "cash_account": "A",
+    "character": "return_of_capital",
+    "date": "2025-10-01",
+    "instrument": "N",
+    "kind": "return_of_capital",
+    "name": "D4"
+   },
+   {
+    "account": "U",
+    "amount": "2.00",
+    "character": "unknown",
+    "date": "2025-11-03",
+    "instrument": "N",
+    "kind": "cash",
+    "name": "D5"
+   }
+  ],
+  "effective_from": "2024-11-01",
+  "instruments": {
+   "F": "5a11e0a1-0000-4000-8000-000000000011",
+   "N": "5a11e0a1-0000-4000-8000-000000000012"
+  },
+  "lots": [
+   {
+    "account": "T",
+    "cash_account": "A",
+    "cost": "100.00",
+    "date": "2025-01-15",
+    "instrument": "F",
+    "name": "L1",
+    "units": "10"
+   },
+   {
+    "account": "U",
+    "cash_account": "A",
+    "cost": "5.00",
+    "date": "2025-02-03",
+    "instrument": "N",
+    "name": "LN",
+    "units": "1"
+   }
+  ],
+  "parties": {
+   "P1": "Synthetic Taxpayer One"
+  },
+  "prices": [
+   {
+    "date": "2025-12-15",
+    "instrument": "F",
+    "price": "10.50"
+   }
+  ],
+  "regimes": {
+   "A": "taxable",
+   "R": "tfsa",
+   "T": "taxable",
+   "U": "taxable"
+  },
+  "slips": [
+   {
+    "account": "T",
+    "amounts": {
+     "eligible_dividend": "10.00",
+     "return_of_capital": "4.00"
+    },
+    "name": "S1",
+    "slip_type": "T3"
+   }
+  ],
+  "tax_year": 2025
+ },
+ "title": "AT-BR-S27 taxable and registered accounts of one taxpayer; reinvested distribution; return of capital; a slip that reconciles and adds no income"
+}

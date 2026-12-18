@@ -1,0 +1,218 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "G": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "K": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "Q": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "R1": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "T1": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "T2": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "T3": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {},
+ "events": [
+  {
+   "account": "A",
+   "amount": "5000.00",
+   "date": "2024-11-30",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "tax_pool.maturities.LG.actual": "102.00",
+  "tax_pool.maturities.LG.expected": "100.00",
+  "tax_pool.maturities.LG.interest_evidenced": "2.00",
+  "tax_pool.pools.P1|X.adjusted_cost_base": "180.00",
+  "tax_pool.pools.P1|X.cost_consumed": "60.00",
+  "tax_pool.pools.P1|X.gain_confirmed": "30.00",
+  "tax_pool.pools.P1|X.units_held": "15",
+  "tax_pool.pools.P1|Y.market_value": "None",
+  "tax_pool.pools.P1|Z.adjusted_cost_base": "None"
+ },
+ "tax_pool": {
+  "allocations": {
+   "G": {
+    "P1": "100"
+   },
+   "K": {
+    "P1": "100"
+   },
+   "Q": {
+    "P1": "100"
+   },
+   "R1": {
+    "P1": "100"
+   },
+   "T1": {
+    "P1": "100"
+   },
+   "T2": {
+    "P1": "100"
+   },
+   "T3": {
+    "P2": "100"
+   }
+  },
+  "disposals": [
+   {
+    "date": "2025-06-02",
+    "journal": {
+     "cash": "90.00",
+     "income": "40.00"
+    },
+    "lot": "L1",
+    "name": "S1",
+    "proceeds": "90.00",
+    "quality": "CONFIRMED",
+    "units": "5"
+   },
+   {
+    "date": "2025-12-01",
+    "lot": "LG",
+    "name": "M1",
+    "proceeds": "100.00",
+    "quality": "ESTIMATED",
+    "units": "1"
+   },
+   {
+    "date": "2025-12-01",
+    "income_component": "2.00",
+    "journal": {
+     "cash": "102.00",
+     "income": "2.00"
+    },
+    "lot": "LG",
+    "name": "M2",
+    "proceeds": "102.00",
+    "quality": "CONFIRMED",
+    "supersedes": "M1",
+    "units": "1"
+   }
+  ],
+  "effective_from": "2024-11-01",
+  "instruments": {
+   "GIC": "5a11e0a1-0000-4000-8000-000000000004",
+   "X": "5a11e0a1-0000-4000-8000-000000000001",
+   "Y": "5a11e0a1-0000-4000-8000-000000000002",
+   "Z": "5a11e0a1-0000-4000-8000-000000000003"
+  },
+  "lots": [
+   {
+    "account": "T1",
+    "cost": "100.00",
+    "date": "2025-02-03",
+    "instrument": "X",
+    "name": "L1",
+    "units": "10"
+   },
+   {
+    "account": "T2",
+    "cost": "140.00",
+    "date": "2025-03-03",
+    "instrument": "X",
+    "name": "L2",
+    "units": "10"
+   },
+   {
+    "account": "T3",
+    "cost": "120.00",
+    "date": "2025-03-10",
+    "instrument": "X",
+    "name": "L3",
+    "units": "10"
+   },
+   {
+    "account": "R1",
+    "cost": "130.00",
+    "date": "2025-03-17",
+    "instrument": "X",
+    "name": "L4",
+    "units": "10"
+   },
+   {
+    "account": "G",
+    "cost": "100.00",
+    "date": "2024-12-02",
+    "instrument": "GIC",
+    "name": "LG",
+    "units": "1"
+   },
+   {
+    "account": "Q",
+    "cost": "50.00",
+    "date": "2025-04-01",
+    "instrument": "Y",
+    "name": "LY",
+    "units": "10"
+   },
+   {
+    "account": "K",
+    "cost": null,
+    "date": "2025-04-01",
+    "instrument": "Z",
+    "name": "LZ",
+    "units": "10"
+   }
+  ],
+  "parties": {
+   "P1": "Synthetic Taxpayer One",
+   "P2": "Synthetic Taxpayer Two"
+  },
+  "prices": [
+   {
+    "date": "2025-12-15",
+    "instrument": "X",
+    "price": "13.00"
+   },
+   {
+    "date": "2025-12-15",
+    "instrument": "Z",
+    "price": "5.00"
+   }
+  ],
+  "regimes": {
+   "G": "taxable",
+   "K": "taxable",
+   "Q": "taxable",
+   "R1": "tfsa",
+   "T1": "taxable",
+   "T2": "taxable",
+   "T3": "taxable"
+  },
+  "replay_before": "S1"
+ },
+ "title": "AT-BR-S11 identical property pooled per taxpayer and taxable regime; partial sale; maturity expected versus actual; missing price and cost"
+}

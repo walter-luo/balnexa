@@ -39,9 +39,15 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 | `fin.reports.f7` | F7 statement coverage and reconciliation exceptions of one account-currency | Gaps and exceptions are findings for the member |
 | `fin.reports.r09` | R09 cash flow on bank, cash and e-wallet accounts for a period: flows by class, `opening`, `closing`, `reconciles` | See the warning below |
 | `fin.reports.f4`, `fin.investments.holdings`, `fin.loans.position` | Investments and loans | Only when the household has them |
-| `fin.reports.create_snapshot` | A stored, replayable snapshot of the balances (`report_code` `R-BAL`) at a ledger version | The only report Balnexa snapshots today |
+| `fin.reports.catalog` | One report of the catalog RP-01 to RP-18 and RP-20 by `report_code` (for example `RP-01` net worth, `RP-05` income and spending, `RP-09` cards) with its filters, `lang` `en` or `zh-Hans`, `rows`, `totals` and `completeness` | `filters_not_applicable` names a filter the report ignored; `completeness.flags` are warnings to report |
+| `fin.reports.drill` | The journals, source rows, statements and documents behind one figure: pass the figure's `drill` object | Only what the connection may see |
+| `fin.reports.create_snapshot` | A stored, replayable snapshot: the balances (`report_code` `R-BAL`) or a catalog report (`RP-01` to `RP-18`, `RP-20`) at a ledger version | |
 | `fin.reports.replay_snapshot`, `reports.snapshot.status` | Replay a snapshot; whether it is still current | |
 | `fin.balances.as_of` | Balances at a date, optionally at an earlier `ledger_version` | Use it to re-check a balance figure later |
+| `fin.recurring.upcoming` | The household's Upcoming list: open reminders of confirmed subscriptions and recurring bills, by due date, with the expected amount | Expected amounts are forecasts: nothing on this list is paid or posted |
+| `fin.recurring.list` | The subscriptions and recurring bills the connection sees, with their status (`proposed`, `active`, `paused`, `ended`, `rejected`) and terms | |
+| `fin.recurring.candidates` | Charges the posted history shows as regular (payee, cadence, steady amount, next due date, source journals) | Suggestions only, never a series |
+| `fin.recurring.propose` | Proposes one subscription or recurring bill from posted charges (`source_journal_ids`) with an `idempotency_key` | It stays `proposed` until the Owner confirms it in the app |
 
 **Warnings to report, never to hide:**
 
@@ -60,6 +66,13 @@ A connection sees only the accounts the member consented to. Say so when the mem
 2. Call it for the exact dates the member means. If the period is unclear ("last month"), say which dates you used.
 3. Answer in a few sentences with the figure as returned, its currency, the report and the ledger version, and any warning.
 4. Do not save the answer unless the member asks (then follow "A saved report").
+
+## Subscriptions and recurring bills (V2.1)
+
+1. For "what is due soon" or "what are our subscriptions": `fin.recurring.upcoming` or RP-20 (`fin.reports.catalog` with `report_code` `RP-20`). Say that the amounts are expected, not charged.
+2. When the member asks you to set one up: call `fin.recurring.candidates`, show the member the candidate (payee, account, cadence, amount, next due date), and only after the member agrees call `fin.recurring.propose` with the candidate's values and its `source_journal_ids`.
+3. Tell the member that the proposal waits on the Review screen of the Balnexa app, where the Owner confirms or rejects it. Until then there is no series and no reminder.
+4. A charge that differs from the expected amount or a missed charge is flagged to the Owner by Balnexa; RP-20 shows the flags. Quote them; never record an entry to cover one.
 
 ## A periodic report (monthly, annual or another period)
 

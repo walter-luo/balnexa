@@ -1,0 +1,37 @@
+{
+ "server": "pg17",
+ "seconds": 25.1,
+ "pass": 4,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-CHK-01",
+   "ref": "F-LIVE-9; 9047 (fin.draft.check_statement answers what fin.draft.create_statement would, holds and texts included, and stores nothing: no draft, no audit entry, no idempotency record; with supersedes_plan_id the open draft stays frozen; the AI then submits once)",
+   "status": "PASS",
+   "detail": "misread -> BALANCE_CHAIN with figures, nothing stored; good reading -> REVIEW_QUEUE as the draft then got; a superseding check leaves the draft frozen",
+   "seconds": 6.58
+  },
+  {
+   "id": "AT-CHK-02",
+   "ref": "F-LIVE-9; 9047 (the check refuses what the draft refuses: an account the connection may not see, a connection without finance.draft, a missing field; nothing is stored)",
+   "status": "PASS",
+   "detail": "NOT_AVAILABLE, SCOPE_NOT_CONSENTED, VALIDATION_FAILED; nothing stored",
+   "seconds": 6.5
+  },
+  {
+   "id": "AT-SIN-02",
+   "ref": "F-SIN-2; 9047 (a merge whose target UUID holds a Luhn-valid 9-digit run is no longer refused as SIN_CANDIDATE; the guard still refuses a SIN in a free-text field)",
+   "status": "PASS",
+   "detail": "merge into a UUID with a Luhn-valid run accepted (MERGED); a SIN-shaped label still refused (SIN_CANDIDATE)",
+   "seconds": 6.33
+  },
+  {
+   "id": "AT-SIN-03",
+   "ref": "9088 (static: every UUID parameter of a command's input schema sits under a key the SIN guard exempts, or is audited under one; the reassignment's audit subject uses id keys; AT-REG-18 runs a Luhn-run institution UUID)",
+   "status": "PASS",
+   "detail": "126 commands: UUID parameters outside the exempt keys are only ['cmd_file_tax_document.revision_of', 'cmd_resolve_account_proposal.merge_into'], each audited under an id key; the reassignment's subject keys are ['account_id', 'event_id', 'from_institution_id', 'to_institution_id']",
+   "seconds": 5.66
+  }
+ ]
+}

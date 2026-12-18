@@ -21,6 +21,7 @@ Balnexa runs on an AI platform (OD-AI-1, OD-AI-4). The household's AI does the w
 | `balnexa-reconcile` | W3: explaining reconciliation exceptions | — | planned |
 | `balnexa-review` | Reviewer AI: read-only review of drafts, reports, reconciliation and skills; review notes as Google Docs in `90-Review-exchange`; verdicts on drafts in Balnexa (9055) | 0.2.0 | candidate |
 | `balnexa-filing` | W5: `30-Processed` copies and the document index | — | planned |
+| `balnexa-mail-intake` | BR-IN-6: read-only mail into an intake batch: the two folders only, attachments kept once, notices as clues and knowledge, manual path for a mailbox the connector cannot read | 0.1.0 | candidate |
 
 ## Generic copies only
 

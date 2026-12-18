@@ -1,22 +1,18 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""Intake jobs: shared-index consumer (INT-2) and exact mail retrieval (INT-3). Contracts: migration 9010
-(wrk_consume_shared_index, wrk_mail_evidence_registered, wrk_mail_move_result), 9011 (index payloads are masked at staging)
-and 9026 (work orders and due lists).
+"""Intake jobs: shared-index consumer (INT-2). Contracts: migration 9010 (wrk_consume_shared_index), 9011 (index payloads
+are masked at staging) and 9026 (work orders and due lists).
 
 INDEX_CONSUME      item = source_id. Read the upstream index (adapter and location from the work order), keep the 15-column
                    contract, mark records whose File ID is readable in the instance's Drive as FILED_VERIFIED, mask candidates
                    (the database masks again) and stage index_consumed. Records are sent in Processed Date order and cut at the
                    staging size budget; the next run continues (the promoter dedupes record versions).
-MAIL_EXACT_FETCH   item = "<source_ref>|<Message-ID>". Fetch exactly that message, keep the .eml as evidence (content-addressed,
-                   never parsed for subject or body), count the attachments and stage mail_fetched (no subject, no body).
-MAIL_MOVE          item = canonical key (hex). Move the message to the folder the work order names; stage the result.
+The Executor never opens a mailbox (BR-IN-6; migrations 9083 and 9086): the AI host reads mail with its own connector and
+records the reads through cmd_mail_read_*. The former MAIL_MOVE (9083) and MAIL_EXACT_FETCH (9086, Owner decision 2026-12-17)
+jobs are retired; the database refuses their leases (JOB_RETIRED).
 
 Nothing here logs an address, subject, body or file name (guard C3)."""
-import hashlib
 import json
-import os
-import tempfile
 
 from . import providers as P
 from . import sin_detector as S
@@ -28,12 +24,6 @@ def _failed(code):
     from .jobs import JobFailed
     return JobFailed(code)
 
-
-def canonical_key(source_ref, message_id):
-    """the mail item key: one per mailbox and RFC 5322 Message-ID (angle brackets and case of the domain part ignored)"""
-    mid = message_id.strip().strip("<>")
-    local, _, dom = mid.partition("@")
-    return hashlib.sha256(f"{source_ref}\n<{local}@{dom.lower()}>".encode()).hexdigest()
 
 
 def _location(ref, config):
@@ -82,53 +72,4 @@ def index_consume(ctx, lease):
     return "index_consumed", S.mask_json(payload)
 
 
-def _sender_domain(raw):
-    import email
-    import email.policy
-    import email.utils
-    msg = email.message_from_bytes(raw, policy=email.policy.default)
-    addr = email.utils.parseaddr(str(msg.get("From") or ""))[1]
-    return addr.rpartition("@")[2].lower() or None
-
-
-def mail_exact_fetch(ctx, lease):
-    from .docjobs import mail_attachments
-    inp = lease.input or {}
-    if inp.get("kind") != "MAIL_EXACT_FETCH":
-        raise _failed("WORK_ORDER")
-    if inp.get("credential_state") != "authorized":
-        raise _failed("MAIL_CREDENTIAL_NOT_AUTHORIZED")
-    src, mid = inp["source_ref"], inp["message_id"]
-    mb = P.mailbox(ctx.config, src, inp.get("provider"))
-    m = mb.fetch_exact(mid)
-    if not m:
-        raise _failed("MESSAGE_NOT_FOUND")
-    raw = m["raw"]
-    ev_sha = hashlib.sha256(raw).hexdigest()
-    if ctx.evidence is not None:                       # content-addressed .eml (R2 at M0-B); write-once
-        with tempfile.NamedTemporaryFile(dir=ctx.workdir, delete=False) as f:
-            f.write(raw)
-        try:
-            ctx.evidence.put_file(f"bnx-evidence/mail/{ev_sha}.eml", f.name)
-        finally:
-            os.unlink(f.name)
-    parts = mail_attachments(raw)
-    return "mail_fetched", {
-        "op": "fetch", "source_ref": src, "canonical_key_sha256": canonical_key(src, mid), "message_id": mid,
-        "provider_message_id": m["provider_message_id"], "folder_ref": m["folder_ref"], "received_at": m["received_at"],
-        "sender_domain": _sender_domain(raw), "content_class": "attachment_bearing" if parts else "notice_only",
-        "attachments_expected": len(parts), "attachments_fetched": sum(1 for p in parts if p[2] > 0), "evidence_sha256": ev_sha}
-
-
-def mail_move(ctx, lease):
-    inp = lease.input or {}
-    if inp.get("kind") != "MAIL_MOVE" or inp.get("canonical_key_sha256") != lease.item_id:
-        raise _failed("WORK_ORDER")
-    if not inp.get("folder_ref"):
-        raise _failed("NO_ROUTE")
-    mb = P.mailbox(ctx.config, inp["source_ref"], inp.get("provider"))
-    ok = bool(mb.move(inp["provider_message_id"], inp["folder_ref"]))
-    return "mail_fetched", {"op": "move", "canonical_key_sha256": inp["canonical_key_sha256"], "folder_ref": inp["folder_ref"], "ok": ok}
-
-
-JOBS = {"INDEX_CONSUME": index_consume, "MAIL_EXACT_FETCH": mail_exact_fetch, "MAIL_MOVE": mail_move}
+JOBS = {"INDEX_CONSUME": index_consume}     # 9083: no MAIL_MOVE; 9086: no MAIL_EXACT_FETCH (Balnexa never opens a mailbox)

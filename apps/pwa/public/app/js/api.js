@@ -17,7 +17,8 @@ async function send(path, { method = 'POST', body, headers = {} } = {}) {
   }
   let j = null;
   try { j = await r.json(); } catch { /* empty body */ }
-  if (!r.ok) throw Object.assign(new ApiError(r.status, (j && j.error) || `HTTP_${r.status}`, j && j.field), { body: j });
+  // a field rule refusal (BR-INT-3) names the field and its rule class, never the value
+  if (!r.ok) throw Object.assign(new ApiError(r.status, (j && j.error) || `HTTP_${r.status}`, j && j.field), { body: j, rule: (j && j.rule) || null });
   return j;
 }
 

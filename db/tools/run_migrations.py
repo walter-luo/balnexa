@@ -36,10 +36,97 @@ B003_FROM = "9011"         # first migration that needs bootstrap B003 (audit ta
 REFUSED = {"0001": "superseded by db/bootstrap/B001_bootstrap.sql", "0007": "superseded by 0101_grants_r1.sql"}
 
 
+class Stop(Exception):
+    """a refusal of the runner: rc is its exit code, the message its FAIL line"""
+    def __init__(self, rc, msg):
+        super().__init__(msg)
+        self.rc = rc
+
+
 def log(fh, msg):
     print(msg)
     if fh:
         fh.write(msg + "\n"); fh.flush()
+
+
+def load(mdir, upto=None):
+    """-> (bodies, hashes, names) of the migration files in mdir, keyed by version"""
+    files = sorted(f for f in os.listdir(mdir) if re.match(r"^\d{4}_.*\.sql$", f))
+    for f in files:
+        if f[:4] in REFUSED:
+            raise Stop(2, f"FAIL refused migration {f}: {REFUSED[f[:4]]}")
+    if upto:
+        files = [f for f in files if f[:4] <= upto]
+    bodies = {f[:4]: open(os.path.join(mdir, f), "rb").read() for f in files}
+    return bodies, {v: hashlib.sha256(b).hexdigest() for v, b in bodies.items()}, {f[:4]: f for f in files}
+
+
+def plan(cur, bodies, hashes, names, emit):
+    """Read only, with the role bnx_definer in effect: the applied versions of each lane must be a prefix of its files with
+    the files' SHA-256, and before an extension migration (9002+) bootstrap B002 must be present -> the pending versions,
+    core lane first. emit receives the skip lines."""
+    cur.execute("select version, sha256 from bnx.schema_migrations order by version")
+    have = dict(cur.fetchall())
+    core_files = sorted(v for v in bodies if v < EXT_FROM)
+    ext_files = sorted(v for v in bodies if v >= EXT_FROM)
+    core_applied = sorted(v for v in have if v < EXT_FROM)
+    ext_applied = sorted(v for v in have if v >= EXT_FROM)
+    for lane, files_, applied_ in (("core", core_files, core_applied), ("extension", ext_files, ext_applied)):
+        if applied_ != files_[:len(applied_)]:
+            extra = [v for v in applied_ if v not in bodies]
+            code = "CONVERSION_AFTER_EXTENSION " if lane == "extension" and "9001" in files_ and "9001" not in applied_ else ""
+            raise Stop(4, f"FAIL {code}{lane} lane: applied versions {applied_} are not a prefix of files {files_} "
+                          f"(missing files: {extra})")
+    for v in core_applied + ext_applied:
+        if have[v] != hashes[v]:
+            raise Stop(5, f"FAIL {names[v]}: applied sha256 {have[v][:16]} != file {hashes[v][:16]} (migrations are immutable)")
+        emit(f"skip  {names[v]} sha256={hashes[v][:16]} (applied, verified)")
+    pending = core_files[len(core_applied):] + ext_files[len(ext_applied):]
+    if any(v >= S4_FROM for v in pending):
+        cur.execute("select exists (select 1 from bnx.schema_bootstrap where version = 'B002')")
+        b002 = cur.fetchone()[0]
+        cur.execute("select count(*) from pg_namespace where nspname = any(%s) and pg_get_userbyid(nspowner) = 'bnx_definer' "
+                    "and has_schema_privilege('bnx_backup', oid, 'USAGE')", (list(S4_SCHEMAS),))
+        nsch = cur.fetchone()[0]
+        if not b002 or nsch != len(S4_SCHEMAS):
+            raise Stop(6, f"FAIL BOOTSTRAP_MISSING: B002 row={b002}, S4 schemas owned by bnx_definer with backup USAGE={nsch}/"
+                          f"{len(S4_SCHEMAS)}; run db/bootstrap/B002_bootstrap_s4.sql as the installer first")
+    return pending
+
+
+def check_b003(cur, v):
+    """before 9011: bootstrap B003 (role bnx_definer in effect)"""
+    cur.execute("select exists (select 1 from bnx.schema_bootstrap where version = 'B003'), "
+                "coalesce((select pg_get_userbyid(relowner) from pg_class where oid = to_regclass('bnx_audit.audit_event')), '')")
+    b003, aowner = cur.fetchone()
+    if not b003 or aowner != "balnexa_audit_owner":
+        raise Stop(6, f"FAIL BOOTSTRAP_MISSING: B003 row={b003}, bnx_audit.audit_event owner={aowner or 'none'} (expected balnexa_audit_owner); "
+                      f"migrations before {v} are applied; run db/bootstrap/B003_audit_owner.sql as the installer, then run "
+                      f"this runner again")
+
+
+def apply_one(cur, v, body, sha, inject=None):
+    """One migration inside the caller's transaction (no commit): role bnx_definer -> file -> schema_migrations row ->
+    apply_grants() -> audit_privileges() with zero violations. -> (session_user, current_user)"""
+    cur.execute("select pg_advisory_xact_lock(hashtext('bnx.migrations'))")
+    cur.execute("set local role bnx_definer")
+    cur.execute("select count(*) from bnx.schema_migrations where version = %s", (v,))
+    if cur.fetchone()[0]:
+        raise RuntimeError(f"{v} applied concurrently")
+    cur.execute(body.decode("utf-8"))
+    cur.execute("set local role bnx_definer")   # a file may not leave the session in another role
+    cur.execute("insert into bnx.schema_migrations(version, sha256) values (%s, %s)", (v, sha))
+    if inject == v:
+        cur.execute("select 1/0  -- injected failure")
+    cur.execute("select to_regprocedure('bnx.apply_grants()') is not null")
+    if cur.fetchone()[0]:
+        cur.execute("select bnx.apply_grants()")
+        cur.execute("select bnx.audit_privileges()")
+        audit = cur.fetchone()[0]
+        if audit["violations"]:
+            raise RuntimeError("privilege audit: " + json.dumps(audit["violations"])[:2000])
+    cur.execute("select session_user, current_user")
+    return cur.fetchone()
 
 
 def main():
@@ -52,17 +139,15 @@ def main():
     ap.add_argument("--log")
     a = ap.parse_args()
     fh = open(a.log, "a", encoding="utf-8") if a.log else None
+    try:
+        run(a, fh)
+    except Stop as e:
+        log(fh, str(e))
+        sys.exit(e.rc)
 
-    files = sorted(f for f in os.listdir(a.dir) if re.match(r"^\d{4}_.*\.sql$", f))
-    for f in files:
-        if f[:4] in REFUSED:
-            log(fh, f"FAIL refused migration {f}: {REFUSED[f[:4]]}"); sys.exit(2)
-    if a.upto:
-        files = [f for f in files if f[:4] <= a.upto]
-    bodies = {f[:4]: open(os.path.join(a.dir, f), "rb").read() for f in files}
-    hashes = {v: hashlib.sha256(b).hexdigest() for v, b in bodies.items()}
-    names = {f[:4]: f for f in files}
 
+def run(a, fh):
+    bodies, hashes, names = load(a.dir, a.upto)
     with psycopg.connect(a.dsn, autocommit=False) as cx:
         cur = cx.cursor()
         cur.execute("select session_user, current_user, r.rolsuper, r.rolinherit, version() from pg_roles r "
@@ -71,78 +156,28 @@ def main():
         log(fh, f"session_user={su} current_user={cu} rolsuper={sup} rolinherit={inh}")
         log(fh, f"server={ver}")
         if su != a.expect_user or sup or inh:
-            log(fh, f"FAIL identity: expected non-superuser NOINHERIT {a.expect_user}"); sys.exit(3)
+            raise Stop(3, f"FAIL identity: expected non-superuser NOINHERIT {a.expect_user}")
         cur.execute("set local role bnx_definer")
-        cur.execute("select version, sha256 from bnx.schema_migrations order by version")
-        have = dict(cur.fetchall())
-        cx.rollback()
-        core_files = sorted(v for v in bodies if v < EXT_FROM)
-        ext_files = sorted(v for v in bodies if v >= EXT_FROM)
-        core_applied = sorted(v for v in have if v < EXT_FROM)
-        ext_applied = sorted(v for v in have if v >= EXT_FROM)
-        for lane, files_, applied_ in (("core", core_files, core_applied), ("extension", ext_files, ext_applied)):
-            if applied_ != files_[:len(applied_)]:
-                extra = [v for v in applied_ if v not in bodies]
-                code = "CONVERSION_AFTER_EXTENSION " if lane == "extension" and "9001" in files_ and "9001" not in applied_ else ""
-                log(fh, f"FAIL {code}{lane} lane: applied versions {applied_} are not a prefix of files {files_} "
-                        f"(missing files: {extra})"); sys.exit(4)
-        applied = core_applied + ext_applied
-        for v in applied:
-            if have[v] != hashes[v]:
-                log(fh, f"FAIL {names[v]}: applied sha256 {have[v][:16]} != file {hashes[v][:16]} (migrations are immutable)")
-                sys.exit(5)
-            log(fh, f"skip  {names[v]} sha256={hashes[v][:16]} (applied, verified)")
-        pending = core_files[len(core_applied):] + ext_files[len(ext_applied):]
-        if any(v >= S4_FROM for v in pending):
-            cur.execute("set local role bnx_definer")
-            cur.execute("select exists (select 1 from bnx.schema_bootstrap where version = 'B002')")
-            b002 = cur.fetchone()[0]
-            cur.execute("select count(*) from pg_namespace where nspname = any(%s) and pg_get_userbyid(nspowner) = 'bnx_definer' "
-                        "and has_schema_privilege('bnx_backup', oid, 'USAGE')", (list(S4_SCHEMAS),))
-            nsch = cur.fetchone()[0]
+        try:
+            pending = plan(cur, bodies, hashes, names, lambda m: log(fh, m))
+        finally:
             cx.rollback()
-            if not b002 or nsch != len(S4_SCHEMAS):
-                log(fh, f"FAIL BOOTSTRAP_MISSING: B002 row={b002}, S4 schemas owned by bnx_definer with backup USAGE={nsch}/"
-                        f"{len(S4_SCHEMAS)}; run db/bootstrap/B002_bootstrap_s4.sql as the installer first"); sys.exit(6)
         b003_checked = False
         for v in pending:
             if v >= B003_FROM and not b003_checked:
                 cur.execute("set local role bnx_definer")
-                cur.execute("select exists (select 1 from bnx.schema_bootstrap where version = 'B003'), "
-                            "coalesce((select pg_get_userbyid(relowner) from pg_class where oid = to_regclass('bnx_audit.audit_event')), '')")
-                b003, aowner = cur.fetchone()
-                cx.rollback()
-                if not b003 or aowner != "balnexa_audit_owner":
-                    log(fh, f"FAIL BOOTSTRAP_MISSING: B003 row={b003}, bnx_audit.audit_event owner={aowner or 'none'} (expected balnexa_audit_owner); "
-                            f"migrations before {v} are applied; run db/bootstrap/B003_audit_owner.sql as the installer, then run "
-                            f"this runner again"); sys.exit(6)
+                try:
+                    check_b003(cur, v)
+                finally:
+                    cx.rollback()
                 b003_checked = True
             try:
-                cur.execute("select pg_advisory_xact_lock(hashtext('bnx.migrations'))")
-                cur.execute("set local role bnx_definer")
-                cur.execute("select count(*) from bnx.schema_migrations where version = %s", (v,))
-                if cur.fetchone()[0]:
-                    raise RuntimeError(f"{v} applied concurrently")
-                cur.execute(bodies[v].decode("utf-8"))
-                cur.execute("set local role bnx_definer")   # a file may not leave the session in another role
-                cur.execute("insert into bnx.schema_migrations(version, sha256) values (%s, %s)", (v, hashes[v]))
-                if a.inject_failure == v:
-                    cur.execute("select 1/0  -- injected failure")
-                cur.execute("select to_regprocedure('bnx.apply_grants()') is not null")
-                if cur.fetchone()[0]:
-                    cur.execute("select bnx.apply_grants()")
-                    cur.execute("select bnx.audit_privileges()")
-                    audit = cur.fetchone()[0]
-                    if audit["violations"]:
-                        raise RuntimeError("privilege audit: " + json.dumps(audit["violations"])[:2000])
-                cur.execute("select session_user, current_user")
-                s2, c2 = cur.fetchone()
+                s2, c2 = apply_one(cur, v, bodies[v], hashes[v], a.inject_failure)
                 cx.commit()
                 log(fh, f"apply {names[v]} sha256={hashes[v][:16]} session_user={s2} current_user={c2}")
             except Exception as e:  # noqa: BLE001 - every failure is fatal and rolled back
                 cx.rollback()
-                log(fh, f"FAIL {names[v]}: {type(e).__name__}: {str(e).strip().splitlines()[0][:400]} (rolled back)")
-                sys.exit(6)
+                raise Stop(6, f"FAIL {names[v]}: {type(e).__name__}: {str(e).strip().splitlines()[0][:400]} (rolled back)") from None
         cur.execute("set local role bnx_definer")
         cur.execute("select count(*), max(version) from bnx.schema_migrations")
         n, mx = cur.fetchone()
@@ -153,7 +188,7 @@ def main():
             audit = cur.fetchone()[0]
         cx.rollback()
         if audit and audit["violations"]:
-            log(fh, "FAIL privilege audit: " + json.dumps(audit["violations"])[:2000]); sys.exit(7)
+            raise Stop(7, "FAIL privilege audit: " + json.dumps(audit["violations"])[:2000])
         log(fh, f"OK migrations={n} head={mx} privilege_violations={len(audit['violations']) if audit else 'n/a'}")
 
 

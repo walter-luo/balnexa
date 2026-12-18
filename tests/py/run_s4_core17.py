@@ -176,17 +176,24 @@ def t_digitless(server, ev):
     import re
     H = C4.household(server, "bnx_c17ids")
     gen = [r[0] for r in C2.sql(H, "select bnx.digitless_id() from generate_series(1, 2000)")]
-    # an id of the old shape (prefix + hex) holding a Mod-10-valid run of nine: the guard refuses it under a non-hex key, which
-    # is the failure 9024 removes (the run is built at run time, so the repository scan C6 never sees one)
+    # an id of the old shape (prefix + hex) holding a Mod-10-valid run of nine: the guard refuses it under a key that is not an
+    # id key, which is the failure 9024 removes (the run is built at run time, so the repository scan C6 never sees one). Since
+    # detector v1.1.3 (9089, PR86-F06) the same shape is exempt only under a named provider-id field (message_ref, a mail
+    # provider's message id); under message_id (a handoff peer's id, scanned as sent, 9024) it is still refused.
     run9 = luhn_run("04645428")
-    old_shape = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('message_id', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
+    old_shape = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('reference', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
+    under_id = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('message_id', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
+    under_ref = C2.sql(H, "select bnx.sin_json_has(jsonb_build_object('message_ref', 'phm_abc' || %s || repeat('a', 20)))", (run9,))[0][0]
     dcr = [reg(H, redirect_uris=[CLAUDE_CB], client_name=f"Claude {chr(65 + i)}")["client_id"] for i in range(25)]
     H.cmd(H.owner, "create_account", kind="bank_deposit", **H.inst("Synthetic Bank"), label="Chequing", currencies=["CAD"])
     H.close()
     ok = all(re.fullmatch(r"[a-p]{32}", g) for g in gen) and len(set(gen)) == len(gen)
-    check(ok and old_shape is True and all(re.fullmatch(r"dcr-[a-p]{32}", c) for c in dcr), f"{gen[:3]} {old_shape} {dcr[:3]}")
+    check(ok and old_shape is True and under_id is True and under_ref is False and all(re.fullmatch(r"dcr-[a-p]{32}", c) for c in dcr),
+          f"{gen[:3]} {old_shape} {under_id} {under_ref} {dcr[:3]}")
     return (f"2000 bnx.digitless_id() values: 32 letters a-p, all distinct, no digit; 25 DCR client ids 'dcr-' + 32 letters; "
-            f"the old 'phm_' + hex shape with a Luhn run is refused by guard C2 (sin_json_has = {old_shape}), which is why 9024 removes digits")
+            f"the old 'phm_' + hex shape with a Luhn run is refused by guard C2 under a key that is not an id key (sin_json_has = "
+            f"{old_shape}), which is why 9024 removes digits; under message_id it is still refused ({under_id}), under the provider-id "
+            f"field message_ref it is exempt since v1.1.3 ({not under_ref})")
 
 
 def main():

@@ -1,0 +1,117 @@
+{
+  "name": "AT-BR-S16 International module: CN and HK accounts with Chinese statements; CRA switched off and on, CRA groups per instance",
+  "note": "Synthetic. Instance A has International on: a mainland Chinese bank account in CNY (ICBC) with a statement in the mainland format and simplified Chinese text, a Hong Kong account in HKD (HSBC Hong Kong) with a statement in the Hong Kong format and traditional Chinese text, a second CNY account at HSBC China (same brand, other jurisdiction) and a Canadian account with a synthetic tax slip. CN and HK stay distinct; labels are shown in Chinese and English; the statement text is kept as written. CRA is turned off and on (configuration version, installer activation): CRA tools are hidden and refused while off; no posted row, source row or common figure changes; the CRA figures come back identical. The Owner switches CRA feature groups per instance (Owner decision 2026-12-16: master switch plus slips, tax_package, cost_pools); instance B keeps its own settings. Canada and International filter independently. No regional-access test (BR S-16).",
+  "as_of": "2026-01-31",
+  "date_from": "2026-01-01",
+  "tax_year": 2026,
+  "international": {
+    "registry": {
+      "ICBC": {"jurisdiction": "CN", "name_en": "Industrial and Commercial Bank of China", "name_zh": "中国工商银行"},
+      "HSBC_HK": {"jurisdiction": "HK", "name_en": "HSBC Hong Kong", "name_zh": "汇丰香港"},
+      "HSBC_CN": {"jurisdiction": "CN", "name_en": "HSBC China", "name_zh": "汇丰中国"},
+      "synthetic:Synthetic Maple Bank": {"jurisdiction": "CA", "name_en": "Synthetic Maple Bank", "name_zh": null}
+    },
+    "instances": {
+      "A": {
+        "modules": {"Canada": "YES", "International": "YES", "CRA": "YES"},
+        "accounts": {
+          "CA1": {"kind": "bank_deposit", "institution": "synthetic:Synthetic Maple Bank", "currency": "CAD", "opening": "1000.00"},
+          "CN1": {"kind": "bank_deposit", "institution": "ICBC", "currency": "CNY", "opening": "5000.00"},
+          "CN2": {"kind": "bank_deposit", "institution": "HSBC_CN", "currency": "CNY", "opening": "300.00"},
+          "HK1": {"kind": "bank_deposit", "institution": "HSBC_HK", "currency": "HKD", "opening": "2000.00"}
+        }
+      },
+      "B": {
+        "modules": {"Canada": "YES", "International": "NO", "CRA": "YES"},
+        "accounts": {
+          "CA1": {"kind": "bank_deposit", "institution": "synthetic:Synthetic Maple Bank", "currency": "CAD", "opening": "500.00"}
+        }
+      }
+    },
+    "categories": {
+      "cn_groceries": {"kind": "expense", "currency": "CNY", "name_en": "Groceries", "name_zh": "食品"},
+      "cn_salary": {"kind": "income", "currency": "CNY", "name_en": "Salary", "name_zh": "工资"},
+      "cn_fees": {"kind": "expense", "currency": "CNY", "name_en": "Bank fees", "name_zh": "银行手续费"},
+      "hk_transport": {"kind": "expense", "currency": "HKD", "name_en": "Transport", "name_zh": "交通"},
+      "hk_interest": {"kind": "income", "currency": "HKD", "name_en": "Interest", "name_zh": "利息"},
+      "ca_interest": {"kind": "income", "currency": "CAD", "name_en": "Interest", "name_zh": "利息"}
+    },
+    "statements": [
+      {"account": "CN1", "format": "cn_mainland", "period_from": "2026-01-01", "period_to": "2026-01-31",
+       "header": {"币种": "人民币", "期初余额": "5,000.00", "期末余额": "11,626.40"},
+       "rows": [
+         {"交易日期": "2026年01月05日", "摘要": "消费 合成超市（食品）", "支出": "128.60", "收入": "", "余额": "4,871.40", "category": "cn_groceries"},
+         {"交易日期": "2026年01月15日", "摘要": "代发工资 合成科技有限公司", "支出": "", "收入": "6,800.00", "余额": "11,671.40", "category": "cn_salary"},
+         {"交易日期": "2026年01月21日", "摘要": "跨行汇款手续费", "支出": "45.00", "收入": "", "余额": "11,626.40", "category": "cn_fees"}
+       ]},
+      {"account": "HK1", "format": "hk", "period_from": "2026-01-01", "period_to": "2026-01-31",
+       "header": {"貨幣": "港元", "承上結餘": "2,000.00", "結餘": "1,683.25"},
+       "rows": [
+         {"日期": "08/01/2026", "交易詳情": "八達通自動增值", "提款": "320.00", "存款": "", "結餘": "1,680.00", "category": "hk_transport"},
+         {"日期": "31/01/2026", "交易詳情": "利息收入", "提款": "", "存款": "3.25", "結餘": "1,683.25", "category": "hk_interest"}
+       ]},
+      {"account": "CA1", "format": "ca", "period_from": "2026-01-01", "period_to": "2026-01-31",
+       "header": {"opening": "1000.00", "closing": "1012.00"},
+       "rows": [
+         {"date": "2026-01-31", "description": "Synthetic interest", "amount": "12.00", "category": "ca_interest"}
+       ]}
+    ],
+    "tax": {
+      "parties": {"P1": "Synthetic Taxpayer One"},
+      "allocations": {"CA1": {"P1": "100"}},
+      "regimes": {"CA1": "taxable"},
+      "effective_from": "2026-01-01",
+      "slips": [{"account": "CA1", "slip_type": "T5", "currency": "CAD", "amounts": {"interest": "12.00"}}]
+    },
+    "cra_groups": {
+      "slips": ["bnx.cmd_record_tax_slip", "bnx.q_rp16_tax_income"],
+      "tax_package": ["bnx.cmd_create_tax_package", "bnx.cmd_file_tax_document", "bnx.q_tax_documents", "bnx.q_tax_package"],
+      "cost_pools": ["bnx.cmd_record_tax_regime", "bnx.q_tax_cost_pools"]
+    },
+    "probes": [
+      {"name": "record_tax_slip", "fn": "cmd_record_tax_slip", "group": "slips", "args": {}, "on": "NOT_FOUND"},
+      {"name": "rp16_tax_income", "fn": "q_rp16_tax_income", "group": "slips", "args": {"tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
+      {"name": "report RP-16", "fn": "q_report", "group": "slips", "args": {"report_code": "RP-16", "tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
+      {"name": "tax_documents", "fn": "q_tax_documents", "group": "tax_package", "args": {"tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
+      {"name": "tax_package", "fn": "q_tax_package", "group": "tax_package", "args": {}, "on": "NOT_FOUND", "partial_view": "FORBIDDEN_SCOPE"},
+      {"name": "create_tax_package", "fn": "cmd_create_tax_package", "group": "tax_package", "args": {}, "on": "VALIDATION_FAILED"},
+      {"name": "file_tax_document", "fn": "cmd_file_tax_document", "group": "tax_package", "args": {}, "on": "VALIDATION_FAILED"},
+      {"name": "report RP-17", "fn": "q_report", "group": "tax_package", "args": {"report_code": "RP-17", "tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
+      {"name": "tax_cost_pools", "fn": "q_tax_cost_pools", "group": "cost_pools", "args": {"as_of": "2026-01-31"}, "on": "ok"},
+      {"name": "record_tax_regime", "fn": "cmd_record_tax_regime", "group": "cost_pools", "args": {}, "on": "NOT_FOUND"}
+    ],
+    "steps": [
+      {"name": "baseline"},
+      {"name": "cra_off", "instance": "A", "modules": {"Canada": "YES", "International": "YES", "CRA": "NO"}},
+      {"name": "cra_on", "instance": "A", "modules": {"Canada": "YES", "International": "YES", "CRA": "YES"}},
+      {"name": "A_slips_off", "instance": "A", "groups": {"slips": false}},
+      {"name": "B_cost_pools_off", "instance": "B", "groups": {"cost_pools": false}},
+      {"name": "A_slips_on", "instance": "A", "groups": {"slips": true}},
+      {"name": "canada_off", "instance": "A", "modules": {"Canada": "NO", "International": "YES", "CRA": "YES"}},
+      {"name": "international_off", "instance": "A", "modules": {"Canada": "YES", "International": "NO", "CRA": "YES"}},
+      {"name": "all_on", "instance": "A", "modules": {"Canada": "YES", "International": "YES", "CRA": "YES"}}
+    ]
+  },
+  "literal": {
+    "international.labels.CN1.zh-Hans": "中国工商银行",
+    "international.labels.CN1.en": "Industrial and Commercial Bank of China",
+    "international.labels.HK1.zh-Hans": "汇丰香港",
+    "international.labels.HK1.en": "HSBC Hong Kong",
+    "international.labels.CN2.zh-Hans": "汇丰中国",
+    "international.jurisdiction.CN1": "CN",
+    "international.jurisdiction.CN2": "CN",
+    "international.jurisdiction.HK1": "HK",
+    "international.balances.CN1": "11626.40",
+    "international.balances.HK1": "1683.25",
+    "international.descriptions.HK1": "['八達通自動增值', '利息收入']",
+    "international.states.cra_off.A.features.CRA": "False",
+    "international.states.cra_off.A.probes.rp16_tax_income": "SCOPE_DISABLED:CRA",
+    "international.states.A_slips_off.A.probes.rp16_tax_income": "SCOPE_DISABLED:CRA.slips",
+    "international.states.A_slips_off.A.probes.tax_cost_pools": "ok",
+    "international.states.A_slips_off.B.probes.rp16_tax_income": "ok",
+    "international.states.B_cost_pools_off.A.probes.tax_cost_pools": "ok",
+    "international.states.B_cost_pools_off.B.probes.tax_cost_pools": "SCOPE_DISABLED:CRA.cost_pools",
+    "international.states.canada_off.A.visible": "['CN1', 'CN2', 'HK1']",
+    "international.states.international_off.A.visible": "['CA1']"
+  }
+}

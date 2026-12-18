@@ -1,0 +1,51 @@
+{
+ "name": "S15 federated view of two instances; AI consent subset; foreign token and instance binding",
+ "note": "Synthetic. Two Balnexa instances A and B of one family register each other and grant account-currencies. A sends CAD 200 to B: each side records its leg in Unresolved Funds (no account of the other instance exists locally). The federated view at A shows both instances with their own versions, dates and FX; the legs pair as probable and become internal only after the Owner of A confirms. Missing grant, missing leg and an unreachable peer each give a partial view with nothing inferred. Then an AI connection at A consented to one currency of a two-currency account, one taxpayer and one tax document class; a token issued by B and a configuration bound to B's instance id are refused at A.",
+ "as_of": "2026-03-31",
+ "date_from": "2026-03-01",
+ "reporting_currency": "CAD",
+ "federation": {
+  "instances": {
+   "A": {"project": "synthetic-family-a",
+         "accounts": {"A1": {"kind": "bank_deposit", "currency": "CAD", "institution": "Synthetic Bank A"}}},
+   "B": {"project": "synthetic-family-b",
+         "accounts": {"B1": {"kind": "bank_deposit", "currency": "CAD", "institution": "Synthetic Bank B"},
+                      "B2": {"kind": "bank_deposit", "currency": "USD", "institution": "Synthetic Bank B"}}}
+  },
+  "fx_quotes": [{"at": "B", "base": "USD", "quote": "CAD", "as_of": "2026-03-31", "rate": "1.36", "source": "Synthetic reference rate"}],
+  "steps": [
+   {"do": "event", "at": "A", "type": "opening", "account": "A1", "amount": "1000.00", "date": "2026-01-01"},
+   {"do": "event", "at": "B", "type": "opening", "account": "B1", "amount": "0.00", "date": "2026-01-01"},
+   {"do": "event", "at": "B", "type": "opening", "account": "B2", "amount": "30.00", "date": "2026-01-01"},
+   {"do": "event", "at": "A", "type": "leg_out", "account": "A1", "amount": "200.00", "date": "2026-03-10", "name": "LEG_A"},
+   {"do": "register", "at": "A", "peer": "B"},
+   {"do": "register", "at": "B", "peer": "A"},
+   {"do": "grant", "at": "A", "peer": "B", "accounts": ["A1"]},
+   {"do": "view", "at": "A", "name": "V1_no_grant"},
+   {"do": "grant", "at": "B", "peer": "A", "accounts": ["B1", "B2"]},
+   {"do": "view", "at": "A", "name": "V2_missing_leg"},
+   {"do": "event", "at": "B", "type": "leg_in", "account": "B1", "amount": "200.00", "date": "2026-03-11", "name": "LEG_B"},
+   {"do": "view", "at": "A", "name": "V3_probable"},
+   {"do": "confirm", "at": "A", "peer": "B", "local": "LEG_A", "peer_leg": "LEG_B"},
+   {"do": "view", "at": "A", "name": "V4_confirmed"},
+   {"do": "view", "at": "B", "name": "V5_from_B"},
+   {"do": "view", "at": "A", "name": "V6_unreachable", "unreachable": ["B"]}
+  ],
+  "consent": {"at": "A", "account": "A2", "institution": "Synthetic Bank A", "currencies": ["CAD", "USD"],
+              "openings": {"CAD": "50.00", "USD": "30.00"}, "opening_date": "2026-01-01", "consented_currency": "CAD",
+              "taxpayers": ["Synthetic Person One", "Synthetic Person Two"], "consented_taxpayers": ["Synthetic Person One"],
+              "consented_classes": ["T5"], "denied_class": "T4"}
+ },
+ "literal": {
+  "federation.views.V3_probable.balances.A.A1.opening": "1000.00",
+  "federation.views.V3_probable.balances.B.B1.opening": "0.00",
+  "federation.views.V4_confirmed.balances.A.A1.closing": "800.00",
+  "federation.views.V4_confirmed.balances.B.B1.closing": "200.00",
+  "federation.views.V4_confirmed.totals.CAD.closing": "1000.00",
+  "federation.views.V4_confirmed.totals.CAD.external_inflow": "0.00",
+  "federation.views.V4_confirmed.totals.CAD.external_outflow": "0.00",
+  "federation.views.V4_confirmed.totals.CAD.internal_transfers": "200.00",
+  "federation.views.V1_no_grant.status.B": "NO_GRANT",
+  "federation.views.V2_missing_leg.partial": "True"
+ }
+}

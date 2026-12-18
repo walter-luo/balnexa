@@ -1,0 +1,47 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "P": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  }
+ },
+ "as_of": "2026-06-30",
+ "events": [
+  {
+   "account": "A",
+   "amount": "100.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "P",
+   "amount": "40.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "40.00",
+   "date": "2026-06-20",
+   "payable": "P",
+   "type": "loan_repaid"
+  }
+ ],
+ "id": "S18",
+ "literal": {
+  "final.balances.A": "60.00",
+  "final.balances.P": "0.00",
+  "final.by_currency.CAD.income": "0.00",
+  "final.by_currency.CAD.known_net": "60.00",
+  "final.by_currency.CAD.liabilities": "0.00",
+  "final.by_currency.CAD.total_expense": "0.00"
+ },
+ "source": "BR V2.0 Draft-05 §8.2 AT-BR-S18 reverse borrower direction: the household owes the company",
+ "variant": "payable"
+}

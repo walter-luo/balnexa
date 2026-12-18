@@ -1,0 +1,134 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-04-30",
+ "baselines": {
+  "A": {
+   "amount": "100.00",
+   "date": "2026-01-01"
+  },
+  "B": {
+   "amount": "50.00",
+   "date": "2026-02-01"
+  }
+ },
+ "events": [
+  {
+   "account": "A",
+   "amount": "100.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "50.00",
+   "date": "2026-02-01",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "statements.coverage_gaps.A": "['2026-02-01..2026-02-28']",
+  "statements.coverage_gaps.B": "[]",
+  "statements.statements.apr_break.holds": "['BALANCE_BREAK']",
+  "statements.statements.b_before.holds": "['BEFORE_OPENING']",
+  "statements.statements.jan.state": "matched",
+  "statements.statements.mar.adjustments": 0,
+  "statements.statements.mar.finding": "GAP",
+  "statements.statements.mar.state": "incomplete_history",
+  "statements.statements.overlap.accepted": false,
+  "statements.statements.overlap.holds": "['COVERAGE']"
+ },
+ "statement_steps": [
+  {
+   "account": "A",
+   "closing": "110.00",
+   "name": "jan",
+   "opening": "100.00",
+   "period_from": "2026-01-01",
+   "period_to": "2026-01-31",
+   "rows": [
+    {
+     "amount": "10.00",
+     "date": "2026-01-10",
+     "description": "SYNTHETIC INTEREST"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "105.00",
+   "name": "mar",
+   "opening": "110.00",
+   "period_from": "2026-03-01",
+   "period_to": "2026-03-31",
+   "rows": [
+    {
+     "amount": "-5.00",
+     "date": "2026-03-05",
+     "description": "SYNTHETIC FEE"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "100.00",
+   "name": "overlap",
+   "opening": "110.00",
+   "period_from": "2026-03-15",
+   "period_to": "2026-04-15",
+   "rows": [
+    {
+     "amount": "-10.00",
+     "date": "2026-04-02",
+     "description": "SYNTHETIC SHOP"
+    }
+   ]
+  },
+  {
+   "account": "A",
+   "closing": "90.00",
+   "name": "apr_break",
+   "opening": "100.00",
+   "period_from": "2026-04-01",
+   "period_to": "2026-04-30",
+   "rows": [
+    {
+     "amount": "-10.00",
+     "date": "2026-04-02",
+     "description": "SYNTHETIC SHOP"
+    }
+   ]
+  },
+  {
+   "account": "B",
+   "closing": "45.00",
+   "name": "b_before",
+   "opening": "40.00",
+   "period_from": "2026-01-15",
+   "period_to": "2026-02-14",
+   "rows": [
+    {
+     "amount": "10.00",
+     "date": "2026-01-20",
+     "description": "SYNTHETIC DEPOSIT"
+    },
+    {
+     "amount": "-5.00",
+     "date": "2026-02-10",
+     "description": "SYNTHETIC FEE"
+    }
+   ]
+  }
+ ],
+ "title": "AT-BR-S24 statements against an approved baseline: omitted month (gap), overlap, break, rows before the baseline"
+}

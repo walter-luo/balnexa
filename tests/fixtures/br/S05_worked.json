@@ -1,0 +1,78 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "D": {
+   "currency": "USD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-03-31",
+ "events": [
+  {
+   "account": "A",
+   "amount": "0.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "D",
+   "amount": "100.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "as_of": "2026-03-02",
+   "base": "USD",
+   "quote": "CAD",
+   "rate": "1.36",
+   "source": "Synthetic reference feed",
+   "type": "reference_quote"
+  },
+  {
+   "at": "2026-03-04",
+   "currency": "USD",
+   "name": "V_before",
+   "reporting": "CAD",
+   "type": "value"
+  },
+  {
+   "checkpoint": "converted",
+   "date": "2026-03-05",
+   "fee": "2.00",
+   "from": "D",
+   "from_amount": "100.00",
+   "settlement_rate": "1.35",
+   "source": "Synthetic settlement",
+   "to": "A",
+   "to_amount": "135.00",
+   "type": "fx_conversion"
+  },
+  {
+   "at": "2026-03-31",
+   "currency": "USD",
+   "name": "V_after",
+   "reporting": "CAD",
+   "type": "value"
+  }
+ ],
+ "id": "S05",
+ "literal": {
+  "final.balances.A": "133.00",
+  "final.balances.D": "0.00",
+  "final.by_currency.CAD.consumption": "0.00",
+  "final.by_currency.CAD.fee_expense": "2.00",
+  "final.by_currency.CAD.income": "0.00",
+  "final.by_currency.USD.income": "0.00",
+  "valuation.V_after.value": "0.00",
+  "valuation.V_before.rate_date": "2026-03-02",
+  "valuation.V_before.rate_quality": "REFERENCE",
+  "valuation.V_before.value": "136.00"
+ },
+ "source": "BR V2.0 Draft-05 §8 S-05 and §8.2 AT-BR-S05 (BR-ACC-7)",
+ "variant": "worked"
+}

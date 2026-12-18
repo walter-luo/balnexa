@@ -34,6 +34,9 @@ class Terminated(Exception):
 class Context:
     def __init__(self, config, artifacts=None, vault=None, evidence=None, provisioner=None, log=None):
         self.config, self.artifacts, self.vault, self.evidence, self.provisioner = config, artifacts, vault, evidence, provisioner
+        self.originals = self.documents = self.neon = None        # WP11: Drive sources and the Neon client (set by build)
+        self.logos = None                                         # WP12: the instance "logos" Drive folder (set by build)
+        self.oplog = None                                         # WP13: the operating-log month Docs (set by build)
         self.stop = threading.Event()
         self.workdir = None
         self._log = log or (lambda rec: print(json.dumps(rec, sort_keys=True), file=sys.stderr, flush=True))
@@ -169,16 +172,65 @@ class Config:
         self.scratch = e.get("BNX_SCRATCH") or None
         self.mock_root = e.get("BNX_MOCK_ROOT") or None                # TST-5: local mock providers (synthetic data only)
         self.backup_format = e.get("BNX_BACKUP_FORMAT", "pg_dump")    # pg_dump | copy (9053, OD-BKP-B)
+        # WP11 (9084): Drive vault and sources, document folders, rebuild configuration, Neon (MANAGED mode), job identity
+        self.token_source = e.get("BNX_TOKEN_SOURCE", "file" if self.id_token_file else "metadata")   # file | metadata | github
+        self.vault_kind = e.get("BNX_VAULT_KIND", "local")             # local | drive
+        self.drive_vault_folder = e.get("BNX_DRIVE_VAULT_FOLDER_ID")
+        self.doc_folders_spec = e.get("BNX_BACKUP_DOC_FOLDERS", "")    # "kind:folderId;..." (bkp.DOC_KINDS)
+        self.config_base = e.get("BNX_BACKUP_CONFIG_BASE", os.path.join(self.db_dir, ".."))
+        self.config_paths = [x for x in e.get("BNX_BACKUP_CONFIG_PATHS", "release/manifest.json:skills").split(":") if x]
+        self.env = e
 
-    NEEDS = {"REPORT_RENDER": ("artifact_root",), "BACKUP": ("backup_dsn", "vault_root", "owner_recipient", "drill_recipient", "drill_identity"),
-             "RESTORE_DRILL": ("vault_root", "drill_identity", "drill_key_id", "drill_conninfo"), "EVIDENCE_VERIFY": ("evidence_root",)}
+    @property
+    def doc_folders(self):
+        from . import bkp
+        return bkp.parse_folders(self.doc_folders_spec)
+
+    NEEDS = {"REPORT_RENDER": ("artifact_root",), "BACKUP": ("backup_dsn", "vault", "owner_recipient", "drill_recipient", "drill_identity"),
+             "RESTORE_DRILL": ("vault", "drill_identity", "drill_key_id", "drill_conninfo"), "EVIDENCE_VERIFY": ("evidence_root",),
+             "BACKUP_MAINT": ("vault",), "LOGO_ARCHIVE": ("logos_folder",), "OPLOG_APPEND": ("oplog_folder",)}
+
+    @property
+    def logos_folder(self):
+        """WP12: the instance "logos" Drive folder of BNX_BACKUP_DOC_FOLDERS, with Drive credentials"""
+        try:
+            ids = [fid for kind, fid in self.doc_folders if kind == "logos"]
+        except Exception:                       # noqa: BLE001 - reported as doc_folders by missing()
+            return None
+        if len(ids) != 1 or not (self.env.get("BNX_DRIVE_OAUTH_FILE") or self.env.get("BNX_DRIVE_REFRESH_TOKEN")):
+            return None
+        return ids[0]
+
+    @property
+    def oplog_folder(self):
+        """WP13 (9087): the instance "operating_log" Drive folder of BNX_BACKUP_DOC_FOLDERS (the month Docs), with Drive credentials"""
+        try:
+            ids = [fid for kind, fid in self.doc_folders if kind == "operating_log"]
+        except Exception:                       # noqa: BLE001 - reported as doc_folders by missing()
+            return None
+        if len(ids) != 1 or not (self.env.get("BNX_DRIVE_OAUTH_FILE") or self.env.get("BNX_DRIVE_REFRESH_TOKEN")):
+            return None
+        return ids[0]
+
+    @property
+    def vault(self):
+        """a vault is configured: a local root, or the Drive vault folder with Drive credentials (WP11)"""
+        if self.vault_kind == "drive":
+            return bool(self.drive_vault_folder and (self.env.get("BNX_DRIVE_OAUTH_FILE") or self.env.get("BNX_DRIVE_REFRESH_TOKEN")))
+        return bool(self.vault_root)
 
     def missing(self, kind):
         m = [k for k in self.NEEDS.get(kind, ()) if not getattr(self, k)]
+        try:
+            self.doc_folders
+        except Exception:                       # noqa: BLE001 - a malformed folder list is a configuration error
+            m.append("doc_folders")
         if not self.gateway_url:
             m.append("gateway_url")
         if self.complete_via == "stager" and not self.stager_dsn:
             m.append("stager_dsn")
         if not self.id_token_file and not self.exec_audience:
             m.append("exec_audience")
+        if self.token_source == "github" and not (self.env.get("ACTIONS_ID_TOKEN_REQUEST_URL") and self.env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")):
+            m.append("github_oidc")
         return m

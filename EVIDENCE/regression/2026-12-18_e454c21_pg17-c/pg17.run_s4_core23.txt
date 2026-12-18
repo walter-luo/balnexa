@@ -1,0 +1,29 @@
+PASS AT-CHK-01 [F-LIVE-9; 9047 (fin.draft.check_statement answers what fin.draft.create_statement would, holds and texts included, and stores nothing: no draft, no audit entry, no idempotency record; with supersedes_plan_id the open draft stays frozen; the AI then submits once)] (6.4s): misread -> BALANCE_CHAIN with figures, nothing stored; good reading -> REVIEW_QUEUE as the draft then got; a superseding check leaves the draft frozen
+PASS AT-CHK-02 [F-LIVE-9; 9047 (the check refuses what the draft refuses: an account the connection may not see, a connection without finance.draft, a missing field; nothing is stored)] (6.3s): NOT_AVAILABLE, SCOPE_NOT_CONSENTED, VALIDATION_FAILED; nothing stored
+Traceback (most recent call last):
+  File "/tmp/claude-0/-home-user/8deca745-74db-5558-a362-4b4df110152b/scratchpad/wt/tests/py/run_s4_core23.py", line 190, in main
+    msg = fn(a.server, ev); status = "PASS"
+  File "/tmp/claude-0/-home-user/8deca745-74db-5558-a362-4b4df110152b/scratchpad/wt/tests/py/run_s4_core23.py", line 111, in t_merge_uuid
+    r = H.cmd(H.owner, "resolve_account_proposal", proposal_id=ps[0]["proposal_id"], action="merge", merge_into=u)
+  File "/tmp/claude-0/-home-user/8deca745-74db-5558-a362-4b4df110152b/scratchpad/wt/tests/py/fixture.py", line 81, in cmd
+    return self.app.call("cmd_" + _cmd, cred, body)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user/8deca745-74db-5558-a362-4b4df110152b/scratchpad/wt/tests/py/harness.py", line 205, in call
+    r = self.cx.execute(f"select bnx.{fn}({ph})", conv).fetchone()[0]
+        ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/psycopg/connection.py", line 251, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: SIN_CANDIDATE
+DETAIL:  resolve_account_proposal
+CONTEXT:  PL/pgSQL function bnx.fail(text,text,text) line 2 at RAISE
+SQL statement "SELECT bnx.fail('SIN_CANDIDATE', 'P0422', p_command)"
+PL/pgSQL function bnx.idem_begin(bnx.actor,text,jsonb) line 9 at PERFORM
+PL/pgSQL function bnx.cmd_resolve_account_proposal(jsonb,jsonb) line 7 at assignment
+FAIL AT-SIN-02 [F-SIN-2; 9047 (a merge whose target UUID holds a Luhn-valid 9-digit run is no longer refused as SIN_CANDIDATE; the guard still refuses a SIN in a free-text field)] (6.6s): ProgrammingError: SIN_CANDIDATE
+DETAIL:  resolve_account_proposal
+CONTEXT:  PL/pgSQL function bnx.fail(text,text,text) line 2 at RAISE
+SQL statement "SELECT bnx.fail('SIN_CANDIDATE', 'P0422', p_command)"
+PL/pgSQL function bnx.idem_begin(bnx.actor,text,jsonb) line 9 at PERFORM
+PL/pgSQL function bnx.cmd_resolve_account_proposal(jsonb,jsonb) line 7 at assignment
+PASS AT-SIN-03 [9088 (static: every UUID parameter of a command's input schema sits under a key the SIN guard exempts, or is audited under one; the reassignment's audit subject uses id keys; AT-REG-18 runs a Luhn-run institution UUID)] (6.3s): 126 commands: UUID parameters outside the exempt keys are only ['cmd_file_tax_document.revision_of', 'cmd_resolve_account_proposal.merge_into'], each audited under an id key; the reassignment's subject keys are ['account_id', 'event_id', 'from_institution_id', 'to_institution_id']
+== pg17: 3 PASS, 1 FAIL, 0 SKIP in 25.5s

@@ -146,7 +146,7 @@ def t_pipeline(server, ev):
             f"staged; a new revision is a new discovery and the archived one is kept; no value in staging; audit_verify 0")
 
 
-@test("AT-TST5-01", "TST-5 (mock providers: Drive revisions and Processed copies, shared index in JSON/CSV/Markdown, mailbox exact fetch and move)")
+@test("AT-TST5-01", "TST-5 (mock providers: Drive revisions and Processed copies, shared index in JSON/CSV/Markdown; no mailbox provider since 9086)")
 def t_mocks(server, ev):    # noqa: ARG001 - no database needed
     E = Env()
     try:
@@ -167,29 +167,22 @@ def t_mocks(server, ev):    # noqa: ARG001 - no database needed
         for fmt in ("json", "csv", "md"):
             ix.put("idx-" + fmt, rec, fmt=fmt)
             reads[fmt] = ix.read("idx-" + fmt)["records"][0]["File ID"]
-        mb = providers.MockMailbox(E.root, "mbx-synthetic")
-        raw = providers.eml_bytes("statements@bank.example", "owner@family.example", "Synthetic statement", "<s-1@bank.example>",
-                                  attachments=[("statement.pdf", DF.pdf_clean(), "application/pdf")])
-        pid = mb.put(raw)
-        got = mb.fetch_exact("<s-1@bank.example>")
-        parts = docjobs.mail_attachments(got["raw"])
-        part_ok = docjobs.mail_part(got["raw"], "1")[0] == DF.pdf_clean()
-        moved = mb.move(pid, "Banking/Synthetic") and mb.folder_of(pid) == "Banking/Synthetic"
+        # 9086 (BR-IN-6, Owner decision 2026-12-17): the Executor has no mailbox provider at all; the AI host reads mail
+        mailbox = sorted(n for n in dir(providers) if "mail" in n.lower())
         real = {}
-        for name, fn in (("drive", providers.GoogleDrive), ("sheets", providers.GoogleSheetsIndex), ("gmail", providers.GmailMailbox),
-                         ("graph", providers.GraphMailbox)):
+        for name, fn in (("drive", providers.GoogleDrive), ("sheets", providers.GoogleSheetsIndex)):
             try:
                 fn(); real[name] = "constructed"
             except providers.ProviderNotConfigured:
                 real[name] = "NOT_CONFIGURED"
-        ids = [a["source_file_id"], a["head_revision_id"], b["head_revision_id"], aid, pid]
+        ids = [a["source_file_id"], a["head_revision_id"], b["head_revision_id"], aid]
     finally:
         E.close()
     check(head["head_revision_id"] == b["head_revision_id"] and gone == "REVISION_GONE" and aid == aid2, f"{head} {gone} {aid} {aid2}")
-    check(reads == {"json": "fileA", "csv": "fileA", "md": "fileA"} and got["provider_message_id"] == pid and len(parts) == 1 and part_ok and moved, f"{reads} {parts}")
+    check(reads == {"json": "fileA", "csv": "fileA", "md": "fileA"} and mailbox == [], f"{reads} {mailbox}")
     check(set(real.values()) == {"NOT_CONFIGURED"} and not any(ch.isdigit() for i in ids for ch in i), f"{real} {ids}")
     return (f"Drive: revisions, head, REVISION_GONE, idempotent Processed copy; index read back from JSON, CSV and Markdown; "
-            f"mailbox: exact fetch by Message-ID, attachment numbering, move; real providers refuse until M0-B ({real}); "
+            f"no mailbox provider (9086); real providers refuse until M0-B ({real}); "
             f"generated ids carry no digit")
 
 
@@ -236,69 +229,49 @@ def t_index(server, ev):
             f"acks {ack}; a second run replays without new records")
 
 
-@test("AT-INT-02", "INT-3; SI §4, §10; OR-EML-03…06 (exact fetch by Message-ID, evidence .eml, attachment discovery, route and move)")
+@test("AT-INT-02", "INT-3 retired: the Executor never opens a mailbox. Move retired by 9083, exact fetch, mail discovery and the mailbox "
+                   "registry by 9086 (Owner decision 2026-12-17; BR-IN-6)")
 def t_mail(server, ev):
     E = Env()
     H = C4.index_household(server, "bnx_c18mail")
     shim = Shim(H)
     try:
-        H.cmd(H.owner, "register_mail_source", source_ref="mbx-owner-gmail", provider="gmail", address="owner@family.example")
-        H.cmd(H.owner, "register_mail_source", source_ref="mbx-owner-gmail", provider="gmail", address="owner@family.example",
-              credential_state="authorized")                    # a new source starts not_authorized; the Owner authorizes it
-        mb = providers.MockMailbox(E.root, "mbx-owner-gmail")
+        with H.definer() as cx:     # a mailbox registered before 9086 stays as history
+            cx.execute("insert into bnx_intake.mail_source(source_ref, provider, address, credential_state, created_by) "
+                       "select 'mbx-owner-gmail', 'gmail', 'owner@family.example', 'authorized', id from bnx.member where role = 'owner'")
         mid = "<statement-march@synthbank.example>"
-        raw = providers.eml_bytes("Statements <statements@synthbank.example>", "owner@family.example", "Your synthetic statement", mid,
-                                  attachments=[("statement.pdf", DF.pdf_clean(), "application/pdf")])
-        pid = mb.put(raw, folder="INBOX")
-        evdir = tempfile.mkdtemp(prefix="bnx-ev-")
-        from bnx_exec import store
-        E.ctx.evidence = store.LocalStore(evdir)
-        c1, r1 = run(E, shim, "MAIL_EXACT_FETCH", ["mbx-owner-gmail|" + mid])
-        p1 = C15.promote_all(H)
-        # unknown message and unauthorized mailbox
-        c_nf, r_nf = run(E, shim, "MAIL_EXACT_FETCH", ["mbx-owner-gmail|<missing@synthbank.example>"])
-        H.cmd(H.owner, "register_mail_source", source_ref="mbx-other-gmail", provider="gmail", address="other@family.example")
-        lease_refused = run(E, shim, "MAIL_EXACT_FETCH", ["mbx-other-gmail|" + mid])[1][0].get("reason")
-        # attachment -> discovery (source MAIL_ATTACHMENT) -> validation through the mailbox
-        c2, r2 = run(E, shim, "DOC_DISCOVER", ["mail:mbx-owner-gmail|" + mid + "|1"]); C15.promote_all(H)
-        due_doc = shim.due("DOC_PROCESS")
-        c3, r3 = run(E, shim, "DOC_PROCESS", due_doc); C15.promote_all(H)
-        # route: the bank's institution -> folder; then MAIL_MOVE
-        before_route = shim.due("MAIL_MOVE")
-        inst = H._inst["Synthetic Bank"]
-        route = H.cmd(H.owner, "set_mail_route", source_ref="mbx-owner-gmail", institution_id=inst, folder_ref="Banking/SynthBank",
-                      effective_from="2026-01-01")                                     # 9028: the Owner's command (L-INT-2)
-        route_member = C4.err(H.cmd, H.member, "set_mail_route", source_ref="mbx-owner-gmail", institution_id=inst, folder_ref="X",
-                              effective_from="2026-01-01")[0]
-        routes = H.q(H.owner, "mail_routes")["routes"]
-        due_mv = shim.due("MAIL_MOVE")
-        c4, r4 = run(E, shim, "MAIL_MOVE", due_mv); C15.promote_all(H)
-        after = shim.due("MAIL_MOVE")
+        jobs = {}
+        for kind, item in (("MAIL_EXACT_FETCH", "mbx-owner-gmail|" + mid), ("MAIL_MOVE", "0" * 64)):
+            code, res = run(E, shim, kind, [item])          # the Executor has no such job
+            try:
+                shim.lease(kind, item); lease_ = "LEASED"
+            except gateway.GatewayError as e:
+                lease_ = str(e)
+            jobs[kind] = (code, res, lease_)
+        try:
+            shim.lease("DOC_DISCOVER", "mail:mbx-owner-gmail|" + mid + "|1"); disc_lease = "LEASED"
+        except gateway.GatewayError as e:
+            disc_lease = str(e)
+        due_mv = C4.err(shim.due, "MAIL_MOVE")[0]
+        due_fetch = C4.err(shim.due, "MAIL_EXACT_FETCH")[0]
         with H.definer() as cx:
-            item = cx.execute("select state, sender_validation, attachments_expected, attachments_fetched, folder_ref, "
-                              "encode(evidence_sha256, 'hex') from bnx_intake.mail_item where source_ref = 'mbx-owner-gmail'").fetchone()
-            disc = cx.execute("select d.source_kind, d.mime_part, c.state from bnx_doc.document_discovery d "
-                              "join bnx_doc.document_current c on c.discovery_id = d.id").fetchall()
-            staged = " ".join(str(r) for r in cx.execute("select payload::text from bnx_intake.staging_payload"))
-        ev_ok = os.path.exists(os.path.join(evdir, "bnx-evidence", "mail", item[5] + ".eml"))
-        out = {"fetch": [x.get("status") for x in r1], "not_found": [(x.get("status"), x.get("reason")) for x in r_nf],
-               "unauthorized_lease": lease_refused, "mail_item": item[:5], "evidence_file": ev_ok, "discoveries": disc,
-               "due_move_before_route": before_route, "due_move": due_mv, "move": [x.get("status") for x in r4], "due_after": after,
-               "folder_now": mb.folder_of(pid), "subject_or_body_staged": ("synthetic statement" in staged.lower()),
-               "route": route.get("kind"), "route_member": route_member, "routes": [(r["kind"], r["folder_ref"]) for r in routes]}
+            gone = cx.execute("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'bnx' "
+                              "and p.proname in ('cmd_set_mail_route', 'q_mail_routes', 'mail_route_folder', 'cmd_register_mail_source')").fetchone()[0]
+            cat = [r[0] for r in cx.execute("select core_function from bnx.catalog_entries() where core_function like '%mail%' order by 1")]
+            kept = cx.execute("select count(*) from bnx_intake.mail_source").fetchone()[0]
+        out = {"jobs": jobs, "mail_discover_lease": disc_lease, "move_due": due_mv, "fetch_due": due_fetch, "functions_left": gone,
+               "mail_catalog": cat, "mail_sources_kept": kept, "executor_jobs": sorted(runner.jobs.JOBS)}
         json.dump(out, open(os.path.join(ev, "AT-INT-02.json"), "w"), indent=1, default=str)
-        shutil.rmtree(evdir, ignore_errors=True)
     finally:
         H.close(); E.close()
-    check(out["fetch"] == ["STAGED"] and out["not_found"] == [("NOT_STAGED", "MESSAGE_NOT_FOUND")] and lease_refused == "MAIL_CREDENTIAL_NOT_AUTHORIZED", f"{out}")
-    check(item[0] == "MOVED" and item[1] == "verified" and item[2] == 1 and item[3] == 1 and item[4] == "Banking/SynthBank" and ev_ok, f"{out}")
-    check(disc == [("MAIL_ATTACHMENT", "1", "PENDING_DECLARATION")] and before_route == [] and len(due_mv) == 1 and after == [], f"{out}")
-    check(out["folder_now"] == "Banking/SynthBank" and not out["subject_or_body_staged"], f"{out}")
-    check(out["route"] == "institution" and "FORBIDDEN" in str(out["route_member"]) and out["routes"] == [("institution", "Banking/SynthBank")], f"{out}")
-    return (f"exact fetch by Message-ID staged (no subject or body), .eml kept as content-addressed evidence; missing message "
-            f"MESSAGE_NOT_FOUND; a mailbox without an authorized credential stages nothing; the PDF attachment is discovered as MAIL_ATTACHMENT part 1 and "
-            f"validated through the mailbox (PENDING_DECLARATION, no classifier); no move before a route; with the institution route the "
-            f"message moves to its folder and the item is MOVED; nothing left due")
+    check(all(c == runner.EXIT_CONFIG and r == [] and "JOB_RETIRED" in le for c, r, le in jobs.values()) and "JOB_RETIRED" in disc_lease, f"{out}")
+    check(due_mv == "VALIDATION_FAILED" and due_fetch == "VALIDATION_FAILED" and gone == 0 and kept == 1
+          and not any(j.startswith("MAIL") for j in out["executor_jobs"]), f"{out}")
+    check(all(c.startswith("bnx.cmd_mail_") or c.startswith("bnx.q_mail_") for c in cat), f"{out}")
+    return (f"mail is read by the AI host only: the Executor has no MAIL_EXACT_FETCH or MAIL_MOVE job (exit {jobs['MAIL_MOVE'][0]}), "
+            f"their leases and the mail discovery lease are refused (JOB_RETIRED), no due list exists for them, the route functions "
+            f"and the mailbox registry command are gone, the catalog's mail entries are the AI-host read records only ({len(cat)}), "
+            f"and the mailbox registered before 9086 is kept as history")
 
 
 @test("AT-TST1-01", "TST-1 (tools/s4/gen_fixtures.py: a generated household runs through discover and validate with the expected verdicts)")
@@ -317,14 +290,13 @@ def t_generator(server, ev):
             got = {fid: st for fid, st in cx.execute("select d.source_file_id, c.state from bnx_doc.document_discovery d "
                                                        "join bnx_doc.document_current c on c.discovery_id = d.id")}
         want = {d["file_id"]: d["expect"].split(" ")[0].rstrip(";") for d in man["drive"]}
-        mails = len(providers.MockMailbox(E.root, "mbx-owner-gmail")._idx())
         recs = len(providers.MockIndex(E.root).read("index-ref")["records"])
         json.dump({"stdout": r.stdout.strip(), "want": want, "got": got}, open(os.path.join(ev, "AT-TST1-01.json"), "w"), indent=1)
     finally:
         H.close(); E.close()
-    check(got == want and mails == 2 and recs == 3, f"{want} {got} {mails} {recs}")
+    check(got == want and recs == 3 and not os.path.exists(os.path.join(E.root, "mail")), f"{want} {got} {recs}")
     kinds = sorted({v for v in want.values()})
-    return f"generator: {len(want)} Inbox files, {recs} index records, {mails} messages; every file reached its expected state {kinds}"
+    return f"generator: {len(want)} Inbox files, {recs} index records, no mailbox (9086); every file reached its expected state {kinds}"
 
 
 @test("AT-INS-01", "INS-2 (installer validator and plan: every input checked before anything is touched)")

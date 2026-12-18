@@ -2,25 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """External providers of the Executor (TST-5; WP matrix V1.2 phase 2.1).
 
-The Executor reads documents from the instance's Drive (Inbox, Processed), shared-index sheets (Google Sheets, CSV or
-Markdown in Drive) and mailboxes (Gmail, Microsoft Graph). Each provider has a narrow interface. Two implementations exist:
+The Executor reads documents from the instance's Drive (Inbox, Processed) and shared-index sheets (Google Sheets, CSV or
+Markdown in Drive). It has no mailbox provider: the AI host reads mail with its own connector (BR-IN-6; the Executor's
+mailbox access was retired by 9086, Owner decision 2026-12-17). Each provider has a narrow interface. Two implementations
+exist:
 
 * ``Mock*`` classes, backed by a local directory (``BNX_MOCK_ROOT``). They implement the same contract the real services are
-  expected to honour (revision ids, md5, folders, message ids) so that the jobs, the database contracts and the end-to-end
+  expected to honour (revision ids, md5, folders) so that the jobs, the database contracts and the end-to-end
   tests run without any cloud account. Synthetic data only.
-* ``Google*`` / ``Graph*`` placeholders that raise ``ProviderNotConfigured``. The real clients need the dedicated Drive
-  identity (OD-50), mail credentials and index locations that the M0-B gate authorizes; they are written there, against
+* ``Google*`` placeholders that raise ``ProviderNotConfigured``. The real clients need the dedicated Drive identity (OD-50)
+  and index locations that the M0-B gate authorizes; they are written there, against
   the same interface, and qualified by PV-DRV-01 and M0-B-01…08.
 
-Nothing here logs file names, contents, addresses or message bodies (guard C3); callers log ids and counts only.
+Nothing here logs file names or contents (guard C3); callers log ids and counts only.
 """
 import csv
-import email
-import email.message
-import email.policy
-import email.utils
 import hashlib
-import io
 import json
 import os
 import re
@@ -252,77 +249,6 @@ class GoogleSheetsIndex(IndexProvider):
         raise ProviderNotConfigured("shared index: read access to the upstream sheet needs the Owner's authorization")
 
 
-# ------------------------------------------------------------------------------------------------------------------- mail
-class MailProvider:
-    """Exact retrieval by RFC 5322 Message-ID and the folder move (OR-EML-03…06; Gmail and Microsoft Graph)."""
-
-    def fetch_exact(self, message_id):
-        """-> {provider_message_id, raw (bytes of the .eml), folder_ref, received_at} or None when not found"""
-        raise NotImplementedError
-
-    def move(self, provider_message_id, folder_ref):
-        """-> True when the message is now in folder_ref"""
-        raise NotImplementedError
-
-
-class MockMailbox(MailProvider):
-    """``mail/<source_ref>/index.json`` {provider_message_id: {message_id, folder, received_at}} and
-    ``mail/<source_ref>/<provider_message_id>.eml``."""
-
-    def __init__(self, root, source_ref):
-        if not re.fullmatch(r"mbx-[a-z0-9-]{3,40}", source_ref or ""):
-            raise ProviderError("BAD_SOURCE_REF")
-        self.root = os.path.join(os.path.abspath(root), "mail", source_ref)
-
-    def _idx(self):
-        return _read_json(os.path.join(self.root, "index.json"), {})
-
-    def put(self, raw, folder="INBOX", received_at=None):
-        msg = email.message_from_bytes(raw, policy=email.policy.default)
-        mid = (msg.get("Message-ID") or "").strip()
-        if not mid:
-            raise ProviderError("NO_MESSAGE_ID")
-        idx = self._idx()
-        pid = _new_id("msg")
-        os.makedirs(self.root, exist_ok=True)
-        with open(os.path.join(self.root, pid + ".eml"), "wb") as f:
-            f.write(raw)
-        idx[pid] = {"message_id": mid, "folder": folder,
-                    "received_at": received_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-        _write_json(os.path.join(self.root, "index.json"), idx)
-        return pid
-
-    def fetch_exact(self, message_id):
-        for pid, ent in sorted(self._idx().items()):
-            if ent["message_id"] == message_id:
-                with open(os.path.join(self.root, pid + ".eml"), "rb") as f:
-                    return {"provider_message_id": pid, "raw": f.read(), "folder_ref": ent["folder"], "received_at": ent["received_at"]}
-        return None
-
-    def move(self, provider_message_id, folder_ref):
-        if not _FOLDER.match(folder_ref or ""):
-            raise ProviderError("BAD_FOLDER")
-        idx = self._idx()
-        if provider_message_id not in idx:
-            return False
-        idx[provider_message_id]["folder"] = folder_ref
-        _write_json(os.path.join(self.root, "index.json"), idx)
-        return True
-
-    def folder_of(self, provider_message_id):
-        return self._idx().get(provider_message_id, {}).get("folder")
-
-
-class GmailMailbox(MailProvider):
-    def __init__(self, *a, **kw):
-        raise ProviderNotConfigured("gmail: the mailbox credential is authorized per source (credential_state)")
-
-
-class GraphMailbox(MailProvider):
-    def __init__(self, *a, **kw):
-        raise ProviderNotConfigured("outlook: the Microsoft Graph credential is authorized per source (credential_state)")
-
-
 # --------------------------------------------------------------------------------------------------------------- factory
 def drive(config):
     if getattr(config, "mock_root", None):
@@ -334,24 +260,3 @@ def index(config):
     if getattr(config, "mock_root", None):
         return MockIndex(config.mock_root)
     return GoogleSheetsIndex()
-
-
-def mailbox(config, source_ref, provider):
-    if getattr(config, "mock_root", None):
-        return MockMailbox(config.mock_root, source_ref)
-    return GmailMailbox() if provider == "gmail" else GraphMailbox()
-
-
-def eml_bytes(sender, to, subject, message_id, body="Synthetic statement notice.", attachments=()):
-    """a synthetic message for tests and the fixture generator"""
-    m = email.message.EmailMessage()
-    m["From"], m["To"], m["Subject"], m["Message-ID"] = sender, to, subject, message_id
-    m["Date"] = email.utils.formatdate(localtime=False)
-    m.set_content(body)
-    for name, data, mime in attachments:
-        main, sub = mime.split("/", 1)
-        m.add_attachment(data, maintype=main, subtype=sub, filename=name)
-    buf = io.BytesIO()
-    buf.write(m.as_bytes(policy=email.policy.SMTP))
-    return buf.getvalue()
-

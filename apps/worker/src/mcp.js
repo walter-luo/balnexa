@@ -9,6 +9,7 @@
 // function-name rules allow only [A-Za-z0-9_-] (D-AIH-4); the catalog name is the tool's title.
 import { json, KEY_RE } from './http.js';
 import { validate } from './schema.js';
+import { checkInput } from './field_check.js';
 import { challenge, instanceUrl } from './oauth.js';
 import { CARD_URI, CARD_MIME, CARD_META, cardHtml } from './card.js';
 
@@ -47,6 +48,12 @@ export function covered(e, scopes) {
   const legacy = scopes.length > 0 && scopes.every((s) => s === 'read' || s === 'propose');
   if (legacy) return (scopes.includes('read') && e.legacy.read) || (scopes.includes('propose') && e.legacy.propose);
   return e.scopes.every((s) => scopes.includes(s));
+}
+
+// 9082 (BR-INST-3, BR-TAX-6): a tool whose module flags (CRA, CRA.<group>) are off in this instance is not listed; the
+// Core refuses it anyway (SCOPE_DISABLED). Without features (an older Core) nothing is hidden.
+export function moduleOn(e, features) {
+  return !features || (e.module_flags || []).every((f) => features[f] !== false);
 }
 
 // RV-AIH-03: a command needs the host's own idempotency key, as on REST; a retry with the same key replays instead of
@@ -108,7 +115,7 @@ export async function handle(req, env, ctx) {
   if (rpc.method === 'ping') return rpcReply(id, {});
   if (rpc.method === 'tools/list') {
     const scopes = me.scopes || [];
-    return rpcReply(id, { tools: [...tools.values()].filter((e) => covered(e, scopes)).sort((a, b) => (a.name < b.name ? -1 : 1)).map(describe) });
+    return rpcReply(id, { tools: [...tools.values()].filter((e) => covered(e, scopes) && moduleOn(e, me.features)).sort((a, b) => (a.name < b.name ? -1 : 1)).map(describe) });
   }
   // AIH-4: exactly one resource, the confirmation card (AIH §3: tools plus one UI resource; no subscriptions)
   if (rpc.method === 'resources/list') {
@@ -129,6 +136,8 @@ export async function handle(req, env, ctx) {
   const input = { ...args };
   const bad = validate(e.input_schema, input);
   if (bad) return toolError(id, 'VALIDATION_FAILED', { field: bad.path });
+  const rule = checkInput(e.core_function, input);                // WP12: the field rule table (BR-PWA-6, BR-INT-3)
+  if (rule) return toolError(id, 'VALIDATION_FAILED', { field: rule.field, rule: rule.rule });
   // RV-AIH-03/05: no invented key (an absent key is refused by the Core with IDEMPOTENCY_KEY_REQUIRED, as on REST); a malformed
   // key is refused here, never stored raw
   if (e.kind === 'command' && input.idempotency_key !== undefined) {
@@ -142,6 +151,7 @@ export async function handle(req, env, ctx) {
     r = await env.db.one('bnx_app', `select ${e.core_function}($1::jsonb, $2::jsonb) r`, [JSON.stringify(cred), JSON.stringify(input)]);
   } catch (err) {
     if (err.code === 'P0401') return json(401, { error: 'UNAUTHENTICATED' }, { 'www-authenticate': challenge(env, true) });
+    if (ctx.auditRefusal) await ctx.auditRefusal(e.name, err, cred);              // BR-MEM-2 (9085): a refused access is audited
     // the same code the REST surface returns (AT-AIH-05); SQLSTATE-only failures map like dbError
     if (String(err.code || '').startsWith('P0')) return toolError(id, String(err.message).split(/[\s:]/)[0]);
     if (['42501', '42883'].includes(err.code)) return toolError(id, 'NOT_FOUND');

@@ -74,9 +74,14 @@ def tier(H, t):
 def backup_payload(H, st, drill="drill-2026a", owner="owner-k2", header=None, **over):
     t = tier(H, st)
     run = str(uuid.uuid4())
+    # 9084 (WP11): tier LATEST without retain_until; the Drive digest, the access check and the manifest summary are required
     p = {"run_id": run, "started_at": iso(st), "ended_at": iso(st + dt.timedelta(seconds=95)), "local_date": t["local_date"],
-         "tier": t["tier"], "retain_until": t["retain_until"], "destination": "OFF_PROVIDER", "outcome": "VERIFIED",
-         "object": {"generation": "1700000000000001"},
+         "tier": t["tier"], "destination": "OFF_PROVIDER", "outcome": "VERIFIED", "attempt": 1,
+         "object": {"generation": "1700000000000001", "remote_sha256": hx("object" + run)},
+         "access": {"ok": True, "owner_only": True, "link_sharing": False, "permissions": 1},
+         "manifest": {"format": "bnx-backup-manifest/1", "counts": {"originals": 0, "originals_new": 0, "originals_missing": 0, "documents": 0},
+                      "keys": [owner, drill]},
+         "manifest_sha256": hx("manifest" + run),
          "sizes": {"compressed_kib": 4_883, "wire_kib": 19_532},
          "dump_sha256": hx("dump" + run), "plaintext_sha256": hx("plain" + run), "header_sha256": hx("header" + run),
          "tools": {"pg_dump": "17.2", "pg_restore": "17.2", "server": "17.11"},
@@ -374,9 +379,11 @@ def t_backup_recorded(server, ev):
             ("private key in payload", {"object": {"generation": "AGE-SECRET-KEY-1SYNTHETIC"}}, "KEY_MATERIAL_REFUSED"),
             ("object path sent", {"object": {"name": "bnx-vault-backups/x.age", "generation": "1"}}, "UNKNOWN_FIELD"),
             ("size in bytes", {"sizes": {"compressed_bytes": 5_000_000}}, "UNKNOWN_FIELD"),
-            ("tier mismatch", {"tier": "MONTHLY" if tier(H, now)["tier"] != "MONTHLY" else "DAILY"}, "TIER_MISMATCH"),
-            ("retention shorter", {"retain_until": iso(now + dt.timedelta(days=1))}, "RETENTION_SHORT"),
-            ("retention absent", {"retain_until": None}, "RETENTION"),                                                # 9040
+            ("tier mismatch", {"tier": "DAILY"}, "TIER_MISMATCH"),                                                      # 9084: LATEST only
+            ("no Drive digest", {"object": {"generation": "1700000000000001"}}, "DIGESTS"),                              # 9084
+            ("shared object", {"access": {"ok": False, "owner_only": False, "link_sharing": True, "permissions": 2}}, "ACCESS"),   # 9084
+            ("manifest with file names", {"manifest": {"format": "bnx-backup-manifest/1", "counts": {}, "keys": ["owner-k2"], "files": ["a.pdf"]}}, "MANIFEST"),
+            ("manifest naming an unknown key", {"manifest": {"format": "bnx-backup-manifest/1", "counts": {}, "keys": ["owner-zz"]}}, "MANIFEST"),
             ("pg_dump 16 on server 17", {"tools": {"pg_dump": "16.4", "pg_restore": "16.4", "server": "17.11"}}, "TOOL_MAJOR"),
             ("pg_restore of another major", {"tools": {"pg_dump": "17.2", "pg_restore": "16.4", "server": "17.11"}}, "TOOL_MAJOR"),
             ("not re-downloaded", {"verify": {"redownload_sha256_equal": False, "pg_restore_list_ok": True, "decrypted_with": "drill-2026a"}}, "NOT_VERIFIED"),
@@ -409,17 +416,20 @@ def t_backup_recorded(server, ev):
     st_t, res_t, _ = backup(H, now + dt.timedelta(days=1), header=hdr)
     # FAILED run: recorded, never VERIFIED, alert (AT-NEON-04)
     st_f, res_f, _ = backup(H, now + dt.timedelta(days=2), outcome="FAILED", failure_reason="neon transfer interrupted", object=None,
-                            dump_sha256=None, plaintext_sha256=None, header_sha256=None, verify=None, recipients=None)
+                            dump_sha256=None, plaintext_sha256=None, header_sha256=None, verify=None, recipients=None,
+                            access=None, manifest=None, manifest_sha256=None)
     due_after = H.worker.call("wrk_backup_due", {})
     status = H.app.call("q_backup_status", H.owner, {})
     member_status = expect_err(H.app.call, "FORBIDDEN_ROLE", "q_backup_status", H.member, {})
-    alerts = {k: notes(H, k) for k in ("BACKUP_KEY_MATERIAL_IN_PAYLOAD", "AUDIT_ANCHOR_MISMATCH", "BACKUP_FAILED", "BACKUP_DUPLICATE_LOCAL_DATE")}
+    alerts = {k: notes(H, k) for k in ("BACKUP_KEY_MATERIAL_IN_PAYLOAD", "AUDIT_ANCHOR_MISMATCH", "BACKUP_FAILED", "BACKUP_DUPLICATE_LOCAL_DATE",
+                                       "BACKUP_ACCESS_NOT_VERIFIED")}
     H.close()
     out |= {"due": due, "negatives": neg, "verified": res, "duplicate": dup[:2], "row": row, "tampered": res_t, "failed": res_f,
             "due_after": due_after, "member_status": member_status, "alerts": alerts}
     json.dump(out, open(os.path.join(ev, "AT-BKP-REC.json"), "w"), indent=1, default=str)
     check(out["due without keys"] == "K2_RECIPIENTS_MISSING" and due["due"] and due["recipients"]["drill_key_id"] == "drill-2026a", f"{due}")
-    check(st == "promoted" and res["anchor_check"] == "MATCH" and row[0] == "MATCH" and row[1] > 0 and row[3] == "P-A" and row[5:] == ("owner-k2", "drill-2026a"), f"{res} {row}")
+    check(st == "promoted" and res["anchor_check"] == "MATCH" and row[0] == "MATCH" and row[1] > 0 and row[2] == "LATEST" and row[3] == "P-A"
+          and row[5:] == ("owner-k2", "drill-2026a") and res["published"] is True, f"{res} {row}")
     check(dup[0] == "rejected" and dup[1]["reason"] == "DUPLICATE_LOCAL_DATE", f"{dup}")
     check(st_t == "promoted" and res_t["anchor_check"] == "MISMATCH" and st_f == "promoted" and res_f["outcome"] == "FAILED", f"{res_t} {res_f}")
     check(due_after["reason"] == "DONE_FOR_LOCAL_DATE" and [r["outcome"] for r in status["runs"]] == ["FAILED", "VERIFIED", "VERIFIED"]
@@ -482,14 +492,15 @@ def t_drills(server, ev):
 
 
 # ------------------------------------------------------------------------------------------- retention, DST, policy
-@test("AT-BKP-12-16", "Backup §3, AT-BKP-12/16 (7D+4W+12M: one object per run, longest tier wins, retained count, DST-safe local dates)")
+@test("AT-BKP-12-16", "Backup §3, AT-BKP-12/16 as amended by BR V2.1 §3.11 / 9084 (latest only: one LATEST point per local date, "
+                      "no tier rotation, DST-safe local dates; the retained count of the regime is AT-BR-S30)")
 def t_retention(server, ev):
     H = C4.household(server, "bnx_c13ret")
     # two simulated years of daily runs at 07:00 UTC (the hourly UTC cron's first due tick after local midnight in Toronto)
     with H.definer() as cx:
         rows = cx.execute("""
           with runs as (select g as at, bnx.backup_tier(g) t from generate_series('2026-01-01 07:00Z'::timestamptz, '2027-12-31 07:00Z', interval '1 day') g)
-          select at, (t->>'local_date')::date, t->>'tier', (t->>'retain_until')::timestamptz from runs order by at""").fetchall()
+          select at, (t->>'local_date')::date, t->>'tier', (t->>'retain_until')::timestamptz::text from runs order by at""").fetchall()
         dst = cx.execute("""select count(*), count(distinct (bnx.backup_tier(g)->>'local_date'))
                               from generate_series('2026-03-01 07:00Z'::timestamptz, '2026-03-15 07:00Z', interval '1 day') g""").fetchone()
         dst2 = cx.execute("""select count(*), count(distinct (bnx.backup_tier(g)->>'local_date'))
@@ -497,22 +508,16 @@ def t_retention(server, ev):
         late = cx.execute("select bnx.backup_tier('2026-11-01 03:30Z')->>'local_date', bnx.backup_tier('2026-11-01 04:30Z')->>'local_date'").fetchone()
     H.close()
     dates = [r[1] for r in rows]
-    retained = []
-    for i, r in enumerate(rows):
-        now = r[0]
-        retained.append(sum(1 for x in rows[:i + 1] if x[3] > now))
-    steady = retained[400:]
-    tiers = {t: sum(1 for r in rows if r[2] == t) for t in ("DAILY", "WEEKLY", "MONTHLY")}
-    first = [r for r in rows if r[1].day == 1 and r[1].weekday() == 6][:1]
-    json.dump({"retained_steady_min": min(steady), "retained_steady_max": max(steady), "avg": sum(steady) / len(steady), "tiers": tiers,
-               "dst": [dst, dst2], "late": late}, open(os.path.join(ev, "AT-BKP-12-16.json"), "w"), indent=1, default=str)
+    tiers = sorted({r[2] for r in rows})
+    keep = sorted({str(r[3]) for r in rows})
+    json.dump({"runs": len(rows), "tiers": tiers, "retain_until": keep, "dst": [dst, dst2], "late": late},
+              open(os.path.join(ev, "AT-BKP-12-16.json"), "w"), indent=1, default=str)
     check(len(dates) == len(set(dates)) == len(rows), "a local date has two points")
-    check(21 <= min(steady) and max(steady) <= 22, f"retained {min(steady)}..{max(steady)}")
-    check(tiers["MONTHLY"] == 24 and dst[0] == dst[1] and dst2[0] == dst2[1] and late == ("2026-10-31", "2026-11-01"), f"{tiers} {dst} {dst2} {late}")
-    check(not first or first[0][2] == "MONTHLY", f"a 1st that is a Sunday must be MONTHLY (longest wins): {first}")
-    return (f"730 daily runs: one object per local date; tiers {tiers} (a 1st falling on a Sunday is MONTHLY, the longest wins); "
-            f"retained objects in steady state {min(steady)}..{max(steady)} (avg {sum(steady) / len(steady):.1f}; Draft-04 simulation 21-22, avg 21.7); "
-            f"DST weeks (Mar 8, Nov 1 2026): {dst[0]} and {dst2[0]} runs -> as many distinct local dates; 03:30Z/04:30Z on Nov 1 -> {late}")
+    check(tiers == ["LATEST"] and keep == ["infinity"], f"9084: every new run is LATEST, retention is the regime's: {tiers} {keep}")
+    check(dst[0] == dst[1] and dst2[0] == dst2[1] and late == ("2026-10-31", "2026-11-01"), f"{dst} {dst2} {late}")
+    return (f"730 daily runs: one point per local date, tier {tiers[0]} (BR V2.1 §3.11: the 7D+4W+12M rotation is superseded; latest "
+            f"verified only, AT-BR-S30), retain_until infinity (the regime decides); DST weeks (Mar 8, Nov 1 2026): {dst[0]} and {dst2[0]} "
+            f"runs -> as many distinct local dates; 03:30Z/04:30Z on Nov 1 -> {late}")
 
 
 @test("AT-BKP-13", "Backup §5; AT-BKP-13, AT-NEON-03 (egress-aware policy switch, alert, daily gap, Neon egress budget)")
@@ -524,17 +529,12 @@ def t_policy(server, ev):
     _, r1, _ = backup(H, t0, sizes={"compressed_kib": 4_883, "wire_kib": 48_829})        # 30 x 50 MB <= 3 GiB budget -> P-A
     _, r2, _ = backup(H, t0 + dt.timedelta(days=1), sizes={"compressed_kib": 48_829, "wire_kib": 195_313})   # 30 x 200 MB > budget -> P-B
     # next daily / Sunday / 1st of month after the switch
-    def nxt(pred):
-        d = t0 + dt.timedelta(days=2)
-        while not pred(tier(H, d)):
-            d += dt.timedelta(days=1)
-        return H.worker.call("wrk_backup_due", {"now": iso(d)})
-    out["P-B daily"] = nxt(lambda t: t["tier"] == "DAILY")
-    out["P-B weekly"] = nxt(lambda t: t["tier"] == "WEEKLY")
-    out["P-B monthly"] = nxt(lambda t: t["tier"] == "MONTHLY")
+    # 9084: latest only -- every local date is due whatever the policy (no Neon-branch daily tier, no weekly gap)
+    out["P-B next day"] = H.worker.call("wrk_backup_due", {"now": iso(t0 + dt.timedelta(days=2))})
+    out["P-B a Sunday"] = H.worker.call("wrk_backup_due", {"now": iso(next(t0 + dt.timedelta(days=2 + i) for i in range(8)
+                                                                           if (t0 + dt.timedelta(days=2 + i)).weekday() == 6))})
     _, r3, _ = backup(H, t0 + dt.timedelta(days=40), sizes={"compressed_kib": 878_907, "wire_kib": 1_953_125})   # 3 x 2 GB > budget -> P-D
-    out["P-D weekly"] = H.worker.call("wrk_backup_due", {"now": iso(next(t0 + dt.timedelta(days=41 + i) for i in range(8)
-                                                                          if tier(H, t0 + dt.timedelta(days=41 + i))["tier"] == "WEEKLY"))})
+    out["P-D next day"] = H.worker.call("wrk_backup_due", {"now": iso(t0 + dt.timedelta(days=41))})
     alerts = notes(H, "BACKUP_POLICY_CHANGED")
     H.close()
     # Neon egress near the budget (P-A, small W): daily off-provider dumps stop, weekly and monthly continue
@@ -545,8 +545,6 @@ def t_policy(server, ev):
     check(st1 == "promoted", f"{s1}")
     # this month's Neon egress so far: 3.22 GB; with W = 10 MB the next dump would pass 60 % of 5 GiB (3.2212e9 bytes)
     d = t0 + dt.timedelta(days=1)
-    while tier(H2, d)["tier"] != "DAILY":
-        d += dt.timedelta(days=1)
     m = d.replace(day=1, hour=12, minute=0, second=0, microsecond=0)
     H2.worker.call("wrk_cloud_usage_record", {"execution_id": "neon-meter-1", "phase": "ACTUAL", "provider": "NEON", "project": "neon", "job": "NEON_METER",
                                               "started_at": iso(m), "egress_bytes": 3_220_000_000})
@@ -554,14 +552,13 @@ def t_policy(server, ev):
     H2.close()
     json.dump(out | {"alerts": alerts, "runs": [r1, r2, r3]}, open(os.path.join(ev, "AT-BKP-13.json"), "w"), indent=1, default=str)
     check(out["no measurement"] == "P-A" and r1["policy"] == "P-A" and r2["policy"] == "P-A", f"{r1} {r2}")
-    check(out["P-B daily"]["policy"] == "P-B" and out["P-B daily"]["reason"] == "DAILY_TIER_NEON_BRANCH_UNAVAILABLE"
-          and out["P-B weekly"]["due"] and out["P-B monthly"]["due"], f"{out}")
-    check(r3["policy"] == "P-B" and out["P-D weekly"]["policy"] == "P-D" and out["P-D weekly"]["reason"] == "WEEKLY_TIER_NOT_IN_POLICY"
-          and alerts == ["P-B", "P-D"], f"{r3} {out['P-D weekly']} {alerts}")
+    check(out["P-B next day"]["policy"] == "P-B" and out["P-B next day"]["due"] and out["P-B a Sunday"]["due"], f"{out}")
+    check(r3["policy"] == "P-B" and out["P-D next day"]["policy"] == "P-D" and out["P-D next day"]["due"]
+          and alerts == ["P-B", "P-D"], f"{r3} {out['P-D next day']} {alerts}")
     check(out["Neon egress at budget, daily"]["reason"] == "NEON_EGRESS_BUDGET", f"{out['Neon egress at budget, daily']}")
-    return (f"policy from the measured wire size: none/50 MB -> P-A; 200 MB -> P-B (alert); daily tier then reported as a gap "
-            f"({out['P-B daily']['reason']}; Neon branch restore points need the reviewed Neon API key), weekly and monthly stay due; 2 GB -> P-D "
-            f"(alert; weekly {out['P-D weekly']['reason']}); Neon egress at the 60 % budget stops the daily off-provider dump (NEON_EGRESS_BUDGET)")
+    return (f"policy from the measured wire size: none/50 MB -> P-A; 200 MB -> P-B (alert); 2 GB -> P-D (alert); under the latest-only "
+            f"regime (9084) every local date stays due whatever the policy (no tier gaps); Neon egress at the 60 % budget stops the "
+            f"off-provider dump (NEON_EGRESS_BUDGET)")
 
 
 # ------------------------------------------------------------------------------------------- keyring and compromise
@@ -596,8 +593,9 @@ def t_keyring(server, ev):
     # monthly drills of every run with the key it was encrypted to (as of mid-January 2026)
     jan = dt.datetime(2026, 1, 20, tzinfo=UTC)
     dres = [drill(H, r, key=k, st=jan)[1] for _, r, k, _ in rid]
-    # pruning: the retired q0 is still needed by the Jan 2025 monthly run (retained 366 days) -> premature; active key refused
-    out = {"premature": expect_err(H.worker.call, "PRUNE_PREMATURE", "wrk_backup_key_pruned", {"key_id": "drill-q0", "now": iso(jan)}),
+    # pruning (9084): the retired q0 encrypted the Jan and Feb 2025 runs; Feb's was superseded on 1 Mar 2025, so q0 is needed until
+    # 30 days later (the Drive trash grace) -> premature before that; active key refused
+    out = {"premature": expect_err(H.worker.call, "PRUNE_PREMATURE", "wrk_backup_key_pruned", {"key_id": "drill-q0", "now": "2025-03-20T00:00:00+00:00"}),
            "active": expect_err(H.worker.call, "PRUNE_REFUSED", "wrk_backup_key_pruned", {"key_id": "drill-q4", "now": iso(jan)})}
     pa = definer_one(H, "select bnx.backup_key_prune_after('drill-q0')")[0]
     out["after prune_after"] = H.worker.call("wrk_backup_key_pruned", {"key_id": "drill-q0", "now": iso(pa + dt.timedelta(minutes=1))})
@@ -833,7 +831,7 @@ def t_privileges(server, ev):
         seeded = cx.execute("select truncate_on_restore from bnx.migration_seeded_table where table_name = 'bnx.cost_policy'").fetchone()
     json.dump({"backup_execute": bak, "v0": v0, "unsafe_granted": granted, "v1": v1, "v2": v2, "v3": v3, "denied": denied, "catalog": sorted(cat),
                "table_class": newt}, open(os.path.join(ev, "AT-BKP-PRIV.json"), "w"), indent=1)
-    check(bak == ["bkp_header_compare", "bkp_header_facts"] and v0 == [], f"{bak} {v0}")
+    check(bak == ["bkp_header_compare", "bkp_header_facts", "bkp_originals"] and v0 == [], f"{bak} {v0}")
     check(granted is False and "BACKUP_FUNCTION_UNSAFE" in v1 and v2 == ["BACKUP_FUNCTION_UNSAFE", "EXECUTE_GRANT"], f"{granted} {v1} {v2}")
     check(len(v3) == 1 and v3[0]["schema"] == "bnx_doc", f"{v3}")
     check(allowed_backup_reads == ["bnx_backup: select count(*) from bnx.backup_run"], f"{denied}")

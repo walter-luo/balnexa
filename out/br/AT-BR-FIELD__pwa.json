@@ -1,0 +1,27 @@
+{
+ "id": "AT-BR-FIELD",
+ "variant": "pwa",
+ "fixture": null,
+ "status": "PASS",
+ "expected": {
+  "node_cases": 1
+ },
+ "actual": {
+  "node_cases": 1,
+  "names": [
+   "AT-BR-FIELD PWA (BR-PWA-2, BR-PWA-6): every field of every screen has its rule from the table; letters and a leading 0 are blocked as typed with the rule text in both languages; a refused value is never sent"
+  ]
+ },
+ "negative": "12a -> 12, 012 -> 0, a pasted card number -> empty with the rule text (en and zh); a value set around the typing check is stopped at Send and nothing is sent",
+ "schema_version": null,
+ "db": null,
+ "duration_s": 172.71,
+ "environment": {
+  "commit": "ddee8eedf2d567f894b0c3adf93dc48029ccbbe0",
+  "server": "pg16",
+  "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "oracle_version": "br-oracle/1.23",
+  "fixture_manifest_sha256": "e02d2eec133c45a51eb9989fa2c4ea054c5cfa69263676076f374f42a621e95d",
+  "label": "author-run"
+ }
+}

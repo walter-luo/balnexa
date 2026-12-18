@@ -1,0 +1,223 @@
+{
+ "accounts": {
+  "R1": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 1",
+   "kind": "bank_deposit"
+  },
+  "R2": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 2",
+   "kind": "bank_deposit"
+  },
+  "R3": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 3",
+   "kind": "bank_deposit"
+  },
+  "R4": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 4",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-03-31",
+ "events": [
+  {
+   "account": "R1",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "R2",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "R3",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  },
+  {
+   "account": "R4",
+   "amount": "1000.00",
+   "date": "2026-03-01",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "receipts.balances.R1": "960.00",
+  "receipts.balances.R4": "935.00",
+  "receipts.movements.R1": 1,
+  "receipts.movements.R2": 1,
+  "receipts.movements.R3": 1,
+  "receipts.movements.R4": 2,
+  "receipts.receipts.r1.statement_posting_date": "2026-03-06",
+  "receipts.receipts.r1.transaction_date": "2026-03-05",
+  "receipts.receipts.r2.state": "linked",
+  "receipts.receipts.r3.state": "linked",
+  "receipts.receipts.r4_amount.hold_reason": "AMOUNT",
+  "receipts.receipts.r4_currency.hold_reason": "CURRENCY",
+  "receipts.receipts.r4_window.hold_reason": "DATE_WINDOW"
+ },
+ "openings": {
+  "R1": "1000.00",
+  "R2": "1000.00",
+  "R3": "1000.00",
+  "R4": "1000.00"
+ },
+ "receipt_steps": [
+  {
+   "account": "R1",
+   "amount": "40.00",
+   "category": "Dining",
+   "currency": "CAD",
+   "date": "2026-03-05",
+   "name": "r1",
+   "note": "synthetic note r1",
+   "photo_sha256": "be7d0fe426751815a158ce763e6198556b49abd5714e8ae3f0d9086a741effc3",
+   "type": "receipt"
+  },
+  {
+   "account": "R1",
+   "name": "s1",
+   "opening": "1000.00",
+   "period_from": "2026-03-01",
+   "period_to": "2026-03-31",
+   "post": true,
+   "rows": [
+    {
+     "amount": "-40.00",
+     "date": "2026-03-06",
+     "description": "SYNTHETIC RESTAURANT",
+     "matches": "r1"
+    }
+   ],
+   "type": "statement"
+  },
+  {
+   "account": "R2",
+   "name": "s2",
+   "opening": "1000.00",
+   "period_from": "2026-03-01",
+   "period_to": "2026-03-31",
+   "post": true,
+   "rows": [
+    {
+     "amount": "-40.00",
+     "category": "Uncategorized spending",
+     "date": "2026-03-06",
+     "description": "SYNTHETIC RESTAURANT"
+    }
+   ],
+   "type": "statement"
+  },
+  {
+   "account": "R2",
+   "amount": "40.00",
+   "category": "Dining",
+   "currency": "CAD",
+   "date": "2026-03-05",
+   "name": "r2",
+   "note": "synthetic note r2",
+   "photo_sha256": "82ed44dff4cbc8634410e533eb793cd1e67fb2de262cc4f959ac2fbb6d845f8f",
+   "type": "receipt"
+  },
+  {
+   "account": "R3",
+   "name": "s3",
+   "opening": "1000.00",
+   "period_from": "2026-03-01",
+   "period_to": "2026-03-31",
+   "post": false,
+   "rows": [
+    {
+     "amount": "-40.00",
+     "category": "Uncategorized spending",
+     "date": "2026-03-06",
+     "description": "SYNTHETIC RESTAURANT"
+    }
+   ],
+   "type": "statement"
+  },
+  {
+   "account": "R3",
+   "amount": "40.00",
+   "category": "Dining",
+   "currency": "CAD",
+   "date": "2026-03-05",
+   "name": "r3",
+   "note": "synthetic note r3",
+   "photo_sha256": "f3bcbd92f9f0e441cbd923b885a58e15d1b8afdc95568cd6e9b9501f758f8ff9",
+   "type": "receipt"
+  },
+  {
+   "statement": "s3",
+   "type": "approve"
+  },
+  {
+   "receipt": "r3",
+   "type": "match"
+  },
+  {
+   "account": "R4",
+   "name": "s4",
+   "opening": "1000.00",
+   "period_from": "2026-03-01",
+   "period_to": "2026-03-31",
+   "post": true,
+   "rows": [
+    {
+     "amount": "-40.00",
+     "category": "Uncategorized spending",
+     "date": "2026-03-06",
+     "description": "SYNTHETIC CAFE"
+    },
+    {
+     "amount": "-25.00",
+     "category": "Uncategorized spending",
+     "date": "2026-03-20",
+     "description": "SYNTHETIC BOOKS"
+    }
+   ],
+   "type": "statement"
+  },
+  {
+   "account": "R4",
+   "amount": "41.00",
+   "category": "Dining",
+   "currency": "CAD",
+   "date": "2026-03-05",
+   "name": "r4_amount",
+   "note": "synthetic note r4_amount",
+   "photo_sha256": "3176187d7be18ce22b2247e0b8e59732d1a245ba68a4703b8a8865de9db31335",
+   "type": "receipt"
+  },
+  {
+   "account": "R4",
+   "amount": "40.00",
+   "category": "Dining",
+   "currency": "USD",
+   "date": "2026-03-05",
+   "name": "r4_currency",
+   "note": "synthetic note r4_currency",
+   "photo_sha256": "9f7bd277bb1a089c4a87bfa5e717b10dac473d81073418d9a995f5a70b8be687",
+   "type": "receipt"
+  },
+  {
+   "account": "R4",
+   "amount": "25.00",
+   "category": "Dining",
+   "currency": "CAD",
+   "date": "2026-03-10",
+   "name": "r4_window",
+   "note": "synthetic note r4_window",
+   "photo_sha256": "994fb4fac69633cb060c5dd4f32313371ba490ea51399861ecb3c87827452d8a",
+   "type": "receipt"
+  }
+ ],
+ "title": "AT-BR-S06 receipt and statement: one movement, two dates, receipt detail kept; holds for amount, currency, window"
+}

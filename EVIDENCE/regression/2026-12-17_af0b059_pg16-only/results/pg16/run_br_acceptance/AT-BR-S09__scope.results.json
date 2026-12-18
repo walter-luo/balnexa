@@ -1,0 +1,89 @@
+{
+ "id": "AT-BR-S09",
+ "variant": "scope",
+ "fixture": "S09_mail.json",
+ "fixture_sha256": "0ea79e44ab7111569ac75faa34ff3b81f56b86378e856bab4d08391c8b743001",
+ "status": "PASS",
+ "expected": {
+  "no_read_yet": "NOT_FOUND",
+  "start_unknown_batch": "NOT_FOUND",
+  "mailbox_address_refused": "VALIDATION_FAILED",
+  "folder[INBOX]": "OUT_OF_SCOPE_FOLDER",
+  "folder[@banking]": "OUT_OF_SCOPE_FOLDER",
+  "folder[@Banking ]": "OUT_OF_SCOPE_FOLDER",
+  "folder[Banking]": "OUT_OF_SCOPE_FOLDER",
+  "folder[@Banking/Sub]": "OUT_OF_SCOPE_FOLDER",
+  "page_gap": "PAGE_ORDER",
+  "page_again_changed": false,
+  "page_listed_differently": "PAGE_CONFLICT",
+  "to_read": "[0, 1]",
+  "unlisted_message": "MESSAGE_NOT_LISTED",
+  "message_text_field": "VALIDATION_FAILED",
+  "clue_on_unconsented_account": "NOT_AVAILABLE",
+  "clue_on_other_notice": "VALIDATION_FAILED",
+  "document_without_attachment": "VALIDATION_FAILED",
+  "complete_too_early": "MAIL_READ_INCOMPLETE",
+  "unreachable_without_reason": "VALIDATION_FAILED",
+  "messages_recorded_by_refusals": 0,
+  "mail_intake_tools": "[\"bnx.cmd_mail_read_end\", \"bnx.cmd_mail_read_start\", \"bnx.cmd_mail_record_message\", \"bnx.cmd_mail_record_page\"]",
+  "mailbox_write_tools": "[]",
+  "route_functions": 0,
+  "executor_write_methods": "[]",
+  "connector_write_methods": "[]",
+  "content_hits": "{}",
+  "tables_scanned_at_least_100": true
+ },
+ "actual": {
+  "no_read_yet": "NOT_FOUND",
+  "start_unknown_batch": "NOT_FOUND",
+  "mailbox_address_refused": "VALIDATION_FAILED",
+  "folder[INBOX]": "OUT_OF_SCOPE_FOLDER",
+  "folder[@banking]": "OUT_OF_SCOPE_FOLDER",
+  "folder[@Banking ]": "OUT_OF_SCOPE_FOLDER",
+  "folder[Banking]": "OUT_OF_SCOPE_FOLDER",
+  "folder[@Banking/Sub]": "OUT_OF_SCOPE_FOLDER",
+  "page_gap": "PAGE_ORDER",
+  "page_again_changed": false,
+  "page_listed_differently": "PAGE_CONFLICT",
+  "to_read": "[0, 1]",
+  "unlisted_message": "MESSAGE_NOT_LISTED",
+  "message_text_field": "VALIDATION_FAILED",
+  "clue_on_unconsented_account": "NOT_AVAILABLE",
+  "clue_on_other_notice": "VALIDATION_FAILED",
+  "document_without_attachment": "VALIDATION_FAILED",
+  "complete_too_early": "MAIL_READ_INCOMPLETE",
+  "unreachable_without_reason": "VALIDATION_FAILED",
+  "messages_recorded_by_refusals": 0,
+  "mail_intake_tools": "[\"bnx.cmd_mail_read_end\", \"bnx.cmd_mail_read_start\", \"bnx.cmd_mail_record_message\", \"bnx.cmd_mail_record_page\"]",
+  "mailbox_write_tools": "[]",
+  "route_functions": 0,
+  "executor_write_methods": "[]",
+  "connector_write_methods": "[]",
+  "content_hits": "{}",
+  "tables_scanned_at_least_100": true
+ },
+ "negative": {
+  "other_mail_tools": [
+   "bnx.cmd_register_mail_source"
+  ],
+  "calls_before_start": 0,
+  "read_outcomes": {
+   "owner-gmail": "complete"
+  },
+  "knowledge_note_is": [
+   "untrusted text from the message"
+  ],
+  "tables_scanned": 191
+ },
+ "schema_version": "9083",
+ "db": "bnx_br_7986f582",
+ "duration_s": 7.85,
+ "environment": {
+  "commit": "14bcb4b2406ef23dc824fc9faa449541c5daf0c9",
+  "server": "pg16",
+  "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "oracle_version": "br-oracle/1.23",
+  "fixture_manifest_sha256": "8e734820a42afc36eb7d235eee5fc1492162bbb5cfb06c1568ea5b3970193cdf",
+  "label": "author-run"
+ }
+}

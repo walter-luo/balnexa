@@ -1,0 +1,27 @@
+{
+ "id": "AT-BR-UI",
+ "variant": "pwa_paths",
+ "fixture": null,
+ "status": "PASS",
+ "expected": {
+  "node_cases": 1
+ },
+ "actual": {
+  "node_cases": 1,
+  "names": [
+   "AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages and 200 % text at 360 px: no horizontal overflow or clipped control, 44 px targets, axe clean, style B tokens; Edit \u2192 Save and Reverse ask first and a cancelled confirmation changes nothing; the calendar equals RP-04 across the DST changes"
+  ]
+ },
+ "negative": "a cancelled confirmation (Edit \u2192 Save, Reverse, Authorize restore) changes nothing and sends nothing; any overflow, clipped control, target under 44 px or serious axe finding fails",
+ "schema_version": null,
+ "db": null,
+ "duration_s": 93.96,
+ "environment": {
+  "commit": "ddee8eedf2d567f894b0c3adf93dc48029ccbbe0",
+  "server": "pg16",
+  "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "oracle_version": "br-oracle/1.23",
+  "fixture_manifest_sha256": "e02d2eec133c45a51eb9989fa2c4ea054c5cfa69263676076f374f42a621e95d",
+  "label": "author-run"
+ }
+}

@@ -1,0 +1,15 @@
+PASS AT-STREC-01 [ISS-016; G1; 9049 (an activated statement plan leaves its statement, a confirmed event, one source row per line and each line's link to its journal; F6 reads the latest statement; idempotent)] (6.2s): statement a42ae49c-c968-4b2a-be5b-d32da112023a with 2 source rows linked to their journals; F6 latest statement 2026-01-31
+PASS AT-MATCH-01 [ISS-014; 9049 V-13 (a statement line names a posted hand entry: the line posts nothing, the hand entry becomes its journal, the balance counts it once)] (6.3s): matched line posted nothing; the hand entry is its journal; balance 950.00 (counted once)
+PASS AT-MATCH-02 [ISS-014; 9049 (refusals and holds: a matched line with a category, a wrong amount, a date 8 days away, an entry already a statement line's, the same entry on two lines; worker re-check after a correction)] (6.6s): category refused; amount, date, two lines, already linked held (HOLD:MATCH); corrected entry -> stale at posting
+PASS AT-GRANT-01 [ISS-015; 9049 (a member adds accounts they can see to their own AI connection; the AI then sees them; invisible accounts, revoked connections and AI callers refused)] (6.5s): cash wallet added (cad already there); AI sees it; invisible, AI caller and revoked refused
+Traceback (most recent call last):
+  File "/tmp/claude-0/-home-user/8deca745-74db-5558-a362-4b4df110152b/scratchpad/wt/tests/py/run_s4_core25.py", line 210, in main
+    msg = fn(a.server, ev); status = "PASS"
+  File "/tmp/claude-0/-home-user/8deca745-74db-5558-a362-4b4df110152b/scratchpad/wt/tests/py/run_s4_core25.py", line 177, in t_proposal_sin
+    bad = C4.one(H, "select u::text from (select gen_random_uuid() u from generate_series(1, 50000)) s "
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                    "where bnx.sin_json_has(jsonb_build_object('idempotency_key', 'acct-proposal-' || u)) limit 1")[0]
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+TypeError: 'NoneType' object is not subscriptable
+FAIL AT-ACP-SIN-01 [F-SIN-3; 9049 (an account proposal whose UUID holds a Luhn-valid 9-digit run is approved: the keys of the account and opening commands it runs carry no digits of the proposal id)] (20.2s): TypeError: 'NoneType' object is not subscriptable
+== pg17: 4 PASS, 1 FAIL, 0 SKIP in 45.9s
