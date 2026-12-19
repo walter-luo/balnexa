@@ -133,8 +133,8 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 
 | Id | Risk | Kind | Mitigation now | Proposed handling |
 |---|---|---|---|---|
-| R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Owner decision: accept the residual risk (limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
-| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Owner decision: implement before go-live, or defer to V2.0-R02 |
+| R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Accepted 2026-12-19 (Owner-delegated decision 4; limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
+| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred to V2.0-R02 (Owner-delegated decision 3, 2026-12-19) |
 | R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
 | R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
 | R-14-05 | NEW-051: a compromised authentication-service credential can mint sessions | security | platform security only (BR-0.6); no new security module | kept as accepted open risk |
@@ -147,16 +147,28 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 
 The open items of WP1–WP13 notes that remain are listed in those notes; none of them blocks the release candidate.
 
-## Owner decisions (needed)
+## Owner decisions
 
-1. Approve, change or reject the bounded production-release policy (BR-OPS-2). Until approved, every production upgrade is a
-   separate Owner authorization (as now).
-2. Accept the three provider blockers in the NOT_TESTED register (the gate stays BLOCKED otherwise), or ask for a recorded
-   host session on a non-production instance first.
-3. BR-TAX-5: implement before go-live, or defer to V2.0-R02 (R-14-02).
-4. R-14-01 (revised): accept the residual risk of identifiers in statement-derived and unrecognized free text, with the
-   note guard added in the final review closure, or ask for more.
-5. Tags: `V1.0-R24` on `a79e7a9` now, and `V2.0-R01` on the merge commit after the merge.
+On 2026-12-19 at 03:54 UTC the Owner delegated decisions 1 to 4 to Claude ("I cannot judge these; you decide"), with
+safety before speed. Claude took the more cautious option of each. These are Owner-delegated decisions, recorded here; they
+authorize no deployment. Any production upgrade still needs the Owner's separate authorization and signed PRODUCTION_DEPLOY.
+
+1. **Release policy (BR-OPS-2): not put in force.** The bounded policy stays a DRAFT. Every production upgrade remains a
+   separate Owner authorization, V2.0-R01 included. Reason: V2.0-R01 is the first upgrade with the new tool and has never
+   run in production; routine releases without the Owner's confirmation are considered only after it has run in
+   production and a later release has gone through the full procedure. Revisit at V2.0-R02.
+2. **Provider blockers: not accepted.** The three NOT_TESTED cases (AT-BR-S08 [drive], AT-BR-INT-9 [drive_reads],
+   AT-BR-S31 [host_reading]) stay blocking, and the BR gate stays BLOCKED. They are cleared by a recorded host session on a
+   non-production instance with synthetic data before the production go-live, not by acceptance. Reason: these cases cover
+   real Drive reads and the AI host's reading, which no local test exercises; a NOT_TESTED is never counted as a PASS.
+3. **BR-TAX-5: deferred to V2.0-R02** (R-14-02). Reason: adding a feature now would change the tested and tagged release;
+   RP-17 already covers the evidence-supported deductions and credits from filed tax documents.
+4. **R-14-01 (revised): residual risk accepted** with the controls listed in the risk table (extraction allowlist, the
+   field-aware note guard, field rules, skills and AI-ENTRY rules, the operating-log check; originals complete in Drive).
+   Reason: the final review (PR86-F07) asked for exactly these controls and ruled out an enterprise DLP subsystem; the
+   remaining risk is identifiers in statement-derived text in the household's own private instance.
+5. **Tags: done.** Approved by the Owner 2026-12-18 23:29 UTC and created by the Owner 2026-12-19 03:51 UTC: `V1.0-R24` on
+   `a79e7a9`, `V2.0-R01` on `d30bde2`.
 
 The former decision 6 (a public tracking issue for the `issues` gate) is resolved by PR86-F09: the gate is now
 `traceability` and accepts BR identifiers defined in the Business Requirements and cited in the CHANGELOG section. No
