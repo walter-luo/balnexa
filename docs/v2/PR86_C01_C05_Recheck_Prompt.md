@@ -47,3 +47,26 @@ Owner to confirm.
 Answer with: a verdict per finding (CLOSED, PARTLY CLOSED or NOT CLOSED, with file and line for anything open), any new
 defect of severity P1 or higher that the changes introduced, and one overall verdict on whether PR #93 can be merged. Keep
 the production hold unless you find a reason to say more.
+
+---
+
+## Second re-check: the C01 correction (paste this part only)
+
+You are the independent reviewer of Balnexa (public repository `walter-luo/balnexa`). Your re-check of PR #93 at `8292512`
+found C02…C05 closed and C01 partly closed: `tools/s4/release_gate.py` (target production) and `deploy/install_instance.py`
+(`--data-class real`) checked the release tag and key only in the local checkout, not on the Owner's repository. Claude has
+corrected this on PR #93 (branch `v2/r01-closure-c`, code commit `5d51ced`). Re-check C01 only; C02…C05 are unchanged.
+
+1. `tools/s4/release_sign.py`: `RELEASE_REPOSITORY`, `owner_tag()`, `owner_release_key()` (the one production check: the
+   local tag key, then the Owner repository's tag must name the same commit; absent, other or unreadable fails closed).
+2. Its three callers: `deploy/upgrade_release.py` `trusted_key()`; `tools/s4/release_gate.py` `check()` (production branch,
+   gate `authorization`); `deploy/install_instance.py` `real_release_key()` and `release_status()`. Confirm that no
+   command-line option or environment variable can change the repository or the key on any of them.
+3. Tests: `tests/py/br_cases_wp14.py` `_trust_anchor_checks` (`owner_repo_*` and `installer_owner_repo_*`: tagged, untagged,
+   moved, unreachable); `tests/py/br_cases_wp13.py` `life_gates` (`owner_tag_missing`, `owner_tag_moved`,
+   `owner_unreachable`, `owner_test_target`); `tests/py/run_s4_core19.py` AT-SIG-01.
+4. Regression records of `5d51ced`: `EVIDENCE/regression/2026-12-19_5d51ced_{pg16-c,pg17-c,pg17-icu-en-US}` (builder evidence).
+5. Notes: `docs/v2/PR86_Closure_Verification_Fixes.md` section 4.
+
+Answer with a verdict on C01 (CLOSED, PARTLY CLOSED or NOT CLOSED, with file and line for anything open), any new defect of
+P1 or higher introduced by this correction, and whether PR #93 can be merged. Merging is not an authorization to deploy.

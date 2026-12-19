@@ -62,5 +62,10 @@ the tag and the key only in the local checkout, so a locally made tag and key co
   parameter for tests only; no command-line option or environment variable reaches it.
 - Tests as in the C01 row above (AT-BR-LIFE `upgrade_tool` and `gates`, AT-SIG-01).
 
-No change to C02…C05. A new clean-tree regression of the corrected commit follows; its records are added to this PR.
+No change to C02…C05. Clean-tree regression of the corrected commit `5d51ced` (2026-12-19 14:20 to 15:11 UTC, the same
+three server pairs): `EVIDENCE/regression/2026-12-19_5d51ced_{pg16-c,pg17-c,pg17-icu-en-US}`, 369 / 368 / 368 pass, 0 fail,
+3 skip (the BR NOT_TESTED), `Tree: clean` on all three (BR summaries: commit `5d51ced…`, `dirty: false`, `dirty_files: []`);
+BR 52 / 0 / 3 leaves, 106 / 0 / 3 variants; BR gate BLOCKED only by the three provider cases. The release gate on V2.0-R02
+at `5d51ced` (target `test`, these records) refuses only `tag`. Release matrices regenerated from these summaries.
+Builder evidence only.
 
