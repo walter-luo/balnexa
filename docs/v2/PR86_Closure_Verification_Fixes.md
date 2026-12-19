@@ -27,9 +27,17 @@ confirmed baseline, so the wording is not changed here; it is listed for the Own
 
 ## 2. Verification (builder evidence)
 
-Release candidate V2.0-R02, tested on a clean worktree of the candidate commit with the three server pairs (PostgreSQL 16 C,
-17 C, 17 ICU en-US), each the steps of the CI `db-tests` job. Results: `WP14_Release.md`, "Regression" and "Release gate
-status".
+Release candidate V2.0-R02, code commit `8292512`, tested on a clean worktree of that commit with three server pairs
+(PostgreSQL 16 C, 17 C, 17 ICU en-US), each the steps of the CI `db-tests` job, 2026-12-19 04:42 to 05:31 UTC.
+
+| Record | Result |
+|---|---|
+| `EVIDENCE/regression/2026-12-19_8292512_{pg16-c,pg17-c,pg17-icu-en-US}` | green: 369 / 368 / 368 pass, 0 fail, 3 skip (the BR NOT_TESTED); `Tree: clean` on all three (BR summaries: commit `8292512…`, `dirty: false`, `dirty_files: []`); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 106 / 0 / 3 = the 109 registered variants, one result each; black-box and PWA 0 fail; dispatch simulation PASS |
+
+The BR gate is BLOCKED on every server by the three unaccepted provider cases only (no missing, duplicate or stale
+variant). The release gate on the candidate (target `test`, these records, BR-OPS-2/3/4 and BR-GEN-7) has every gate ok
+except `tag`, because `V2.0-R02` is not tagged yet; the release matrices were regenerated from these summaries (`--check`
+0 problems). Builder evidence only.
 
 ## 3. What stays open
 
