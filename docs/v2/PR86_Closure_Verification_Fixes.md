@@ -69,3 +69,69 @@ BR 52 / 0 / 3 leaves, 106 / 0 / 3 variants; BR gate BLOCKED only by the three pr
 at `5d51ced` (target `test`, these records) refuses only `tag`. Release matrices regenerated from these summaries.
 Builder evidence only.
 
+
+## 5. Second re-check (2026-12-19): P1-01 and P1-02
+
+ChatGPT's re-review of PR #93 at `c28aa3e` (verdict REVISE, merge blocked) found two P1 defects in the C01 correction.
+Both accepted. Evidence package: `docs/v2/PR93_P1_Remediation_Evidence.md` (commands, exit codes, raw logs, checksums,
+criterion-to-test map).
+
+### P1-01: the Owner repository's tag could be redirected
+
+**Root cause.** `release_sign.owner_tag()` ran `git ls-remote --tags <RELEASE_REPOSITORY> …` through `subprocess.run` with
+the caller's environment, `PATH`, `HOME` and working directory. Git applies `url.<base>.insteadOf` rules from
+`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`, `GIT_CONFIG_PARAMETERS`, the system, global (`HOME`,
+`GIT_CONFIG_GLOBAL`), XDG and repository configuration (the caller's working directory, `GIT_DIR`), and the `git` found on
+`PATH` was trusted. So a caller could make the fixed github.com URL read another repository that carries a matching tag.
+`release_key()` had the same exposure for its local reads. Reproduced before the fix: with a `GIT_CONFIG_COUNT` rewrite,
+plain `git ls-remote` of the untagged Owner copy returned the attacker copy's tag.
+
+**Fix** (`tools/s4/release_sign.py`):
+- `git_isolated(args, cwd=None)`: git from a fixed list of absolute paths (`/usr/bin/git`, `/bin/git`, `/usr/local/bin/git`,
+  `/opt/homebrew/bin/git`), never `PATH`. Environment: every `GIT_*` variable dropped, together with `HOME`,
+  `XDG_CONFIG_HOME`, `PATH`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `CURL_CA_BUNDLE` and `PREFIX`. Then `HOME` and
+  `XDG_CONFIG_HOME` are an empty temporary directory, `PATH=/usr/bin:/bin`, `GIT_CONFIG_NOSYSTEM=1`,
+  `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM=/dev/null`, `GIT_NO_REPLACE_OBJECTS=1` plus `--no-replace-objects`,
+  `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS=/bin/false`, `GIT_CEILING_DIRECTORIES` and `LC_ALL=C`. The working directory is that
+  empty directory unless a checkout is named.
+- `owner_tag()` uses it with no checkout (so no repository configuration applies) and `--` before the URL. It accepts only
+  a release name `V<n>.<n>-R<nn>`, parses only 40-hex lines for the exact two ref names, and takes the peeled `^{}` line for an
+  annotated tag and the tag line for a lightweight tag. Missing, unreadable, timed-out or unparsable means None, and
+  `owner_release_key()` then refuses (`RELEASE_TAG_UNVERIFIED`; another commit: `RELEASE_TAG_MISMATCH`).
+- `release_key()` uses it for the local checkout, after checking that the path is the top of a git checkout.
+- `deploy/upgrade_release.py` (`trusted_key`, the commit check) and `deploy/install_instance.py` (`real_release_key`) go
+  through the same functions. `tools/s4/release_gate.py` already called `owner_release_key()`. `RELEASE_REPOSITORY` stays
+  a constant. Tests pass another repository only in-process (a function argument, or `install_instance.OWNER_REPOSITORY`
+  set by a test driver); no command-line option or environment variable reaches it, and the test checks the sources for
+  one.
+
+### P1-02: the real-instance installer could skip release verification
+
+**Root cause.** `deploy/install_instance.py` decided whether to enforce the signature and trust anchor from the command
+line's `--data-class` (`validate()` ran before the database was read). The installed class was compared only when
+`--data-class` was given, and an omitted class defaulted to synthetic. So a re-run on an existing real instance without
+`--data-class` validated as synthetic and skipped the release checks. The `--bind-owner-sub` branch of `validate()`
+returned before the release checks, so binding on a real instance needed neither the signature nor the Owner's tag.
+
+**Fix** (`deploy/install_instance.py`):
+- `instance_class()` runs first in `main()`, before validation or any change. It checks whether `bnx.instance_identity`
+  exists through `pg_catalog`, which every role can read. If not, the instance is new: the class is `--data-class`, or
+  synthetic. If an identity row exists, the class is read as the installer acting as `bnx_definer`, or else as `bnx_migrator`
+  with the kept password, and that class is the effective class. Refusals, all before anything is changed:
+  `INSTANCE_UNREACHABLE`; `INSTANCE_CLASS_UNKNOWN` (no valid class row); `INSTANCE_CLASS_UNREADABLE` (exists but cannot be
+  read); `MIXED_DATA_CLASS` (`--data-class` names another class). An installed instance is never taken as synthetic by
+  default. `--plan` only reports.
+- `validate()` then runs with the effective class. On real, `--release-pub` is refused, and the manifest signature
+  (`--require-signed`) and the key committed at the Owner's tag (`owner_release_key`) are required on every path,
+  `--bind-owner-sub` included (`release_problems()`).
+- Binding on a real instance also needs `--bind-authorization`: the Owner's signed `BIND_OWNER_IDENTITY` statement
+  (`release_sign.py authorize-bind`). The installer verifies it with the key committed at the Owner's tag and refuses it
+  unless it names this release, commit, manifest, instance uid and subject (kept as SHA-256), within its dates (at most 30
+  days). Synthetic and `owner_test` instances keep their workflow unchanged.
+- A re-run reads the class row again before writing (step 4) and refuses an invalid or different class; it never
+  defaults.
+
+**Tests** (real production code paths): `tests/py/run_s4_core32.py` AT-TRUST-01 (no database) and AT-INST-REAL-01 (the
+installer's command line on a synthetic database turned real; a tagged, signed synthetic clone for the trusted path),
+AT-BR-LIFE `gates` (environment and global rewrite attacks on the release gate) and `isolation` (a new real install needs
+the anchor; an installed instance keeps its class).

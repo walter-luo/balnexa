@@ -146,8 +146,8 @@ def check_release(a):
     src = release_sign.check_source(a.manifest, ROOT)
     if src:
         raise Refused("SOURCE_MISMATCH: the executable source differs from the manifest: " + ", ".join(src[:5]))
-    r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], capture_output=True, text=True)
-    at = r.stdout.strip() if r.returncode == 0 else None
+    r = release_sign.git_isolated(["rev-parse", "--verify", "HEAD"], cwd=ROOT)
+    at = r.stdout.decode().strip() if r.returncode == 0 else None
     if at != a.commit:
         raise Refused(f"COMMIT_MISMATCH: the tool runs from {'commit ' + at if at else 'a tree that is not a git checkout'}, "
                       f"not the release commit {a.commit}")
@@ -164,12 +164,14 @@ def owner_tag(release, repository=RELEASE_REPOSITORY):
     return release_sign.owner_tag(release, repository)
 
 
-def trusted_key(a):
+def trusted_key(a, root=None, repository=None):
     """-> the Owner's release-signing public key for this release (PR86-C01): committed at the Owner-created tag, which must
-    name the release commit in this checkout and on the Owner's repository (release_sign.owner_release_key)"""
+    name the release commit in this checkout and on the Owner's repository (release_sign.owner_release_key, the same check as
+    the release gate and the installer). root and repository are for in-process tests only (default: this checkout and
+    RELEASE_REPOSITORY); no command-line option or environment variable reaches them."""
     if TEST_TRUST is not None:
         return TEST_TRUST(a.release, a.commit)
-    pub, why = release_sign.owner_release_key(ROOT, a.release, a.commit, RELEASE_REPOSITORY)
+    pub, why = release_sign.owner_release_key(root or ROOT, a.release, a.commit, repository or RELEASE_REPOSITORY)
     if why:
         raise Refused(why)
     return pub

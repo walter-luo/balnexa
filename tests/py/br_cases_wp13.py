@@ -992,10 +992,21 @@ def life_isolation(server, fx, exp):
         rendered = re.search(r'^BNX_DATA_CLASS = "([a-z_]+)"$', open(out).read(), re.M)
         os.remove(out)
         mixed = run_installer(server, idb, tmp, out, "--data-class", "owner_test")
-        # PR86-C01: --data-class real needs the release signed by the key committed at the release tag (refused before the
-        # database is touched: this tree's release is not tagged with a committed key)
-        real = run_installer(server, idb, tmp, out, "--data-class", "real")
-        act["installer_real_needs_tag_key"] = bool(real.returncode) and "--require-signed: the release signature is" in (real.stdout + real.stderr)
+        # PR86-C01: a new real instance needs the release signed by the key committed at the release tag (refused before the
+        # database is touched: this tree's release is not tagged with a committed key). The installed synthetic instance above
+        # keeps its class (MIXED_DATA_CLASS); an installed real instance is AT-INST-REAL-01 (run_s4_core32.py, PR93-P1-02).
+        rdb = idb + "_real"
+        with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as su:
+            su.execute(f"create database {rdb}")
+        try:
+            real = run_installer(server, rdb, tmp, out, "--data-class", "real")
+            with psycopg.connect(h.dsn(server, "postgres", rdb)) as cx:
+                untouched = cx.execute("select count(*) from pg_namespace where nspname = 'bnx'").fetchone()[0] == 0
+        finally:
+            with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as su:
+                su.execute(f"drop database if exists {rdb} with (force)")
+        act["installer_real_needs_tag_key"] = (bool(real.returncode) and untouched and not os.path.exists(out)
+                                               and "--require-signed: the release signature is" in (real.stdout + real.stderr))
         act["installer_rerun_other_class"] = "MIXED_DATA_CLASS" if mixed.returncode and "MIXED_DATA_CLASS" in (mixed.stdout + mixed.stderr) else f"exit {mixed.returncode}"
         act["rerun_touched_nothing"] = not os.path.exists(out) and "skip B001" not in mixed.stdout and "ok passwords" not in mixed.stdout
         same = run_installer(server, idb, tmp, out)
@@ -1092,7 +1103,8 @@ def life_gates(server, fx, exp):
     record of another manifest, one whose tested tree is not stated clean (PR86-C04), one whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
     authorization that is only a date and a reference, forged after signing, signed by another key, expired or made for another
     commit, checked against a key that is not the one committed at the release tag, or whose tag the Owner's repository lacks,
-    names on another commit or cannot be read (PR86-C01); the gate tool reads files and git only (its one remote read is the
+    names on another commit or cannot be read (PR86-C01), also when caller-controlled git settings (environment or global
+    url.insteadOf) would redirect a plain git read to a tagged copy (PR93-P1-01); the gate tool reads files and git only (its one remote read is the
     Owner's tag; no database: no production action)."""
     import ast
     base = tempfile.mkdtemp(prefix="bnx-life-gates-")
@@ -1201,6 +1213,25 @@ def life_gates(server, fx, exp):
         for name, repo in (("owner_tag_missing", untagged), ("owner_tag_moved", moved), ("owner_unreachable", os.path.join(keys, "none.git"))):
             refused[name] = chk(prod, repository=repo)["refusals"]
         refused["owner_test_target"] = chk(good, repository=os.path.join(keys, "none.git"))["refusals"]   # a test release needs no remote tag
+        # PR93-P1-01: caller-controlled git settings that make a plain git read the tagged copy in place of the untagged Owner
+        # repository (environment url.insteadOf, a global config under HOME) do not redirect the gate's Owner tag check
+        home = os.path.join(keys, "attack-home")
+        os.makedirs(home)
+        with open(os.path.join(home, ".gitconfig"), "w") as f:
+            f.write(f'[url "{owner}"]\n\tinsteadOf = {untagged}\n')
+        for name, env in (("owner_rewrite_env", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{owner}.insteadOf",
+                                                 "GIT_CONFIG_VALUE_0": untagged}),
+                          ("owner_rewrite_global", {"HOME": home})):
+            saved = {k: os.environ.get(k) for k in env}
+            os.environ.update(env)
+            try:
+                plain = subprocess.run(["git", "ls-remote", "--tags", untagged, "refs/tags/V9.0-R02"], capture_output=True, text=True).stdout
+                if not plain.strip():
+                    raise R.Mismatch(f"{name}: the attack did not redirect a plain git read (test would prove nothing)")
+                refused[name] = chk(prod, repository=untagged)["refusals"]
+            finally:
+                for k, v in saved.items():
+                    os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         after = chk(good)["refusals"]
         want_refused = {"version": ["GATE_MISSING:version", "GATE_MISSING:changelog", "GATE_MISSING:traceability", "GATE_MISSING:tag"],
                         "changelog": ["GATE_MISSING:changelog", "GATE_MISSING:traceability"], "issues": ["GATE_MISSING:traceability"],
@@ -1217,6 +1248,8 @@ def life_gates(server, fx, exp):
                         "authorization_key_replaced": ["GATE_MISSING:authorization"],
                         "owner_tag_missing": ["GATE_MISSING:authorization"], "owner_tag_moved": ["GATE_MISSING:authorization"],
                         "owner_unreachable": ["GATE_MISSING:authorization"], "owner_test_target": [],
+                        "owner_rewrite_env": ["GATE_MISSING:authorization"],
+                        "owner_rewrite_global": ["GATE_MISSING:authorization"],
                         "regression_recount": ["GATE_MISSING:regression"], "regression_incomplete": ["GATE_MISSING:regression"]}
         # no production action: the gate tool and the signature module import no network or database client
         mods = set()

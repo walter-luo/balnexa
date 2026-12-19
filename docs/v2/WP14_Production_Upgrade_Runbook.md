@@ -41,6 +41,13 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
   release commit in the checkout and on the Owner's repository (`RELEASE_TAG_MISSING`, `RELEASE_TAG_MISMATCH`,
   `RELEASE_TAG_UNVERIFIED`), and the key file must be the committed one (`RELEASE_KEY_MISSING`, `RELEASE_KEY_MISMATCH`). The
   machine that runs the upgrade, the release gate or a real install needs read access to github.com for the tag check.
+  That check runs git with no caller configuration (PR93-P1-01: a fixed git binary and PATH, every `GIT_*` variable
+  dropped, no system, global, XDG or repository configuration for the remote read, no `url.*.insteadOf`, no replace
+  objects, no TLS trust override), so it reads github.com itself or fails closed (`RELEASE_TAG_UNVERIFIED`): a machine
+  whose HTTPS goes through an inspecting proxy that the system trust store does not trust cannot pass it. The installer
+  decides the class from the database before anything else (an existing real instance always needs these checks, with or
+  without `--data-class`; binding the Owner there needs `--bind-authorization`, see `docs/s4/M0A_Deployment_Runbook.md`
+  step 6).
 - The Owner signs the manifest on that machine (`release_sign.py sign --private <key>`; the `.sig` file is committed). The
   manifest lists every migration and every executable source file of the release with its SHA-256
   (`release_manifest.py --write`; `release_sign.py check-source` compares a tree with it); the upgrade tool refuses an
