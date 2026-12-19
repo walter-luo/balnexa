@@ -1091,12 +1091,18 @@ def life_gates(server, fx, exp):
     uncited BR identifier, an executable source file or a manifest that is not the candidate commit's (PR86-F05), a regression
     record of another manifest, one whose tested tree is not stated clean (PR86-C04), one whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
     authorization that is only a date and a reference, forged after signing, signed by another key, expired or made for another
-    commit, or checked against a key that is not the one committed at the release tag (PR86-C01); the gate tool reads files and git only (no network, no database: no production action)."""
+    commit, checked against a key that is not the one committed at the release tag, or whose tag the Owner's repository lacks,
+    names on another commit or cannot be read (PR86-C01); the gate tool reads files and git only (its one remote read is the
+    Owner's tag; no database: no production action)."""
     import ast
     base = tempfile.mkdtemp(prefix="bnx-life-gates-")
     keys = tempfile.mkdtemp(prefix="bnx-life-keys-")
     try:
         sha, mig = gate_root(base, keys)
+        # the Owner's repository (PR86-C01): a synthetic bare clone holding the tags; production needs the tag there too
+        owner = os.path.join(keys, "owner.git")
+        subprocess.run(["git", "clone", "-q", "--bare", base, owner], check=True, capture_output=True)
+        chk = lambda c, repository=owner: RG.check(base, c, repository=repository)     # noqa: E731
         rid = lambda lab: f"2026-12-20_{sha[:7]}_{lab}"                                        # noqa: E731
         good = {"release": "V9.0-R02", "commit": sha, "target": "test", "data_class": "synthetic", "issues": [101],
                 "regression": [rid("pg16-c"), rid("pg17-c"), rid("pg17-icu-en-CA")],
@@ -1110,13 +1116,13 @@ def life_gates(server, fx, exp):
             RSG.authorize(os.path.join(keys, "release.key"), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), arg.pop("out"), **arg)
             return {"file": os.path.join(keys, tag + ".json")}
         auth = authz("good")
-        unsigned = RG.check(base, dict(good, target="production", data_class="real", owner_authorization=auth))
+        unsigned = chk(dict(good, target="production", data_class="real", owner_authorization=auth))
         RSG.sign(os.path.join(keys, "release.key"), man)
         prod = dict(good, target="production", data_class="real", owner_authorization=auth)
-        act = {"test": RG.check(base, good)["refusals"], "production": RG.check(base, prod)["refusals"],
+        act = {"test": chk(good)["refusals"], "production": chk(prod)["refusals"],
                "production_unsigned": unsigned["refusals"],
-               "requirements_only": RG.check(base, dict(good, issues=[], requirements=["BR-OPS-2"]))["refusals"],
-               "evidence_classes": RG.check(base, good)["evidence"]}
+               "requirements_only": chk(dict(good, issues=[], requirements=["BR-OPS-2"]))["refusals"],
+               "evidence_classes": chk(good)["evidence"]}
         # a statement edited after signing, one for another commit, one that has expired, one signed by another key
         forged = os.path.join(keys, "forged.json")
         doc = json.load(open(auth["file"])); doc["statement"]["release"] = "V9.0-R03"; json.dump(doc, open(forged, "w"))
@@ -1181,11 +1187,21 @@ def life_gates(server, fx, exp):
             elif mut:
                 undo = edit(*mut)
             try:
-                refused[name] = RG.check(base, cand)["refusals"]
+                refused[name] = chk(cand)["refusals"]
             finally:
                 if undo:
                     undo()
-        after = RG.check(base, good)["refusals"]
+        # the Owner's repository without the tag, with it on another commit, or unreachable: production fails closed
+        untagged = os.path.join(keys, "owner-untagged.git")
+        subprocess.run(["git", "clone", "-q", "--bare", base, untagged], check=True, capture_output=True)
+        subprocess.run(["git", "-C", untagged, "tag", "-d", "V9.0-R02"], check=True, capture_output=True)
+        moved = os.path.join(keys, "owner-moved.git")
+        subprocess.run(["git", "clone", "-q", "--bare", base, moved], check=True, capture_output=True)
+        subprocess.run(["git", "-C", moved, "tag", "-f", "V9.0-R02", "V9.0-R01^{commit}"], check=True, capture_output=True)
+        for name, repo in (("owner_tag_missing", untagged), ("owner_tag_moved", moved), ("owner_unreachable", os.path.join(keys, "none.git"))):
+            refused[name] = chk(prod, repository=repo)["refusals"]
+        refused["owner_test_target"] = chk(good, repository=os.path.join(keys, "none.git"))["refusals"]   # a test release needs no remote tag
+        after = chk(good)["refusals"]
         want_refused = {"version": ["GATE_MISSING:version", "GATE_MISSING:changelog", "GATE_MISSING:traceability", "GATE_MISSING:tag"],
                         "changelog": ["GATE_MISSING:changelog", "GATE_MISSING:traceability"], "issues": ["GATE_MISSING:traceability"],
                         "issues_empty": ["GATE_MISSING:traceability"], "requirement_undefined": ["GATE_MISSING:traceability"],
@@ -1199,6 +1215,8 @@ def life_gates(server, fx, exp):
                         "authorization_forged": ["GATE_MISSING:authorization"], "authorization_other_commit": ["GATE_MISSING:authorization"],
                         "authorization_expired": ["GATE_MISSING:authorization"], "authorization_other_key": ["GATE_MISSING:authorization"],
                         "authorization_key_replaced": ["GATE_MISSING:authorization"],
+                        "owner_tag_missing": ["GATE_MISSING:authorization"], "owner_tag_moved": ["GATE_MISSING:authorization"],
+                        "owner_unreachable": ["GATE_MISSING:authorization"], "owner_test_target": [],
                         "regression_recount": ["GATE_MISSING:regression"], "regression_incomplete": ["GATE_MISSING:regression"]}
         # no production action: the gate tool and the signature module import no network or database client
         mods = set()

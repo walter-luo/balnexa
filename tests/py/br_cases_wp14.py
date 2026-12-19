@@ -721,6 +721,27 @@ def _trust_anchor_checks(RS, UR, base, rel, commit):
     out["owner_tag"] = UR.owner_tag("V9.0-R02", bare) == c1
     out["owner_tag_missing"] = UR.owner_tag("V9.0-R09", bare)
     out["owner_tag_unreachable"] = UR.owner_tag("V9.0-R02", os.path.join(base, "no-such-repository.git"))
+    # the shared production check (upgrade tool, release gate, installer): the local tag key and the Owner repository's tag;
+    # an Owner repository without the tag, with it on another commit, or unreachable fails closed
+    no_tag = os.path.join(base, "trust-owner-untagged.git")
+    subprocess.run(["git", "clone", "-q", "--bare", repo, no_tag], check=True, capture_output=True)
+    git("tag", "-d", "V9.0-R02", cwd=no_tag)
+    moved = os.path.join(base, "trust-owner-moved.git")
+    subprocess.run(["git", "clone", "-q", "--bare", repo, moved], check=True, capture_output=True)
+    git("tag", "-f", "V9.0-R02", c0, cwd=moved)
+    gone = os.path.join(base, "no-such-repository.git")
+    owners = {"owner_repo_tagged": bare, "owner_repo_untagged": no_tag, "owner_repo_moved": moved, "owner_repo_unreachable": gone}
+    for k, r in owners.items():
+        out[k] = code(RS.owner_release_key(repo, "V9.0-R02", c1, r))
+    # the installer's real-instance key (--data-class real) on the same synthetic checkout: release named by its manifest
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bnx_install_instance", os.path.join(ROOT, "deploy", "install_instance.py"))
+    inst = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(inst)
+    json.dump({"worker": {"version": "V9.0-R02"}}, open(os.path.join(repo, "release", "manifest.json"), "w"))
+    for k, r in owners.items():
+        out["installer_" + k] = code(inst.real_release_key(repo, r))
+    out["installer_default_repository"] = inst.OWNER_REPOSITORY == RS.RELEASE_REPOSITORY == UR.RELEASE_REPOSITORY
     return out
 
 
@@ -1023,7 +1044,12 @@ def life_upgrade_tool(server, fx, exp):
         want = {"trust": {"public_option": 2, "production_without_tag": True, "no_tag": "RELEASE_TAG_MISSING",
                           "tag_on_other_commit": "RELEASE_TAG_MISMATCH", "key_not_committed": "RELEASE_KEY_MISSING",
                           "key_replaced": "RELEASE_KEY_MISMATCH", "tagged_key": "VALID", "owner_tag": True,
-                          "owner_tag_missing": None, "owner_tag_unreachable": None},
+                          "owner_tag_missing": None, "owner_tag_unreachable": None,
+                          "owner_repo_tagged": "VALID", "owner_repo_untagged": "RELEASE_TAG_UNVERIFIED",
+                          "owner_repo_moved": "RELEASE_TAG_MISMATCH", "owner_repo_unreachable": "RELEASE_TAG_UNVERIFIED",
+                          "installer_owner_repo_tagged": "VALID", "installer_owner_repo_untagged": "RELEASE_TAG_UNVERIFIED",
+                          "installer_owner_repo_moved": "RELEASE_TAG_MISMATCH", "installer_owner_repo_unreachable": "RELEASE_TAG_UNVERIFIED",
+                          "installer_default_repository": True},
                 "migration_malformed": "RELEASE_MISMATCH", "migration_duplicate": "RELEASE_MISMATCH",
                 "runner": {"malformed": "malformed", "duplicate": "duplicate", "unlisted": "not listed", "changed": "changed",
                            "listed": True},

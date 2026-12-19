@@ -546,7 +546,7 @@ def t_signed_release(server, ev):    # noqa: ARG001 - no database needed
     check(dflt == [] and req == ["--require-signed: the release signature is NO_PUBLIC_KEY"]
           and req_pub == ["--require-signed: the release signature is UNSIGNED"] and plan.returncode == 0
           and real_pub == ["--require-signed: the release signature is RELEASE_PUB_REFUSED"]
-          and len(real) == 1 and real[0].split(" is ")[1] in ("RELEASE_TAG_MISSING", "RELEASE_TAG_MISMATCH", "RELEASE_KEY_MISSING", "UNSIGNED")
+          and len(real) == 1 and real[0].split(" is ")[1] in ("RELEASE_TAG_MISSING", "RELEASE_TAG_MISMATCH", "RELEASE_TAG_UNVERIFIED", "RELEASE_KEY_MISSING", "UNSIGNED")
           and "0. release: signature NO_PUBLIC_KEY; migration files match" in plan.stdout, f"{dflt} {req} {req_pub} {real_pub} {real} {plan.stdout} {plan.stderr}")
     return (f"key {kid.translate(str.maketrans('0123456789abcdef', 'abcdefghijklmnop'))} (hex as letters a-p): private key 0600 and refused inside the repository; unsigned -> UNSIGNED, signed -> VALID, edited manifest -> "
             f"MANIFEST_CHANGED, edited digest -> SIGNATURE_INVALID, other key -> KEY_MISMATCH, no key -> NO_PUBLIC_KEY; an edited and an "

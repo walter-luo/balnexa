@@ -41,16 +41,31 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
 import release_sign  # noqa: E402
 
 
+OWNER_REPOSITORY = release_sign.RELEASE_REPOSITORY   # the Owner's repository (in-process tests may point it at a synthetic one)
+
+
+def real_release_key(root, repository=None):
+    """(public key path, None) or (None, "CODE: reason") for a real instance: the release named by the checkout's manifest, its
+    commit the checkout's HEAD, the key committed at the Owner's tag, which the Owner's repository must also name on that commit
+    (release_sign.owner_release_key, PR86-C01); fails closed when the tag is absent, on another commit or unreadable"""
+    try:
+        rel = (json.load(open(os.path.join(root, "release", "manifest.json"))).get("worker") or {}).get("version")
+    except (OSError, ValueError):
+        rel = None
+    r = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "HEAD"], capture_output=True, text=True)
+    if not isinstance(rel, str) or not rel or r.returncode:
+        return None, "RELEASE_TAG_MISSING: no release version in the manifest or no commit in the checkout"
+    return release_sign.owner_release_key(root, rel, r.stdout.strip(), repository or OWNER_REPOSITORY)
+
+
 def release_status(a):
     """INS-1: (signature verdict, migration-file problems). The files are checked against the manifest on every install. A real
-    instance (--data-class real) trusts only the Owner's key committed at the release tag (release_sign.release_key, PR86-C01):
-    --release-pub is refused for it and the signature is required."""
+    instance (--data-class real) trusts only the Owner's key committed at the release tag, with the tag confirmed on the
+    Owner's repository (real_release_key, PR86-C01): --release-pub is refused for it and the signature is required."""
     if getattr(a, "data_class", None) == "real":
         if getattr(a, "release_pub", None):
             return "RELEASE_PUB_REFUSED", release_sign.check_files()
-        rel = (json.load(open(release_sign.MANIFEST)).get("worker") or {}).get("version")
-        r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], capture_output=True, text=True)
-        pub, why = release_sign.release_key(ROOT, rel or "", r.stdout.strip())
+        pub, why = real_release_key(ROOT)
         if why:
             return why.split(":")[0], release_sign.check_files()
     else:

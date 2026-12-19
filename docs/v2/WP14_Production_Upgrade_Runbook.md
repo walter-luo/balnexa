@@ -37,10 +37,10 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
   <path outside the repository> --public release/release-signing.pub`; Claude commits the public key (a reviewed change)
   before the candidate's final regression, and the Owner creates the release tag on that commit. The private key never
   leaves that machine. The upgrade tool, the production release gate and a real install trust only this key as committed
-  at the Owner's tag (`release_sign.release_key`; PR86-C01): there is no option to name another key, the tag must name the
+  at the Owner's tag (`release_sign.owner_release_key`; PR86-C01): there is no option to name another key, the tag must name the
   release commit in the checkout and on the Owner's repository (`RELEASE_TAG_MISSING`, `RELEASE_TAG_MISMATCH`,
   `RELEASE_TAG_UNVERIFIED`), and the key file must be the committed one (`RELEASE_KEY_MISSING`, `RELEASE_KEY_MISMATCH`). The
-  machine that runs the upgrade needs read access to github.com for the tag check.
+  machine that runs the upgrade, the release gate or a real install needs read access to github.com for the tag check.
 - The Owner signs the manifest on that machine (`release_sign.py sign --private <key>`; the `.sig` file is committed). The
   manifest lists every migration and every executable source file of the release with its SHA-256
   (`release_manifest.py --write`; `release_sign.py check-source` compares a tree with it); the upgrade tool refuses an

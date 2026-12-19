@@ -26,12 +26,13 @@ gate is missing. Each gate also states the class of its evidence (VERIFIED: chec
 RECOUNTED: the builder's runtime evidence, recounted from its raw outputs; REFERENCE: documentary, a reference the gate can
 only check for form and citation).
 
-What a PASS proves, and what it does not. The gate checks the repository at the release tag, offline:
+What a PASS proves, and what it does not. The gate checks the repository at the release tag, offline except one read: for a
+production candidate it reads the release tag from the Owner's repository (git ls-remote, release_sign.owner_release_key):
   - cryptographically: the migration files and the executable source (tools/s4/release_sign.py SOURCE) equal the manifest,
     and the manifest is the one committed at the candidate commit (PR86-F05: the tree checked is the release); the migrations
     of the previous release (read from its tag) are unchanged; the tag names the commit; production: the manifest is signed
-    and the Owner's authorization verifies with the Owner's public key as committed at the release tag (release_sign.release_key;
-    PR86-C01: no command-line key) and names this release, commit and manifest, within
+    and the Owner's authorization verifies with the Owner's public key as committed at the release tag, a tag the Owner's repository must
+    name on the same commit (release_sign.owner_release_key; PR86-C01: no command-line key) and names this release, commit and manifest, within
     its dates (the upgrade tool also checks the instance and the pre-upgrade backup);
   - by recount: each regression record is recounted from its raw suite outputs (the INDEX totals must equal the recount, with
     no failure), each record holds every suite of the tagged tree for its server (G0, BR acceptance, every core suite,
@@ -127,7 +128,9 @@ def regression_record(root, rid):
     return c.group(1), label, index[1] + counted[1], problems, mf.group(1) if mf else None
 
 
-def check(root, cand):
+def check(root, cand, repository=release_sign.RELEASE_REPOSITORY):
+    """repository: the Owner's repository whose tag a production release needs (PR86-C01); a parameter for in-process tests
+    only, no command-line option reaches it"""
     gates, rel, commit = {}, cand.get("release"), cand.get("commit")
     target = cand.get("target")
 
@@ -192,14 +195,15 @@ def check(root, cand):
        "a production release is for a real instance, a test release for a synthetic or owner_test one (no mixed resources)")
     if target == "production":
         auth = cand.get("owner_authorization") or {}
-        # PR86-C01: the trust anchor is the Owner's key as committed at the release tag, never a key the caller names
-        pub, key_why = release_sign.release_key(root, rel, commit) if isinstance(rel, str) and RELEASE_RE.fullmatch(rel) else (None, "RELEASE_TAG_MISSING")
+        # PR86-C01: the trust anchor is the Owner's key as committed at the release tag, which the Owner's repository must also
+        # name on this commit (fails closed when absent, another commit or unreadable), never a key the caller names
+        pub, key_why = release_sign.owner_release_key(root, rel, commit, repository) if isinstance(rel, str) and RELEASE_RE.fullmatch(rel) else (None, "RELEASE_TAG_MISSING")
         signed = (release_sign.verify(pub, man)[1] if os.path.exists(man) else "NO_MANIFEST") if pub else key_why.split(":")[0]
         f = auth.get("file") if isinstance(auth, dict) else None
         st, why = (release_sign.verify_authorization(f, pub) if pub else (None, key_why.split(":")[0])) if isinstance(f, str) and f else (None, "NO_AUTHORIZATION_FILE")
         bad = release_sign.authorization_problems(st, rel, commit, man, dt.date.today()) if st and os.path.exists(man) else []
         ok("authorization", signed == "VALID" and st is not None and not bad,
-           f"production needs a valid release signature of the Owner's key committed at the tag ({signed}) and the Owner's signed "
+           f"production needs a valid release signature of the Owner's key committed at the tag, the tag also on the Owner's repository ({signed}) and the Owner's signed "
            "authorization of this release (" + (why if st is None else ("names another " + ", ".join(bad)) if bad else "VALID") + ")")
     elif target == "test":
         gates["authorization"] = "ok"

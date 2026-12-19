@@ -67,7 +67,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MIGRATIONS = os.path.join(ROOT, "db", "migrations")
 MANIFEST = os.path.join(ROOT, "release", "manifest.json")
 RUNNER = os.path.join(ROOT, "db", "tools", "run_migrations.py")
-RELEASE_REPOSITORY = "https://github.com/walter-luo/balnexa.git"     # the Owner's repository: its tags are the Owner's releases
 # Tests only (AT-BR-LIFE upgrade_tool): an in-process function (release, commit) -> public key path that stands in for the
 # production trust anchor with a synthetic key. No command-line option and no environment variable reaches it (PR86-C01).
 TEST_TRUST = None
@@ -80,6 +79,7 @@ INJECT = ("after_migrations", "after_record", "before_commit")
 sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
 sys.path.insert(0, os.path.join(ROOT, "db", "tools"))
 import release_sign  # noqa: E402
+RELEASE_REPOSITORY = release_sign.RELEASE_REPOSITORY     # the Owner's repository: its tags are the Owner's releases
 import run_migrations as RM  # noqa: E402
 
 
@@ -160,31 +160,18 @@ def check_release(a):
 
 
 def owner_tag(release, repository=RELEASE_REPOSITORY):
-    """-> the commit the Owner's repository tags as the release, or None when it has no such tag or cannot be read"""
-    try:
-        r = subprocess.run(["git", "ls-remote", "--tags", repository, f"refs/tags/{release}", f"refs/tags/{release}^{{}}"],
-                           capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if r.returncode != 0:
-        return None
-    refs = {ref: sha for sha, ref in (ln.split("\t", 1) for ln in r.stdout.splitlines() if "\t" in ln)}
-    return refs.get(f"refs/tags/{release}^{{}}") or refs.get(f"refs/tags/{release}")
+    """-> the commit the Owner's repository tags as the release, or None (release_sign.owner_tag)"""
+    return release_sign.owner_tag(release, repository)
 
 
 def trusted_key(a):
     """-> the Owner's release-signing public key for this release (PR86-C01): committed at the Owner-created tag, which must
-    name the release commit in this checkout and on the Owner's repository"""
+    name the release commit in this checkout and on the Owner's repository (release_sign.owner_release_key)"""
     if TEST_TRUST is not None:
         return TEST_TRUST(a.release, a.commit)
-    pub, why = release_sign.release_key(ROOT, a.release, a.commit)
+    pub, why = release_sign.owner_release_key(ROOT, a.release, a.commit, RELEASE_REPOSITORY)
     if why:
         raise Refused(why)
-    at = owner_tag(a.release)
-    if at is None:
-        raise Refused(f"RELEASE_TAG_UNVERIFIED: the tag {a.release} cannot be read from the Owner's repository {RELEASE_REPOSITORY}")
-    if at != a.commit:
-        raise Refused(f"RELEASE_TAG_MISMATCH: the Owner's repository tags {a.release} on {at}, not {a.commit}")
     return pub
 
 

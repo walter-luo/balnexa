@@ -121,8 +121,8 @@ def release_key(root, release, commit):
     """(public key path, None) or (None, "CODE: reason"): the production trust anchor (PR86-C01). The Owner's release-signing
     key is the one committed at the Owner-created tag of the release, never a key the caller names: the tag refs/tags/<release>
     must name the commit, release/release-signing.pub must be in that commit's tree, and the working tree's copy must be the
-    same bytes (it is the file returned). Offline (git only). The upgrade tool also checks the tag on the Owner's repository
-    (deploy/upgrade_release.py owner_tag)."""
+    same bytes (it is the file returned). Offline (git only). Production paths use owner_release_key(), which also checks the
+    tag on the Owner's repository."""
     import subprocess
 
     def git(*a):
@@ -144,6 +144,40 @@ def release_key(root, release, commit):
     except Exception:
         return None, "RELEASE_KEY_MISMATCH: the committed key is not an Ed25519 public key"
     return path, None
+
+
+RELEASE_REPOSITORY = "https://github.com/walter-luo/balnexa.git"     # the Owner's repository: its tags are the Owner's releases
+
+
+def owner_tag(release, repository=RELEASE_REPOSITORY):
+    """-> the commit the Owner's repository tags as the release, or None when it has no such tag or cannot be read"""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "ls-remote", "--tags", repository, f"refs/tags/{release}", f"refs/tags/{release}^{{}}"],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    refs = {ref: sha for sha, ref in (ln.split("\t", 1) for ln in r.stdout.splitlines() if "\t" in ln)}
+    return refs.get(f"refs/tags/{release}^{{}}") or refs.get(f"refs/tags/{release}")
+
+
+def owner_release_key(root, release, commit, repository=RELEASE_REPOSITORY):
+    """(public key path, None) or (None, "CODE: reason"): the production trust anchor of every production path (PR86-C01): the
+    upgrade tool, the release gate (target production) and the installer (--data-class real). release_key() offline, and the
+    tag read from the Owner's repository must name the same commit; a tag that is absent there, names another commit or cannot
+    be read fails closed. The repository is a parameter for in-process tests only; no command-line option or environment
+    variable reaches it."""
+    pub, why = release_key(root, release, commit)
+    if why:
+        return None, why
+    at = owner_tag(release, repository)
+    if at is None:
+        return None, f"RELEASE_TAG_UNVERIFIED: the tag {release} cannot be read from the Owner's repository {repository}"
+    if at != commit:
+        return None, f"RELEASE_TAG_MISMATCH: the Owner's repository tags {release} on {at}, not {commit}"
+    return pub, None
 
 
 AUTH_FORMAT = "bnx-release-authorization/1.0"

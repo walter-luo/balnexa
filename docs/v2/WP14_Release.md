@@ -271,6 +271,10 @@ tested tree was clean and the gate accepts only such records (C04); the BR gate 
 variant (C05). V2.0-R01 stays tagged on `d30bde2` and is not deployed; its tag is not moved. The gate status below is
 V2.0-R01's; V2.0-R02 is gated after its tag.
 
+Re-check (ChatGPT, 2026-12-19): C02…C05 closed; C01 partly closed (the release gate and the real-instance installer did not
+check the tag on the Owner's repository). Corrected on PR #93: all three production paths use
+`release_sign.owner_release_key`; details in `PR86_Closure_Verification_Fixes.md` section 4.
+
 ## Release gate status
 
 `tools/s4/release_gate.py` on the release candidate (release V2.0-R01, commit `d30bde2`, the main merge commit of PR #91,

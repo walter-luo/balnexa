@@ -1178,7 +1178,7 @@
    },
    {
     "path": "deploy/install_instance.py",
-    "sha256": "8458e037747f20b7fa3bda5d2dd3ba9bf26d49ad276e5b8e469b62dbf2de398a"
+    "sha256": "54810f1beecb53adc1e1fffc13c57f12469e4ad7c2d1a44d244b202e2a30b43e"
    },
    {
     "path": "deploy/neon_ws_bridge.mjs",
@@ -1198,7 +1198,7 @@
    },
    {
     "path": "deploy/upgrade_release.py",
-    "sha256": "852b5a8d318dba901c82349e76764c10fd1fb961326843c2f12b78d03738913e"
+    "sha256": "95e0373aa0b5c5935dd0a975b2b280979e2a3bdace39e4538d0013f9dd4bc79c"
    },
    {
     "path": "spec/sin-detector/sin_detector_v1.json",
@@ -1206,7 +1206,7 @@
    },
    {
     "path": "tools/s4/release_sign.py",
-    "sha256": "971e0341195c1dfbd1f11afce50cd95802635329d22d3e842d3fafeea830b4d8"
+    "sha256": "a3dca948c64b09f5007c53d0d1bc76cee0db669c526e603b3773073d99bf277a"
    }
   ],
   "roots": [
@@ -1223,7 +1223,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "b46b2f1a1da743ccdb515dee4a1e09f562f542ee27bbf93dbf78ae5febf6f7d3"
+  "sha256": "bfa2d7495f5ec11cf47c88352cd141b823417a48545592c757812f840c5d8538"
  },
  "worker": {
   "supports_schema": {
