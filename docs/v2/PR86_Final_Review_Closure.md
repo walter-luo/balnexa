@@ -107,16 +107,13 @@ them or a host run closes them. None is counted as PASS. Execution plan, prepare
    FAIL.
 6. Real-data intake stays blocked until these cases pass or the Owner records a disposition.
 
-## 6. Owner decisions (open)
+## 6. Owner decisions (recorded 2026-12-19)
 
-1. Approve, change or reject the bounded production-release policy (BR-OPS-2).
-2. Accept the three provider blockers, or have the section 5 host sessions run first.
-3. BR-TAX-5: implement before go-live, or defer to V2.0-R02.
-4. R-14-01 (revised, section 4): accept the residual risk, or ask for more.
-5. Tags: `V1.0-R24` on `a79e7a9`; `V2.0-R01` on the merge commit after the merge.
-
-The former decision 6 (a public tracking issue for the `issues` gate) is no longer needed: the gate accepts BR identifiers
-(PR86-F09).
+Recorded in `WP14_Release.md`, "Owner decisions". Decisions 1 to 4 were delegated by the Owner to Claude on 2026-12-19:
+the release policy is not in force (each production upgrade a separate Owner authorization); the three provider blockers
+are not accepted (a recorded host session on a non-production instance clears them before go-live); BR-TAX-5 is deferred
+to V2.0-R02; the R-14-01 residual risk is accepted with the controls of section 4. Decision 5 is done: `V1.0-R24` on
+`a79e7a9` and `V2.0-R01` on `d30bde2`, created by the Owner. The former decision 6 is not needed (PR86-F09).
 
 ## 7. Verification (builder evidence)
 
