@@ -26,22 +26,25 @@ gate is missing. Each gate also states the class of its evidence (VERIFIED: chec
 RECOUNTED: the builder's runtime evidence, recounted from its raw outputs; REFERENCE: documentary, a reference the gate can
 only check for form and citation).
 
-What a PASS proves, and what it does not. The gate checks the repository at the release tag, offline:
+What a PASS proves, and what it does not. The gate checks the repository at the release tag, offline except one read: for a
+production candidate it reads the release tag from the Owner's repository (git ls-remote, release_sign.owner_release_key):
   - cryptographically: the migration files and the executable source (tools/s4/release_sign.py SOURCE) equal the manifest,
     and the manifest is the one committed at the candidate commit (PR86-F05: the tree checked is the release); the migrations
     of the previous release (read from its tag) are unchanged; the tag names the commit; production: the manifest is signed
-    and the Owner's authorization verifies with the committed public key and names this release, commit and manifest, within
+    and the Owner's authorization verifies with the Owner's public key as committed at the release tag, a tag the Owner's repository must
+    name on the same commit (release_sign.owner_release_key; PR86-C01: no command-line key) and names this release, commit and manifest, within
     its dates (the upgrade tool also checks the instance and the pre-upgrade backup);
   - by recount: each regression record is recounted from its raw suite outputs (the INDEX totals must equal the recount, with
     no failure), each record holds every suite of the tagged tree for its server (G0, BR acceptance, every core suite,
-    black-box, PWA), and each names the candidate commit and the SHA-256 of the candidate's manifest;
+    black-box, PWA), each names the candidate commit and the SHA-256 of the candidate's manifest, and each states that
+    the tested tree was clean (PR86-C04);
   - as references only: the issue numbers and BR identifiers are cited in the CHANGELOG section (a BR identifier must be
     defined in the Business Requirements) and the daily-log entry is named; the gate contacts no tracker and no Drive, so it
     cannot prove that the issue or the entry exist.
 The regression records are the builder's runtime evidence (AUTHOR_RUNTIME_EVIDENCE); a PASS does not make them independent.
 Independent verification is the reviewer's re-run, recorded separately.
 
-Usage: release_gate.py --candidate FILE [--root DIR] [--public KEY]     exit 0 PASS, 1 refused, 2 unusable candidate"""
+Usage: release_gate.py --candidate FILE [--root DIR]     exit 0 PASS, 1 refused, 2 unusable candidate"""
 import argparse
 import datetime as dt
 import glob
@@ -94,7 +97,7 @@ def required_suites(root, label):
 def regression_record(root, rid):
     """(commit, label, failures, problems, manifest sha256) of one EVIDENCE/regression record, or None when it is missing or unreadable.
     failures counts the INDEX totals and the recount of the raw outputs; problems lists a recount that differs from the
-    INDEX totals and the suites the record lacks."""
+    INDEX totals, the suites the record lacks, and a record whose tested tree is not stated clean (PR86-C04)."""
     d = os.path.join(root, "EVIDENCE", "regression", rid or "")
     path = os.path.join(d, "INDEX.md")
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9a-f]{7}(_[A-Za-z0-9-]+)?", rid or "") or not os.path.exists(path):
@@ -104,6 +107,7 @@ def regression_record(root, rid):
     mf = re.search(r"^- Manifest: `([0-9a-f]{64})`", t, re.M)
     tot = re.search(r"\*\*Totals:\*\* ([0-9]+) pass, ([0-9]+) fail, ([0-9]+) skip", t)
     lab = re.search(r"^- Label: `([^`]+)`", t, re.M)
+    clean = re.search(r"^- Tree: clean\b", t, re.M)
     if not c or not tot:
         return None
     label = lab.group(1) if lab else ""
@@ -112,7 +116,7 @@ def regression_record(root, rid):
         have.add(os.path.basename(p)[:-4])
         pa, fa, sk, _ = record_regression.suite_counts(open(p, errors="replace").read())
         counted = [counted[0] + pa, counted[1] + fa, counted[2] + sk]
-    problems = []
+    problems = [] if clean else [f"{rid}: the tested tree is not recorded clean (PR86-C04)"]
     index = [int(tot.group(1)), int(tot.group(2)), int(tot.group(3))]
     if counted != index:
         problems.append(f"{rid}: the raw outputs count {counted[0]} pass, {counted[1]} fail, {counted[2]} skip, the INDEX "
@@ -124,7 +128,9 @@ def regression_record(root, rid):
     return c.group(1), label, index[1] + counted[1], problems, mf.group(1) if mf else None
 
 
-def check(root, cand, public=None):
+def check(root, cand, repository=release_sign.RELEASE_REPOSITORY):
+    """repository: the Owner's repository whose tag a production release needs (PR86-C01); a parameter for in-process tests
+    only, no command-line option reaches it"""
     gates, rel, commit = {}, cand.get("release"), cand.get("commit")
     target = cand.get("target")
 
@@ -189,14 +195,16 @@ def check(root, cand, public=None):
        "a production release is for a real instance, a test release for a synthetic or owner_test one (no mixed resources)")
     if target == "production":
         auth = cand.get("owner_authorization") or {}
-        pub = public or os.path.join(root, "release", "release-signing.pub")
-        signed = release_sign.verify(pub, man)[1] if os.path.exists(man) else "NO_MANIFEST"
+        # PR86-C01: the trust anchor is the Owner's key as committed at the release tag, which the Owner's repository must also
+        # name on this commit (fails closed when absent, another commit or unreadable), never a key the caller names
+        pub, key_why = release_sign.owner_release_key(root, rel, commit, repository) if isinstance(rel, str) and RELEASE_RE.fullmatch(rel) else (None, "RELEASE_TAG_MISSING")
+        signed = (release_sign.verify(pub, man)[1] if os.path.exists(man) else "NO_MANIFEST") if pub else key_why.split(":")[0]
         f = auth.get("file") if isinstance(auth, dict) else None
-        st, why = release_sign.verify_authorization(f, pub) if isinstance(f, str) and f else (None, "NO_AUTHORIZATION_FILE")
+        st, why = (release_sign.verify_authorization(f, pub) if pub else (None, key_why.split(":")[0])) if isinstance(f, str) and f else (None, "NO_AUTHORIZATION_FILE")
         bad = release_sign.authorization_problems(st, rel, commit, man, dt.date.today()) if st and os.path.exists(man) else []
         ok("authorization", signed == "VALID" and st is not None and not bad,
-           f"production needs a valid release signature ({signed}) and the Owner's signed authorization of this release ("
-           + (why if st is None else ("names another " + ", ".join(bad)) if bad else "VALID") + ")")
+           f"production needs a valid release signature of the Owner's key committed at the tag, the tag also on the Owner's repository ({signed}) and the Owner's signed "
+           "authorization of this release (" + (why if st is None else ("names another " + ", ".join(bad)) if bad else "VALID") + ")")
     elif target == "test":
         gates["authorization"] = "ok"
     else:
@@ -211,7 +219,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--candidate", required=True)
     ap.add_argument("--root", default=os.path.abspath(os.path.join(HERE, "..", "..")))
-    ap.add_argument("--public", default=None, help="Ed25519 public key (default <root>/release/release-signing.pub)")
     a = ap.parse_args()
     try:
         cand = json.load(open(a.candidate))
@@ -220,7 +227,7 @@ def main():
     except (OSError, ValueError) as e:
         print(json.dumps({"verdict": "UNUSABLE", "error": str(e)[:200]}))
         return 2
-    r = check(a.root, cand, a.public)
+    r = check(a.root, cand)
     print(json.dumps(r, indent=1))
     return 0 if r["verdict"] == "PASS" else 1
 

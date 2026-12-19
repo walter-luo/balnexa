@@ -20,6 +20,8 @@ Usage:
   release_sign.py check-files [--manifest M]               (every migration file's SHA-256 equals the manifest's)
   release_sign.py authorize --private PATH --release R --commit SHA40 --instance UID --backup RUN_ID [--valid-days N]
                             [--manifest M] --out FILE      (Owner's machine: a signed PRODUCTION_DEPLOY authorization)
+  release_sign.py authorize-bind --private PATH --release R --commit SHA40 --instance UID --owner-sub SUB [--valid-days N]
+                            [--manifest M] --out FILE      (Owner's machine: a signed BIND_OWNER_IDENTITY for a real instance)
   release_sign.py check-source [--manifest M]              (every executable source file equals the manifest's)
   release_sign.py verify-authorization --file FILE [--public PATH]   (exit 0 valid, 1 invalid, 2 no public key)
 
@@ -27,7 +29,8 @@ A release authorization (format bnx-release-authorization/1.0) is the Owner's PR
 instance, signed with the same key: {"statement": {"format", "purpose": "PRODUCTION_DEPLOY", "release", "commit",
 "manifest_sha256", "instance_uid", "backup_run_id", "authorized_on", "valid_until"}, "key_id", "signature"}; the signature is
 over the statement as canonical JSON (sorted keys, no spaces). The first production upgrade (deploy/upgrade_release.py) and the
-production release gate (tools/s4/release_gate.py) accept only a statement that verifies with the committed public key and names
+production release gate (tools/s4/release_gate.py) accept only a statement that verifies with the Owner's key as committed at the
+release tag (release_key(); PR86-C01: no caller-selected key in production) and names
 their release, commit, manifest and (upgrade) instance and pre-upgrade backup (the latest verified backup, which the upgrade
 tool's status command shows with the instance uid). The statement holds no household value: the instance uid and the backup run
 id are random ids.
@@ -113,6 +116,111 @@ def verify(public=PUBLIC, manifest=MANIFEST):
     return True, "VALID"
 
 
+KEY_PATH = "release/release-signing.pub"
+# PR93-P1-01: the trust anchor's git runs with a fixed binary, a fixed PATH and no caller configuration: every GIT_* variable is
+# dropped, the system, global and XDG configuration files are replaced by none (HOME is an empty directory), the working
+# directory is outside any repository unless a checkout is named, replace objects are off, and TLS trust overrides
+# (SSL_CERT_FILE, SSL_CERT_DIR, CURL_CA_BUNDLE) are dropped. So no environment variable, configuration file or url.*.insteadOf
+# rule of the caller can substitute another repository or another object for the Owner's.
+GIT_CANDIDATES = ("/usr/bin/git", "/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git")
+DROP_ENV = ("HOME", "XDG_CONFIG_HOME", "PATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "PREFIX")
+
+
+def git_binary():
+    for g in GIT_CANDIDATES:
+        if os.path.isfile(g) and os.access(g, os.X_OK):
+            return g
+    return None
+
+
+def git_isolated(args, cwd=None, timeout=60):
+    """subprocess.CompletedProcess (bytes) of git run without any caller-controlled git setting (see above); returncode 127
+    when no git binary is found in the fixed locations. cwd None: an empty temporary directory (no repository)."""
+    import shutil
+    import subprocess
+    import tempfile
+    g = git_binary()
+    if g is None:
+        return subprocess.CompletedProcess(args, 127, b"", b"no git binary")
+    home = tempfile.mkdtemp(prefix="bnx-git-")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in DROP_ENV}
+    env.update(HOME=home, XDG_CONFIG_HOME=home, PATH="/usr/bin:/bin", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_CONFIG_SYSTEM=os.devnull, GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1", GIT_ASKPASS="/bin/false",
+               GIT_CEILING_DIRECTORIES=os.path.dirname(home), LC_ALL="C")
+    try:
+        return subprocess.run([g, "--no-replace-objects", *args], cwd=cwd or home, env=env, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(args, 124, b"", str(e).encode())
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def release_key(root, release, commit):
+    """(public key path, None) or (None, "CODE: reason"): the production trust anchor (PR86-C01). The Owner's release-signing
+    key is the one committed at the Owner-created tag of the release, never a key the caller names: the tag refs/tags/<release>
+    must name the commit, release/release-signing.pub must be in that commit's tree, and the working tree's copy must be the
+    same bytes (it is the file returned). Offline (git only). Production paths use owner_release_key(), which also checks the
+    tag on the Owner's repository."""
+    def git(*a):
+        r = git_isolated(list(a), cwd=root)
+        return r.stdout if r.returncode == 0 else None
+    if git("rev-parse", "--show-toplevel") is None or os.path.realpath(git("rev-parse", "--show-toplevel").decode().strip()) != os.path.realpath(root):
+        return None, f"RELEASE_TAG_MISSING: {root} is not the top of a git checkout"
+    tagged = git("rev-parse", "--verify", "-q", f"refs/tags/{release}^{{commit}}")
+    if tagged is None:
+        return None, f"RELEASE_TAG_MISSING: no tag {release} (the Owner creates it on the release commit)"
+    if tagged.decode().strip() != commit:
+        return None, f"RELEASE_TAG_MISMATCH: the tag {release} names {tagged.decode().strip()}, not {commit}"
+    raw = git("show", f"{commit}:{KEY_PATH}")
+    if raw is None:
+        return None, f"RELEASE_KEY_MISSING: the release commit holds no {KEY_PATH}"
+    path = os.path.join(root, KEY_PATH)
+    if not os.path.isfile(path) or open(path, "rb").read() != raw:
+        return None, f"RELEASE_KEY_MISMATCH: {KEY_PATH} differs from the one committed at the tag"
+    try:
+        load_public(path)
+    except Exception:
+        return None, "RELEASE_KEY_MISMATCH: the committed key is not an Ed25519 public key"
+    return path, None
+
+
+RELEASE_REPOSITORY = "https://github.com/walter-luo/balnexa.git"     # the Owner's repository: its tags are the Owner's releases
+
+
+def owner_tag(release, repository=RELEASE_REPOSITORY):
+    """-> the commit the Owner's repository tags as the release, or None when it has no such tag or cannot be read"""
+    import re
+    if not re.fullmatch(r"V[0-9]+\.[0-9]+-R[0-9]{2,}", release or ""):
+        return None
+    r = git_isolated(["ls-remote", "--tags", "--", repository, f"refs/tags/{release}", f"refs/tags/{release}^{{}}"])
+    if r.returncode != 0:
+        return None
+    refs = {}
+    for ln in r.stdout.decode("utf-8", "replace").splitlines():
+        sha, _, ref = ln.partition("\t")
+        if re.fullmatch(r"[0-9a-f]{40}", sha) and ref in (f"refs/tags/{release}", f"refs/tags/{release}^{{}}"):
+            refs[ref] = sha
+    # an annotated tag: the peeled ^{} line names the commit; a lightweight tag: the tag line itself names it
+    return refs.get(f"refs/tags/{release}^{{}}") or refs.get(f"refs/tags/{release}")
+
+
+def owner_release_key(root, release, commit, repository=RELEASE_REPOSITORY):
+    """(public key path, None) or (None, "CODE: reason"): the production trust anchor of every production path (PR86-C01): the
+    upgrade tool, the release gate (target production) and the installer (--data-class real). release_key() offline, and the
+    tag read from the Owner's repository must name the same commit; a tag that is absent there, names another commit or cannot
+    be read fails closed. The repository is a parameter for in-process tests only; no command-line option or environment
+    variable reaches it."""
+    pub, why = release_key(root, release, commit)
+    if why:
+        return None, why
+    at = owner_tag(release, repository)
+    if at is None:
+        return None, f"RELEASE_TAG_UNVERIFIED: the tag {release} cannot be read from the Owner's repository {repository}"
+    if at != commit:
+        return None, f"RELEASE_TAG_MISMATCH: the Owner's repository tags {release} on {at}, not {commit}"
+    return pub, None
+
+
 AUTH_FORMAT = "bnx-release-authorization/1.0"
 AUTH_KEYS = ("format", "purpose", "release", "commit", "manifest_sha256", "instance_uid", "backup_run_id", "authorized_on",
              "valid_until")
@@ -120,7 +228,8 @@ UUID_RE = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 # the executable source of a release (paths relative to the repository root; directories are walked)
 SOURCE = ("apps/executor", "apps/pwa/public", "apps/worker/src", "apps/worker/node", "apps/worker/package.json",
           "apps/worker/package-lock.json", "apps/worker/wrangler.template.toml", "deploy", "db/bootstrap", "db/tools",
-          "tools/s4/release_sign.py")
+          "spec/sin-detector", "tools/s4/release_sign.py")
+# spec/sin-detector: the Worker and the Executor load the SIN detector specification at run time (PR86-C03)
 SKIP_DIRS = {"__pycache__", "node_modules"}
 
 
@@ -194,7 +303,66 @@ def authorize(private, release, commit, instance_uid, out, manifest=MANIFEST, va
     return doc
 
 
-def verify_authorization(path, public=PUBLIC):
+BIND_PURPOSE = "BIND_OWNER_IDENTITY"
+BIND_KEYS = ("format", "purpose", "release", "commit", "manifest_sha256", "instance_uid", "owner_sub_sha256", "authorized_on",
+             "valid_until")
+
+
+def sub_digest(sub):
+    return hashlib.sha256(f"https://accounts.google.com\n{sub}".encode()).hexdigest()
+
+
+def authorize_bind(private, release, commit, instance_uid, owner_sub, out, manifest=MANIFEST, valid_days=7, today=None):
+    """The Owner's signed BIND_OWNER_IDENTITY (PR93-P1-02): on a real instance the installer binds the Owner's Google subject
+    only with this statement, for this release, commit, manifest, instance and subject (kept as a SHA-256), within its dates."""
+    import datetime as dt
+    import re
+    if not re.fullmatch(r"V[0-9]+\.[0-9]+-R[0-9]{2,}", release or ""):
+        raise ValueError("release: V<major>.<minor>-R<nn>")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
+        raise ValueError("commit: 40 hex")
+    if not re.fullmatch(UUID_RE, instance_uid or ""):
+        raise ValueError("instance: the instance uid (bnx.instance_identity)")
+    if not re.fullmatch(r"[0-9]{6,30}", owner_sub or ""):
+        raise ValueError("owner-sub: the numeric Google subject shown by the install probe")
+    if not 1 <= int(valid_days) <= 30:
+        raise ValueError("valid-days: 1 to 30")
+    if os.path.abspath(out).startswith(ROOT + os.sep):
+        raise ValueError("the authorization is kept outside the repository")
+    priv_cls, _, ser = _crypto()
+    k = priv_cls.from_private_bytes(base64.b64decode(open(private).read().strip(), validate=True))
+    on = today or dt.date.today()
+    st = {"format": AUTH_FORMAT, "purpose": BIND_PURPOSE, "release": release, "commit": commit,
+          "manifest_sha256": hashlib.sha256(open(manifest, "rb").read()).hexdigest(), "instance_uid": instance_uid,
+          "owner_sub_sha256": sub_digest(owner_sub), "authorized_on": on.isoformat(),
+          "valid_until": (on + dt.timedelta(days=int(valid_days))).isoformat()}
+    pub = k.public_key().public_bytes(ser.Encoding.Raw, ser.PublicFormat.Raw)
+    doc = {"statement": st, "key_id": key_id(pub), "signature": base64.b64encode(k.sign(canonical(st))).decode()}
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    return doc
+
+
+def bind_problems(st, release, commit, manifest, today, instance_uid, owner_sub):
+    """What does not match in a verified BIND_OWNER_IDENTITY statement (empty when it authorizes this binding here and now)"""
+    import datetime as dt
+    p = [name for name, key, want in (("release", "release", release), ("commit", "commit", commit),
+                                      ("instance", "instance_uid", instance_uid)) if st.get(key) != want]
+    if st.get("manifest_sha256") != hashlib.sha256(open(manifest, "rb").read()).hexdigest():
+        p.append("manifest")
+    if st.get("owner_sub_sha256") != sub_digest(owner_sub):
+        p.append("subject")
+    try:
+        on, until = dt.date.fromisoformat(st["authorized_on"]), dt.date.fromisoformat(st["valid_until"])
+        if not (on <= today <= until) or until > on + dt.timedelta(days=30):
+            p.append("date")
+    except (KeyError, TypeError, ValueError):
+        p.append("date")
+    return p
+
+
+def verify_authorization(path, public=PUBLIC, purpose="PRODUCTION_DEPLOY"):
     """(statement or None, reason): VALID only for a well-formed statement signed by the key in public. The caller checks
     that the statement names its release, commit, manifest, instance and date."""
     if not os.path.exists(public):
@@ -207,7 +375,8 @@ def verify_authorization(path, public=PUBLIC):
     try:
         doc = json.load(open(path))
         st = doc["statement"]
-        if not isinstance(st, dict) or set(st) != set(AUTH_KEYS) or st["format"] != AUTH_FORMAT or st["purpose"] != "PRODUCTION_DEPLOY":
+        keys = BIND_KEYS if purpose == BIND_PURPOSE else AUTH_KEYS
+        if not isinstance(st, dict) or set(st) != set(keys) or st["format"] != AUTH_FORMAT or st["purpose"] != purpose:
             return None, "AUTHORIZATION_FORMAT"
         if doc.get("key_id") != key_id(raw):
             return None, "KEY_MISMATCH"
@@ -272,6 +441,9 @@ def main():
     z.add_argument("--commit", required=True); z.add_argument("--instance", required=True); z.add_argument("--backup", required=True)
     z.add_argument("--valid-days", type=int, default=14)
     z.add_argument("--manifest", default=MANIFEST); z.add_argument("--out", required=True)
+    y = sub.add_parser("authorize-bind"); y.add_argument("--private", required=True); y.add_argument("--release", required=True)
+    y.add_argument("--commit", required=True); y.add_argument("--instance", required=True); y.add_argument("--owner-sub", required=True)
+    y.add_argument("--valid-days", type=int, default=7); y.add_argument("--manifest", default=MANIFEST); y.add_argument("--out", required=True)
     w = sub.add_parser("verify-authorization"); w.add_argument("--file", required=True); w.add_argument("--public", default=PUBLIC)
     x = sub.add_parser("check-source"); x.add_argument("--manifest", default=MANIFEST)
     a = ap.parse_args()
@@ -282,6 +454,10 @@ def main():
     if a.cmd == "authorize":
         d = authorize(a.private, a.release, a.commit, a.instance, a.out, a.manifest, a.valid_days, backup_run_id=a.backup)
         print(f"authorization for {a.release} written to {a.out}, valid until {d['statement']['valid_until']}")
+        return 0
+    if a.cmd == "authorize-bind":
+        d = authorize_bind(a.private, a.release, a.commit, a.instance, a.owner_sub, a.out, a.manifest, a.valid_days)
+        print(f"binding authorization for {a.release} written to {a.out}, valid until {d['statement']['valid_until']}")
         return 0
     if a.cmd == "verify-authorization":
         st, why = verify_authorization(a.file, a.public)

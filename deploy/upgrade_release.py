@@ -9,10 +9,14 @@ changes, then upgrades:
 
   1. the release, before connecting: --release must be the Worker release the release manifest was built for (worker.version);
      every migration the manifest lists must be in --dir with the SHA-256 the manifest gives, and --dir must hold no other
-     migration (RELEASE_MISMATCH); the executable source this tool runs from (deploy/, the runner, the Worker, the Executor, the
+     migration, and nothing else: one inventory (db/tools/run_migrations.py inventory: <4 digits>_<name>.sql, no version twice)
+     that the runner applies again under the same check (RELEASE_MISMATCH; PR86-C02); the executable source this tool runs from (deploy/, the runner, the Worker, the Executor, the
      PWA, the bootstrap files: tools/s4/release_sign.py SOURCE) must equal the manifest's list (SOURCE_MISMATCH); the tree must
      be a git checkout of --commit (COMMIT_MISMATCH); and the manifest must carry a valid signature of the Owner's release key
-     (--public, default the committed release/release-signing.pub; RELEASE_UNSIGNED). The target schema head is the manifest's
+     (RELEASE_UNSIGNED). The key is never named by the caller (PR86-C01): it is release/release-signing.pub as committed at the
+     Owner-created tag refs/tags/<release>, which must name --commit both in the checkout and on the Owner's repository
+     (RELEASE_REPOSITORY; RELEASE_TAG_MISSING, RELEASE_TAG_MISMATCH, RELEASE_TAG_UNVERIFIED, RELEASE_KEY_MISSING,
+     RELEASE_KEY_MISMATCH). The target schema head is the manifest's
      newest migration. A database newer than the release is refused (SCHEMA_NEWER).
   2. the first upgrade (a schema before 9089 has no in-app authorizations): --first-upgrade with the Owner's signed
      PRODUCTION_DEPLOY statement (--authorization FILE, made with tools/s4/release_sign.py authorize on the Owner's machine; the
@@ -33,7 +37,7 @@ changes, then upgrades:
   3. later upgrades (the schema has the upgrade record): bnx.release_upgrade_begin consumes an AVAILABLE in-app
      PRODUCTION_DEPLOY recorded by the Owner for this release on this instance (9089: OWNER_AUTHORIZATION_MISSING otherwise) and
      requires the latest verified backup, a PASS restore drill of it and business tables unchanged since; then the migrations
-     run with db/tools/run_migrations.py, each in one transaction (a failed migration is rolled back and the run is closed
+     run with db/tools/run_migrations.py --manifest (it applies only the manifest's files, checked again on the bytes it reads), each in one transaction (a failed migration is rolled back and the run is closed
      FAILED), and bnx.release_upgrade_complete closes the run. A run that stopped half way is resumed by running the same
      command again (the open run is RESUMED, no second authorization is taken).
 
@@ -44,7 +48,7 @@ schema whose head is not the one the newest ended run recorded (migrations appli
 requests whose schema it does not support (fail closed), so the upgrade runs in a quiet window.
 
 Usage:
-  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40 [--public KEY]
+  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40
   upgrade_release.py --dsn … --release V2.0-R01 --commit SHA40 --first-upgrade --authorization FILE [--lock-timeout 15s]
   upgrade_release.py --dsn … status
 Exit 0 on success or when already at the release, 2 when a step is refused (REFUSED CODE: detail on stderr), 1 on any other
@@ -63,7 +67,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MIGRATIONS = os.path.join(ROOT, "db", "migrations")
 MANIFEST = os.path.join(ROOT, "release", "manifest.json")
 RUNNER = os.path.join(ROOT, "db", "tools", "run_migrations.py")
-PUBLIC = os.path.join(ROOT, "release", "release-signing.pub")
+# Tests only (AT-BR-LIFE upgrade_tool): an in-process function (release, commit) -> public key path that stands in for the
+# production trust anchor with a synthetic key. No command-line option and no environment variable reaches it (PR86-C01).
+TEST_TRUST = None
 RECORD_FROM = "9089"
 CLASSES_FROM = "9088"      # the migration that classes every table as business or not (bnx.clean_start_class)
 CLASS_ROW = re.compile(r"\('([a-z_]+\.[a-z0-9_]+)', '(?:CLEAR|KEEP|PARTIAL)', (true|false),")
@@ -73,8 +79,8 @@ INJECT = ("after_migrations", "after_record", "before_commit")
 sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
 sys.path.insert(0, os.path.join(ROOT, "db", "tools"))
 import release_sign  # noqa: E402
+RELEASE_REPOSITORY = release_sign.RELEASE_REPOSITORY     # the Owner's repository: its tags are the Owner's releases
 import run_migrations as RM  # noqa: E402
-FILE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
 
 
 class Refused(Exception):
@@ -127,7 +133,10 @@ def check_release(a):
     if version != a.release:
         raise Refused(f"RELEASE_MISMATCH: the manifest is {version}, not {a.release}")
     listed = {x["file"]: x["sha256"] for x in m["migrations"]}
-    files = sorted(f for f in os.listdir(a.dir) if FILE.match(f))
+    try:
+        files = RM.inventory(a.dir)     # the runner's own inventory: malformed names and duplicate versions are refused here
+    except RM.Stop as e:
+        raise Refused(f"RELEASE_MISMATCH: {str(e)[5:]}") from None
     extra = sorted(set(files) - set(listed))
     missing = sorted(set(listed) - set(files))
     changed = sorted(f for f in set(files) & set(listed) if sha256(os.path.join(a.dir, f)) != listed[f])
@@ -137,15 +146,35 @@ def check_release(a):
     src = release_sign.check_source(a.manifest, ROOT)
     if src:
         raise Refused("SOURCE_MISMATCH: the executable source differs from the manifest: " + ", ".join(src[:5]))
-    r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], capture_output=True, text=True)
-    at = r.stdout.strip() if r.returncode == 0 else None
+    r = release_sign.git_isolated(["rev-parse", "--verify", "HEAD"], cwd=ROOT)
+    at = r.stdout.decode().strip() if r.returncode == 0 else None
     if at != a.commit:
         raise Refused(f"COMMIT_MISMATCH: the tool runs from {'commit ' + at if at else 'a tree that is not a git checkout'}, "
                       f"not the release commit {a.commit}")
+    a.public = trusted_key(a)
     ok, why = release_sign.verify(a.public, a.manifest)
     if not ok:
-        raise Refused(f"RELEASE_UNSIGNED: the manifest signature is {why} (release_sign.py sign; public key {a.public})")
-    return max(FILE.match(f).group(1) for f in listed)
+        raise Refused(f"RELEASE_UNSIGNED: the manifest signature is {why} (release_sign.py sign with the Owner's key of the tag)")
+    a.listed = listed
+    return max(f[:4] for f in listed)
+
+
+def owner_tag(release, repository=RELEASE_REPOSITORY):
+    """-> the commit the Owner's repository tags as the release, or None (release_sign.owner_tag)"""
+    return release_sign.owner_tag(release, repository)
+
+
+def trusted_key(a, root=None, repository=None):
+    """-> the Owner's release-signing public key for this release (PR86-C01): committed at the Owner-created tag, which must
+    name the release commit in this checkout and on the Owner's repository (release_sign.owner_release_key, the same check as
+    the release gate and the installer). root and repository are for in-process tests only (default: this checkout and
+    RELEASE_REPOSITORY); no command-line option or environment variable reaches them."""
+    if TEST_TRUST is not None:
+        return TEST_TRUST(a.release, a.commit)
+    pub, why = release_sign.owner_release_key(root or ROOT, a.release, a.commit, repository or RELEASE_REPOSITORY)
+    if why:
+        raise Refused(why)
+    return pub
 
 
 def head(cx):
@@ -169,8 +198,8 @@ def status(cx):
     return r
 
 
-def migrate(dsn, mdir):
-    p = subprocess.run([sys.executable, RUNNER, "--dsn", dsn, "--dir", mdir], capture_output=True, text=True)
+def migrate(dsn, mdir, manifest):
+    p = subprocess.run([sys.executable, RUNNER, "--dsn", dsn, "--dir", mdir, "--manifest", manifest], capture_output=True, text=True)
     applied = [ln.split()[1] for ln in p.stdout.splitlines() if ln.startswith("apply ")]
     return p.returncode, applied, (p.stdout + p.stderr).strip().splitlines()[-3:]
 
@@ -253,7 +282,10 @@ def first_upgrade_checks(cx, a):
 
 def first_upgrade(cx, a, now, target, out):
     """the first upgrade, one transaction: freeze, checks, migrations, record, completion, commit"""
-    bodies, hashes, names = RM.load(a.dir)
+    try:
+        bodies, hashes, names = RM.load(a.dir, expected=a.listed)     # the verified set is the applied set (PR86-C02)
+    except RM.Stop as e:
+        raise Refused(f"RELEASE_MISMATCH: {str(e)[5:]}") from None
     applied, step = [], "freeze"
     cur = cx.cursor()
     try:
@@ -344,7 +376,7 @@ def run(a, out):
                 return 0
         r = call(cx, "select bnx.release_upgrade_begin(%s, %s, %s, %s)", (a.release, a.commit, now, target))
         run_id, from_head = r["run_id"], r["from_head"]
-    rc, applied, tail = migrate(a.dsn, a.dir)
+    rc, applied, tail = migrate(a.dsn, a.dir, a.manifest)
     with connect(a.dsn) as cx:
         if rc != 0:
             call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'FAILED', %s::jsonb)",
@@ -374,8 +406,6 @@ def main(argv=None):
     ap.add_argument("--first-upgrade", action="store_true", help="the first upgrade to a schema with in-app authorizations")
     ap.add_argument("--authorization", help="the Owner's signed PRODUCTION_DEPLOY of this release for this instance and its "
                                             "latest verified backup (tools/s4/release_sign.py authorize)")
-    ap.add_argument("--public", default=PUBLIC, help="the Owner's release-signing public key (default: the committed one); "
-                                                    "verifies the manifest signature and the first-upgrade authorization")
     ap.add_argument("--lock-timeout", default="15s", help="first upgrade: how long to wait for the business-table locks")
     ap.add_argument("--inject-failure", choices=INJECT, help="first upgrade: fail at this point (atomicity test; everything is rolled back)")
     ap.add_argument("--json", action="store_true")

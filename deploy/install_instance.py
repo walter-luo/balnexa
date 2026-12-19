@@ -15,18 +15,23 @@ owner, or a local stand-in). Synthetic data only. Steps (each re-runnable):
      `wrangler secret put`.
 The data class (synthetic, owner_test or real) is written once, at the first install; a re-run keeps the database's class and
 refuses a different --data-class (MIXED_DATA_CLASS, WP13 BR-INST-1), so a test configuration is never rendered for a real
-instance or the reverse.
+instance or the reverse. The effective class is read from the database before anything is validated or changed (PR93-P1-02):
+an installed instance is never taken as synthetic by default (INSTANCE_CLASS_UNKNOWN, INSTANCE_CLASS_UNREADABLE), and an
+existing real instance needs the Owner's signed release and trust anchor whether or not --data-class is given; on a real
+instance --bind-owner-sub also needs the Owner's signed BIND_OWNER_IDENTITY (--bind-authorization).
 Secrets go to --secrets-dir (mode 0600, outside the repository) and are never printed.
 
 Usage:
   install_instance.py --pg "host=127.0.0.1 port=15432 dbname=balnexa user=balnexa_owner password=… sslmode=disable"
                       --runtime-host ep-….us-east-2.aws.neon.tech --project-id synthetic-test-01 --owner-name "Owner"
                       --worker-name balnexa-test --app-origin https://balnexa-test.<sub>.workers.dev --kv-id … --google-client-id …
-  install_instance.py … --bind-owner-sub SUB      (after the probe: adds the Owner's Google identity, removes the placeholder)
+  install_instance.py … --bind-owner-sub SUB      (after the probe: adds the Owner's Google identity, removes the placeholder;
+                                                   a real instance also needs --bind-authorization FILE, PR93-P1-02)
   install_instance.py … --plan                    (INS-2: validate every input and print the steps; touches nothing)
   install_instance.py … --require-signed          (INS-1: refuse a release without a valid Owner signature; see
                                                    tools/s4/release_sign.py. The migration files are always checked against
-                                                   release/manifest.json)
+                                                   release/manifest.json. --data-class real always requires it, with the
+                                                   Owner's key committed at the release tag only)
 """
 import argparse, hashlib, json, os, re, secrets, subprocess, sys, uuid
 import psycopg
@@ -40,9 +45,35 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
 import release_sign  # noqa: E402
 
 
+OWNER_REPOSITORY = release_sign.RELEASE_REPOSITORY   # the Owner's repository (in-process tests may point it at a synthetic one)
+
+
+def real_release_key(root, repository=None):
+    """(public key path, None) or (None, "CODE: reason") for a real instance: the release named by the checkout's manifest, its
+    commit the checkout's HEAD, the key committed at the Owner's tag, which the Owner's repository must also name on that commit
+    (release_sign.owner_release_key, PR86-C01); fails closed when the tag is absent, on another commit or unreadable"""
+    try:
+        rel = (json.load(open(os.path.join(root, "release", "manifest.json"))).get("worker") or {}).get("version")
+    except (OSError, ValueError):
+        rel = None
+    r = release_sign.git_isolated(["rev-parse", "--verify", "HEAD"], cwd=root)
+    if not isinstance(rel, str) or not rel or r.returncode:
+        return None, "RELEASE_TAG_MISSING: no release version in the manifest or no commit in the checkout"
+    return release_sign.owner_release_key(root, rel, r.stdout.decode().strip(), repository or OWNER_REPOSITORY)
+
+
 def release_status(a):
-    """INS-1: (signature verdict, migration-file problems). The files are checked against the manifest on every install."""
-    pub = getattr(a, "release_pub", None) or release_sign.PUBLIC
+    """INS-1: (signature verdict, migration-file problems). The files are checked against the manifest on every install. A real
+    instance (--data-class real) trusts only the Owner's key committed at the release tag, with the tag confirmed on the
+    Owner's repository (real_release_key, PR86-C01): --release-pub is refused for it and the signature is required."""
+    if getattr(a, "data_class", None) == "real":
+        if getattr(a, "release_pub", None):
+            return "RELEASE_PUB_REFUSED", release_sign.check_files()
+        pub, why = real_release_key(ROOT)
+        if why:
+            return why.split(":")[0], release_sign.check_files()
+    else:
+        pub = getattr(a, "release_pub", None) or release_sign.PUBLIC
     ok, why = release_sign.verify(pub)
     return why, release_sign.check_files()
 
@@ -73,20 +104,71 @@ def save(path, data):
 MODULES = {"Canada", "International", "CRA"}
 
 
-def installed_data_class(a, st):
-    """The data class of an instance already installed in this database, read as bnx_migrator with the kept password; None for
-    a database not installed yet (or not readable before the first install)."""
-    pw = (st.get("passwords") or {}).get("bnx_migrator")
-    if not pw:
-        return None
+class Refused(Exception):
+    pass
+
+
+CLASSES = ("synthetic", "owner_test", "real")
+
+
+def instance_class(a, st):
+    """PR93-P1-02: the effective data class, decided before anything is changed. -> (state, class, instance_uid):
+    ("new", --data-class or synthetic, None) when no instance is installed in the database, ("installed", the database's
+    class, uid) when one is. The database is read (never written) as the installer identity acting as bnx_definer, or else as
+    bnx_migrator with the kept password. Refuses INSTANCE_UNREACHABLE (no connection), INSTANCE_CLASS_UNREADABLE (an instance
+    exists but cannot be read) and INSTANCE_CLASS_UNKNOWN (an instance without a valid data class): an existing instance is
+    never taken as synthetic by default."""
     try:
-        with psycopg.connect(as_role(a.pg, "bnx_migrator", pw), connect_timeout=10) as cx:
-            cx.execute("set role bnx_definer")
-            if not cx.execute("select to_regclass('bnx.instance_identity') is not null and exists (select 1 from bnx.instance_identity)").fetchone()[0]:
-                return None
-            return cx.execute("select coalesce((select value #>> '{}' from bnx.household_setting where key = 'data_class'), 'synthetic')").fetchone()[0]
-    except psycopg.Error:
-        return None
+        with psycopg.connect(a.pg, connect_timeout=10) as cx:
+            # pg_catalog is readable by every role, so an installer without rights on schema bnx still sees that an instance
+            # exists (and is then refused INSTANCE_CLASS_UNREADABLE below), never that there is none
+            if not cx.execute("select exists (select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n "
+                              "on n.oid = c.relnamespace where n.nspname = 'bnx' and c.relname = 'instance_identity')").fetchone()[0]:
+                return "new", a.data_class or "synthetic", None
+    except psycopg.Error as e:
+        raise Refused(f"INSTANCE_UNREACHABLE: the database cannot be read as the installer ({type(e).__name__})")
+    sql_uid = "select instance_uid::text from bnx.instance_identity"
+    sql_dc = "select value #>> '{}' from bnx.household_setting where key = 'data_class'"
+    tries = [a.pg]
+    pw = (st.get("passwords") or {}).get("bnx_migrator")
+    if pw:
+        tries.append(as_role(a.pg, "bnx_migrator", pw))
+    for dsn in tries:
+        try:
+            with psycopg.connect(dsn, connect_timeout=10) as cx:
+                cx.execute("set role bnx_definer")
+                uid = cx.execute(sql_uid).fetchone()
+                if uid is None:
+                    return "new", a.data_class or "synthetic", None
+                dc = cx.execute(sql_dc).fetchone()
+                cx.rollback()
+        except psycopg.Error:
+            continue
+        if dc is None or dc[0] not in CLASSES:
+            raise Refused("INSTANCE_CLASS_UNKNOWN: an instance is installed in this database without a valid data class; nothing "
+                          "is changed (an existing instance is never treated as synthetic by default)")
+        return "installed", dc[0], uid[0]
+    raise Refused("INSTANCE_CLASS_UNREADABLE: an instance is installed in this database but its data class cannot be read as the "
+                  "installer or as bnx_migrator; nothing is changed")
+
+
+def bind_authorization_problems(a, uid):
+    """PR93-P1-02: on a real instance the Owner's subject is bound only with the Owner's signed BIND_OWNER_IDENTITY for this
+    release, commit, manifest, instance and subject, verified with the key committed at the Owner's tag"""
+    import datetime as dt
+    f = getattr(a, "bind_authorization", None)
+    if not f:
+        return ["--bind-owner-sub on a real instance needs --bind-authorization (release_sign.py authorize-bind on the Owner's machine)"]
+    pub, why = real_release_key(ROOT)
+    if why:
+        return [f"--bind-authorization: the release trust anchor is {why.split(':')[0]}"]
+    st, why = release_sign.verify_authorization(f, pub, purpose=release_sign.BIND_PURPOSE)
+    if st is None:
+        return [f"--bind-authorization: {why}"]
+    rel = (json.load(open(release_sign.MANIFEST)).get("worker") or {}).get("version")
+    head = release_sign.git_isolated(["rev-parse", "--verify", "HEAD"], cwd=ROOT).stdout.decode().strip()
+    bad = release_sign.bind_problems(st, rel, head, release_sign.MANIFEST, dt.date.today(), uid, a.bind_owner_sub)
+    return [f"--bind-authorization names another {', '.join(bad)}"] if bad else []
 
 
 def validate(a):
@@ -103,7 +185,7 @@ def validate(a):
     if a.bind_owner_sub is not None:                     # binding touches only the identity table: the other inputs are unused
         if not re.fullmatch(r"[0-9]{6,30}", a.bind_owner_sub):
             p.append("--bind-owner-sub must be the numeric Google subject shown by the install probe")
-        return p
+        return p + release_problems(a)                  # PR93-P1-02: the release is verified for a binding too
     if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{3,253}", a.runtime_host or ""):
         p.append("--runtime-host must be a host name")
     if not re.fullmatch(r"[a-z][a-z0-9-]{2,40}", a.project_id or ""):
@@ -124,10 +206,15 @@ def validate(a):
         p.append("--kv-id must be a 32-hex Cloudflare KV namespace id")
     if not re.fullmatch(r"[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com", a.google_client_id or ""):
         p.append("--google-client-id must be a Google OAuth web client id")
+    return p + release_problems(a)
+
+
+def release_problems(a):
     why, files = release_status(a)
+    p = []
     if files:
         p.append("release: the migration files differ from release/manifest.json (" + ", ".join(files[:5]) + ")")
-    if getattr(a, "require_signed", False) and why != "VALID":
+    if (getattr(a, "require_signed", False) or getattr(a, "data_class", None) == "real") and why != "VALID":
         p.append(f"--require-signed: the release signature is {why}")
     return p
 
@@ -145,7 +232,7 @@ def plan(a):
     return "install plan (nothing done):\n  " + "\n  ".join(steps)
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--pg", required=True, help="libpq conninfo of the installer identity")
     ap.add_argument("--runtime-host", required=True, help="database host the Worker uses (Neon endpoint host)")
@@ -164,24 +251,42 @@ def main():
                     help="where the rendered Worker configuration is written (default apps/worker/wrangler.toml, not committed)")
     ap.add_argument("--secrets-dir", default=os.path.expanduser("~/.balnexa"))
     ap.add_argument("--bind-owner-sub")
+    ap.add_argument("--bind-authorization", help="the Owner's signed BIND_OWNER_IDENTITY (release_sign.py authorize-bind); required "
+                                                 "to bind on a real instance (PR93-P1-02)")
     ap.add_argument("--plan", action="store_true", help="validate the inputs and print the steps; touch nothing (INS-2)")
     ap.add_argument("--require-signed", action="store_true", help="refuse an unsigned or wrongly signed release (INS-1)")
-    ap.add_argument("--release-pub", help="Ed25519 public key file (default release/release-signing.pub)")
-    a = ap.parse_args()
+    ap.add_argument("--release-pub", help="Ed25519 public key file (default release/release-signing.pub); refused for "
+                                          "--data-class real, which trusts only the key committed at the release tag (PR86-C01)")
+    a = ap.parse_args(argv)
+    try:
+        conninfo_to_dict(a.pg)["dbname"]
+    except Exception:  # noqa: BLE001
+        sys.exit("invalid installer input:\n  --pg is not a libpq conninfo")
+    spath = os.path.join(a.secrets_dir, f"{a.project_id}.secrets.json")
+    st = load(spath)
+    # PR93-P1-02: the effective data class comes from the database before anything is validated or changed; --data-class only
+    # names the class of a new instance, and an existing real instance needs the Owner's trust anchor whatever the arguments
+    try:
+        state, eff, uid0 = instance_class(a, st)
+    except Refused as e:
+        if not a.plan:
+            sys.exit(str(e))
+        state, eff, uid0 = "unchecked", a.data_class or "synthetic", None
+        print(f"note: {e}; the plan assumes data class {eff}")
+    if state == "installed" and a.data_class is not None and a.data_class != eff:
+        sys.exit(f"MIXED_DATA_CLASS: this instance was installed as {eff}; --data-class {a.data_class} is refused "
+                 "(a test configuration is never rendered for a real instance, nor the reverse)")
+    a.data_class = eff
     problems = validate(a)
+    if not problems and a.bind_owner_sub is not None and eff == "real":
+        problems = bind_authorization_problems(a, uid0)
     if problems:
-        sys.exit("invalid installer input:\n  " + "\n  ".join(problems))
+        sys.exit(f"invalid installer input (data class {eff}, {state}):\n  " + "\n  ".join(problems))
     if a.plan:
         print(plan(a))
         return
     os.makedirs(a.secrets_dir, mode=0o700, exist_ok=True)
-    spath = os.path.join(a.secrets_dir, f"{a.project_id}.secrets.json")
-    st = load(spath)
     dbname = conninfo_to_dict(a.pg)["dbname"]
-    dc0 = installed_data_class(a, st)                    # WP13 (BR-INST-1): refuse before anything is touched
-    if dc0 is not None and a.data_class is not None and a.data_class != dc0:
-        sys.exit(f"MIXED_DATA_CLASS: this instance was installed as {dc0}; --data-class {a.data_class} is refused "
-                 "(a test configuration is never rendered for a real instance, nor the reverse)")
 
     if a.bind_owner_sub:
         mig = as_role(a.pg, "bnx_migrator", st["passwords"]["bnx_migrator"])
@@ -239,8 +344,9 @@ def main():
         if idt:
             uid = str(idt[0]); print("skip install (installed)")
             # WP13 (BR-INST-1): the data class is written once; a re-run renders the installed class and refuses another
-            dc = cx.execute("select coalesce((select value #>> '{}' from bnx.household_setting where key = 'data_class'), 'synthetic')").fetchone()[0]
-            if a.data_class is not None and a.data_class != dc:
+            dc = cx.execute("select value #>> '{}' from bnx.household_setting where key = 'data_class'").fetchone()
+            dc = dc[0] if dc else None
+            if dc not in CLASSES or dc != a.data_class:         # decided before any change (instance_class); never defaulted
                 sys.exit(f"MIXED_DATA_CLASS: this instance was installed as {dc}; --data-class {a.data_class} is refused "
                          "(a test configuration is never rendered for a real instance, nor the reverse)")
             a.data_class = dc

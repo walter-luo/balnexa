@@ -528,6 +528,9 @@ def t_signed_release(server, ev):    # noqa: ARG001 - no database needed
         dflt = I.validate(types.SimpleNamespace(**base))
         req = I.validate(types.SimpleNamespace(**base, require_signed=True))
         req_pub = I.validate(types.SimpleNamespace(**base, require_signed=True, release_pub=pub))
+        # PR86-C01: a real instance trusts no caller-named key, and needs the signature of the key committed at the release tag
+        real_pub = I.validate(types.SimpleNamespace(**base, data_class="real", release_pub=pub))
+        real = I.validate(types.SimpleNamespace(**base, data_class="real"))
         plan = subprocess.run([sys.executable, os.path.join(h.ROOT, "deploy", "install_instance.py"), "--pg", base["pg"], "--runtime-host",
                                base["runtime_host"], "--project-id", base["project_id"], "--app-origin", base["app_origin"], "--kv-id",
                                base["kv_id"], "--google-client-id", base["google_client_id"], "--secrets-dir", "/nonexistent-dir", "--plan"],
@@ -542,11 +545,13 @@ def t_signed_release(server, ev):    # noqa: ARG001 - no database needed
     check(clean == [] and sorted(dirty) == sorted([f"CHANGED {last}", "UNLISTED 9999_s4_unlisted.sql"]), f"{clean} {dirty}")
     check(dflt == [] and req == ["--require-signed: the release signature is NO_PUBLIC_KEY"]
           and req_pub == ["--require-signed: the release signature is UNSIGNED"] and plan.returncode == 0
-          and "0. release: signature NO_PUBLIC_KEY; migration files match" in plan.stdout, f"{dflt} {req} {req_pub} {plan.stdout} {plan.stderr}")
+          and real_pub == ["--require-signed: the release signature is RELEASE_PUB_REFUSED"]
+          and len(real) == 1 and real[0].split(" is ")[1] in ("RELEASE_TAG_MISSING", "RELEASE_TAG_MISMATCH", "RELEASE_TAG_UNVERIFIED", "RELEASE_KEY_MISSING", "UNSIGNED")
+          and "0. release: signature NO_PUBLIC_KEY; migration files match" in plan.stdout, f"{dflt} {req} {req_pub} {real_pub} {real} {plan.stdout} {plan.stderr}")
     return (f"key {kid.translate(str.maketrans('0123456789abcdef', 'abcdefghijklmnop'))} (hex as letters a-p): private key 0600 and refused inside the repository; unsigned -> UNSIGNED, signed -> VALID, edited manifest -> "
             f"MANIFEST_CHANGED, edited digest -> SIGNATURE_INVALID, other key -> KEY_MISMATCH, no key -> NO_PUBLIC_KEY; an edited and an "
             f"unlisted migration are reported; the installer passes the unsigned repository release by default, refuses it with "
-            f"--require-signed (no key / unsigned), and --plan reports the release state")
+            f"--require-signed (no key / unsigned), a real instance refuses --release-pub and needs the key committed at the release tag, and --plan reports the release state")
 
 
 def base64_len(s):

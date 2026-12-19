@@ -991,7 +991,22 @@ def life_isolation(server, fx, exp):
             raise R.Mismatch(f"installer failed: {first.stdout[-800:]} {first.stderr[-800:]}")
         rendered = re.search(r'^BNX_DATA_CLASS = "([a-z_]+)"$', open(out).read(), re.M)
         os.remove(out)
-        mixed = run_installer(server, idb, tmp, out, "--data-class", "real")
+        mixed = run_installer(server, idb, tmp, out, "--data-class", "owner_test")
+        # PR86-C01: a new real instance needs the release signed by the key committed at the release tag (refused before the
+        # database is touched: this tree's release is not tagged with a committed key). The installed synthetic instance above
+        # keeps its class (MIXED_DATA_CLASS); an installed real instance is AT-INST-REAL-01 (run_s4_core32.py, PR93-P1-02).
+        rdb = idb + "_real"
+        with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as su:
+            su.execute(f"create database {rdb}")
+        try:
+            real = run_installer(server, rdb, tmp, out, "--data-class", "real")
+            with psycopg.connect(h.dsn(server, "postgres", rdb)) as cx:
+                untouched = cx.execute("select count(*) from pg_namespace where nspname = 'bnx'").fetchone()[0] == 0
+        finally:
+            with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as su:
+                su.execute(f"drop database if exists {rdb} with (force)")
+        act["installer_real_needs_tag_key"] = (bool(real.returncode) and untouched and not os.path.exists(out)
+                                               and "--require-signed: the release signature is" in (real.stdout + real.stderr))
         act["installer_rerun_other_class"] = "MIXED_DATA_CLASS" if mixed.returncode and "MIXED_DATA_CLASS" in (mixed.stdout + mixed.stderr) else f"exit {mixed.returncode}"
         act["rerun_touched_nothing"] = not os.path.exists(out) and "skip B001" not in mixed.stdout and "ok passwords" not in mixed.stdout
         same = run_installer(server, idb, tmp, out)
@@ -1012,6 +1027,7 @@ def life_isolation(server, fx, exp):
         act["worker_b9"] = "NOT_TESTED" if r.get("status") == "NOT_TESTED" else ",".join(n.split(" ")[0] for n in r["passed"])
         want = {"identity_update": pins["identity_update"], "identity_delete": pins["identity_delete"],
                 "installer_functions_runtime": pins["installer_functions_runtime"], "installer_rerun_other_class": pins["installer_rerun_other_class"],
+                "installer_real_needs_tag_key": True,
                 "rerun_touched_nothing": True, "rendered_data_class": pins["rendered_data_class"], "installed_class": pins["rendered_data_class"],
                 "worker_b9": pins["worker_b9"], "skills_recorded": True, "skills_rerun_recorded": 0}
         if act != want:
@@ -1025,9 +1041,10 @@ def life_isolation(server, fx, exp):
             su.execute(f"drop database if exists {idb} with (force)")
 
 
-def gate_root(base):
+def gate_root(base, keys=None):
     """A synthetic repository: release V9.0-R01 (all migrations up to the one before head) tagged, then V9.0-R02 adding the
-    last migration, with its CHANGELOG section (citing an issue and a BR identifier), a Business Requirements file defining
+    last migration (and, with keys, the Owner's synthetic release-signing public key, private key kept in keys: the production
+    trust anchor is the key committed at the tag, PR86-C01), with its CHANGELOG section (citing an issue and a BR identifier), a Business Requirements file defining
     that identifier, executable source files listed in the manifest, rollback procedure, tag and regression records naming the
     commit and its manifest. Synthetic values only."""
     def run(*a):
@@ -1058,6 +1075,8 @@ def gate_root(base):
     open(os.path.join(base, "CHANGELOG.md"), "w").write("# Changelog\n\n## V9.0-R02 — 2026-12-20\n\n- Synthetic change (#101, BR-OPS-2), migration "
                                                          f"{mig[-1][:4]}. Operator action: none.\n\n## V9.0-R01 — 2026-12-01\n\n- Synthetic first release (#100).\n")
     open(os.path.join(base, "docs", "Rollback.md"), "w").write("# Rollback\n\nRestore the last verified backup; redeploy the previous Worker.\n")
+    if keys:
+        RSG.keygen(os.path.join(keys, "release.key"), os.path.join(base, "release", "release-signing.pub"))
     run("add", "-A"); run("commit", "-q", "-m", "V9.0-R02"); run("tag", "V9.0-R02")
     sha = subprocess.run(["git", "-C", base, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     msha = hashlib.sha256(open(os.path.join(base, "release", "manifest.json"), "rb").read()).hexdigest()
@@ -1070,7 +1089,7 @@ def gate_root(base):
                 "blackbox": "# pass 5\n# fail 0\n", f"pwa_{pg}": "# pass 3\n# fail 0\n"}
         for n, t in outs.items():
             open(os.path.join(d, n + ".txt"), "w").write(t)
-        open(os.path.join(d, "INDEX.md"), "w").write(f"# Regression record\n\n- Commit: `{sha}`\n- Manifest: `{msha}`\n- Label: `{lab}`\n\n"
+        open(os.path.join(d, "INDEX.md"), "w").write(f"# Regression record\n\n- Commit: `{sha}`\n- Manifest: `{msha}`\n- Tree: clean\n- Label: `{lab}`\n\n"
                                                      "**Totals:** 100 pass, 0 fail, 3 skip\n")
     return sha, mig
 
@@ -1081,19 +1100,25 @@ def life_gates(server, fx, exp):
     signed and Owner-authorized production candidate pass, and so does a requirements-driven candidate that cites BR identifiers
     instead of issues (PR86-F09); each missing or failing reference is refused as GATE_MISSING:<gate>, including an undefined or
     uncited BR identifier, an executable source file or a manifest that is not the candidate commit's (PR86-F05), a regression
-    record of another manifest, one whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
+    record of another manifest, one whose tested tree is not stated clean (PR86-C04), one whose raw outputs do not recount to its INDEX totals or that lacks a suite, and a production
     authorization that is only a date and a reference, forged after signing, signed by another key, expired or made for another
-    commit; the gate tool reads files and git only (no network, no database: no production action)."""
+    commit, checked against a key that is not the one committed at the release tag, or whose tag the Owner's repository lacks,
+    names on another commit or cannot be read (PR86-C01), also when caller-controlled git settings (environment or global
+    url.insteadOf) would redirect a plain git read to a tagged copy (PR93-P1-01); the gate tool reads files and git only (its one remote read is the
+    Owner's tag; no database: no production action)."""
     import ast
     base = tempfile.mkdtemp(prefix="bnx-life-gates-")
     keys = tempfile.mkdtemp(prefix="bnx-life-keys-")
     try:
-        sha, mig = gate_root(base)
+        sha, mig = gate_root(base, keys)
+        # the Owner's repository (PR86-C01): a synthetic bare clone holding the tags; production needs the tag there too
+        owner = os.path.join(keys, "owner.git")
+        subprocess.run(["git", "clone", "-q", "--bare", base, owner], check=True, capture_output=True)
+        chk = lambda c, repository=owner: RG.check(base, c, repository=repository)     # noqa: E731
         rid = lambda lab: f"2026-12-20_{sha[:7]}_{lab}"                                        # noqa: E731
         good = {"release": "V9.0-R02", "commit": sha, "target": "test", "data_class": "synthetic", "issues": [101],
                 "regression": [rid("pg16-c"), rid("pg17-c"), rid("pg17-icu-en-CA")],
                 "rollback": {"previous_release": "V9.0-R01", "procedure": "docs/Rollback.md"}, "log": "Balnexa_Daily_Log_2026-12 2026-12-20"}
-        RSG.keygen(os.path.join(keys, "release.key"), os.path.join(base, "release", "release-signing.pub"))
         man = os.path.join(base, "release", "manifest.json")
 
         def authz(tag, **kw):            # the Owner's signed PRODUCTION_DEPLOY (synthetic key and instance uid)
@@ -1103,13 +1128,13 @@ def life_gates(server, fx, exp):
             RSG.authorize(os.path.join(keys, "release.key"), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), arg.pop("out"), **arg)
             return {"file": os.path.join(keys, tag + ".json")}
         auth = authz("good")
-        unsigned = RG.check(base, dict(good, target="production", data_class="real", owner_authorization=auth))
+        unsigned = chk(dict(good, target="production", data_class="real", owner_authorization=auth))
         RSG.sign(os.path.join(keys, "release.key"), man)
         prod = dict(good, target="production", data_class="real", owner_authorization=auth)
-        act = {"test": RG.check(base, good)["refusals"], "production": RG.check(base, prod)["refusals"],
+        act = {"test": chk(good)["refusals"], "production": chk(prod)["refusals"],
                "production_unsigned": unsigned["refusals"],
-               "requirements_only": RG.check(base, dict(good, issues=[], requirements=["BR-OPS-2"]))["refusals"],
-               "evidence_classes": RG.check(base, good)["evidence"]}
+               "requirements_only": chk(dict(good, issues=[], requirements=["BR-OPS-2"]))["refusals"],
+               "evidence_classes": chk(good)["evidence"]}
         # a statement edited after signing, one for another commit, one that has expired, one signed by another key
         forged = os.path.join(keys, "forged.json")
         doc = json.load(open(auth["file"])); doc["statement"]["release"] = "V9.0-R03"; json.dump(doc, open(forged, "w"))
@@ -1137,6 +1162,7 @@ def life_gates(server, fx, exp):
             "regression_other_manifest": (good, (f"EVIDENCE/regression/{rid('pg16-c')}/INDEX.md",
                                                  lambda b: re.sub(rb"Manifest: `[0-9a-f]{64}`", b"Manifest: `" + b"a" * 64 + b"`", b))),
             "regression": (dict(good, regression=[rid("pg16-c"), rid("pg17-c")]), None),
+            "regression_dirty": (good, (f"EVIDENCE/regression/{rid('pg16-c')}/INDEX.md", lambda b: b.replace(b"- Tree: clean", b"- Tree: DIRTY (pg16: ?? x)"))),
             "regression_failed": (good, (f"EVIDENCE/regression/{rid('pg17-c')}/INDEX.md", lambda b: b.replace(b"0 fail", b"2 fail"))),
             "manifest": (good, (f"db/migrations/{mig[-1]}", lambda b: b + b"\n-- edited\n")),
             "migrations": (good, None),
@@ -1151,6 +1177,9 @@ def life_gates(server, fx, exp):
             "authorization_other_commit": (dict(prod, owner_authorization=authz("commit", commit="1" * 40)), None),
             "authorization_expired": (dict(prod, owner_authorization=authz("expired", valid_days=5, today=old_day)), None),
             "authorization_other_key": (dict(prod, owner_authorization=other), None),
+            # PR86-C01: a key put in the working tree after the tag (signature and authorization made with it) is not trusted
+            "authorization_key_replaced": (dict(prod, owner_authorization=other), ("release/release-signing.pub",
+                                                                                  lambda b: open(os.path.join(keys, "other.pub"), "rb").read())),
             "regression_recount": (good, (f"EVIDENCE/regression/{rid('pg16-c')}/pwa_pg16.txt", lambda b: b.replace(b"# fail 0", b"# fail 1"))),
             "regression_incomplete": (good, (f"EVIDENCE/regression/{rid('pg17-c')}/blackbox.txt", None)),
         }
@@ -1170,23 +1199,57 @@ def life_gates(server, fx, exp):
             elif mut:
                 undo = edit(*mut)
             try:
-                refused[name] = RG.check(base, cand)["refusals"]
+                refused[name] = chk(cand)["refusals"]
             finally:
                 if undo:
                     undo()
-        after = RG.check(base, good)["refusals"]
+        # the Owner's repository without the tag, with it on another commit, or unreachable: production fails closed
+        untagged = os.path.join(keys, "owner-untagged.git")
+        subprocess.run(["git", "clone", "-q", "--bare", base, untagged], check=True, capture_output=True)
+        subprocess.run(["git", "-C", untagged, "tag", "-d", "V9.0-R02"], check=True, capture_output=True)
+        moved = os.path.join(keys, "owner-moved.git")
+        subprocess.run(["git", "clone", "-q", "--bare", base, moved], check=True, capture_output=True)
+        subprocess.run(["git", "-C", moved, "tag", "-f", "V9.0-R02", "V9.0-R01^{commit}"], check=True, capture_output=True)
+        for name, repo in (("owner_tag_missing", untagged), ("owner_tag_moved", moved), ("owner_unreachable", os.path.join(keys, "none.git"))):
+            refused[name] = chk(prod, repository=repo)["refusals"]
+        refused["owner_test_target"] = chk(good, repository=os.path.join(keys, "none.git"))["refusals"]   # a test release needs no remote tag
+        # PR93-P1-01: caller-controlled git settings that make a plain git read the tagged copy in place of the untagged Owner
+        # repository (environment url.insteadOf, a global config under HOME) do not redirect the gate's Owner tag check
+        home = os.path.join(keys, "attack-home")
+        os.makedirs(home)
+        with open(os.path.join(home, ".gitconfig"), "w") as f:
+            f.write(f'[url "{owner}"]\n\tinsteadOf = {untagged}\n')
+        for name, env in (("owner_rewrite_env", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{owner}.insteadOf",
+                                                 "GIT_CONFIG_VALUE_0": untagged}),
+                          ("owner_rewrite_global", {"HOME": home})):
+            saved = {k: os.environ.get(k) for k in env}
+            os.environ.update(env)
+            try:
+                plain = subprocess.run(["git", "ls-remote", "--tags", untagged, "refs/tags/V9.0-R02"], capture_output=True, text=True).stdout
+                if not plain.strip():
+                    raise R.Mismatch(f"{name}: the attack did not redirect a plain git read (test would prove nothing)")
+                refused[name] = chk(prod, repository=untagged)["refusals"]
+            finally:
+                for k, v in saved.items():
+                    os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        after = chk(good)["refusals"]
         want_refused = {"version": ["GATE_MISSING:version", "GATE_MISSING:changelog", "GATE_MISSING:traceability", "GATE_MISSING:tag"],
                         "changelog": ["GATE_MISSING:changelog", "GATE_MISSING:traceability"], "issues": ["GATE_MISSING:traceability"],
                         "issues_empty": ["GATE_MISSING:traceability"], "requirement_undefined": ["GATE_MISSING:traceability"],
                         "requirement_uncited": ["GATE_MISSING:traceability"], "source": ["GATE_MISSING:source"],
                         "regression_other_manifest": ["GATE_MISSING:regression"], "regression": ["GATE_MISSING:regression"],
-                        "regression_failed": ["GATE_MISSING:regression"], "manifest": ["GATE_MISSING:manifest"],
+                        "regression_failed": ["GATE_MISSING:regression"], "regression_dirty": ["GATE_MISSING:regression"], "manifest": ["GATE_MISSING:manifest"],
                         "migrations": ["GATE_MISSING:source", "GATE_MISSING:migrations"], "rollback": ["GATE_MISSING:rollback"],
                         "tag": ["GATE_MISSING:regression", "GATE_MISSING:source", "GATE_MISSING:tag"],
                         "log": ["GATE_MISSING:log"], "log_missing": ["GATE_MISSING:log"], "data_class": ["GATE_MISSING:data_class"],
                         "authorization": ["GATE_MISSING:authorization"], "authorization_reference_only": ["GATE_MISSING:authorization"],
                         "authorization_forged": ["GATE_MISSING:authorization"], "authorization_other_commit": ["GATE_MISSING:authorization"],
                         "authorization_expired": ["GATE_MISSING:authorization"], "authorization_other_key": ["GATE_MISSING:authorization"],
+                        "authorization_key_replaced": ["GATE_MISSING:authorization"],
+                        "owner_tag_missing": ["GATE_MISSING:authorization"], "owner_tag_moved": ["GATE_MISSING:authorization"],
+                        "owner_unreachable": ["GATE_MISSING:authorization"], "owner_test_target": [],
+                        "owner_rewrite_env": ["GATE_MISSING:authorization"],
+                        "owner_rewrite_global": ["GATE_MISSING:authorization"],
                         "regression_recount": ["GATE_MISSING:regression"], "regression_incomplete": ["GATE_MISSING:regression"]}
         # no production action: the gate tool and the signature module import no network or database client
         mods = set()

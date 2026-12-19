@@ -26,6 +26,8 @@ import argparse, hashlib, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_sign  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "db", "tools"))
+import run_migrations as RM  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "release", "manifest.json")
@@ -47,16 +49,16 @@ def worker_release():
 
 
 def migrations():
+    """R2 with the runner's own inventory (PR86-C02: the listed set is the set the runner applies): any entry of db/migrations
+    that is not <4 digits>_<name>.sql, or a version given twice, is an error"""
     out, errs = [], []
-    for f in sorted(os.listdir(MIG)):
-        if not f.endswith(".sql"):
-            continue
-        m = re.fullmatch(r"(\d{4})_[a-z0-9_]+\.sql", f)
-        if not m:
-            errs.append(f"R2 bad migration file name {f}")
-            continue
+    try:
+        files = RM.inventory(MIG)
+    except RM.Stop as e:
+        return [], [f"R2 {str(e)[5:]}"]
+    for f in files:
         b = open(os.path.join(MIG, f), "rb").read()
-        out.append({"version": m.group(1), "file": f, "sha256": hashlib.sha256(b).hexdigest()})
+        out.append({"version": f[:4], "file": f, "sha256": hashlib.sha256(b).hexdigest()})
     vs = [x["version"] for x in out]
     if vs != sorted(set(vs)):
         errs.append("R2 migration versions not strictly increasing")
