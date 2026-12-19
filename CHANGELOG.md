@@ -4,7 +4,7 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
-## V2.0-R01 — merged into main 2026-12-18 (not deployed)
+## V2.0-R01 — 2026-12-19 (tag on `d30bde2`; not deployed)
 
 Business Requirements V2.1 (confirmed by the Owner 2026-12-16), work packages WP1–WP14 of `docs/v2/Draft05_Implementation_Plan.md` on PR #86. Follows V1.0-R24 (production, `a79e7a9`, schema 9060); the *Unreleased* list below holds V1.0-R04 to R24. Each change names its requirement; the implementation notes are in `docs/v2/`. Issues fixed: none cited; the release names its BR ids instead (release gate `traceability`, PR86-F09).
 

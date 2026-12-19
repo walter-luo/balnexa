@@ -253,17 +253,18 @@ notes get a field-aware privacy guard (F07); the BR gate has one verdict (F08); 
 `tools/s4/release_gate.py` on the release candidate (release V2.0-R01, commit `d30bde2`, the main merge commit of PR #91,
 target `test`, data class synthetic, requirements BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-RST-2, BR-ACC-1, the three regression
 records of `d30bde2` below, rollback to V1.0-R24 by section 5 of the runbook, daily log entry 2026-12-19), run 2026-12-19
-03:29 UTC with the tag `V1.0-R24` present on `a79e7a9` in the local clone (the Owner creates both tags on GitHub, decision
-5, approved 2026-12-18 23:29 UTC): **REFUSED on `tag` only**. Evidence classes as the gate prints them.
+03:51 UTC after the Owner created the tags on GitHub (decision 5, approved 2026-12-18 23:29 UTC; `V1.0-R24` on `a79e7a9`,
+`V2.0-R01` on `d30bde2`, both checked with `git ls-remote`): **PASS**, every gate ok. Evidence classes as the gate prints
+them. A PASS for target `test` is not a production deployment: the production target needs the signed manifest and the
+Owner's signed PRODUCTION_DEPLOY authorization (runbook sections 1 and 2), and the regression records are the builder's
+runtime evidence, not independent verification.
 
-| Gate | Result | Evidence | What clears it |
-|---|---|---|---|
-| version, manifest, source, authorization | ok | VERIFIED | |
-| regression | ok (three records of `d30bde2` recounted from their raw outputs, every suite per server, the candidate's manifest named) | RECOUNTED | |
-| migrations | ok (the V1.0-R24 manifest read from its tag; no released migration edited) | VERIFIED | needs the tag `V1.0-R24` on GitHub too |
-| rollback | ok | REFERENCE | the same tag |
-| changelog, traceability, log, data_class | ok | REFERENCE | |
-| tag | no tag `V2.0-R01` on `d30bde2` | VERIFIED | the Owner creates `V2.0-R01` on `d30bde2`; Claude then runs the gate again |
+| Gate | Result | Evidence |
+|---|---|---|
+| version, manifest, source, authorization | ok | VERIFIED |
+| regression (three records of `d30bde2` recounted from their raw outputs, every suite per server) | ok | RECOUNTED |
+| migrations (the V1.0-R24 manifest read from its tag; no released migration edited), tag | ok | VERIFIED |
+| changelog, traceability, rollback, log, data_class | ok | REFERENCE |
 
 The BR gate (`run_br_acceptance.py --gate`) is **BLOCKED** on every server: the three provider cases of
 `tests/br/not_tested_register.json` (AT-BR-S08 `drive`, AT-BR-S31 `host_reading`, AT-BR-INT-9 `drive_reads`) have no Owner
