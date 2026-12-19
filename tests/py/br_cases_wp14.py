@@ -734,7 +734,9 @@ def life_upgrade_tool(server, fx, exp):
             uid = cx.execute("select instance_uid::text from bnx.instance_identity").fetchone()[0]
 
         def authz(tag, key="owner.key", **kw):
-            arg = dict(release=rel, commit=commit, instance_uid=uid, backup_run_id=backup, manifest=man)
+            # dated on the household's local date, which the tool checks: the signer's clock here is UTC, so the default
+            # (the machine's date) is the next day from 19:00 to 24:00 in Toronto and the statement would not be valid yet
+            arg = dict(release=rel, commit=commit, instance_uid=uid, backup_run_id=backup, manifest=man, today=today)
             arg.update(kw)
             out = os.path.join(nxt, f"auth-{tag}.json")
             RS.authorize(os.path.join(nxt, key), arg.pop("release"), arg.pop("commit"), arg.pop("instance_uid"), out, **arg)
