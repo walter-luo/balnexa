@@ -4,6 +4,18 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
+## V2.0-R02 — 2026-12-19 (release candidate; not tagged, not deployed)
+
+Closure of ChatGPT's closure verification of PR #86 (PR86-C01…C05; `docs/v2/PR86_Closure_Verification_Fixes.md`). Follows V2.0-R01 (`d30bde2`, tagged, never deployed), which it replaces as the candidate for the first production upgrade from V1.0-R24. No migration added: 9061–9089 as in V2.0-R01. Issues fixed: none cited; the release names its BR ids (BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-GEN-7).
+
+- **Production trust anchor (PR86-C01; BR-OPS-2, BR-OPS-3).** The upgrade tool and the production release gate take no key from the caller: the Owner's release-signing key is the one committed at the Owner-created release tag, which must name the release commit in the checkout and (upgrade tool) on the Owner's repository. A real install (`install_instance.py --data-class real`) refuses `--release-pub` and requires the signature.
+- **One migration inventory (PR86-C02; BR-OPS-4).** The runner, the upgrade tool and the release manifest use the same inventory (only `<4 digits>_<name>.sql`, no version twice); the runner checks the manifest's hashes on the bytes it applies (`--manifest`).
+- **SIN detector specification signed (PR86-C03).** `spec/sin-detector` is part of the executable source listed in the manifest.
+- **Regression provenance (PR86-C04; BR-OPS-3).** Records state whether the tested tree was clean (from each server's BR run: commit and `git status`); the release gate accepts clean records only; `.gitignore` covers the `node_modules` links of the test runs.
+- **BR gate per variant (PR86-C05; BR-GEN-7).** The registry names each leaf's required variants; the gate requires exactly one result per leaf and variant, treats a register entry without a result as stale, and passes an empty register when every variant passes.
+- Release string V2.0-R02; Worker range unchanged (core 0109, extension 9088–9089).
+- **Operator actions:** as for V2.0-R01 (`docs/v2/WP14_Production_Upgrade_Runbook.md`), plus: the Owner generates the release-signing key and its public key is committed before the candidate's final regression; the Owner creates the tag `V2.0-R02` on that commit. None done; production stays on V1.0-R24.
+
 ## V2.0-R01 — 2026-12-19 (tag on `d30bde2`; not deployed)
 
 Business Requirements V2.1 (confirmed by the Owner 2026-12-16), work packages WP1–WP14 of `docs/v2/Draft05_Implementation_Plan.md` on PR #86. Follows V1.0-R24 (production, `a79e7a9`, schema 9060); the *Unreleased* list below holds V1.0-R04 to R24. Each change names its requirement; the implementation notes are in `docs/v2/`. Issues fixed: none cited; the release names its BR ids instead (release gate `traceability`, PR86-F09).

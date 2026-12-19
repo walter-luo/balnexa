@@ -626,6 +626,104 @@ def _tool(server, db, *argv):
         return rc, (e or out.getvalue())[:300]
 
 
+def _upgrade_module():
+    sys.path.insert(0, os.path.join(ROOT, "deploy"))
+    import upgrade_release
+    return upgrade_release
+
+
+def _mig_variant(base, kind):
+    """a copy of db/migrations with a file that is not a migration (malformed) or a second file of version 9089 (duplicate)"""
+    d = os.path.join(base, "migrations-" + kind)
+    if not os.path.exists(d):
+        shutil.copytree(os.path.join(ROOT, "db", "migrations"), d)
+        if kind == "malformed":
+            open(os.path.join(d, "9089_Notes.SQL"), "w").write("-- not a migration name\n")
+        else:
+            shutil.copy(os.path.join(d, [f for f in os.listdir(d) if f.startswith("9089_")][0]), os.path.join(d, "9089_copy_of_the_last.sql"))
+    return d
+
+
+def _runner_checks(base, man):
+    """PR86-C02: the runner's one inventory -> the refusal kind of each directory (nothing is applied: load() stops first)"""
+    sys.path.insert(0, os.path.join(ROOT, "db", "tools"))
+    import run_migrations as RM
+    listed = RM.manifest_list(man)
+    out = {}
+    unl = os.path.join(base, "migrations-unlisted")
+    shutil.copytree(os.path.join(ROOT, "db", "migrations"), unl)
+    open(os.path.join(unl, "9099_unlisted.sql"), "w").write("select 1;\n")
+    chg = os.path.join(base, "migrations-changed")
+    shutil.copytree(os.path.join(ROOT, "db", "migrations"), chg)
+    open(os.path.join(chg, sorted(os.listdir(chg))[-1]), "a").write("-- changed\n")
+    for kind, d, exp in (("malformed", _mig_variant(base, "malformed"), None), ("duplicate", _mig_variant(base, "duplicate"), None),
+                         ("unlisted", unl, listed), ("changed", chg, listed)):
+        try:
+            RM.load(d, expected=exp)
+            out[kind] = "applied"
+        except RM.Stop as e:
+            m = str(e)
+            out[kind] = next((k for k in ("malformed", "duplicate", "not listed", "changed") if k in m), m[:80])
+    out["listed"] = len(RM.load(os.path.join(ROOT, "db", "migrations"), expected=listed)[0]) == len(listed)
+    return out
+
+
+def _trust_anchor_checks(RS, UR, base, rel, commit):
+    """PR86-C01: the production trust anchor. The upgrade tool has no key option; without the test hook it refuses a checkout
+    whose release is not tagged with the Owner's key; release_sign.release_key on a synthetic repository; owner_tag against a
+    synthetic 'Owner repository' (a local bare clone)"""
+    import contextlib
+    import io
+    out = {}
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            UR.main(["--dsn", "dbname=none", "--release", rel, "--commit", commit, "--public", "x.pub"])
+            out["public_option"] = 0
+        except SystemExit as e:
+            out["public_option"] = e.code
+    try:       # this checkout: only the key committed at the Owner's tag of this commit, or a refusal
+        got = UR.trusted_key(type("A", (), {"release": rel, "commit": commit})())
+        out["production_without_tag"] = got == os.path.join(ROOT, "release", "release-signing.pub")
+    except UR.Refused as e:
+        out["production_without_tag"] = str(e).split(":")[0] in ("RELEASE_TAG_MISSING", "RELEASE_TAG_MISMATCH", "RELEASE_KEY_MISSING",
+                                                                  "RELEASE_TAG_UNVERIFIED")
+    repo = os.path.join(base, "trust-repo")
+    os.makedirs(os.path.join(repo, "release"))
+
+    def git(*a, cwd=repo):
+        return subprocess.run(["git", "-C", cwd, *a], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("config", "user.email", "synthetic@example.invalid")
+    git("config", "user.name", "Synthetic")
+    open(os.path.join(repo, "README"), "w").write("synthetic\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "without the key")
+    c0 = git("rev-parse", "HEAD")
+    RS.keygen(os.path.join(base, "trust.key"), os.path.join(repo, "release", "release-signing.pub"))
+    git("add", "-A")
+    git("commit", "-q", "-m", "the Owner's key")
+    c1 = git("rev-parse", "HEAD")
+    code = lambda r: (r[1] or "VALID").split(":")[0]      # noqa: E731
+    out["no_tag"] = code(RS.release_key(repo, "V9.0-R01", c1))
+    git("tag", "V9.0-R01", c0)
+    out["tag_on_other_commit"] = code(RS.release_key(repo, "V9.0-R01", c1))
+    out["key_not_committed"] = code(RS.release_key(repo, "V9.0-R01", c0))
+    git("tag", "V9.0-R02", c1)
+    keyfile = os.path.join(repo, "release", "release-signing.pub")
+    kept = open(keyfile, "rb").read()
+    RS.keygen(os.path.join(base, "trust-other.key"), keyfile + ".new")
+    os.replace(keyfile + ".new", keyfile)
+    out["key_replaced"] = code(RS.release_key(repo, "V9.0-R02", c1))
+    open(keyfile, "wb").write(kept)
+    out["tagged_key"] = code(RS.release_key(repo, "V9.0-R02", c1))
+    bare = os.path.join(base, "trust-owner.git")
+    subprocess.run(["git", "clone", "-q", "--bare", repo, bare], check=True, capture_output=True)
+    out["owner_tag"] = UR.owner_tag("V9.0-R02", bare) == c1
+    out["owner_tag_missing"] = UR.owner_tag("V9.0-R09", bare)
+    out["owner_tag_unreachable"] = UR.owner_tag("V9.0-R02", os.path.join(base, "no-such-repository.git"))
+    return out
+
+
 def _seed_verified_backup(H):
     """A VERIFIED backup and a PASS restore drill of it, as the backup job of the production release records them, seeded on
     a 9060 schema (the V1 job is not part of this tree; AT-BR-S12 and the core backup suites produce real ones). Replica
@@ -678,10 +776,16 @@ def _r(x, *keys):
 
 @R.case("AT-BR-LIFE", "upgrade_tool", "LIFE_lifecycle.json")
 def life_upgrade_tool(server, fx, exp):
-    """BR-OPS-2, BR-OPS-3, BR-OPS-4; PR86-F01..F05: the production upgrade with deploy/upgrade_release.py.
+    """BR-OPS-2, BR-OPS-3, BR-OPS-4; PR86-F01..F05, PR86-C01..C03: the production upgrade with deploy/upgrade_release.py.
 
     The release: a manifest without a valid signature of the Owner's key, a migration file or an executable source file that
-    differs from the manifest, and a tree that is not the release commit are refused before the database is touched.
+    differs from the manifest, and a tree that is not the release commit are refused before the database is touched; so are a
+    migration directory with a file that is not a migration or a version given twice, and an edited SIN detector specification
+    (PR86-C02, PR86-C03; the runner itself refuses a malformed, duplicate, unlisted or changed migration before applying any).
+    The trust anchor (PR86-C01): the tool has no key option; its key is the one committed at the Owner-created tag, which must
+    name the commit in the checkout and on the Owner's repository (release_sign.release_key and owner_tag on a synthetic
+    repository: no tag, a tag on another commit, no committed key, a replaced key, a missing or unreadable remote tag); the
+    cases below use a synthetic key through the in-process test hook only.
     The first upgrade (a household on exactly the production release, schema 9060, which has no in-app authorizations): refused
     without the Owner's signed authorization, with one that is forged, signed by another key, expired or made for another
     commit, instance or backup, with business data changed after the backup while the ledger version stayed the same, while
@@ -719,6 +823,9 @@ def life_upgrade_tool(server, fx, exp):
         import release_sign as RS
         pub = os.path.join(nxt, "release-signing.pub")
         RS.keygen(os.path.join(nxt, "owner.key"), pub)
+        UR = _upgrade_module()
+        trust = _trust_anchor_checks(RS, UR, nxt, rel, commit)       # PR86-C01, on a synthetic repository (before the hook is set)
+        UR.TEST_TRUST = lambda release, c: pub      # the synthetic key stands in for the tag's key, in this process only
         RS.keygen(os.path.join(nxt, "other.key"), os.path.join(nxt, "other.pub"))
         man = os.path.join(nxt, "manifest.json")
         shutil.copy(os.path.join(ROOT, "release", "manifest.json"), man)
@@ -745,7 +852,7 @@ def life_upgrade_tool(server, fx, exp):
         doc = json.load(open(authz("to-forge")))
         doc["statement"]["instance_uid"] = str(uuid.uuid4())
         json.dump(doc, open(forged, "w"))
-        good = ["--release", rel, "--commit", commit, "--first-upgrade", "--authorization", authz("good"), "--public", pub,
+        good = ["--release", rel, "--commit", commit, "--first-upgrade", "--authorization", authz("good"),
                 "--manifest", man]
 
         def with_(**kw):
@@ -760,14 +867,27 @@ def life_upgrade_tool(server, fx, exp):
         open(os.path.join(mod_dir, f89), "a").write("-- edited after the release was signed\n")
         tree = os.path.join(nxt, "tree")
         ign = shutil.ignore_patterns("node_modules", "__pycache__", ".git")
-        for sub in ("apps", "deploy", "db", "release", "tools"):
+        for sub in ("apps", "deploy", "db", "release", "tools", "spec"):
             shutil.copytree(os.path.join(ROOT, sub), os.path.join(tree, sub), ignore=ign)
+        # PR86-C03: the SIN detector specification the Worker and the Executor load is signed source too
+        spec_tree = os.path.join(nxt, "tree-spec")
+        shutil.copytree(tree, spec_tree)
+        spec = os.path.join(spec_tree, "spec", "sin-detector", "sin_detector_v1.json")
+        sd = json.load(open(spec))
+        sd["edited_after_signing"] = True
+        json.dump(sd, open(spec, "w"))
         open(os.path.join(tree, "deploy", "upgrade_release.py"), "a").write("# edited after the release was signed\n")
-        act = {"no_authorization": _tool(server, db, "--release", rel, "--commit", commit, "--public", pub, "--manifest", man)[1],
+        act = {"trust": trust,
+               "migration_malformed": _tool(server, db, *(good + ["--dir", _mig_variant(nxt, "malformed")]))[1],
+               "migration_duplicate": _tool(server, db, *(good + ["--dir", _mig_variant(nxt, "duplicate")]))[1],
+               "runner": _runner_checks(nxt, man),
+               "no_authorization": _tool(server, db, "--release", rel, "--commit", commit, "--manifest", man)[1],
                "manifest_unsigned": _tool(server, db, *with_(manifest=unsigned))[1],
                "manifest_other_key": _tool(server, db, *with_(manifest=other_signed))[1],
                "migration_edited": _tool(server, db, *(good + ["--dir", mod_dir]))[1],
                "source_edited": _tool_copy(tree, server, db, *good)[1],
+               "sin_spec_edited": _tool_copy(spec_tree, server, db, *good)[1],
+               "sin_spec_signed": sorted(x["path"] for x in json.load(open(man))["source"]["files"] if x["path"].startswith("spec/")),
                "commit_other": _tool(server, db, *with_(commit="1" * 40, authorization=authz("commit-run", commit="1" * 40)))[1],
                "authorization_forged": _tool(server, db, *with_(authorization=forged))[1],
                "authorization_other_key": _tool(server, db, *with_(authorization=authz("other-key", key="other.key")))[1],
@@ -807,13 +927,13 @@ def life_upgrade_tool(server, fx, exp):
         act["chain"] = W13.verify(server, db)["verdict"]
         with H.definer() as cx:
             facts1 = cx.execute("select bnx.bkp_header_facts()").fetchone()[0]
-        act["rerun"] = _tool(server, db, "--release", rel, "--commit", commit, "--public", pub, "--manifest", man)[1].get("result")
+        act["rerun"] = _tool(server, db, "--release", rel, "--commit", commit, "--manifest", man)[1].get("result")
         with H.definer() as cx:
             act["rerun_changed_nothing"] = cx.execute("select bnx.bkp_header_facts()").fetchone()[0] == facts1
         act["first_again"] = _tool(server, db, *good)[1]
         # a database migrated to the release without the tool
         fresh_db = h.fresh(server)
-        act["unrecorded"] = _tool(server, fresh_db, "--release", rel, "--commit", commit, "--public", pub, "--manifest", man)[1]
+        act["unrecorded"] = _tool(server, fresh_db, "--release", rel, "--commit", commit, "--manifest", man)[1]
 
         # the next release: a synthetic 9090 and its signed manifest (and a broken build of it, which fails in the migration runner)
         def next_release(body, tag):
@@ -825,14 +945,14 @@ def life_upgrade_tool(server, fx, exp):
             nf = "9090_synthetic_next_release.sql"
             open(os.path.join(d2, nf), "w").write("-- synthetic next release (AT-BR-LIFE upgrade_tool only)\nset role bnx_definer;\n" + body + "reset role;\n")
             m2 = json.load(open(os.path.join(ROOT, "release", "manifest.json")))
-            m2["worker"]["version"] = "V2.0-R02"
+            m2["worker"]["version"] = "V2.0-R90"
             m2["worker"]["supports_schema"]["extension"] = ["9089", "9090"]
-            m2["migrations"].append({"file": nf, "min_worker_release": "V2.0-R02", "version": "9090",
+            m2["migrations"].append({"file": nf, "min_worker_release": "V2.0-R90", "version": "9090",
                                      "sha256": hashlib.sha256(open(os.path.join(d2, nf), "rb").read()).hexdigest()})
-            mp = os.path.join(d2, "manifest.json")
+            mp = os.path.join(nxt, tag + "-manifest.json")      # outside the migration directory: it holds migrations only
             json.dump(m2, open(mp, "w"))
             RS.sign(os.path.join(nxt, "owner.key"), mp)
-            return ["--release", "V2.0-R02", "--commit", commit, "--dir", d2, "--manifest", mp, "--public", pub]
+            return ["--release", "V2.0-R90", "--commit", commit, "--dir", d2, "--manifest", mp]
         bad = next_release("comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\nselect 1 / 0;\n", "broken")
         nx = next_release("comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\n", "good")
         act["next.stale_backup"] = _tool(server, db, *nx)[1]
@@ -857,21 +977,21 @@ def life_upgrade_tool(server, fx, exp):
             H.cmd(H.owner, "withdraw_owner_authorization", auth_id=aid, reason="Synthetic: withdrawn in the test")
         act["next.release_required"] = W12B_refused(record, None, "Synthetic release approval")[1]
         act["next.release_on_other_action"] = W12B_refused(H.cmd, H.owner, "record_owner_authorization", action="RESET",
-                                                           authorized_on=str(today), reference="Synthetic reset", release="V2.0-R02")[1]
-        a0 = record("V2.0-R03", "Synthetic approval of another release")
+                                                           authorized_on=str(today), reference="Synthetic reset", release="V2.0-R90")[1]
+        a0 = record("V2.0-R91", "Synthetic approval of another release")
         act["next.other_release"] = _tool(server, db, *nx)[1]
         withdraw(a0["auth_id"])
-        a1 = record("V2.0-R02", "Synthetic release approval, withdrawn")
+        a1 = record("V2.0-R90", "Synthetic release approval, withdrawn")
         act["next.scope"] = (a1["release"], a1["instance_uid"] == uid)
         withdraw(a1["auth_id"])
         act["next.withdrawn"] = _tool(server, db, *nx)[1]
-        a2 = record("V2.0-R02", "Synthetic release approval, expired")
+        a2 = record("V2.0-R90", "Synthetic release approval, expired")
         with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # 31 days old: EXPIRED (a record cannot be back-dated so far)
             cx.execute("set session_replication_role = replica")
             cx.execute("update bnx.owner_authorization set authorized_on = authorized_on - 31 where auth_id = %s", (a2["auth_id"],))
             cx.commit()
         act["next.expired"] = _tool(server, db, *nx)[1]
-        a3 = record("V2.0-R02", "Synthetic release approval")
+        a3 = record("V2.0-R90", "Synthetic release approval")
         with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # the same database serving as another instance
             cx.execute("set session_replication_role = replica")
             cx.execute("update bnx.instance_identity set instance_uid = %s", (str(uuid.uuid4()),))
@@ -885,9 +1005,9 @@ def life_upgrade_tool(server, fx, exp):
                                   cx.execute("select to_regclass('bnx.release_upgrade') is not null and obj_description('bnx.release_upgrade'::regclass) "
                                              "is not distinct from 'production upgrade record (BR-OPS-3)'").fetchone()[0])
         act["next.after_failure"] = _tool(server, db, *nx)[1]     # the failed run used the authorization
-        a4 = record("V2.0-R02", "Synthetic release approval, second attempt")
+        a4 = record("V2.0-R90", "Synthetic release approval, second attempt")
         # a run that began and stopped before its migrations (the tool was interrupted): the same command resumes it
-        begun = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_begin('V2.0-R02', %s, '9089', '9090')", (commit,))[0][0]
+        begun = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_begin('V2.0-R90', %s, '9089', '9090')", (commit,))[0][0]
         rc2, r2 = _tool(server, db, *nx)
         act["next.resume"] = _r((rc2, r2), "result", "from", "to", "auth_source") + [isinstance(r2, dict) and r2.get("run_id") == begun["run_id"]
                                                                                    and r2.get("auth_id") == begun["auth_id"] == a4["auth_id"]]
@@ -900,8 +1020,16 @@ def life_upgrade_tool(server, fx, exp):
             act["audit"] = dict(cx.execute("select command, count(*) from bnx_audit.audit_event where command like 'release_upgrade%' "
                                            "group by 1 order by 1").fetchall())
         P = fx["production"]["schema_head"]
-        want = {"no_authorization": "FIRST_UPGRADE_AUTHORIZATION_REQUIRED", "manifest_unsigned": "RELEASE_UNSIGNED",
-                "manifest_other_key": "RELEASE_UNSIGNED", "migration_edited": "RELEASE_MISMATCH", "source_edited": "SOURCE_MISMATCH",
+        want = {"trust": {"public_option": 2, "production_without_tag": True, "no_tag": "RELEASE_TAG_MISSING",
+                          "tag_on_other_commit": "RELEASE_TAG_MISMATCH", "key_not_committed": "RELEASE_KEY_MISSING",
+                          "key_replaced": "RELEASE_KEY_MISMATCH", "tagged_key": "VALID", "owner_tag": True,
+                          "owner_tag_missing": None, "owner_tag_unreachable": None},
+                "migration_malformed": "RELEASE_MISMATCH", "migration_duplicate": "RELEASE_MISMATCH",
+                "runner": {"malformed": "malformed", "duplicate": "duplicate", "unlisted": "not listed", "changed": "changed",
+                           "listed": True},
+                "no_authorization": "FIRST_UPGRADE_AUTHORIZATION_REQUIRED", "manifest_unsigned": "RELEASE_UNSIGNED",
+                "manifest_other_key": "RELEASE_UNSIGNED", "migration_edited": "RELEASE_MISMATCH", "source_edited": "SOURCE_MISMATCH", "sin_spec_edited": "SOURCE_MISMATCH",
+                "sin_spec_signed": ["spec/sin-detector/sin_detector_v1.json"],
                 "commit_other": "COMMIT_MISMATCH",
                 "authorization_forged": "FIRST_UPGRADE_AUTHORIZATION_INVALID", "authorization_other_key": "FIRST_UPGRADE_AUTHORIZATION_INVALID",
                 "authorization_expired": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH", "authorization_other_commit": "FIRST_UPGRADE_AUTHORIZATION_MISMATCH",
@@ -916,15 +1044,15 @@ def life_upgrade_tool(server, fx, exp):
                 "rerun_changed_nothing": True, "first_again": "FIRST_UPGRADE_RECORDED", "unrecorded": "FIRST_UPGRADE_UNRECORDED",
                 "next.stale_backup": "PRE_UPGRADE_BACKUP_STALE", "next.no_authorization": "OWNER_AUTHORIZATION_MISSING",
                 "next.release_required": "VALIDATION_FAILED", "next.release_on_other_action": "VALIDATION_FAILED",
-                "next.other_release": "OWNER_AUTHORIZATION_MISSING", "next.scope": ["V2.0-R02", True],
+                "next.other_release": "OWNER_AUTHORIZATION_MISSING", "next.scope": ["V2.0-R90", True],
                 "next.withdrawn": "OWNER_AUTHORIZATION_MISSING", "next.expired": "OWNER_AUTHORIZATION_MISSING",
                 "next.other_instance": "OWNER_AUTHORIZATION_MISSING",
                 "next.broken": (1, "FAILED", "9089", False), "next.after_failure": "OWNER_AUTHORIZATION_MISSING",
                 "next.resume": [0, "UPGRADED", "9089", "9090", "APP", True], "next.rerun": "UP_TO_DATE",
-                "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", P, "9089"), ("V2.0-R02", "APP", "FAILED", "9089", "9090"),
-                         ("V2.0-R02", "APP", "COMPLETED", "9089", "9090")],
-                "authorizations": [(rel, "USED"), ("V2.0-R03", "WITHDRAWN"), ("V2.0-R02", "WITHDRAWN"), ("V2.0-R02", "EXPIRED"),
-                                   ("V2.0-R02", "USED"), ("V2.0-R02", "USED")],
+                "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", P, "9089"), ("V2.0-R90", "APP", "FAILED", "9089", "9090"),
+                         ("V2.0-R90", "APP", "COMPLETED", "9089", "9090")],
+                "authorizations": [(rel, "USED"), ("V2.0-R91", "WITHDRAWN"), ("V2.0-R90", "WITHDRAWN"), ("V2.0-R90", "EXPIRED"),
+                                   ("V2.0-R90", "USED"), ("V2.0-R90", "USED")],
                 "used_per_run": [1, 1, 1],
                 "audit": {"release_upgrade_begin": 2, "release_upgrade_complete": 3, "release_upgrade_record_first": 1}}
         act = json.loads(json.dumps(act, default=str))
@@ -934,6 +1062,7 @@ def life_upgrade_tool(server, fx, exp):
                                                               "replica_mode": "expiry and another instance simulated by editing rows in replica mode"},
                 "db": db, "schema_version": R.schema_version(server, db)}
     finally:
+        _upgrade_module().TEST_TRUST = None
         shutil.rmtree(d, ignore_errors=True)
         shutil.rmtree(nxt, ignore_errors=True)
         if H:
@@ -961,43 +1090,61 @@ def collections_counter(it):
 
 @R.case("AT-BR-LIFE", "br_gate")
 def life_br_gate(server, fx, exp):
-    """PR86-F08: the BR gate's verdict (the gate line, summary.json gate.verdict and the exit code all come from
-    run_br_acceptance.gate_verdict) is PASS only for a complete selection with no FAIL, an intact fixture manifest and no
-    NOT_TESTED result other than an Owner-accepted provider blocker; a failed case, an incomplete or unknown selection, a broken
-    fixture manifest, an unregistered NOT_TESTED and a stale register entry each block it. Synthetic result lists, no database."""
+    """PR86-F08, PR86-C05: the BR gate's verdict (the gate line, summary.json gate.verdict and the exit code all come from
+    run_br_acceptance.gate_verdict) is PASS only for a complete selection with exactly one result for each registered variant of
+    each leaf, no FAIL, an intact fixture manifest and no NOT_TESTED result other than an Owner-accepted provider blocker; a
+    failed case, an incomplete or unknown selection, a broken fixture manifest, an unregistered NOT_TESTED, a stale register
+    entry, a missing, duplicated or unregistered variant result, a provider entry with no result, case modules that differ from
+    the registry and a leaf without registered variants each block it; an empty register with every variant passed is PASS.
+    The registry's variants equal the variants the case modules implement. Synthetic result lists, no database."""
+    import copy
     reg = json.load(open(R.REGISTRY))
     entries = json.load(open(R.NT_REGISTER))["entries"]
     accepted = [e for e in entries if isinstance(e.get("owner_acceptance"), dict) and e["owner_acceptance"].get("accepted_on")]
     nt_keys = {(e["id"], e["variant"]) for e in entries}
 
-    def results(**kw):
-        out = []
-        for t in reg["tests"]:
-            vs = [e["variant"] for e in entries if e["id"] == t["id"]]
-            out.append({"id": t["id"], "variant": None, "status": "PASS"})
-            out += [{"id": t["id"], "variant": v, "status": "NOT_TESTED"} for v in vs]
-        for k, v in kw.items():
-            if k == "fail":
-                out[0]["status"] = "FAIL"
-            if k == "nt_unregistered":
-                out[0]["status"] = "NOT_TESTED"
-            if k == "stale":
-                for r in out:
-                    if (r["id"], r["variant"]) in nt_keys:
-                        r["status"] = "PASS"
-                        break
-        return out
+    def results(nt=nt_keys):
+        return [{"id": t["id"], "variant": v, "status": "NOT_TESTED" if (t["id"], v) in nt else "PASS"}
+                for t in reg["tests"] for v in t["variants"]]
 
-    def v(res, sel=None, unknown=(), ok=True):
-        g = R.gate_verdict(reg, res, reg["tests"] if sel is None else sel, list(unknown), ok)
-        return g["verdict"], g["pass"]
+    def edit(res, how):
+        res = copy.deepcopy(res)
+        first_pass = next(i for i, r in enumerate(res) if r["status"] == "PASS")
+        if how == "fail":
+            res[first_pass]["status"] = "FAIL"
+        elif how == "nt_unregistered":
+            res[first_pass]["status"] = "NOT_TESTED"
+        elif how == "stale":
+            next(r for r in res if (r["id"], r["variant"]) in nt_keys)["status"] = "PASS"
+        elif how == "variant_missing":
+            del res[first_pass]
+        elif how == "variant_duplicate":
+            res.append(dict(res[first_pass]))
+        elif how == "variant_extra":
+            res.append({"id": res[first_pass]["id"], "variant": "unregistered_variant", "status": "PASS"})
+        elif how == "provider_result_missing":
+            res = [r for r in res if (r["id"], r["variant"]) != sorted(nt_keys)[0]]
+        return res
+
+    def v(res, sel=None, unknown=(), ok=True, r=None, cases=None):
+        g = R.gate_verdict(r or reg, res, (r or reg)["tests"] if sel is None else sel, list(unknown), ok, cases)
+        return [g["verdict"], g["pass"]]
     full = results()
-    act = {"complete": v(full),
-           "fail": v(results(fail=1)), "incomplete": v(full, sel=reg["tests"][1:]), "unknown_leaf": v(full, unknown=["AT-BR-NONE"]),
-           "manifest_broken": v(full, ok=False), "nt_unregistered": v(results(nt_unregistered=1)), "stale_entry": v(results(stale=1)),
+    cases = {k: list(vs) for k, vs in R.CASES.items()}
+    no_variants = copy.deepcopy(reg)
+    no_variants["tests"][0].pop("variants")
+    other_cases = dict(cases)
+    other_cases[reg["tests"][0]["id"]] = cases[reg["tests"][0]["id"]][1:] or [("other", None, None)]
+    act = {"registry_equals_cases": all(sorted(x for x, *_ in cases.get(t["id"], [])) == sorted(t["variants"]) for t in reg["tests"]),
+           "complete": v(full), "complete_with_cases": v(full, cases=cases),
+           "fail": v(edit(full, "fail")), "incomplete": v(full, sel=reg["tests"][1:]), "unknown_leaf": v(full, unknown=["AT-BR-NONE"]),
+           "manifest_broken": v(full, ok=False), "nt_unregistered": v(edit(full, "nt_unregistered")), "stale_entry": v(edit(full, "stale")),
+           "variant_missing": v(edit(full, "variant_missing")), "variant_duplicate": v(edit(full, "variant_duplicate")),
+           "variant_extra": v(edit(full, "variant_extra")), "cases_differ": v(full, cases=other_cases),
+           "registry_without_variants": v(full, r=no_variants),
            "not_tested_never_pass": all(r["status"] != "PASS" for r in full if (r["id"], r["variant"]) in nt_keys)}
-    owner_accepted = len(accepted) == len(entries) and len(entries) > 0
-    # the same complete results with every register entry accepted (a synthetic copy of the register): PASS
+    owner_accepted = len(accepted) == len(entries)       # an empty register has nothing to accept
+    # synthetic copies of the register: every entry accepted, and an empty register
     tmp = tempfile.mkdtemp(prefix="bnx-ntreg-")
     keep = R.NT_REGISTER
     try:
@@ -1006,14 +1153,26 @@ def life_br_gate(server, fx, exp):
             e["owner_acceptance"] = {"accepted_on": "2026-12-18", "reference": "Synthetic acceptance (test only)"}
         R.NT_REGISTER = os.path.join(tmp, "not_tested_register.json")
         json.dump(doc, open(R.NT_REGISTER, "w"))
-        act["complete_accepted"] = list(v(full))
-        act["complete_accepted_but_fail"] = list(v(results(fail=1)))
+        act["complete_accepted"] = v(full)
+        act["complete_accepted_but_fail"] = v(edit(full, "fail"))
+        act["accepted_provider_result_missing"] = v(edit(full, "provider_result_missing"))
+        act["accepted_duplicate_variant"] = v(edit(full, "variant_duplicate"))
+        json.dump(dict(doc, entries=[]), open(R.NT_REGISTER, "w"))
+        act["empty_register_all_pass"] = v(results(nt=set()))
+        act["empty_register_with_not_tested"] = v(full)
     finally:
         R.NT_REGISTER = keep
         shutil.rmtree(tmp, ignore_errors=True)
-    want = {"complete_accepted": ["PASS", True], "complete_accepted_but_fail": ["BLOCKED", False], "complete": ["PASS", True] if owner_accepted else ["BLOCKED", False], "fail": ["BLOCKED", False],
-            "incomplete": ["BLOCKED", False], "unknown_leaf": ["BLOCKED", False], "manifest_broken": ["BLOCKED", False],
-            "nt_unregistered": ["BLOCKED", False], "stale_entry": ["BLOCKED", False], "not_tested_never_pass": True}
+    blocked = ["BLOCKED", False]
+    want = {"registry_equals_cases": True, "complete_accepted": ["PASS", True], "complete_accepted_but_fail": blocked,
+            "accepted_provider_result_missing": blocked, "accepted_duplicate_variant": blocked,
+            "empty_register_all_pass": ["PASS", True], "empty_register_with_not_tested": blocked if nt_keys else ["PASS", True],
+            "complete": ["PASS", True] if owner_accepted else blocked,
+            "complete_with_cases": ["PASS", True] if owner_accepted else blocked, "fail": blocked,
+            "incomplete": blocked, "unknown_leaf": blocked, "manifest_broken": blocked,
+            "nt_unregistered": blocked, "stale_entry": blocked if nt_keys else ["PASS", True], "variant_missing": blocked,
+            "variant_duplicate": blocked, "variant_extra": blocked, "cases_differ": blocked, "registry_without_variants": blocked,
+            "not_tested_never_pass": True}
     act = json.loads(json.dumps(act))
     R.compare(want, act, list(want))
     return {"expected": want, "actual": act, "negative": {"owner_accepted_register": owner_accepted}, "db": None, "schema_version": None}

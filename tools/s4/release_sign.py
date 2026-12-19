@@ -27,7 +27,8 @@ A release authorization (format bnx-release-authorization/1.0) is the Owner's PR
 instance, signed with the same key: {"statement": {"format", "purpose": "PRODUCTION_DEPLOY", "release", "commit",
 "manifest_sha256", "instance_uid", "backup_run_id", "authorized_on", "valid_until"}, "key_id", "signature"}; the signature is
 over the statement as canonical JSON (sorted keys, no spaces). The first production upgrade (deploy/upgrade_release.py) and the
-production release gate (tools/s4/release_gate.py) accept only a statement that verifies with the committed public key and names
+production release gate (tools/s4/release_gate.py) accept only a statement that verifies with the Owner's key as committed at the
+release tag (release_key(); PR86-C01: no caller-selected key in production) and names
 their release, commit, manifest and (upgrade) instance and pre-upgrade backup (the latest verified backup, which the upgrade
 tool's status command shows with the instance uid). The statement holds no household value: the instance uid and the backup run
 id are random ids.
@@ -113,6 +114,38 @@ def verify(public=PUBLIC, manifest=MANIFEST):
     return True, "VALID"
 
 
+KEY_PATH = "release/release-signing.pub"
+
+
+def release_key(root, release, commit):
+    """(public key path, None) or (None, "CODE: reason"): the production trust anchor (PR86-C01). The Owner's release-signing
+    key is the one committed at the Owner-created tag of the release, never a key the caller names: the tag refs/tags/<release>
+    must name the commit, release/release-signing.pub must be in that commit's tree, and the working tree's copy must be the
+    same bytes (it is the file returned). Offline (git only). The upgrade tool also checks the tag on the Owner's repository
+    (deploy/upgrade_release.py owner_tag)."""
+    import subprocess
+
+    def git(*a):
+        r = subprocess.run(["git", "-C", root, *a], capture_output=True)
+        return r.stdout if r.returncode == 0 else None
+    tagged = git("rev-parse", "--verify", "-q", f"refs/tags/{release}^{{commit}}")
+    if tagged is None:
+        return None, f"RELEASE_TAG_MISSING: no tag {release} (the Owner creates it on the release commit)"
+    if tagged.decode().strip() != commit:
+        return None, f"RELEASE_TAG_MISMATCH: the tag {release} names {tagged.decode().strip()}, not {commit}"
+    raw = git("show", f"{commit}:{KEY_PATH}")
+    if raw is None:
+        return None, f"RELEASE_KEY_MISSING: the release commit holds no {KEY_PATH}"
+    path = os.path.join(root, KEY_PATH)
+    if not os.path.isfile(path) or open(path, "rb").read() != raw:
+        return None, f"RELEASE_KEY_MISMATCH: {KEY_PATH} differs from the one committed at the tag"
+    try:
+        load_public(path)
+    except Exception:
+        return None, "RELEASE_KEY_MISMATCH: the committed key is not an Ed25519 public key"
+    return path, None
+
+
 AUTH_FORMAT = "bnx-release-authorization/1.0"
 AUTH_KEYS = ("format", "purpose", "release", "commit", "manifest_sha256", "instance_uid", "backup_run_id", "authorized_on",
              "valid_until")
@@ -120,7 +153,8 @@ UUID_RE = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 # the executable source of a release (paths relative to the repository root; directories are walked)
 SOURCE = ("apps/executor", "apps/pwa/public", "apps/worker/src", "apps/worker/node", "apps/worker/package.json",
           "apps/worker/package-lock.json", "apps/worker/wrangler.template.toml", "deploy", "db/bootstrap", "db/tools",
-          "tools/s4/release_sign.py")
+          "spec/sin-detector", "tools/s4/release_sign.py")
+# spec/sin-detector: the Worker and the Executor load the SIN detector specification at run time (PR86-C03)
 SKIP_DIRS = {"__pycache__", "node_modules"}
 
 

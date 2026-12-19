@@ -134,14 +134,14 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 | Id | Risk | Kind | Mitigation now | Proposed handling |
 |---|---|---|---|---|
 | R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Accepted 2026-12-19 (Owner-delegated decision 4; limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
-| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred to V2.0-R02 (Owner-delegated decision 3, 2026-12-19) |
+| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred (Owner-delegated decision 3, 2026-12-19); since the closure verification, to the release after V2.0-R02 |
 | R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
 | R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
 | R-14-05 | NEW-051: a compromised authentication-service credential can mint sessions | security | platform security only (BR-0.6); no new security module | kept as accepted open risk |
 | R-14-06 | Provider cases not run: real Drive and mail access by a host (S08 `drive`, INT-9 `drive_reads`), live host reading (S31 `host_reading`) | verification | automated cover listed per entry in the register | a recorded host session on a non-production instance with synthetic files, or the Owner's acceptance |
 | R-14-07 | §6.3 rows still under review: dual-copy evidence gate, cloud-usage meter and capacity signals, GCS/R2 stores and presigned uploads, document renditions, onboarding jobs | scope | kept unchanged and tested as built | decide each in V2.0-R02 |
 | R-14-08 | V1.0-R04…R24 have no tags and no CHANGELOG sections of their own (only V1.0-R02, R03 are tagged); the release gate's migrations and rollback gates need the previous release tag | release record (BR-OPS-3) | the production commit `a79e7a9` is known and its manifest readable | tag `V1.0-R24` on `a79e7a9` (Owner OK) |
-| R-14-09 | The first production upgrade cannot read an in-app authorization (9060 has none) | process | the Owner's statement signed with the release-signing key, bound to release, commit, manifest, instance and dates, verified before migrating, recorded after; one time only. The public key is a committed file: replacing it is a reviewed change, and the migrator identity (which can run any SQL) is trusted | none after the first upgrade |
+| R-14-09 | The first production upgrade cannot read an in-app authorization (9060 has none) | process | the Owner's statement signed with the release-signing key, bound to release, commit, manifest, instance and dates, verified before migrating, recorded after; one time only. The public key is the one committed at the Owner-created release tag, never a key the caller names (PR86-C01); the migrator identity (which can run any SQL) is trusted | none after the first upgrade |
 | R-14-10 | Rollback after the clean start or after real intake loses the work done since the pre-upgrade backup | operations | the runbook freezes production until go-live; rollback is offered before the clean start | rollback after go-live is a restore of the newest V2 backup instead |
 | R-14-11 | The Gateway is fail closed (503) between the V2 Worker deployment and the end of the migrations | availability | quiet window; production frozen before go-live | none |
 
@@ -161,7 +161,8 @@ authorize no deployment. Any production upgrade still needs the Owner's separate
    AT-BR-S31 [host_reading]) stay blocking, and the BR gate stays BLOCKED. They are cleared by a recorded host session on a
    non-production instance with synthetic data before the production go-live, not by acceptance. Reason: these cases cover
    real Drive reads and the AI host's reading, which no local test exercises; a NOT_TESTED is never counted as a PASS.
-3. **BR-TAX-5: deferred to V2.0-R02** (R-14-02). Reason: adding a feature now would change the tested and tagged release;
+3. **BR-TAX-5: deferred** (R-14-02; first to V2.0-R02, then, after the closure verification made V2.0-R02 the fix release,
+   to the release after it). Reason: adding a feature now would change the tested and tagged release;
    RP-17 already covers the evidence-supported deductions and credits from filed tax documents.
 4. **R-14-01 (revised): residual risk accepted** with the controls listed in the risk table (extraction allowlist, the
    field-aware note guard, field rules, skills and AI-ENTRY rules, the operating-log check; originals complete in Drive).
@@ -259,6 +260,16 @@ later PRODUCTION_DEPLOY authorizations are scoped to a release and this instance
 source, which the upgrade tool and the release gate check (F05); detector v1.1.3 narrows the provider-id exemption (F06);
 notes get a field-aware privacy guard (F07); the BR gate has one verdict (F08); the `issues` gate became `traceability`
 (F09).
+
+## Closure verification (ChatGPT, PR86-C01…C05, 2026-12-19)
+
+ChatGPT's verification of the F01…F09 closure returned NOT CLOSED with five new P1 findings, all accepted and fixed in
+release candidate **V2.0-R02** (`docs/v2/PR86_Closure_Verification_Fixes.md`): the production key comes only from the
+Owner-created tag (C01); the runner, the upgrade tool and the manifest share one migration inventory and the runner applies
+exactly the manifest's files (C02); the SIN detector specification is signed source (C03); regression records state that the
+tested tree was clean and the gate accepts only such records (C04); the BR gate requires exactly one result per leaf and
+variant (C05). V2.0-R01 stays tagged on `d30bde2` and is not deployed; its tag is not moved. The gate status below is
+V2.0-R01's; V2.0-R02 is gated after its tag.
 
 ## Release gate status
 

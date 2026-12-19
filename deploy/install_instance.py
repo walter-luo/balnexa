@@ -26,7 +26,8 @@ Usage:
   install_instance.py … --plan                    (INS-2: validate every input and print the steps; touches nothing)
   install_instance.py … --require-signed          (INS-1: refuse a release without a valid Owner signature; see
                                                    tools/s4/release_sign.py. The migration files are always checked against
-                                                   release/manifest.json)
+                                                   release/manifest.json. --data-class real always requires it, with the
+                                                   Owner's key committed at the release tag only)
 """
 import argparse, hashlib, json, os, re, secrets, subprocess, sys, uuid
 import psycopg
@@ -41,8 +42,19 @@ import release_sign  # noqa: E402
 
 
 def release_status(a):
-    """INS-1: (signature verdict, migration-file problems). The files are checked against the manifest on every install."""
-    pub = getattr(a, "release_pub", None) or release_sign.PUBLIC
+    """INS-1: (signature verdict, migration-file problems). The files are checked against the manifest on every install. A real
+    instance (--data-class real) trusts only the Owner's key committed at the release tag (release_sign.release_key, PR86-C01):
+    --release-pub is refused for it and the signature is required."""
+    if getattr(a, "data_class", None) == "real":
+        if getattr(a, "release_pub", None):
+            return "RELEASE_PUB_REFUSED", release_sign.check_files()
+        rel = (json.load(open(release_sign.MANIFEST)).get("worker") or {}).get("version")
+        r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], capture_output=True, text=True)
+        pub, why = release_sign.release_key(ROOT, rel or "", r.stdout.strip())
+        if why:
+            return why.split(":")[0], release_sign.check_files()
+    else:
+        pub = getattr(a, "release_pub", None) or release_sign.PUBLIC
     ok, why = release_sign.verify(pub)
     return why, release_sign.check_files()
 
@@ -127,7 +139,7 @@ def validate(a):
     why, files = release_status(a)
     if files:
         p.append("release: the migration files differ from release/manifest.json (" + ", ".join(files[:5]) + ")")
-    if getattr(a, "require_signed", False) and why != "VALID":
+    if (getattr(a, "require_signed", False) or getattr(a, "data_class", None) == "real") and why != "VALID":
         p.append(f"--require-signed: the release signature is {why}")
     return p
 
@@ -166,7 +178,8 @@ def main():
     ap.add_argument("--bind-owner-sub")
     ap.add_argument("--plan", action="store_true", help="validate the inputs and print the steps; touch nothing (INS-2)")
     ap.add_argument("--require-signed", action="store_true", help="refuse an unsigned or wrongly signed release (INS-1)")
-    ap.add_argument("--release-pub", help="Ed25519 public key file (default release/release-signing.pub)")
+    ap.add_argument("--release-pub", help="Ed25519 public key file (default release/release-signing.pub); refused for "
+                                          "--data-class real, which trusts only the key committed at the release tag (PR86-C01)")
     a = ap.parse_args()
     problems = validate(a)
     if problems:

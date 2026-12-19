@@ -24,7 +24,10 @@
    ],
    "work_package": "WP2",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "worked"
+   ]
   },
   {
    "id": "AT-BR-S02",
@@ -40,7 +43,11 @@
    ],
    "work_package": "WP2",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "card_refund",
+    "bank_refund"
+   ]
   },
   {
    "id": "AT-BR-S03",
@@ -57,7 +64,11 @@
    ],
    "work_package": "WP3",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "b_first",
+    "a_first"
+   ]
   },
   {
    "id": "AT-BR-S04",
@@ -73,7 +84,10 @@
    ],
    "work_package": "WP3",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "worked"
+   ]
   },
   {
    "id": "AT-BR-S05",
@@ -88,7 +102,10 @@
    "audits": [],
    "work_package": "WP8",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "worked"
+   ]
   },
   {
    "id": "AT-BR-S06",
@@ -105,7 +122,10 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "receipt_and_statement"
+   ]
   },
   {
    "id": "AT-BR-S07a",
@@ -121,7 +141,10 @@
    ],
    "work_package": "WP1",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "different_institutions_and_second_currency"
+   ]
   },
   {
    "id": "AT-BR-S07b",
@@ -138,7 +161,10 @@
    ],
    "work_package": "WP1",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "shared_tail_and_reissues"
+   ]
   },
   {
    "id": "AT-BR-S07c",
@@ -155,7 +181,10 @@
    ],
    "work_package": "WP1",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "unregistered_account"
+   ]
   },
   {
    "id": "AT-BR-S07d",
@@ -171,7 +200,10 @@
    ],
    "work_package": "WP1",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "cash_managed_reference"
+   ]
   },
   {
    "id": "AT-BR-S08",
@@ -192,7 +224,15 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": "Variant drive: real Google Drive and mail access by an AI host is a provider case (tests/br/not_tested_register.json)"
+   "provider_case": "Variant drive: real Google Drive and mail access by an AI host is a provider case (tests/br/not_tested_register.json)",
+   "variants": [
+    "order",
+    "resume",
+    "approval",
+    "storage",
+    "reports19",
+    "drive"
+   ]
   },
   {
    "id": "AT-BR-S09",
@@ -211,7 +251,11 @@
    ],
    "work_package": "WP5",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "mail",
+    "scope"
+   ]
   },
   {
    "id": "AT-BR-S10",
@@ -229,7 +273,10 @@
    "audits": [],
    "work_package": "WP6",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "two_taxpayers"
+   ]
   },
   {
    "id": "AT-BR-S11",
@@ -244,7 +291,10 @@
    "audits": [],
    "work_package": "WP7",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "pooled"
+   ]
   },
   {
    "id": "AT-BR-S12",
@@ -269,7 +319,10 @@
    ],
    "work_package": "WP11",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "drive_restore"
+   ]
   },
   {
    "id": "AT-BR-S13",
@@ -282,7 +335,10 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": "The move of real Drive folders (drive scope) and the reset of the real instance are Owner steps under their own authorizations"
+   "provider_case": "The move of real Drive folders (drive scope) and the reset of the real instance are Owner steps under their own authorizations",
+   "variants": [
+    "dry_run"
+   ]
   },
   {
    "id": "AT-BR-S14",
@@ -304,7 +360,12 @@
    ],
    "work_package": "WP12",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "grants_db",
+    "gateway",
+    "pwa"
+   ]
   },
   {
    "id": "AT-BR-S15",
@@ -320,7 +381,10 @@
    "audits": [],
    "work_package": "WP10",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "federation_consent"
+   ]
   },
   {
    "id": "AT-BR-S16",
@@ -336,7 +400,10 @@
    "audits": [],
    "work_package": "WP10",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "international_cra"
+   ]
   },
   {
    "id": "AT-BR-S17",
@@ -353,7 +420,10 @@
    ],
    "work_package": "WP9",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "round_trip_replay_r34"
+   ]
   },
   {
    "id": "AT-BR-S18",
@@ -368,7 +438,11 @@
    "audits": [],
    "work_package": "WP7",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "receivable",
+    "payable"
+   ]
   },
   {
    "id": "AT-BR-S19",
@@ -386,7 +460,12 @@
    ],
    "work_package": "WP9",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "catalog",
+    "s01_literals",
+    "s04_literals"
+   ]
   },
   {
    "id": "AT-BR-S20",
@@ -398,7 +477,11 @@
    "audits": [],
    "work_package": "WP12",
    "suite": "pwa",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "notes_db",
+    "pwa"
+   ]
   },
   {
    "id": "AT-BR-S21",
@@ -416,7 +499,10 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "identity"
+   ]
   },
   {
    "id": "AT-BR-S22",
@@ -436,7 +522,12 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "split_refund",
+    "mortgage",
+    "aggregate"
+   ]
   },
   {
    "id": "AT-BR-S23",
@@ -453,7 +544,10 @@
    ],
    "work_package": "WP3",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "worked"
+   ]
   },
   {
    "id": "AT-BR-S24",
@@ -471,7 +565,13 @@
    ],
    "work_package": "WP3",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "worked",
+    "never_automatic",
+    "statements",
+    "baseline_refusals"
+   ]
   },
   {
    "id": "AT-BR-S25",
@@ -485,7 +585,10 @@
    "audits": [],
    "work_package": "WP8",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "contexts"
+   ]
   },
   {
    "id": "AT-BR-S26",
@@ -503,7 +606,10 @@
    ],
    "work_package": "WP7",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "consolidated"
+   ]
   },
   {
    "id": "AT-BR-S27",
@@ -518,7 +624,10 @@
    "audits": [],
    "work_package": "WP6",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "regimes"
+   ]
   },
   {
    "id": "AT-BR-S28",
@@ -538,7 +647,10 @@
    ],
    "work_package": "WP9",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "each_dependency_revocation_first"
+   ]
   },
   {
    "id": "AT-BR-S29",
@@ -552,7 +664,11 @@
    "audits": [],
    "work_package": "WP5",
    "suite": "py",
-   "provider_case": "Real Gmail and personal Outlook qualification is a separate provider case"
+   "provider_case": "Real Gmail and personal Outlook qualification is a separate provider case",
+   "variants": [
+    "pagination",
+    "fallback"
+   ]
   },
   {
    "id": "AT-BR-S30",
@@ -574,7 +690,12 @@
    ],
    "work_package": "WP11",
    "suite": "sim",
-   "provider_case": "Live unattended scheduler run is a separate provider case"
+   "provider_case": "Live unattended scheduler run is a separate provider case",
+   "variants": [
+    "native_only",
+    "managed",
+    "dst"
+   ]
   },
   {
    "id": "AT-BR-INT-1",
@@ -592,7 +713,11 @@
    ],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "predicates",
+    "mutation"
+   ]
   },
   {
    "id": "AT-BR-INT-2",
@@ -606,7 +731,10 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "corrections"
+   ]
   },
   {
    "id": "AT-BR-INT-3",
@@ -624,7 +752,11 @@
    ],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "commands",
+    "gateway"
+   ]
   },
   {
    "id": "AT-BR-INT-4",
@@ -644,7 +776,11 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "counted",
+    "binding"
+   ]
   },
   {
    "id": "AT-BR-INT-5",
@@ -660,7 +796,10 @@
    ],
    "work_package": "WP9",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "historical_replay"
+   ]
   },
   {
    "id": "AT-BR-INT-6",
@@ -681,7 +820,10 @@
    ],
    "work_package": "WP11",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "migrator_backup_roles"
+   ]
   },
   {
    "id": "AT-BR-INT-7",
@@ -698,7 +840,10 @@
    ],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "history"
+   ]
   },
   {
    "id": "AT-BR-INT-8",
@@ -712,7 +857,10 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "external_verifier"
+   ]
   },
   {
    "id": "AT-BR-INT-9",
@@ -731,7 +879,14 @@
    ],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": "Variant drive_reads: each original read re-authorized by the host's Google Drive connector is a provider case (tests/br/not_tested_register.json)"
+   "provider_case": "Variant drive_reads: each original read re-authorized by the host's Google Drive connector is a provider case (tests/br/not_tested_register.json)",
+   "variants": [
+    "markers",
+    "original_reads",
+    "drive_reads",
+    "secret_scan",
+    "artifacts"
+   ]
   },
   {
    "id": "AT-BR-HOST",
@@ -751,7 +906,11 @@
    ],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": "Live Claude and ChatGPT connector qualification is a separate provider case"
+   "provider_case": "Live Claude and ChatGPT connector qualification is a separate provider case",
+   "variants": [
+    "db",
+    "gateway"
+   ]
   },
   {
    "id": "AT-BR-UI",
@@ -770,7 +929,10 @@
    ],
    "work_package": "WP12",
    "suite": "pwa",
-   "provider_case": "Real-device checks are a separate provider case"
+   "provider_case": "Real-device checks are a separate provider case",
+   "variants": [
+    "pwa_paths"
+   ]
   },
   {
    "id": "AT-BR-QUEUE",
@@ -787,7 +949,12 @@
    ],
    "work_package": "WP13",
    "suite": "sim",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "dispatcher",
+    "sim",
+    "rollback"
+   ]
   },
   {
    "id": "AT-BR-REG",
@@ -804,7 +971,14 @@
    ],
    "work_package": "WP1",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "a02_registry",
+    "lang",
+    "aliases",
+    "new_bank_in_batch",
+    "wallets"
+   ]
   },
   {
    "id": "AT-BR-LIFE",
@@ -825,7 +999,17 @@
    ],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "upgrade",
+    "ai_entry",
+    "isolation",
+    "gates",
+    "legacy_mail",
+    "upgrade_tool",
+    "br_gate",
+    "rollback"
+   ]
   },
   {
    "id": "AT-BR-S31",
@@ -839,7 +1023,11 @@
    "audits": [],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": "Variant host_reading: a real AI host reading each file format is a provider case (tests/br/not_tested_register.json)"
+   "provider_case": "Variant host_reading: a real AI host reading each file format is a provider case (tests/br/not_tested_register.json)",
+   "variants": [
+    "matrix",
+    "host_reading"
+   ]
   },
   {
    "id": "AT-BR-S32",
@@ -854,7 +1042,11 @@
    "audits": [],
    "work_package": "WP4",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "checks",
+    "ocr"
+   ]
   },
   {
    "id": "AT-BR-S33",
@@ -867,7 +1059,12 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": "Real Drive and Docs writes by each host connector (read the month Doc, replace Current status, append the entry) and by the backup job's OAuth client with the documents scope are a provider case"
+   "provider_case": "Real Drive and Docs writes by each host connector (read the month Doc, replace Current status, append the entry) and by the backup job's OAuth client with the documents scope are a provider case",
+   "variants": [
+    "sessions",
+    "job_lines",
+    "repo_scan"
+   ]
   },
   {
    "id": "AT-BR-S34",
@@ -880,7 +1077,12 @@
    "audits": [],
    "work_package": "WP13",
    "suite": "py",
-   "provider_case": "Whether each host connector can read, edit and append to a Google Doc, and the Drive export of a real Doc, is a provider case"
+   "provider_case": "Whether each host connector can read, edit and append to a Google Doc, and the Drive export of a real Doc, is a provider case",
+   "variants": [
+    "formats",
+    "instructions",
+    "backup_docs"
+   ]
   },
   {
    "id": "AT-BR-S35",
@@ -892,7 +1094,13 @@
    "audits": [],
    "work_package": "WP12",
    "suite": "pwa",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "drive",
+    "gateway",
+    "pwa",
+    "upgrade_9084"
+   ]
   },
   {
    "id": "AT-BR-S36",
@@ -904,7 +1112,10 @@
    "audits": [],
    "work_package": "WP6",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "filing_and_package"
+   ]
   },
   {
    "id": "AT-BR-S37",
@@ -918,7 +1129,10 @@
    "audits": [],
    "work_package": "WP9",
    "suite": "py",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "series_reminders_rp20"
+   ]
   },
   {
    "id": "AT-BR-FIELD",
@@ -932,7 +1146,12 @@
    "audits": [],
    "work_package": "WP12",
    "suite": "pwa",
-   "provider_case": null
+   "provider_case": null,
+   "variants": [
+    "table",
+    "gateway",
+    "pwa"
+   ]
   }
  ]
 }

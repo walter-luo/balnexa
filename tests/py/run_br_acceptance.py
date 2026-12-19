@@ -11,12 +11,13 @@ Status is PASS, FAIL or NOT_TESTED only. Every result is written as one evidence
 Usage: run_br_acceptance.py --server pg16|pg17 [--evidence DIR] [--only AT-BR-S01,...] [--gate]
   --gate   product-gate mode (one verdict for the gate line, summary.json gate.verdict and the exit code, PR86-F08): any
            FAIL, a broken fixture manifest, a selection that is not every registered leaf (or names an unknown leaf),
-           NOT_TESTED (other than an Owner-accepted provider blocker) or missing result
+           NOT_TESTED (other than an Owner-accepted provider blocker), or anything but exactly one result for each registered
+           variant of each leaf (registry key "variants", which must equal the variants the case modules implement; PR86-C05)
            fails the run. Without it only FAIL (or a broken fixture manifest) fails the run.
            An Owner-accepted provider blocker is an entry of tests/br/not_tested_register.json for that leaf and variant,
            on a leaf whose registry entry names its provider case, with owner_acceptance set (WP14). It stays NOT_TESTED in
            every record; the summary lists it under gate.accepted_provider_blockers. A registered entry whose variant now
-           passes, or that is not a provider case, fails the gate as stale.
+           passes, that has no result, or that is not a provider case, fails the gate as stale.
 Exit code: 0 when the selected mode passes, 1 otherwise."""
 import argparse, datetime, hashlib, importlib, json, os, platform, subprocess, sys, time, traceback
 
@@ -67,16 +68,50 @@ def gate_check(reg, results):
             blocking.append({"id": r["id"], "variant": r.get("variant"), "reason": "provider blocker not accepted by the Owner"})
         else:
             accepted.append({"id": r["id"], "variant": r.get("variant"), "owner_acceptance": e["owner_acceptance"]})
-    stale = [{"id": i, "variant": v, "status": status.get((i, v), "not run")} for (i, v) in by_key
-             if status.get((i, v)) not in ("NOT_TESTED", None)]
+    # PR86-C05: an entry with no result (its leaf or variant not run, or no longer registered) is stale too
+    required = {(t["id"], v) for t in reg["tests"] for v in (t.get("variants") or [])}
+    stale = [{"id": i, "variant": v, "status": status.get((i, v), "no result")} for (i, v) in by_key
+             if status.get((i, v)) != "NOT_TESTED" or (i, v) not in required]
     return {"pass": not blocking and not stale, "accepted_provider_blockers": accepted, "blocking": blocking,
             "stale_register_entries": stale, "register": os.path.relpath(NT_REGISTER, ROOT)}
 
 
-def gate_verdict(reg, results, selected, unknown, ok_manifest):
+def result_coverage(reg, results, selected, cases=None):
+    """PR86-C05: every selected leaf names its required variants in the registry (key "variants"), and the results hold exactly
+    one result per (leaf, variant): -> the problems (no variants registered, missing, duplicate, unregistered results, and with
+    cases the case modules' variants that differ from the registry's)"""
+    probs = []
+    count = {}
+    for r in results:
+        count[(r["id"], r.get("variant"))] = count.get((r["id"], r.get("variant")), 0) + 1
+    required = set()
+    for t in selected:
+        vs = t.get("variants")
+        if not isinstance(vs, list) or not vs or len(set(vs)) != len(vs):
+            probs.append(f"{t['id']}: the registry names no required variants (or one twice)")
+            continue
+        required |= {(t["id"], v) for v in vs}
+        if cases is not None and sorted(v for v, *_ in cases.get(t["id"], [])) != sorted(vs):
+            probs.append(f"{t['id']}: the cases implement {sorted(v for v, *_ in cases.get(t['id'], []))}, the registry requires {sorted(vs)}")
+    fmt = lambda k: f"{k[0]} [{k[1]}]"      # noqa: E731
+    missing = sorted(k for k in required if k not in count)
+    dup = sorted(k for k, n in count.items() if n > 1)
+    extra = sorted((k for k in count if k not in required), key=str)
+    if missing:
+        probs.append("no result for " + ", ".join(fmt(k) for k in missing[:5]))
+    if dup:
+        probs.append("more than one result for " + ", ".join(fmt(k) for k in dup[:5]))
+    if extra:
+        probs.append("results of unregistered variants " + ", ".join(fmt(k) for k in extra[:5]))
+    return probs
+
+
+def gate_verdict(reg, results, selected, unknown, ok_manifest, cases=None):
     """PR86-F08: one verdict for the gate line, the summary and the exit code. PASS only when every registered leaf was
-    selected and run, no result FAILED, the fixture manifest is intact, and every NOT_TESTED result is an Owner-accepted
-    provider blocker of the register (none stale). A NOT_TESTED result is never counted as a PASS."""
+    selected and run with exactly one result for each of its registered variants (PR86-C05: missing, duplicate or unregistered
+    variants block), no result FAILED, the fixture manifest is intact, and every NOT_TESTED result is an Owner-accepted
+    provider blocker of the register (none stale, every entry with its NOT_TESTED result). A NOT_TESTED result is never
+    counted as a PASS."""
     g = gate_check(reg, results)
     reasons = []
     fails = sorted({f"{r['id']}" + (f" [{r['variant']}]" if r.get("variant") else "") for r in results if r["status"] == "FAIL"})
@@ -88,10 +123,7 @@ def gate_verdict(reg, results, selected, unknown, ok_manifest):
         reasons.append("--only names leaves that are not registered: " + ", ".join(unknown))
     if len(selected) != len(reg["tests"]):
         reasons.append(f"selection incomplete: {len(selected)} of {len(reg['tests'])} registered leaves")
-    ran = {r["id"] for r in results}
-    missing = [t["id"] for t in selected if t["id"] not in ran]
-    if missing:
-        reasons.append("no result for " + ", ".join(missing[:5]))
+    reasons += result_coverage(reg, results, selected, cases)
     if g["blocking"]:
         reasons.append(f"{len(g['blocking'])} blocking NOT_TESTED")
     if g["stale_register_entries"]:
@@ -131,7 +163,9 @@ def env_info(server):
             return subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, timeout=20).stdout.strip()
         except Exception as e:  # noqa: BLE001 - recorded, never fatal
             return f"unavailable: {e}"
-    info = {"commit": sh("git", "rev-parse", "HEAD"), "dirty": bool(sh("git", "status", "--porcelain")),
+    status = sh("git", "status", "--porcelain")
+    lines = status.splitlines() if not status.startswith("unavailable") else [status]
+    info = {"commit": sh("git", "rev-parse", "HEAD"), "dirty": bool(lines), "dirty_files": lines[:50],    # PR86-C04: what differed
             "python": platform.python_version(), "node": sh("node", "--version"), "platform": platform.platform(),
             "server": server, "ci_run_id": os.environ.get("GITHUB_RUN_ID"), "ci_job": os.environ.get("GITHUB_JOB")}
     try:
@@ -229,7 +263,7 @@ def main():
                "registered_leaves": len(reg["tests"]), "selected_leaves": len(leaves), "results": results}
     print(f"== {a.server}: leaves PASS {summary['counts_by_leaf']['PASS']}, FAIL {summary['counts_by_leaf']['FAIL']}, "
           f"NOT_TESTED {summary['counts_by_leaf']['NOT_TESTED']} of {len(leaves)}; variants {counts}; manifest {'ok' if ok_manifest else 'BROKEN'}")
-    gate = gate_verdict(reg, results, leaves, unknown, ok_manifest)
+    gate = gate_verdict(reg, results, leaves, unknown, ok_manifest, CASES)
     summary["gate"] = gate
     summary["mode"] = "gate" if a.gate else "run"
     failed = counts["FAIL"] > 0 or not ok_manifest or bool(unknown) or (a.gate and not gate["pass"])
