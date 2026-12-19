@@ -1,0 +1,286 @@
+{
+ "commit": "87cec5671f4df2bb7dbcba94ad0c9ebd81b108b1",
+ "criteria": [
+  {
+   "criterion": "P1-01.1",
+   "text": "A legitimate Owner tag resolves (lightweight and annotated)",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-TRUST-01",
+   "checks": [
+    "tag_lightweight",
+    "tag_annotated",
+    "V9.0-R02.tagged",
+    "V9.0-R03.tagged"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-01.2",
+   "text": "Missing, moved and unreachable Owner tags are refused",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-TRUST-01",
+   "checks": [
+    "tag_missing",
+    "tag_moved",
+    "tag_unreachable",
+    "V9.0-R02.untagged",
+    "V9.0-R02.moved",
+    "V9.0-R02.unreachable",
+    "V9.0-R03.untagged",
+    "V9.0-R03.moved",
+    "V9.0-R03.unreachable"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-01.3",
+   "text": "Environment rewriting cannot substitute a repository",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-TRUST-01",
+   "checks": [
+    "attack.env_count",
+    "attack.env_count.reverse",
+    "attack.env_parameters",
+    "attack.env_parameters.reverse"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-01.4",
+   "text": "Global and local configuration rewriting cannot substitute a repository",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-TRUST-01",
+   "checks": [
+    "attack.global_home",
+    "attack.global_home.reverse",
+    "attack.global_file",
+    "attack.global_file.reverse",
+    "attack.xdg",
+    "attack.xdg.reverse",
+    "attack.system",
+    "attack.system.reverse",
+    "attack.local",
+    "attack.local.reverse",
+    "attack.git_dir",
+    "attack.fake_git",
+    "attack.fake_git.reverse"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-01.5",
+   "text": "The trust anchor is not configurable from the command line or the environment",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-TRUST-01",
+   "checks": [
+    "default_repository",
+    "no_repository_option",
+    "git_binary",
+    "tag_bad_release_name"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.1",
+   "text": "Explicit --data-class real on an existing real instance needs the trust anchor",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "real_explicit",
+    "real_release_pub_explicit",
+    "real_bind_explicit"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.2",
+   "text": "Omitted --data-class is detected from the database",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "real_omitted",
+    "real_plan_omitted",
+    "real_require_signed"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.3",
+   "text": "--release-pub is refused on every real path",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "real_release_pub",
+    "real_release_pub_explicit",
+    "trusted_release_pub"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.4",
+   "text": "Missing or invalid signature refused before mutation",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "unsigned",
+    "signature_invalid"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.5",
+   "text": "Missing or mismatched Owner tag refused before mutation",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "owner_tag_missing",
+    "owner_tag_moved",
+    "owner_unreachable"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.6",
+   "text": "Identity binding cannot bypass release verification and needs the Owner's signed authorization",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "real_bind_omitted",
+    "real_bind_explicit",
+    "bind_no_authorization",
+    "bind_other_subject",
+    "bind_other_instance",
+    "bind_other_key",
+    "bind_wrong_purpose",
+    "bind_moved_tag",
+    "bind_authorized"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.7",
+   "text": "Unknown or unreadable class is never treated as synthetic",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "unknown_class_omitted",
+    "unknown_class_synthetic",
+    "unreadable_class",
+    "real_other_class"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.8",
+   "text": "Synthetic instances unchanged",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "synthetic_rerun_omitted",
+    "synthetic_bind_omitted"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.9",
+   "text": "A re-run does not change the class; legitimate real operations pass",
+   "suite": "tests/py/run_s4_core32.py",
+   "case": "AT-INST-REAL-01",
+   "checks": [
+    "synthetic_rerun_omitted",
+    "trusted_real_omitted",
+    "trusted_real_explicit"
+   ],
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-01.6",
+   "text": "The release gate (third caller) refuses a rewritten, missing, moved or unreachable Owner tag",
+   "suite": "tests/py/run_br_acceptance.py",
+   "case": "AT-BR-LIFE [gates]",
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-02.10",
+   "text": "A new real install needs the trust anchor; an installed instance keeps its class",
+   "suite": "tests/py/run_br_acceptance.py",
+   "case": "AT-BR-LIFE [isolation]",
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  },
+  {
+   "criterion": "P1-01.7",
+   "text": "Upgrade tool trust anchor (tagged, untagged, moved, unreachable) unchanged",
+   "suite": "tests/py/run_br_acceptance.py",
+   "case": "AT-BR-LIFE [upgrade_tool]",
+   "result": {
+    "pg16-c": "PASS",
+    "pg17-c": "PASS",
+    "pg17-icu-en-US": "PASS"
+   }
+  }
+ ]
+}

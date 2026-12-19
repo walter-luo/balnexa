@@ -1,0 +1,831 @@
+{
+ "AT-TRUST-01": {
+  "expected": {
+   "tag_lightweight": true,
+   "tag_annotated": true,
+   "tag_missing": null,
+   "tag_moved": true,
+   "tag_unreachable": null,
+   "tag_bad_release_name": null,
+   "V9.0-R02.tagged": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "V9.0-R02.untagged": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "V9.0-R02.moved": {
+    "owner_release_key": "RELEASE_TAG_MISMATCH",
+    "upgrade_trusted_key": "RELEASE_TAG_MISMATCH",
+    "installer_real_release_key": "RELEASE_TAG_MISMATCH"
+   },
+   "V9.0-R02.unreachable": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "V9.0-R03.tagged": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "n/a"
+   },
+   "V9.0-R03.untagged": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "n/a"
+   },
+   "V9.0-R03.moved": {
+    "owner_release_key": "RELEASE_TAG_MISMATCH",
+    "upgrade_trusted_key": "RELEASE_TAG_MISMATCH",
+    "installer_real_release_key": "n/a"
+   },
+   "V9.0-R03.unreachable": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "n/a"
+   },
+   "attack.env_count": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.env_count.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.env_parameters": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.env_parameters.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.global_home": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.global_home.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.global_file": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.global_file.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.xdg": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.xdg.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.system": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.system.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.local": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.local.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.git_dir": {
+    "plain_git_substituted": true,
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.fake_git": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.fake_git.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "default_repository": true,
+   "no_repository_option": true,
+   "git_binary": true
+  },
+  "observed": {
+   "tag_lightweight": true,
+   "tag_annotated": true,
+   "tag_missing": null,
+   "tag_moved": true,
+   "tag_unreachable": null,
+   "tag_bad_release_name": null,
+   "V9.0-R02.tagged": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "V9.0-R02.untagged": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "V9.0-R02.moved": {
+    "owner_release_key": "RELEASE_TAG_MISMATCH",
+    "upgrade_trusted_key": "RELEASE_TAG_MISMATCH",
+    "installer_real_release_key": "RELEASE_TAG_MISMATCH"
+   },
+   "V9.0-R02.unreachable": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "V9.0-R03.tagged": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "n/a"
+   },
+   "V9.0-R03.untagged": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "n/a"
+   },
+   "V9.0-R03.moved": {
+    "owner_release_key": "RELEASE_TAG_MISMATCH",
+    "upgrade_trusted_key": "RELEASE_TAG_MISMATCH",
+    "installer_real_release_key": "n/a"
+   },
+   "V9.0-R03.unreachable": {
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "n/a"
+   },
+   "attack.env_count": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.env_count.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.env_parameters": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.env_parameters.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.global_home": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.global_home.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.global_file": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.global_file.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.xdg": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.xdg.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.system": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.system.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.local": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.local.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.git_dir": {
+    "plain_git_substituted": true,
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "attack.fake_git": {
+    "plain_git_substituted": true,
+    "owner_tag": null,
+    "owner_release_key": "RELEASE_TAG_UNVERIFIED",
+    "upgrade_trusted_key": "RELEASE_TAG_UNVERIFIED",
+    "installer_real_release_key": "RELEASE_TAG_UNVERIFIED"
+   },
+   "attack.fake_git.reverse": {
+    "owner_release_key": "VALID",
+    "upgrade_trusted_key": "VALID",
+    "installer_real_release_key": "VALID"
+   },
+   "default_repository": true,
+   "no_repository_option": true,
+   "git_binary": true
+  },
+  "git_version": "git version 2.43.0"
+ },
+ "AT-INST-REAL-01": {
+  "expected": {
+   "synthetic_rerun_omitted": [
+    0,
+    "synthetic",
+    true
+   ],
+   "real_explicit": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_omitted": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_plan_omitted": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_release_pub": [
+    true,
+    "RELEASE_PUB_REFUSED",
+    true,
+    []
+   ],
+   "real_release_pub_explicit": [
+    true,
+    "RELEASE_PUB_REFUSED",
+    true,
+    []
+   ],
+   "real_require_signed": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_bind_omitted": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_bind_explicit": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_other_class": [
+    true,
+    "MIXED_DATA_CLASS",
+    true,
+    []
+   ],
+   "unknown_class_omitted": [
+    true,
+    true,
+    []
+   ],
+   "unknown_class_synthetic": [
+    true,
+    true,
+    []
+   ],
+   "unreadable_class": [
+    true,
+    true,
+    []
+   ],
+   "trusted_real_omitted": [
+    0,
+    "real",
+    true
+   ],
+   "trusted_real_explicit": [
+    0,
+    "real"
+   ],
+   "owner_tag_moved": [
+    true,
+    true,
+    []
+   ],
+   "owner_tag_missing": [
+    true,
+    true,
+    []
+   ],
+   "owner_unreachable": [
+    true,
+    true,
+    []
+   ],
+   "unsigned": [
+    true,
+    true,
+    []
+   ],
+   "signature_invalid": [
+    true,
+    true,
+    []
+   ],
+   "trusted_release_pub": [
+    true,
+    true,
+    []
+   ],
+   "bind_no_authorization": [
+    true,
+    true,
+    []
+   ],
+   "bind_other_subject": [
+    true,
+    true,
+    []
+   ],
+   "bind_other_instance": [
+    true,
+    true,
+    []
+   ],
+   "bind_other_key": [
+    true,
+    true,
+    []
+   ],
+   "bind_wrong_purpose": [
+    true,
+    true,
+    []
+   ],
+   "bind_moved_tag": [
+    true,
+    true,
+    []
+   ],
+   "bind_authorized": [
+    0,
+    true,
+    false,
+    "real",
+    [
+     "member_identity"
+    ]
+   ],
+   "synthetic_bind_omitted": [
+    0,
+    "synthetic",
+    [
+     "member_identity"
+    ]
+   ]
+  },
+  "observed": {
+   "synthetic_rerun_omitted": [
+    0,
+    "synthetic",
+    true
+   ],
+   "real_explicit": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_omitted": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_plan_omitted": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_release_pub": [
+    true,
+    "RELEASE_PUB_REFUSED",
+    true,
+    []
+   ],
+   "real_release_pub_explicit": [
+    true,
+    "RELEASE_PUB_REFUSED",
+    true,
+    []
+   ],
+   "real_require_signed": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_bind_omitted": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_bind_explicit": [
+    true,
+    "SIGNATURE_REQUIRED",
+    true,
+    []
+   ],
+   "real_other_class": [
+    true,
+    "MIXED_DATA_CLASS",
+    true,
+    []
+   ],
+   "unknown_class_omitted": [
+    true,
+    true,
+    []
+   ],
+   "unknown_class_synthetic": [
+    true,
+    true,
+    []
+   ],
+   "unreadable_class": [
+    true,
+    true,
+    []
+   ],
+   "trusted_real_omitted": [
+    0,
+    "real",
+    true
+   ],
+   "trusted_real_explicit": [
+    0,
+    "real"
+   ],
+   "owner_tag_moved": [
+    true,
+    true,
+    []
+   ],
+   "owner_tag_missing": [
+    true,
+    true,
+    []
+   ],
+   "owner_unreachable": [
+    true,
+    true,
+    []
+   ],
+   "unsigned": [
+    true,
+    true,
+    []
+   ],
+   "signature_invalid": [
+    true,
+    true,
+    []
+   ],
+   "trusted_release_pub": [
+    true,
+    true,
+    []
+   ],
+   "bind_no_authorization": [
+    true,
+    true,
+    []
+   ],
+   "bind_other_subject": [
+    true,
+    true,
+    []
+   ],
+   "bind_other_instance": [
+    true,
+    true,
+    []
+   ],
+   "bind_other_key": [
+    true,
+    true,
+    []
+   ],
+   "bind_wrong_purpose": [
+    true,
+    true,
+    []
+   ],
+   "bind_moved_tag": [
+    true,
+    true,
+    []
+   ],
+   "bind_authorized": [
+    0,
+    true,
+    false,
+    "real",
+    [
+     "member_identity"
+    ]
+   ],
+   "synthetic_bind_omitted": [
+    0,
+    "synthetic",
+    [
+     "member_identity"
+    ]
+   ]
+  },
+  "runs": {
+   "first_install": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 0,
+    "output_tail": "=bnx_definer\napply 9089_v2_release_privacy_guards.sql sha256=a0181dcc640f96a2 session_user=bnx_migrator current_user=bnx_definer\nOK migrations=101 head=9089 privilege_violations=0\n\nok install_household_v2 (data_class synthetic)\nok install_activate_config v1\nok default categories (CAD): 89 added, 0 already present\nok skills of release V2.0-R02: 9 recorded, 0 retired\nok ../../../../../bnx-c32-inst-re8e7xs5/wrangler.toml rendered (BNX_DATA_CLASS synthetic); runtime secrets in /tmp/bnx-c32-inst-re8e7xs5/secrets/synthetic-core32-01.secrets.json (DB_URL_BNX_APP, DB_URL_BNX_AUTHN, DB_URL_BNX_WORKER)\n",
+    "changed": []
+   },
+   "synthetic_rerun_omitted": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 0,
+    "output_tail": "5 (applied, verified)\nskip  9088_v2_clean_start.sql sha256=7fc9b0d8cc64b595 (applied, verified)\nskip  9089_v2_release_privacy_guards.sql sha256=a0181dcc640f96a2 (applied, verified)\nOK migrations=101 head=9089 privilege_violations=0\n\nskip install (installed)\nok default categories (CAD): 0 added, 89 already present\nok skills of release V2.0-R02: 0 recorded, 0 retired\nok ../../../../../bnx-c32-inst-re8e7xs5/wrangler.toml rendered (BNX_DATA_CLASS synthetic); runtime secrets in /tmp/bnx-c32-inst-re8e7xs5/secrets/synthetic-core32-01.secrets.json (DB_URL_BNX_APP, DB_URL_BNX_AUTHN, DB_URL_BNX_WORKER)\n",
+    "changed": [
+     "rendered_config",
+     "role_passwords"
+    ]
+   },
+   "real_explicit": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --data-class real",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISSING\n",
+    "changed": []
+   },
+   "real_omitted": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISSING\n",
+    "changed": []
+   },
+   "real_plan_omitted": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --plan",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISSING\n",
+    "changed": []
+   },
+   "real_release_pub": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --release-pub <checkout>/release/manifest.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_PUB_REFUSED\n",
+    "changed": []
+   },
+   "real_release_pub_explicit": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --data-class real --release-pub <checkout>/release/manifest.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_PUB_REFUSED\n",
+    "changed": []
+   },
+   "real_require_signed": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --require-signed",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISSING\n",
+    "changed": []
+   },
+   "real_bind_omitted": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISSING\n",
+    "changed": []
+   },
+   "real_bind_explicit": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --data-class real --bind-owner-sub 100000000000000000001",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISSING\n",
+    "changed": []
+   },
+   "real_other_class": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --data-class synthetic",
+    "exit_code": 1,
+    "output_tail": "MIXED_DATA_CLASS: this instance was installed as real; --data-class synthetic is refused (a test configuration is never rendered for a real instance, nor the reverse)\n",
+    "changed": []
+   },
+   "unknown_class_omitted": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "INSTANCE_CLASS_UNKNOWN: an instance is installed in this database without a valid data class; nothing is changed (an existing instance is never treated as synthetic by default)\n",
+    "changed": []
+   },
+   "unknown_class_synthetic": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --data-class synthetic",
+    "exit_code": 1,
+    "output_tail": "INSTANCE_CLASS_UNKNOWN: an instance is installed in this database without a valid data class; nothing is changed (an existing instance is never treated as synthetic by default)\n",
+    "changed": []
+   },
+   "unreadable_class": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=bnx_c32_noread_1d04 dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/empty-secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "INSTANCE_CLASS_UNREADABLE: an instance is installed in this database but its data class cannot be read as the installer or as bnx_migrator; nothing is changed\n",
+    "changed": []
+   },
+   "trusted_real_omitted": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 0,
+    "output_tail": "ctions_oplog.sql sha256=d31bc731638c1695 (applied, verified)\nskip  9088_v2_clean_start.sql sha256=7fc9b0d8cc64b595 (applied, verified)\nskip  9089_v2_release_privacy_guards.sql sha256=a0181dcc640f96a2 (applied, verified)\nOK migrations=101 head=9089 privilege_violations=0\n\nskip install (installed)\nok default categories (CAD): 0 added, 89 already present\nok skills of release V2.0-R02: 0 recorded, 0 retired\nok ../wrangler.toml rendered (BNX_DATA_CLASS real); runtime secrets in /tmp/bnx-c32-inst-re8e7xs5/secrets/synthetic-core32-01.secrets.json (DB_URL_BNX_APP, DB_URL_BNX_AUTHN, DB_URL_BNX_WORKER)\n",
+    "changed": [
+     "rendered_config",
+     "role_passwords"
+    ]
+   },
+   "trusted_real_explicit": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --data-class real",
+    "exit_code": 0,
+    "output_tail": "ctions_oplog.sql sha256=d31bc731638c1695 (applied, verified)\nskip  9088_v2_clean_start.sql sha256=7fc9b0d8cc64b595 (applied, verified)\nskip  9089_v2_release_privacy_guards.sql sha256=a0181dcc640f96a2 (applied, verified)\nOK migrations=101 head=9089 privilege_violations=0\n\nskip install (installed)\nok default categories (CAD): 0 added, 89 already present\nok skills of release V2.0-R02: 0 recorded, 0 retired\nok ../wrangler.toml rendered (BNX_DATA_CLASS real); runtime secrets in /tmp/bnx-c32-inst-re8e7xs5/secrets/synthetic-core32-01.secrets.json (DB_URL_BNX_APP, DB_URL_BNX_AUTHN, DB_URL_BNX_WORKER)\n",
+    "changed": [
+     "rendered_config",
+     "role_passwords"
+    ]
+   },
+   "owner_tag_moved": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-moved.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISMATCH\n",
+    "changed": []
+   },
+   "owner_tag_missing": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-untagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_UNVERIFIED\n",
+    "changed": []
+   },
+   "owner_unreachable": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/none.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_UNVERIFIED\n",
+    "changed": []
+   },
+   "unsigned": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is UNSIGNED\n",
+    "changed": []
+   },
+   "signature_invalid": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is SIGNATURE_INVALID\n",
+    "changed": []
+   },
+   "trusted_release_pub": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --release-pub /tmp/bnx-c32-inst-re8e7xs5/clone/release/release-signing.pub",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_PUB_REFUSED\n",
+    "changed": []
+   },
+   "bind_no_authorization": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --bind-owner-sub on a real instance needs --bind-authorization (release_sign.py authorize-bind on the Owner's machine)\n",
+    "changed": []
+   },
+   "bind_other_subject": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001 --bind-authorization /tmp/bnx-c32-inst-re8e7xs5/bind_other_sub.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --bind-authorization names another subject\n",
+    "changed": []
+   },
+   "bind_other_instance": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001 --bind-authorization /tmp/bnx-c32-inst-re8e7xs5/bind_other_instance.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --bind-authorization names another instance\n",
+    "changed": []
+   },
+   "bind_other_key": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001 --bind-authorization /tmp/bnx-c32-inst-re8e7xs5/bind_other_key.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --bind-authorization: KEY_MISMATCH\n",
+    "changed": []
+   },
+   "bind_wrong_purpose": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001 --bind-authorization /tmp/bnx-c32-inst-re8e7xs5/bind_wrong_purpose.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --bind-authorization: AUTHORIZATION_FORMAT\n",
+    "changed": []
+   },
+   "bind_moved_tag": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-moved.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001 --bind-authorization /tmp/bnx-c32-inst-re8e7xs5/bind_deploy_purpose_check.json",
+    "exit_code": 1,
+    "output_tail": "invalid installer input (data class real, installed):\n  --require-signed: the release signature is RELEASE_TAG_MISMATCH\n",
+    "changed": []
+   },
+   "bind_authorized": {
+    "command": "/usr/local/bin/python3 <test> /tmp/bnx-c32-inst-re8e7xs5/clone file:///tmp/bnx-c32-inst-re8e7xs5/owner-tagged.git --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001 --bind-authorization /tmp/bnx-c32-inst-re8e7xs5/bind_deploy_purpose_check.json",
+    "exit_code": 0,
+    "output_tail": "ok owner identity bound; set BNX_INSTALL_PROBE=0 and redeploy (runbook step 7)\n",
+    "changed": [
+     "member_identity"
+    ]
+   },
+   "synthetic_bind_omitted": {
+    "command": "/usr/local/bin/python3 <checkout>/deploy/install_instance.py --pg <server> user=postgres dbname=bnx_c32_dfa324 --runtime-host ep-synthetic.c-8.us-east-2.aws.neon.tech --project-id synthetic-core32-01 --app-origin https://balnexa-c32.synthetic.workers.dev --kv-id 00000000000000000000000000000000 --google-client-id 1000000000001-abcdefghijklmnop.apps.googleusercontent.com --secrets-dir /tmp/bnx-c32-inst-re8e7xs5/secrets --wrangler-out /tmp/bnx-c32-inst-re8e7xs5/wrangler.toml --bind-owner-sub 100000000000000000001",
+    "exit_code": 0,
+    "output_tail": "ok owner identity bound; set BNX_INSTALL_PROBE=0 and redeploy (runbook step 7)\n",
+    "changed": [
+     "member_identity"
+    ]
+   }
+  },
+  "fixture": "a database installed by deploy/install_instance.py (synthetic), then marked real by a superuser update of household_setting.data_class; a synthetic clone of HEAD with a committed synthetic Ed25519 key, an annotated tag of its release, a signed manifest and local bare Owner repositories (tagged, moved, untagged, absent)"
+ }
+}

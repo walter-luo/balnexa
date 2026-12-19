@@ -122,3 +122,6 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-19 15:08 | `5d51ced` | `v2/r01-closure-c` (pg17-c) | 368 | 0 | 3 | [2026-12-19_5d51ced_pg17-c](2026-12-19_5d51ced_pg17-c/INDEX.md) |
 | 2026-12-19 15:08 | `5d51ced` | `v2/r01-closure-c` (pg17-icu-en-US) | 368 | 0 | 3 | [2026-12-19_5d51ced_pg17-icu-en-US](2026-12-19_5d51ced_pg17-icu-en-US/INDEX.md) |
 | 2026-12-19 15:10 | `5d51ced` | `v2/r01-closure-c` (pg16-c) | 369 | 0 | 3 | [2026-12-19_5d51ced_pg16-c](2026-12-19_5d51ced_pg16-c/INDEX.md) |
+| 2026-12-19 17:29 | `87cec56` | `v2/r01-closure-c` (pg17-icu-en-US) | 370 | 0 | 3 | [2026-12-19_87cec56_pg17-icu-en-US](2026-12-19_87cec56_pg17-icu-en-US/INDEX.md) |
+| 2026-12-19 17:30 | `87cec56` | `v2/r01-closure-c` (pg17-c) | 370 | 0 | 3 | [2026-12-19_87cec56_pg17-c](2026-12-19_87cec56_pg17-c/INDEX.md) |
+| 2026-12-19 17:31 | `87cec56` | `v2/r01-closure-c` (pg16-c) | 371 | 0 | 3 | [2026-12-19_87cec56_pg16-c](2026-12-19_87cec56_pg16-c/INDEX.md) |

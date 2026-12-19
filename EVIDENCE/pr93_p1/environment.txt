@@ -1,0 +1,12 @@
+os: Ubuntu 24.04.5 LTS kernel 6.18.44-fc-v3140
+python: Python 3.13.18
+psycopg: 3.2.3
+cryptography: 50.0.1
+git: git version 2.43.0
+node: v22.23.5
+postgres bnx16 (port 55416): PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | datcollate=C.UTF-8 | locale provider=c
+postgres dev16s (port 55426): PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | datcollate=C.UTF-8 | locale provider=c
+postgres icu16 (port 55446): PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | datcollate=C.UTF-8 | locale provider=c
+postgres bnx17 (port 55417): PostgreSQL 17.12 | datcollate=C.UTF-8 | locale provider=c
+postgres dev17s (port 55427): PostgreSQL 17.12 | datcollate=C.UTF-8 | locale provider=c
+postgres bnx17i (port 55437): PostgreSQL 17.12 | datcollate=C.UTF-8 | locale provider=i

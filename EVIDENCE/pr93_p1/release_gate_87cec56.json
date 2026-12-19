@@ -1,0 +1,38 @@
+{
+ "release": "V2.0-R02",
+ "commit": "87cec5671f4df2bb7dbcba94ad0c9ebd81b108b1",
+ "target": "test",
+ "verdict": "REFUSED",
+ "refusals": [
+  "GATE_MISSING:tag"
+ ],
+ "gates": {
+  "version": "ok",
+  "changelog": "ok",
+  "traceability": "ok",
+  "regression": "ok",
+  "manifest": "ok",
+  "source": "ok",
+  "migrations": "ok",
+  "rollback": "ok",
+  "tag": "no tag V2.0-R02 on commit 87cec5671f4df2bb7dbcba94ad0c9ebd81b108b1",
+  "log": "ok",
+  "data_class": "ok",
+  "authorization": "ok"
+ },
+ "evidence": {
+  "version": "VERIFIED",
+  "changelog": "REFERENCE",
+  "traceability": "REFERENCE",
+  "regression": "RECOUNTED",
+  "manifest": "VERIFIED",
+  "source": "VERIFIED",
+  "migrations": "VERIFIED",
+  "rollback": "REFERENCE",
+  "tag": "VERIFIED",
+  "log": "REFERENCE",
+  "data_class": "REFERENCE",
+  "authorization": "VERIFIED"
+ },
+ "note": "RECOUNTED records are the builder's runtime evidence (AUTHOR_RUNTIME_EVIDENCE), not independent verification"
+}

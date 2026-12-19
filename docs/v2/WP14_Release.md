@@ -275,6 +275,12 @@ Re-check (ChatGPT, 2026-12-19): C02…C05 closed; C01 partly closed (the release
 check the tag on the Owner's repository). Corrected on PR #93: all three production paths use
 `release_sign.owner_release_key`; details in `PR86_Closure_Verification_Fixes.md` section 4.
 
+Second re-check (ChatGPT, 2026-12-19, REVISE): P1-01 (the Owner tag check could be redirected by caller git settings) and
+P1-02 (the real-instance installer decided enforcement from `--data-class`; binding skipped release checks). Corrected at
+`87cec56`: isolated git for the trust anchor; the installer's class read from the database first; binding on a real
+instance needs the Owner's signed `BIND_OWNER_IDENTITY`. Details in `PR86_Closure_Verification_Fixes.md` section 5;
+evidence package `PR93_P1_Remediation_Evidence.md`.
+
 ## Release gate status
 
 `tools/s4/release_gate.py` on the release candidate (release V2.0-R01, commit `d30bde2`, the main merge commit of PR #91,
@@ -313,6 +319,7 @@ Records in `EVIDENCE/regression/` (index `README.md`). Builder evidence (AUTHOR_
 | **`d30bde2`** (main, merge of PR #91) | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green** | the release candidate, run 2026-12-19 02:40 to 03:28 UTC (22:40 to 23:28 Toronto, inside the window that failed at `c502e5d`): G0 40/40 and all S4 core suites on each (pass counts: PG16 C 369, PG17 C 368, PG17 ICU 368; 0 fail; 3 skip, which are the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 106 / 0 / 3; black-box 51/51; PWA 28/28; dispatch simulation PASS |
 | **`8292512`** (V2.0-R02 candidate, PR #93) | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green, tree clean** | closure verification fixes PR86-C01…C05, clean worktree, 2026-12-19 04:42 to 05:31 UTC: 369 / 368 / 368 pass, 0 fail, 3 skip (the BR NOT_TESTED); BR 52 / 0 / 3 of 55 leaves, 106 / 0 / 3 of the 109 registered variants; black-box, PWA, simulation pass; every record `Tree: clean` |
 | **`5d51ced`** (V2.0-R02 candidate, PR #93) | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green, tree clean** | C01 correction after ChatGPT's re-check (Owner repository tag on every production path), clean worktree, 2026-12-19 14:20 to 15:11 UTC: 369 / 368 / 368 pass, 0 fail, 3 skip (the BR NOT_TESTED); BR 52 / 0 / 3 of 55 leaves, 106 / 0 / 3 of the 109 registered variants; black-box, PWA, simulation pass; every record `Tree: clean` |
+| **`87cec56`** (V2.0-R02 candidate, PR #93) | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green, tree clean** | P1-01/P1-02 remediation after ChatGPT's second re-check (isolated trust-anchor git, installer class from the database, signed binding), clean worktree, 2026-12-19 16:33 to 17:31 UTC: PG16 C 371 pass, PG17 C 370, PG17 ICU 370; 0 fail, 3 skip (the BR NOT_TESTED); new suite core32 2 / 2 on each; BR 52 / 0 / 3 of 55 leaves, 106 / 0 / 3 of the 109 registered variants; black-box, PWA, simulation pass; every record `Tree: clean` |
 
 The commits after `39a0103` change only evidence, documents and the CI job timeout (45 to 75 minutes: the CI run of
 `39a0103` was cancelled at the limit, its S4 suites taking 30 minutes on that runner against 19 on `d39d6b1`). Static
