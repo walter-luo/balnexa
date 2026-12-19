@@ -133,8 +133,8 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 
 | Id | Risk | Kind | Mitigation now | Proposed handling |
 |---|---|---|---|---|
-| R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Owner decision: accept the residual risk (limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
-| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Owner decision: implement before go-live, or defer to V2.0-R02 |
+| R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Accepted 2026-12-19 (Owner-delegated decision 4; limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
+| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred to V2.0-R02 (Owner-delegated decision 3, 2026-12-19) |
 | R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
 | R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
 | R-14-05 | NEW-051: a compromised authentication-service credential can mint sessions | security | platform security only (BR-0.6); no new security module | kept as accepted open risk |
@@ -147,16 +147,28 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 
 The open items of WP1–WP13 notes that remain are listed in those notes; none of them blocks the release candidate.
 
-## Owner decisions (needed)
+## Owner decisions
 
-1. Approve, change or reject the bounded production-release policy (BR-OPS-2). Until approved, every production upgrade is a
-   separate Owner authorization (as now).
-2. Accept the three provider blockers in the NOT_TESTED register (the gate stays BLOCKED otherwise), or ask for a recorded
-   host session on a non-production instance first.
-3. BR-TAX-5: implement before go-live, or defer to V2.0-R02 (R-14-02).
-4. R-14-01 (revised): accept the residual risk of identifiers in statement-derived and unrecognized free text, with the
-   note guard added in the final review closure, or ask for more.
-5. Tags: `V1.0-R24` on `a79e7a9` now, and `V2.0-R01` on the merge commit after the merge.
+On 2026-12-19 at 03:54 UTC the Owner delegated decisions 1 to 4 to Claude ("I cannot judge these; you decide"), with
+safety before speed. Claude took the more cautious option of each. These are Owner-delegated decisions, recorded here; they
+authorize no deployment. Any production upgrade still needs the Owner's separate authorization and signed PRODUCTION_DEPLOY.
+
+1. **Release policy (BR-OPS-2): not put in force.** The bounded policy stays a DRAFT. Every production upgrade remains a
+   separate Owner authorization, V2.0-R01 included. Reason: V2.0-R01 is the first upgrade with the new tool and has never
+   run in production; routine releases without the Owner's confirmation are considered only after it has run in
+   production and a later release has gone through the full procedure. Revisit at V2.0-R02.
+2. **Provider blockers: not accepted.** The three NOT_TESTED cases (AT-BR-S08 [drive], AT-BR-INT-9 [drive_reads],
+   AT-BR-S31 [host_reading]) stay blocking, and the BR gate stays BLOCKED. They are cleared by a recorded host session on a
+   non-production instance with synthetic data before the production go-live, not by acceptance. Reason: these cases cover
+   real Drive reads and the AI host's reading, which no local test exercises; a NOT_TESTED is never counted as a PASS.
+3. **BR-TAX-5: deferred to V2.0-R02** (R-14-02). Reason: adding a feature now would change the tested and tagged release;
+   RP-17 already covers the evidence-supported deductions and credits from filed tax documents.
+4. **R-14-01 (revised): residual risk accepted** with the controls listed in the risk table (extraction allowlist, the
+   field-aware note guard, field rules, skills and AI-ENTRY rules, the operating-log check; originals complete in Drive).
+   Reason: the final review (PR86-F07) asked for exactly these controls and ruled out an enterprise DLP subsystem; the
+   remaining risk is identifiers in statement-derived text in the household's own private instance.
+5. **Tags: done.** Approved by the Owner 2026-12-18 23:29 UTC and created by the Owner 2026-12-19 03:51 UTC: `V1.0-R24` on
+   `a79e7a9`, `V2.0-R01` on `d30bde2`.
 
 The former decision 6 (a public tracking issue for the `issues` gate) is resolved by PR86-F09: the gate is now
 `traceability` and accepts BR identifiers defined in the Business Requirements and cited in the CHANGELOG section. No
@@ -250,19 +262,21 @@ notes get a field-aware privacy guard (F07); the BR gate has one verdict (F08); 
 
 ## Release gate status
 
-`tools/s4/release_gate.py` on the candidate (release V2.0-R01, commit `39a0103`, target `test`, data class synthetic,
-requirements BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-RST-2, BR-ACC-1, the three regression records of `39a0103` below, rollback
-to V1.0-R24 by section 5 of the runbook, daily log entry 2026-12-18), run 2026-12-18 after the final review closure:
-**REFUSED**, as expected before the tags and the merge. Evidence classes as the gate prints them.
+`tools/s4/release_gate.py` on the release candidate (release V2.0-R01, commit `d30bde2`, the main merge commit of PR #91,
+target `test`, data class synthetic, requirements BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-RST-2, BR-ACC-1, the three regression
+records of `d30bde2` below, rollback to V1.0-R24 by section 5 of the runbook, daily log entry 2026-12-19), run 2026-12-19
+03:51 UTC after the Owner created the tags on GitHub (decision 5, approved 2026-12-18 23:29 UTC; `V1.0-R24` on `a79e7a9`,
+`V2.0-R01` on `d30bde2`, both checked with `git ls-remote`): **PASS**, every gate ok. Evidence classes as the gate prints
+them. A PASS for target `test` is not a production deployment: the production target needs the signed manifest and the
+Owner's signed PRODUCTION_DEPLOY authorization (runbook sections 1 and 2), and the regression records are the builder's
+runtime evidence, not independent verification.
 
-| Gate | Result | Evidence | What clears it |
-|---|---|---|---|
-| version, manifest, source, authorization | ok | VERIFIED | |
-| regression | ok (three records recounted from their raw outputs, every suite per server, the candidate's manifest named) | RECOUNTED | |
-| changelog, traceability, log, data_class | ok | REFERENCE | |
-| migrations | the previous release's manifest cannot be read from its tag | VERIFIED | Owner decision 5 (tag `V1.0-R24` on `a79e7a9`) |
-| rollback | the previous release is not tagged | REFERENCE | the same tag |
-| tag | no tag `V2.0-R01` | VERIFIED | the tag on the merge commit, after the merge (decision 5); the gate then needs regression records of that commit, so Claude runs the regression again on it |
+| Gate | Result | Evidence |
+|---|---|---|
+| version, manifest, source, authorization | ok | VERIFIED |
+| regression (three records of `d30bde2` recounted from their raw outputs, every suite per server) | ok | RECOUNTED |
+| migrations (the V1.0-R24 manifest read from its tag; no released migration edited), tag | ok | VERIFIED |
+| changelog, traceability, rollback, log, data_class | ok | REFERENCE |
 
 The BR gate (`run_br_acceptance.py --gate`) is **BLOCKED** on every server: the three provider cases of
 `tests/br/not_tested_register.json` (AT-BR-S08 `drive`, AT-BR-S31 `host_reading`, AT-BR-INT-9 `drive_reads`) have no Owner
@@ -281,6 +295,7 @@ Records in `EVIDENCE/regression/` (index `README.md`). Builder evidence (AUTHOR_
 | `4947f97` | PG16 C, PG17 C, PG17 ICU (en-US) | 1 failure each | final review closure (PR86-F01…F09): AT-INV-01, the inventory's declared helper list lacked the three new 9089 objects (`owner_authorization_scope`, `sin_command_has`, `note_text_problems`). Test list fixed in `39a0103`. Every other suite passed, BR 52/0/3 |
 | **`39a0103`** | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green** | G0 and all S4 core suites on each (pass counts: PG16 C 369, PG17 C 368, PG17 ICU 368; 0 fail; 3 skip, which are the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 106 / 0 / 3, identical on the three servers; black-box 51/51; PWA 28/28; dispatch simulation PASS |
 | `c502e5d` (main, merge of PR #90) | PG16 C, PG17 C, PG17 ICU (en-US) | 1 failure each | the main merge commit, tree identical to `d5b648c`, run 2026-12-18 23:27 to 2026-12-19 00:16 UTC: AT-BR-LIFE [upgrade_tool], the case signed its synthetic PRODUCTION_DEPLOY authorization on the UTC date while the upgrade tool checks the household's local date, so from 19:00 to 24:00 Toronto the first upgrade was refused (`FIRST_UPGRADE_AUTHORIZATION_MISMATCH`). Earlier runs fell outside that window. Test fixed after the merge (the case dates the statement on the local date; no product change) and the runbook says to sign on a machine in the household time zone. Every other suite passed, BR 51/1/3 |
+| **`d30bde2`** (main, merge of PR #91) | **PG16 C, PG17 C, PG17 ICU (en-US)** | **green** | the release candidate, run 2026-12-19 02:40 to 03:28 UTC (22:40 to 23:28 Toronto, inside the window that failed at `c502e5d`): G0 40/40 and all S4 core suites on each (pass counts: PG16 C 369, PG17 C 368, PG17 ICU 368; 0 fail; 3 skip, which are the BR NOT_TESTED); BR 52 PASS, 0 FAIL, 3 NOT_TESTED of 55 leaves, variants 106 / 0 / 3; black-box 51/51; PWA 28/28; dispatch simulation PASS |
 
 The commits after `39a0103` change only evidence, documents and the CI job timeout (45 to 75 minutes: the CI run of
 `39a0103` was cancelled at the limit, its S4 suites taking 30 minutes on that runner against 19 on `d39d6b1`). Static

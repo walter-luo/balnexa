@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Bounded production-release policy (BR-OPS-2) — DRAFT for the Owner's decision
 
-Status: **Proposed** (WP14, 2026-12-18). Not in force. Until the Owner approves this policy, every production upgrade needs
+Status: **Proposed** (WP14, 2026-12-18). Not in force: on 2026-12-19 the Owner delegated the decision and it was decided to keep this policy out of force until V2.0-R01 has run in production; revisit at V2.0-R02 (`WP14_Release.md`, Owner decisions, 1). Until the Owner approves this policy, every production upgrade needs
 its own Owner authorization (BR-OPS-2: "No blanket production, merge or deployment authority is granted now"), and the
 first one is the V2.0 upgrade under the clean-start sequence (BR-RST-2, BR-RST-3).
 
