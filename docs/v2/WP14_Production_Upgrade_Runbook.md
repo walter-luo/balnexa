@@ -61,7 +61,7 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
 4. The Owner signs the PRODUCTION_DEPLOY authorization on the machine that holds the key: `release_sign.py authorize
    --private <key> --release V2.0-R01 --commit <merge commit> --instance <instance uid> --backup <backup run id>
    --valid-days 14 --out <file outside the repository>`. The statement binds the release, the commit, the manifest's
-   SHA-256, the production instance and this backup, with its dates; it holds no household value. The Owner gives Claude the
+   SHA-256, the production instance and this backup, with its dates; it holds no household value. It is dated on the signing machine's date and the tool checks it against the household's local date, so sign on a machine set to the household time zone (a machine on UTC dates it a day ahead in the Toronto evening, and the tool refuses it as `FIRST_UPGRADE_AUTHORIZATION_MISMATCH` until the next local day). The Owner gives Claude the
    file (Drive or the thread); it is the PRODUCTION DEPLOY authorization of step 5 of the overview.
 
 ## 3. Upgrade
