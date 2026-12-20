@@ -1,0 +1,5 @@
+{"release": "V2.0-R02", "commit": "ad168ce97d68b692725b7ba04c7a41c5e32cb3d0", "target": "test", "data_class": "synthetic",
+ "requirements": ["BR-GEN-7", "BR-OPS-2", "BR-OPS-3", "BR-OPS-4"],
+ "regression": ["2026-12-20_ad168ce_pg16-c", "2026-12-20_ad168ce_pg17-c", "2026-12-20_ad168ce_pg17-icu-en-US"],
+ "rollback": {"previous_release": "V1.0-R24", "procedure": "docs/v2/WP14_Production_Upgrade_Runbook.md#5-rollback"},
+ "log": "Balnexa_Daily_Log_2026-12 2026-12-20"}

@@ -1,0 +1,38 @@
+{
+ "release": "V2.0-R02",
+ "commit": "ad168ce97d68b692725b7ba04c7a41c5e32cb3d0",
+ "target": "production",
+ "verdict": "REFUSED",
+ "refusals": [
+  "GATE_MISSING:authorization"
+ ],
+ "gates": {
+  "version": "ok",
+  "changelog": "ok",
+  "traceability": "ok",
+  "regression": "ok",
+  "manifest": "ok",
+  "source": "ok",
+  "migrations": "ok",
+  "rollback": "ok",
+  "tag": "ok",
+  "log": "ok",
+  "data_class": "ok",
+  "authorization": "production needs a valid release signature of the Owner's key committed at the tag, the tag also on the Owner's repository (VALID) and the Owner's signed authorization of this release (NO_AUTHORIZATION_FILE)"
+ },
+ "evidence": {
+  "version": "VERIFIED",
+  "changelog": "REFERENCE",
+  "traceability": "REFERENCE",
+  "regression": "RECOUNTED",
+  "manifest": "VERIFIED",
+  "source": "VERIFIED",
+  "migrations": "VERIFIED",
+  "rollback": "REFERENCE",
+  "tag": "VERIFIED",
+  "log": "REFERENCE",
+  "data_class": "REFERENCE",
+  "authorization": "VERIFIED"
+ },
+ "note": "RECOUNTED records are the builder's runtime evidence (AUTHOR_RUNTIME_EVIDENCE), not independent verification"
+}

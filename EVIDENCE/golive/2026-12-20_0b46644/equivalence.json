@@ -1,0 +1,1301 @@
+{
+ "checks": {
+  "E1_release_files": {
+   "release/manifest.json": {
+    "later": "9273a59b539bdf2f8cf3281b318a659cef3800db",
+    "released": "9273a59b539bdf2f8cf3281b318a659cef3800db",
+    "tag": "9273a59b539bdf2f8cf3281b318a659cef3800db"
+   },
+   "release/manifest.json.sig": {
+    "later": "8ee3b408e28ccf5095a9a3b39c55c8af4266174b",
+    "released": "8ee3b408e28ccf5095a9a3b39c55c8af4266174b",
+    "tag": "8ee3b408e28ccf5095a9a3b39c55c8af4266174b"
+   },
+   "release/release-signing.pub": {
+    "later": "d60acf7b7307f9d2650ae5ba09cfd52fd31d930b",
+    "released": "d60acf7b7307f9d2650ae5ba09cfd52fd31d930b",
+    "tag": "d60acf7b7307f9d2650ae5ba09cfd52fd31d930b"
+   }
+  },
+  "E2_covered_files": {
+   "files": 191,
+   "same_blob": 191,
+   "sha256_equal_manifest": 190,
+   "skills_in_index_equal_manifest": 9
+  },
+  "E3_new_files_under_signed_roots": [],
+  "E4_changed_files": {
+   "by_area": {
+    "CHANGELOG.md": 1,
+    "EVIDENCE/provider_sessions": 18,
+    "EVIDENCE/regression": 221,
+    "docs/v2": 5,
+    "tests/br": 1,
+    "tests/py": 3,
+    "tools/s4": 1
+   },
+   "count": 250,
+   "covered": 0,
+   "list": [
+    {
+     "covered": false,
+     "path": "CHANGELOG.md",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/compare.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/owner_observations.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-01_discovery.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-02_A_s31_drive.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-03_B_s31_mail_chat.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-04_C_s08_a.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-05_D_s08_b.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-06_E_s08_c.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-07_F_s31_empty_file.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-08_G_s31_empty_file_drive.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/session.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/compare.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/files.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/host_extract.py",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/int9.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/session.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/transcript_s08.jsonl",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/provider_sessions/2026-12-20_claude/transcript_s31.jsonl",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/INDEX.md",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/blackbox.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_br_acceptance.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_g0.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core1.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core10.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core11.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core12.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core13.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core14.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core15.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core16.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core17.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core18.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core19.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core2.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core20.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core21.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core22.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core23.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core24.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core25.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core26.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core27.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core28.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core29.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core3.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core30.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core31.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core32.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core4.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core5.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core6.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core7.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core8.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core9.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pg16.run_s4_core_9011r.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/pwa_pg16.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/br/summary.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_g0/g0_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core1/s4_core1_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core10/s4_core10_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core11/s4_core11_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core12/s4_core12_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core13/s4_core13_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core14/s4_core14_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core15/s4_core15_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core16/s4_core16_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core17/s4_core17_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core18/s4_core18_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core19/s4_core19_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core2/s4_core2_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core20/s4_core20_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core21/s4_core21_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core22/s4_core22_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core23/s4_core23_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core24/s4_core24_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core25/s4_core25_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core26/s4_core26_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core27/s4_core27_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core28/s4_core28_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core29/s4_core29_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core3/s4_core3_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core30/s4_core30_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core31/s4_core31_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core32/s4_core32_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core4/s4_core4_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core5/s4_core5_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core6/s4_core6_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core7/s4_core7_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core8/s4_core8_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core9/s4_core9_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/results/pg16/run_s4_core_9011r/s4_core_9011r_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg16-c/sim.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/INDEX.md",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/blackbox.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_br_acceptance.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_g0.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core1.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core10.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core11.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core12.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core13.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core14.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core15.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core16.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core17.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core18.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core19.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core2.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core20.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core21.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core22.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core23.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core24.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core25.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core26.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core27.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core28.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core29.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core3.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core30.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core31.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core32.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core4.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core5.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core6.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core7.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core8.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core9.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pg17.run_s4_core_9011r.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/pwa_pg17.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/br/summary.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_g0/g0_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core1/s4_core1_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core10/s4_core10_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core11/s4_core11_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core12/s4_core12_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core13/s4_core13_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core14/s4_core14_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core15/s4_core15_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core16/s4_core16_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core17/s4_core17_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core18/s4_core18_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core19/s4_core19_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core2/s4_core2_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core20/s4_core20_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core21/s4_core21_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core22/s4_core22_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core23/s4_core23_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core24/s4_core24_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core25/s4_core25_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core26/s4_core26_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core27/s4_core27_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core28/s4_core28_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core29/s4_core29_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core3/s4_core3_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core30/s4_core30_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core31/s4_core31_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core32/s4_core32_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core4/s4_core4_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core5/s4_core5_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core6/s4_core6_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core7/s4_core7_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core8/s4_core8_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core9/s4_core9_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-c/results/pg17/run_s4_core_9011r/s4_core_9011r_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/INDEX.md",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/blackbox.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_br_acceptance.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_g0.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core1.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core10.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core11.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core12.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core13.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core14.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core15.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core16.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core17.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core18.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core19.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core2.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core20.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core21.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core22.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core23.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core24.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core25.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core26.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core27.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core28.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core29.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core3.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core30.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core31.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core32.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core4.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core5.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core6.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core7.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core8.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core9.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pg17.run_s4_core_9011r.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/pwa_pg17.txt",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/br/summary.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_g0/g0_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core1/s4_core1_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core10/s4_core10_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core11/s4_core11_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core12/s4_core12_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core13/s4_core13_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core14/s4_core14_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core15/s4_core15_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core16/s4_core16_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core17/s4_core17_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core18/s4_core18_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core19/s4_core19_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core2/s4_core2_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core20/s4_core20_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core21/s4_core21_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core22/s4_core22_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core23/s4_core23_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core24/s4_core24_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core25/s4_core25_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core26/s4_core26_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core27/s4_core27_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core28/s4_core28_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core29/s4_core29_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core3/s4_core3_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core30/s4_core30_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core31/s4_core31_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core32/s4_core32_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core4/s4_core4_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core5/s4_core5_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core6/s4_core6_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core7/s4_core7_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core8/s4_core8_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core9/s4_core9_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/2026-12-20_ad168ce_pg17-icu-en-US/results/pg17/run_s4_core_9011r/s4_core_9011r_results.json",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "EVIDENCE/regression/README.md",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "docs/v2/WP14_Provider_ChatGPT_Rounds.md",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "docs/v2/WP14_Provider_ChatGPT_Session_Prompt.md",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "docs/v2/WP14_Provider_Host_Session.md",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "docs/v2/WP14_Release.md",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "docs/v2/WP14_Release_Matrices.md",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "tests/br/not_tested_register.json",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "tests/py/br_cases_s08.py",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "tests/py/br_cases_wp14.py",
+     "status": "M"
+    },
+    {
+     "covered": false,
+     "path": "tests/py/br_provider.py",
+     "status": "A"
+    },
+    {
+     "covered": false,
+     "path": "tools/s4/provider_session.py",
+     "status": "A"
+    }
+   ]
+  }
+ },
+ "later": "0b46644b59c23eab2cee2fbc92d922ae644af2fd",
+ "problems": [],
+ "released": "ad168ce97d68b692725b7ba04c7a41c5e32cb3d0",
+ "tag": {
+  "commit": "ad168ce97d68b692725b7ba04c7a41c5e32cb3d0",
+  "name": "V2.0-R02"
+ },
+ "verdict": "EQUIVALENT"
+}
