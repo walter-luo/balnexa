@@ -525,6 +525,10 @@ def t_signed_release(server, ev):    # noqa: ARG001 - no database needed
                     project_id="synthetic-test-01", modules='{"Canada":"YES","International":"YES","CRA":"NO"}', worker_name="balnexa-test",
                     app_origin="https://balnexa-test.synthetic.workers.dev", kv_id="0" * 32,
                     google_client_id="1000000000001-abcdefghijklmnop.apps.googleusercontent.com", bind_owner_sub=None, secrets_dir="/nonexistent")
+        # the repository's own release state: no key yet, the Owner's key committed but the manifest not yet signed, or signed
+        # and valid (V2.0-R02 commits the Owner's key, then the Owner's signature); any other state is a broken release
+        repo_state = RS.verify(RS.PUBLIC, RS.MANIFEST)[1]
+        repo_signed = os.path.exists(RS.MANIFEST + ".sig")
         dflt = I.validate(types.SimpleNamespace(**base))
         req = I.validate(types.SimpleNamespace(**base, require_signed=True))
         req_pub = I.validate(types.SimpleNamespace(**base, require_signed=True, release_pub=pub))
@@ -543,11 +547,12 @@ def t_signed_release(server, ev):    # noqa: ARG001 - no database needed
           and changed == (False, "MANIFEST_CHANGED") and forged == (False, "SIGNATURE_INVALID") and other == (False, "KEY_MISMATCH")
           and nokey == (None, "NO_PUBLIC_KEY"), f"{unsigned} {good} {changed} {forged} {other} {nokey}")
     check(clean == [] and sorted(dirty) == sorted([f"CHANGED {last}", "UNLISTED 9999_s4_unlisted.sql"]), f"{clean} {dirty}")
-    check(dflt == [] and req == ["--require-signed: the release signature is NO_PUBLIC_KEY"]
-          and req_pub == ["--require-signed: the release signature is UNSIGNED"] and plan.returncode == 0
+    check(repo_state in ("NO_PUBLIC_KEY", "UNSIGNED", "VALID") and repo_signed == (repo_state == "VALID"), f"repository release {repo_state}")
+    check(dflt == [] and req == ([] if repo_state == "VALID" else [f"--require-signed: the release signature is {repo_state}"])
+          and req_pub == [f"--require-signed: the release signature is {'KEY_MISMATCH' if repo_signed else 'UNSIGNED'}"] and plan.returncode == 0
           and real_pub == ["--require-signed: the release signature is RELEASE_PUB_REFUSED"]
           and len(real) == 1 and real[0].split(" is ")[1] in ("RELEASE_TAG_MISSING", "RELEASE_TAG_MISMATCH", "RELEASE_TAG_UNVERIFIED", "RELEASE_KEY_MISSING", "UNSIGNED")
-          and "0. release: signature NO_PUBLIC_KEY; migration files match" in plan.stdout, f"{dflt} {req} {req_pub} {real_pub} {real} {plan.stdout} {plan.stderr}")
+          and f"0. release: signature {repo_state}; migration files match" in plan.stdout, f"{dflt} {req} {req_pub} {real_pub} {real} {plan.stdout} {plan.stderr}")
     return (f"key {kid.translate(str.maketrans('0123456789abcdef', 'abcdefghijklmnop'))} (hex as letters a-p): private key 0600 and refused inside the repository; unsigned -> UNSIGNED, signed -> VALID, edited manifest -> "
             f"MANIFEST_CHANGED, edited digest -> SIGNATURE_INVALID, other key -> KEY_MISMATCH, no key -> NO_PUBLIC_KEY; an edited and an "
             f"unlisted migration are reported; the installer passes the unsigned repository release by default, refuses it with "
