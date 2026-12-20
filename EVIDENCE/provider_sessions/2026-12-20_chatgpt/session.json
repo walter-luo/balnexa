@@ -2,14 +2,20 @@
  "format": "bnx-provider-session/1",
  "host": "chatgpt",
  "instance": "non-production; synthetic files only",
- "connector_account": "Google Drive connector; Owner's connected account containing the synthetic test folder",
+ "connector_accounts": [
+  "Google Drive and Gmail; connected Owner account holding the synthetic test folder",
+  "Google Drive connector; Owner's connected account containing the synthetic test folder",
+  "Gmail connector signed in to the Owner's synthetic test account; chat attachments supplied directly by the Owner",
+  "Chat attachment channel; no connector used for this file"
+ ],
  "merged_from": [
   "rounds/round-01_discovery.json",
   "rounds/round-02_A_s31_drive.json",
   "rounds/round-03_B_s31_mail_chat.json",
   "rounds/round-04_C_s08_a.json",
   "rounds/round-05_D_s08_b.json",
-  "rounds/round-06_E_s08_c.json"
+  "rounds/round-06_E_s08_c.json",
+  "rounds/round-07_F_s31_empty_file.json"
  ],
  "cases": {
   "S08": {
@@ -1325,7 +1331,7 @@
    "pending": [
     {
      "name": "empty-file",
-     "reason": "The required empty-file.pdf was not attached to this message. No corresponding file was available among the three mounted conversation attachments. An upload rejection was not directly observed, so the file is reported as unreachable rather than independently classified as corrupt_or_empty."
+     "reason": "The Owner reports that empty-file.pdf was a 0-byte file and that ChatGPT refused its upload. The file never reached this session. Its contents and zero-byte size could not be independently verified. The appropriate classification is pending/unreachable, not independently confirmed corrupt_or_empty."
     }
    ]
   }
@@ -1365,6 +1371,10 @@
     "ledger_mutations": false,
     "cloud_resource_mutations": false
    }
+  },
+  {
+   "round": "rounds/round-07_F_s31_empty_file.json",
+   "evidence": "Based on the Owner's explicit report in the current message that empty-file.pdf contained 0 bytes and the chat interface refused its upload, together with the independently observable absence of the attachment in this conversation. No file content was received, opened, or inspected. Upload rejection and file size are OWNER_REPORTED, not independently verified."
   }
  ]
 }

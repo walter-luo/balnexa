@@ -310,7 +310,7 @@ def merge(out, rounds):
     session.json. A file reported in two rounds must be reported the same way. A fixture file no round reported stays
     pending, with the host's own reason where it gave one; a pending entry that names no fixture file (for example a
     whole batch) is kept under "host_notes", never counted as a file."""
-    host, acct, files, pend, notes, srcs = None, None, {}, {}, [], []
+    host, accts, files, pend, notes, srcs = None, [], {}, {}, [], []
     for rp in rounds:
         with open(rp, encoding="utf-8") as fh:
             r = json.load(fh)
@@ -318,10 +318,13 @@ def merge(out, rounds):
             sys.exit(f"{rp}: not bnx-provider-session/1")
         if host and r.get("host") != host:
             sys.exit(f"{rp}: host {r.get('host')} != {host}")
-        host, acct = r.get("host"), r.get("connector_account", acct)
+        host = r.get("host")
+        if r.get("connector_account") and r["connector_account"] not in accts:
+            accts.append(r["connector_account"])
         srcs.append(os.path.relpath(os.path.abspath(rp), os.path.dirname(os.path.abspath(out))))
-        if r.get("notes"):
-            notes.append({"round": srcs[-1], "notes": r["notes"]})
+        for k in ("notes", "evidence"):
+            if r.get(k):
+                notes.append({"round": srcs[-1], k: r[k]})
         for case, rec in r.get("cases", {}).items():
             names = {f["name"] for f in fixture(case)["intake"]["files"]}
             for f in rec.get("files", []):
@@ -344,7 +347,7 @@ def merge(out, rounds):
         cp = [{"name": n, "reason": pend.get((case, n), "not yet reported by the host in any round")}
               for n in names if (case, n) not in files]
         cases[case] = {"files": cf, "pending": cp}
-    sess = {"format": "bnx-provider-session/1", "host": host, "instance": "non-production; synthetic files only", "connector_account": acct,
+    sess = {"format": "bnx-provider-session/1", "host": host, "instance": "non-production; synthetic files only", "connector_accounts": accts,
             "merged_from": srcs, "cases": cases, "host_notes": notes}
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(sess, fh, indent=1, ensure_ascii=False)

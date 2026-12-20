@@ -85,6 +85,9 @@ Rounds A to E (`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; the Owner pasted all f
   (the Owner saw the refusal, `owner_observations.json`), so the file never reached the host and ChatGPT left it pending
   instead of guessing. The case closes when ChatGPT itself reports the file, as the session prompt foresaw ("the empty
   file may be refused by the upload, then say so in the chat").
+  Round F (19:00Z, `rounds/round-07_F_s31_empty_file.json`): told of the refusal, ChatGPT still kept `empty-file`
+  pending: the file never reached it, and it would not classify a file from the Owner's report alone. So the chat channel
+  cannot close this file for ChatGPT; the Owner decides how it is closed.
 - ChatGPT, unasked, checked the duplicates the same way as Claude: `pdf-text-again` and the mail copy of `a-2025q1`
   have the same SHA-256 as the Drive files (`5463756e…`, `fc267189…`).
 
