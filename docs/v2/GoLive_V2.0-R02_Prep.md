@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # V2.0-R02 go-live preparation (step 1 of 4)
 
-Status: **Proposed**, 2026-12-20. Builder evidence (AUTHOR_RUNTIME_EVIDENCE), not independently verified. Nothing was
+Status: **Proposed**, 2026-12-20 (updated 23:25 UTC after ChatGPT's stage check). Builder evidence (AUTHOR_RUNTIME_EVIDENCE), not independently verified. Nothing was
 deployed; production (V1.0-R24, schema 9060) was not read or changed.
 
 ## 1. The four steps (Owner said "start" 2026-12-20 21:35 UTC)
@@ -45,9 +45,12 @@ Consequences of the route, all enforced by code, none of them a decision:
 3. **Archive before the reset.** `CLEAN_START_ARCHIVE_MISSING`: the old derived Drive folders (30-Processed, 40-Exports,
    40-Reports) are moved into one new folder "Clean-start archive YYYY-MM-DD" under the data root. They are archived, not
    deleted. 00-Governance, 20-Inbox, 25-Mail-Intake, 50-Skills, 60-Daily-Log and the backup vault are never touched.
-4. **Run from the tag.** The upgrade tool, the production release gate and a real install refuse any checkout but the tag's
-   commit (`COMMIT_MISMATCH`, `RELEASE_TAG_MISMATCH`): production runs from a checkout of `V2.0-R02` = `ad168ce` with
-   `--commit ad168ce97d68b692725b7ba04c7a41c5e32cb3d0`, never from main.
+4. **Run from the tag.** The production upgrade tool (`deploy/upgrade_release.py`, `COMMIT_MISMATCH`) and a real-instance
+   install (`deploy/install_instance.py`) refuse any checkout but the tag's commit: they run from a checkout of `V2.0-R02` =
+   `ad168ce` with `--commit ad168ce97d68b692725b7ba04c7a41c5e32cb3d0`, never from main. The offline release gate
+   (`tools/s4/release_gate.py`) does not need that checkout: it checks the candidate's manifest, regression records,
+   executable-source equivalence, tag and authorization, so it may run on main for the candidate `ad168ce` (section 4.2).
+   (Corrected 2026-12-20 after ChatGPT's stage check, finding P2.)
 
 ### What the Owner records or signs (step 4)
 
@@ -116,9 +119,72 @@ only, 2026-12-20 21:38 to 22:46 UTC.
 Step 1 is complete: the go-live candidate is the signed tag `V2.0-R02` (`ad168ce`), and main `0b46644` adds only evidence,
 tests and documentation outside the signed roots.
 
-## 6. Open items
+## 6. Step 2: ChatGPT stage check (2026-12-20 23:08 UTC, relayed by the Owner)
 
-- Step 2: ChatGPT's check (prompt ready).
+Verdict: **CONDITIONAL PASS**, proceed to step 3 after the Owner's authorization. Points 1 to 4 CONFIRMED (ChatGPT verified
+the Ed25519 signature and the manifest SHA-256 itself, recounted all 112 suite outputs and the BR gate, and reconstructed the
+provider sessions); point 5 NOT CONFIRMED pending one condition. No P0; no new release or tag needed.
+
+| Finding | Claude's handling |
+|---|---|
+| P2: section 3 item 4 said the release gate needs the tag's checkout | Corrected (section 3 item 4). Verified in code: only `deploy/upgrade_release.py` (`COMMIT_MISMATCH`) and `deploy/install_instance.py` check `HEAD`. |
+| P1 GOLIVE-R02-01: `bnx.clean_start_reset` compares the business tables with the final archive before it locks them (9088 lines 612 and 637); a write committed in between is truncated without being in the final archive | **Confirmed as a real defect** and a mitigation proven locally; see 6.1. |
+
+### 6.1 GOLIVE-R02-01: reproduction and mitigation (builder evidence)
+
+`tests/py/golive_reset_race.py` builds the AT-BR-S13 world (trial data, two verified backups with drills, ARCHIVE_MOVE and
+the archive, RESET recorded) and replaces its final reset by one scenario; a writer posts a card purchase as `bnx_app` (the
+Gateway's role). Results on PG16 C, PG17 C and PG17 ICU en-US are identical
+(`EVIDENCE/golive/2026-12-20_0b46644/reset_race/<label>/`):
+
+| Scenario | What happens | Result on all three servers |
+|---|---|---|
+| `current`: the 9088 procedure (`clean_start.py reset`); the writer's transaction is open when the reset starts and commits while the reset waits at its TRUNCATE | the reset passes its checks, waits, then succeeds | **Defect reproduced.** The posting committed at ledger version 16, the final archive is version 15, the reset cleared it, and the reset's own row count (81) does not include it. |
+| `lock_wait`: mitigated procedure, the writer's transaction is open | the lock waits for the writer; the writer commits; the reset then compares | Refused `FINAL_ARCHIVE_STALE`; nothing cleared; the posting kept. |
+| `lock_first` (timeout): mitigated, the writer holds its transaction past `lock_timeout` 2 s | the lock gives up | Refused (lock timeout); nothing cleared; final archive still VERIFIED. |
+| `lock_first`: mitigated, the lock is taken first, then the writer posts | the writer waits, blocked by the reset's backend, and never finishes under the lock | Reset succeeds; the writer then fails `LEDGER_ACCOUNT_NOT_FOUND` against the cleared ledger; nothing written outside the final archive. |
+
+The mitigated procedure (no code change; the same function, the same Owner RESET authorization) is one transaction as the
+migrator identity, connected as `deploy/clean_start.py` connects:
+
+```sql
+begin;
+set local role bnx_definer;
+select set_config('lock_timeout', '15s', true);
+-- every table the reset clears or edits (141 in V2.0-R02), in one statement
+lock table <the CLEAR and PARTIAL tables of bnx.clean_start_class> in access exclusive mode;
+select bnx.clean_start_reset('<database name>');
+commit;
+```
+
+ACCESS EXCLUSIVE (not EXCLUSIVE) is required: with EXCLUSIVE a writer may keep a read lock on a table the TRUNCATE must
+then take over, and PostgreSQL resolves the deadlock by cancelling one side (seen once in the first local run; the writer
+was the victim, nothing was lost, but the outcome is not under our control). Reads by the PWA wait for the few seconds of
+the transaction.
+
+Recommendation: use the mitigated procedure for this go-live (the reset is otherwise the signed V2.0-R02 code), and fix the
+function itself in the next release (a forward migration that takes these locks inside `bnx.clean_start_reset`, with this
+script as its acceptance test). Shipping the fix first would mean V2.0-R03: regression, review, the Owner's signature and a
+new tag before the rehearsal.
+
+### 6.2 Step 3 acceptance for GOLIVE-R02-01 (hosted test instance, after the Owner's authorization)
+
+1. Before the clean start: `clean_start.py plan` lists the CLEAR and PARTIAL tables; the lock list is generated from
+   `bnx.clean_start_class` in the same transaction, and its count is recorded.
+2. Concurrent write in the lock window: the reset transaction takes the lock and holds it for 30 s before calling the
+   reset; during that time a synthetic posting is sent through the hosted Gateway (API as the Owner session). Expected: the
+   request waits (or times out at the Gateway) and never commits before the reset; after the commit it is refused against
+   the cleared ledger. Recorded: request start, end and response; `pg_stat_activity` showing the Gateway backend blocked by
+   the reset backend.
+3. Writer before the lock: a posting is committed just before the reset transaction; expected `FINAL_ARCHIVE_STALE` and
+   nothing cleared; then a new V2 backup and drill (the next local date) before the reset is repeated.
+4. After the reset: the final archive's business tables equal the last state before the reset (the reset's own comparison
+   under the lock), the hold is HOLD, and `clean_start.py plan` shows zero business rows.
+5. Step 4 (production) uses the same procedure only if 1 to 4 pass; otherwise the fix release comes first.
+
+## 7. Open items
+
+- Step 2 done (section 6). The Owner decides on the procedure for GOLIVE-R02-01 (6.1) and authorizes step 3.
 - Step 3 needs the Owner's authorization; the deployment mechanics (Worker deploy, migrator connection) are confirmed in the
   rehearsal before production.
 - The scheduled backup (runbook step 6) is activated before the clean start, or a manual V2 backup is run.

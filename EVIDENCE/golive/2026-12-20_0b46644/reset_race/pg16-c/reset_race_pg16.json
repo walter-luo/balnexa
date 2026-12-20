@@ -1,0 +1,68 @@
+[
+ {
+  "scenario": "current",
+  "journals_before": 5,
+  "final_archive_before": "VERIFIED",
+  "writer_result_uncommitted": {
+   "journal_id": "e227ec0d-1aab-4465-a745-3d3ad33454f3",
+   "ledger_version": 16,
+   "status": "committed"
+  },
+  "reset_waits_on_lock": true,
+  "reset_wait_query": "select bnx.clean_start_reset($1)",
+  "writer_commit": "COMMITTED",
+  "writer_committed_ledger_version": 16,
+  "reset_exit": 0,
+  "reset_output": "reset done (event 3): 81 row(s) cleared in 129 tables; ledger version 17; first-intake hold HOLD",
+  "reset_recorded": true,
+  "final_archive_ledger_version": 15,
+  "journals_after": 0,
+  "writer_posting_survives": false,
+  "committed_write_lost_outside_final_archive": true,
+  "server": "pg16",
+  "postgresql": "PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-p"
+ },
+ {
+  "scenario": "lock_wait",
+  "journals_before": 5,
+  "lock_waits_for_writer": true,
+  "outcome": "REFUSED",
+  "detail": {
+   "sqlstate": "P0409",
+   "error": "FINAL_ARCHIVE_STALE"
+  },
+  "journals_after": 6,
+  "reset_recorded": false,
+  "writer_posting_kept": true,
+  "server": "pg16",
+  "postgresql": "PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-p"
+ },
+ {
+  "scenario": "lock_first",
+  "timeout": {
+   "outcome": "LOCK_TIMEOUT",
+   "detail": {
+    "error": "canceling statement due to lock timeout"
+   },
+   "reset_recorded": false,
+   "final_archive_after": "VERIFIED"
+  },
+  "journals_before": 5,
+  "outcome": "RESET",
+  "detail": {
+   "locked_tables": 141,
+   "lock_wait_s": 0.0,
+   "cleared_rows": 81,
+   "ledger_version": 16
+  },
+  "writer_waited_on_lock": true,
+  "writer_result": "REFUSED P0422: LEDGER_ACCOUNT_NOT_FOUND",
+  "writer_blocked_by_reset_backend": true,
+  "writer_finished_under_lock": false,
+  "reset_recorded": true,
+  "journals_after_reset_and_writer": 0,
+  "hold": "HOLD",
+  "server": "pg16",
+  "postgresql": "PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-p"
+ }
+]
