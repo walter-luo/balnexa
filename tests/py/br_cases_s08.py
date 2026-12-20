@@ -8,11 +8,14 @@ gives the Owner one summary; the Owner confirms scanned (OCR) statements one doc
 group in one decision in the app.
 
 The host here is a test double: "reading" a file means sending the facts the fixture lists for it. Reading real formats
-(PDF text layers, OCR of photos, Drive and mail access) is a provider case and is reported NOT_TESTED, never as passed.
+(PDF text layers, OCR of photos, Drive and mail access) is a provider case: S08 `drive` and S31 `host_reading` run the
+same batch with the facts a real host recorded in a provider session (br_provider.py), and stay NOT_TESTED until every
+host the register names has a complete recorded session.
 Expected values come only from tests/oracle/br_oracle.py over the committed fixtures."""
 import copy
 from decimal import Decimal
 import json
+import os
 
 import harness as h  # noqa: F401 - imported for the shared connection helpers used through W2/C4
 import run_br_acceptance as R
@@ -20,6 +23,7 @@ import run_s4_core1 as C1
 import run_s4_core4 as C4
 import br_cases_wp2 as W2
 import br_oracle as O
+import br_provider as P
 
 # ------------------------------------------------------------------------------------------------ the simulated host
 
@@ -589,10 +593,42 @@ def _js(x):
     return json.dumps(x, sort_keys=True, ensure_ascii=False)
 
 
+def _host_runs(server, fx, exp, case, blocker):
+    """Provider case (WP14 Owner decision 2): every recorded host session of the case whose facts equal the fixture's is run
+    through the whole Balnexa intake with the host's facts and proposed classification, and must give the oracle's batch.
+    The case passes only when every host the register names has such a session (br_provider.py)."""
+    complete, missing, differ = P.readiness(case)
+    if differ:
+        raise R.Mismatch("recorded host facts differ from the fixture: " + " | ".join(differ))
+    want = exp["intake"]
+    w, fin = intake_expectation(want)
+    w["clean_count"], w["final"] = want["clean_count"], fin
+    res, done = None, []
+    for host, path, sess in complete:
+        H = setup(server, fx)
+        try:
+            ik = P.host_intake(fx, sess, case)
+            batch, _ = run_intake(H, fx, ik, ik["chronological"])
+            s, act = project(H, fx, ik, batch)
+            _, states, clean, ocr = approve_and_post(H, batch)
+            act["clean_count"] = len(clean)
+            act["final"] = {"balances": balances(H, fx["as_of"]), "movement_count": len(journals(H))}
+            r = full_compare(w, act, {}, H, server)
+        finally:
+            H.close()
+        done.append(f"{host} ({os.path.relpath(path, P.ROOT)}): facts equal the fixture and the Balnexa batch run with them equals the oracle")
+        if res is None:
+            res = r
+        res["actual"][f"host.{host}"] = os.path.relpath(path, P.ROOT)
+    if missing:
+        return {"status": "NOT_TESTED", "blocker": blocker,
+                "missing_evidence": "; ".join(missing) + ("; recorded so far: " + "; ".join(done) if done else "")}
+    return res
+
+
 @R.case("AT-BR-S08", "drive", "S08_bulk_intake.json")
 def s08_drive(server, fx, exp):
-    return {"status": "NOT_TESTED", "blocker": "provider case: real Google Drive and mail access by an AI host",
-            "missing_evidence": "a host run that reads the synthetic files from Drive and mail"}
+    return _host_runs(server, fx, exp, "S08", "provider case: real Google Drive and mail access by an AI host")
 
 # ------------------------------------------------------------------------------------------------ AT-BR-S31
 
@@ -620,8 +656,7 @@ def s31_matrix(server, fx, exp):
 
 @R.case("AT-BR-S31", "host_reading", "S31_format_matrix.json")
 def s31_host(server, fx, exp):
-    return {"status": "NOT_TESTED", "blocker": "provider case: a real AI host reading each format (text layer, OCR, spreadsheets, mail bodies)",
-            "missing_evidence": "the facts a real host extracts from the synthetic files, compared with the fixture"}
+    return _host_runs(server, fx, exp, "S31", "provider case: a real AI host reading each format (text layer, OCR, spreadsheets, mail bodies)")
 
 # ------------------------------------------------------------------------------------------------ AT-BR-S32
 

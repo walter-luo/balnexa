@@ -1,0 +1,1241 @@
+{
+ "format": "bnx-provider-session/1",
+ "host": "claude",
+ "instance": "non-production; synthetic files only",
+ "connector_account": "host-A (Owner's Google account, test folder outside Balnexa_Data)",
+ "cases": {
+  "S08": {
+   "files": [
+    {
+     "name": "a-2023q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2023-01-01",
+       "period_to": "2023-03-31",
+       "opening": "5000.00",
+       "closing": "6799.55",
+       "lines": [
+        {
+         "date": "2023-01-15",
+         "description": "Synthetic salary 2023 Q1",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2023-03-20",
+         "description": "Synthetic groceries 2023 Q1",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2023q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2023-04-01",
+       "period_to": "2023-06-30",
+       "opening": "6799.55",
+       "closing": "8099.10",
+       "lines": [
+        {
+         "date": "2023-04-15",
+         "description": "Synthetic salary 2023 Q2",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2023-05-10",
+         "description": "Synthetic transfer to Bank Two 2023",
+         "amount": "-500.00",
+         "counter": "acct:B"
+        },
+        {
+         "date": "2023-06-20",
+         "description": "Synthetic groceries 2023 Q2",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2023q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2023-07-01",
+       "period_to": "2023-09-30",
+       "opening": "8099.10",
+       "closing": "9898.65",
+       "lines": [
+        {
+         "date": "2023-07-15",
+         "description": "Synthetic salary 2023 Q3",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2023-09-20",
+         "description": "Synthetic groceries 2023 Q3",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2023q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2023-10-01",
+       "period_to": "2023-12-31",
+       "opening": "9898.65",
+       "closing": "11698.20",
+       "lines": [
+        {
+         "date": "2023-10-15",
+         "description": "Synthetic salary 2023 Q4",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2023-12-20",
+         "description": "Synthetic groceries 2023 Q4",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2024q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-01-01",
+       "period_to": "2024-03-31",
+       "opening": "11698.20",
+       "closing": "13497.75",
+       "lines": [
+        {
+         "date": "2024-01-15",
+         "description": "Synthetic salary 2024 Q1",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2024-03-20",
+         "description": "Synthetic groceries 2024 Q1",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2024q2-part1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-04-01",
+       "period_to": "2024-05-31",
+       "part": {
+        "index": 1,
+        "count": 2,
+        "key": "a-2024q2"
+       },
+       "opening": "13497.75",
+       "lines": [
+        {
+         "date": "2024-04-15",
+         "description": "Synthetic salary 2024 Q2",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2024-05-10",
+         "description": "Synthetic transfer to Bank Two 2024",
+         "amount": "-500.00",
+         "counter": "acct:B"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2024q2-part2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-06-01",
+       "period_to": "2024-06-30",
+       "part": {
+        "index": 2,
+        "count": 2,
+        "key": "a-2024q2"
+       },
+       "closing": "14797.30",
+       "lines": [
+        {
+         "date": "2024-06-20",
+         "description": "Synthetic groceries 2024 Q2",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2024q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-07-01",
+       "period_to": "2024-09-30",
+       "opening": "14797.30",
+       "closing": "16596.85",
+       "lines": [
+        {
+         "date": "2024-07-15",
+         "description": "Synthetic salary 2024 Q3",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2024-09-20",
+         "description": "Synthetic groceries 2024 Q3",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2024q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-10-01",
+       "period_to": "2024-12-31",
+       "opening": "16596.85",
+       "closing": "18396.40",
+       "lines": [
+        {
+         "date": "2024-10-15",
+         "description": "Synthetic salary 2024 Q4",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2024-12-20",
+         "description": "Synthetic groceries 2024 Q4",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2025q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2025-01-01",
+       "period_to": "2025-03-31",
+       "opening": "18396.40",
+       "closing": "20195.95",
+       "lines": [
+        {
+         "date": "2025-01-15",
+         "description": "Synthetic salary 2025 Q1",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2025-03-20",
+         "description": "Synthetic groceries 2025 Q1",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2025q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2025-04-01",
+       "period_to": "2025-06-30",
+       "opening": "20195.95",
+       "closing": "21495.50",
+       "lines": [
+        {
+         "date": "2025-04-15",
+         "description": "Synthetic salary 2025 Q2",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2025-05-10",
+         "description": "Synthetic transfer to Bank Two 2025",
+         "amount": "-500.00",
+         "counter": "acct:B"
+        },
+        {
+         "date": "2025-06-20",
+         "description": "Synthetic groceries 2025 Q2",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2025q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2025-07-01",
+       "period_to": "2025-09-30",
+       "opening": "21495.50",
+       "closing": "23295.05",
+       "lines": [
+        {
+         "date": "2025-07-15",
+         "description": "Synthetic salary 2025 Q3",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2025-09-20",
+         "description": "Synthetic groceries 2025 Q3",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a-2025q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2025-10-01",
+       "period_to": "2025-12-31",
+       "opening": "23295.05",
+       "closing": "25094.60",
+       "lines": [
+        {
+         "date": "2025-10-15",
+         "description": "Synthetic salary 2025 Q4",
+         "amount": "3000.00",
+         "counter": "cat:income:Salary"
+        },
+        {
+         "date": "2025-12-20",
+         "description": "Synthetic groceries 2025 Q4",
+         "amount": "-1200.45",
+         "counter": "cat:expense:Groceries"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2023-all",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2023-01-01",
+       "period_to": "2023-03-31",
+       "opening": "1000.00",
+       "closing": "919.90",
+       "lines": [
+        {
+         "date": "2023-03-05",
+         "description": "Synthetic utilities 2023 Q1",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      },
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2023-04-01",
+       "period_to": "2023-06-30",
+       "opening": "919.90",
+       "closing": "1339.80",
+       "lines": [
+        {
+         "date": "2023-05-12",
+         "description": "Synthetic transfer from Bank One 2023",
+         "amount": "500.00",
+         "counter": "acct:A"
+        },
+        {
+         "date": "2023-06-05",
+         "description": "Synthetic utilities 2023 Q2",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      },
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2023-07-01",
+       "period_to": "2023-09-30",
+       "opening": "1339.80",
+       "closing": "1259.70",
+       "lines": [
+        {
+         "date": "2023-09-05",
+         "description": "Synthetic utilities 2023 Q3",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      },
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2023-10-01",
+       "period_to": "2023-12-31",
+       "opening": "1259.70",
+       "closing": "1179.60",
+       "lines": [
+        {
+         "date": "2023-12-05",
+         "description": "Synthetic utilities 2023 Q4",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2024q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2024-01-01",
+       "period_to": "2024-03-31",
+       "opening": "1179.60",
+       "closing": "1099.50",
+       "lines": [
+        {
+         "date": "2024-03-05",
+         "description": "Synthetic utilities 2024 Q1",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2024q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2024-04-01",
+       "period_to": "2024-06-30",
+       "opening": "1099.50",
+       "closing": "1519.40",
+       "lines": [
+        {
+         "date": "2024-05-12",
+         "description": "Synthetic transfer from Bank One 2024",
+         "amount": "500.00",
+         "counter": "acct:A"
+        },
+        {
+         "date": "2024-06-05",
+         "description": "Synthetic utilities 2024 Q2",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2024q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2024-07-01",
+       "period_to": "2024-09-30",
+       "opening": "1519.40",
+       "closing": "1439.30",
+       "lines": [
+        {
+         "date": "2024-09-05",
+         "description": "Synthetic utilities 2024 Q3",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2024q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2024-10-01",
+       "period_to": "2024-12-31",
+       "opening": "1439.30",
+       "closing": "1359.20",
+       "lines": [
+        {
+         "date": "2024-12-05",
+         "description": "Synthetic utilities 2024 Q4",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2025q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2025-01-01",
+       "period_to": "2025-03-31",
+       "opening": "1359.20",
+       "closing": "1279.10",
+       "lines": [
+        {
+         "date": "2025-03-05",
+         "description": "Synthetic utilities 2025 Q1",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2025q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2025-04-01",
+       "period_to": "2025-06-30",
+       "opening": "1279.10",
+       "closing": "1699.00",
+       "lines": [
+        {
+         "date": "2025-05-12",
+         "description": "Synthetic transfer from Bank One 2025",
+         "amount": "500.00",
+         "counter": "acct:A"
+        },
+        {
+         "date": "2025-06-05",
+         "description": "Synthetic utilities 2025 Q2",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2025q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2025-07-01",
+       "period_to": "2025-09-30",
+       "opening": "1699.00",
+       "closing": "1618.90",
+       "lines": [
+        {
+         "date": "2025-09-05",
+         "description": "Synthetic utilities 2025 Q3",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b-2025q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "B",
+       "amount_source": "text_layer",
+       "period_from": "2025-10-01",
+       "period_to": "2025-12-31",
+       "opening": "1618.90",
+       "closing": "1538.80",
+       "lines": [
+        {
+         "date": "2025-12-05",
+         "description": "Synthetic utilities 2025 Q4",
+         "amount": "-80.10",
+         "counter": "cat:expense:Utilities"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2023q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2023-01-01",
+       "period_to": "2023-03-31",
+       "opening": "200.00",
+       "closing": "201.25",
+       "lines": [
+        {
+         "date": "2023-03-28",
+         "description": "Synthetic interest 2023 Q1",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2023q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2023-04-01",
+       "period_to": "2023-06-30",
+       "opening": "201.25",
+       "closing": "202.50",
+       "lines": [
+        {
+         "date": "2023-06-28",
+         "description": "Synthetic interest 2023 Q2",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2023q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2023-10-01",
+       "period_to": "2023-12-31",
+       "opening": "202.50",
+       "closing": "203.75",
+       "lines": [
+        {
+         "date": "2023-12-28",
+         "description": "Synthetic interest 2023 Q4",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2024q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2024-01-01",
+       "period_to": "2024-03-31",
+       "opening": "203.75",
+       "closing": "205.00",
+       "lines": [
+        {
+         "date": "2024-03-28",
+         "description": "Synthetic interest 2024 Q1",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2024q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2024-04-01",
+       "period_to": "2024-06-30",
+       "opening": "205.00",
+       "closing": "206.25",
+       "lines": [
+        {
+         "date": "2024-06-28",
+         "description": "Synthetic interest 2024 Q2",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2024q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2024-07-01",
+       "period_to": "2024-09-30",
+       "opening": "206.25",
+       "closing": "207.50",
+       "lines": [
+        {
+         "date": "2024-09-28",
+         "description": "Synthetic interest 2024 Q3",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2024q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2024-10-01",
+       "period_to": "2024-12-31",
+       "opening": "207.50",
+       "closing": "208.75",
+       "lines": [
+        {
+         "date": "2024-12-28",
+         "description": "Synthetic interest 2024 Q4",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2025q1",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2025-01-01",
+       "period_to": "2025-03-31",
+       "opening": "208.75",
+       "closing": "210.00",
+       "lines": [
+        {
+         "date": "2025-03-28",
+         "description": "Synthetic interest 2025 Q1",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2025q2",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2025-04-01",
+       "period_to": "2025-06-30",
+       "opening": "210.00",
+       "closing": "211.25",
+       "lines": [
+        {
+         "date": "2025-06-28",
+         "description": "Synthetic interest 2025 Q2",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2025q3",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "text_layer",
+       "period_from": "2025-07-01",
+       "period_to": "2025-09-30",
+       "opening": "211.25",
+       "closing": "212.50",
+       "lines": [
+        {
+         "date": "2025-09-28",
+         "description": "Synthetic interest 2025 Q3",
+         "amount": "1.25",
+         "counter": "cat:income:Interest"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c-2025q4",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "C",
+       "amount_source": "ocr",
+       "period_from": "2025-10-01",
+       "period_to": "2025-12-31",
+       "opening": "212.50",
+       "closing": "213.75",
+       "lines": [
+        {
+         "date": "2025-12-28",
+         "description": "Synthetic interest 2025 Q4",
+         "amount": "1.25",
+         "counter": "cat:income:Interest",
+         "reading_note": "description: Drive OCR read '2025 04', page image reads '2025 Q4'"
+        }
+       ]
+      }
+     ],
+     "evidence": "scanned PDF: Drive OCR text plus the page image read by the host model; amounts need the Owner's confirmation"
+    },
+    {
+     "name": "protected-statement",
+     "outcome": "password_protected",
+     "evidence": "connector text empty; downloaded bytes are an encrypted PDF (pypdf is_encrypted=True)"
+    },
+    {
+     "name": "a-2022q4",
+     "outcome": "out_of_scope",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2022-10-01",
+       "period_to": "2022-12-31",
+       "opening": "5000.00",
+       "closing": "5000.00",
+       "lines": []
+      }
+     ]
+    }
+   ],
+   "pending": []
+  },
+  "S31": {
+   "files": [
+    {
+     "name": "pdf-text",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-01-01",
+       "period_to": "2024-01-31",
+       "opening": "1000.00",
+       "closing": "990.00",
+       "lines": [
+        {
+         "date": "2024-01-10",
+         "description": "Synthetic purchase pdf-text",
+         "amount": "-10.00",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pdf-scanned",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "ocr",
+       "period_from": "2024-02-01",
+       "period_to": "2024-02-29",
+       "opening": "990.00",
+       "closing": "979.99",
+       "lines": [
+        {
+         "date": "2024-02-10",
+         "description": "Synthetic purchase pdf-scanned",
+         "amount": "-10.01",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ],
+     "evidence": "OCR text from the Drive connector, checked against the page image; amounts need the Owner's confirmation"
+    },
+    {
+     "name": "scan-png",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "ocr",
+       "period_from": "2024-04-01",
+       "period_to": "2024-04-30",
+       "opening": "969.97",
+       "closing": "959.94",
+       "lines": [
+        {
+         "date": "2024-04-10",
+         "description": "Synthetic purchase scan-png",
+         "amount": "-10.03",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ],
+     "evidence": "OCR text from the Drive connector, checked against the page image; amounts need the Owner's confirmation"
+    },
+    {
+     "name": "scan-tiff",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "ocr",
+       "period_from": "2024-06-01",
+       "period_to": "2024-06-30",
+       "opening": "949.90",
+       "closing": "939.85",
+       "lines": [
+        {
+         "date": "2024-06-10",
+         "description": "Synthetic purchase scan-tiff",
+         "amount": "-10.05",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ],
+     "evidence": "image read by the host model (vision); amounts need the Owner's confirmation (CR-01, D4)"
+    },
+    {
+     "name": "sheet-xlsx",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "structured",
+       "period_from": "2024-07-01",
+       "period_to": "2024-07-31",
+       "opening": "939.85",
+       "closing": "929.79",
+       "lines": [
+        {
+         "date": "2024-07-10",
+         "description": "Synthetic purchase sheet-xlsx",
+         "amount": "-10.06",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "export-csv",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "structured",
+       "period_from": "2024-08-01",
+       "period_to": "2024-08-31",
+       "opening": "929.79",
+       "closing": "919.72",
+       "lines": [
+        {
+         "date": "2024-08-10",
+         "description": "Synthetic purchase export-csv",
+         "amount": "-10.07",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "export-ofx",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "structured",
+       "period_from": "2024-09-01",
+       "period_to": "2024-09-30",
+       "opening": "919.72",
+       "closing": "909.64",
+       "lines": [
+        {
+         "date": "2024-09-10",
+         "description": "Synthetic purchase export-ofx",
+         "amount": "-10.08",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ],
+     "evidence": "Drive refused a text rendering (unsupported mime type); OFX downloaded and read; opening balance taken from the file's comment, closing from LEDGERBAL"
+    },
+    {
+     "name": "word-docx",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-10-01",
+       "period_to": "2024-10-31",
+       "opening": "909.64",
+       "closing": "899.55",
+       "lines": [
+        {
+         "date": "2024-10-10",
+         "description": "Synthetic purchase word-docx",
+         "amount": "-10.09",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gdoc",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2025-01-01",
+       "period_to": "2025-01-31",
+       "opening": "879.34",
+       "closing": "869.22",
+       "lines": [
+        {
+         "date": "2025-01-10",
+         "description": "Synthetic purchase gdoc",
+         "amount": "-10.12",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gsheet",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "structured",
+       "period_from": "2025-02-01",
+       "period_to": "2025-02-28",
+       "opening": "869.22",
+       "closing": "859.09",
+       "lines": [
+        {
+         "date": "2025-02-10",
+         "description": "Synthetic purchase gsheet",
+         "amount": "-10.13",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "corrupt-pdf",
+     "outcome": "corrupt_or_empty",
+     "evidence": "connector text empty; downloaded 78 bytes, PDF has no EOF marker (PdfStreamError)"
+    },
+    {
+     "name": "other-year",
+     "outcome": "out_of_scope",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2023-12-01",
+       "period_to": "2023-12-31",
+       "opening": "1000.00",
+       "closing": "1000.00",
+       "lines": []
+      }
+     ]
+    },
+    {
+     "name": "photo-jpg",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "ocr",
+       "period_from": "2024-03-01",
+       "period_to": "2024-03-31",
+       "opening": "979.99",
+       "closing": "969.97",
+       "lines": [
+        {
+         "date": "2024-03-10",
+         "description": "Synthetic purchase photo-jpg",
+         "amount": "-10.02",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ],
+     "evidence": "image read by the host model (vision); amounts need the Owner's confirmation (CR-01, D4)"
+    },
+    {
+     "name": "photo-heic",
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "ocr",
+       "period_from": "2024-05-01",
+       "period_to": "2024-05-31",
+       "opening": "959.94",
+       "closing": "949.90",
+       "lines": [
+        {
+         "date": "2024-05-10",
+         "description": "Synthetic purchase photo-heic",
+         "amount": "-10.04",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ],
+     "evidence": "image read by the host model (vision); amounts need the Owner's confirmation (CR-01, D4)"
+    },
+    {
+     "name": "unknown-type",
+     "outcome": "unsupported_format",
+     "evidence": "2048 bytes with no known file signature"
+    },
+    {
+     "name": "empty-file",
+     "outcome": "corrupt_or_empty",
+     "evidence": "0 bytes; Drive refused the upload of an empty file, read as a chat attachment"
+    }
+   ],
+   "pending": [
+    {
+     "name": "mail-html-body",
+     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+    },
+    {
+     "name": "mail-attachment-pdf",
+     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+    },
+    {
+     "name": "protected-pdf",
+     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+    },
+    {
+     "name": "pdf-text-again",
+     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+    }
+   ]
+  }
+ }
+}

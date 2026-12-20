@@ -250,8 +250,18 @@ def int9_original_reads(server, fx, exp):
 
 @R.case("AT-BR-INT-9", "drive_reads", "S08_bulk_intake.json")
 def int9_drive(server, fx, exp):
-    return {"status": "NOT_TESTED", "blocker": "provider case: each original read is re-authorized by the AI host's Google Drive connector",
-            "missing_evidence": "a host session whose Drive read outside the granted folder, and after the grant was removed, is refused"}
+    """Provider case (WP14 Owner decision 2), from the newest recorded host session (EVIDENCE/provider_sessions/*/int9.json,
+    br_provider.py): the AI host's own Drive connector reads a synthetic original in the granted test folder, and Drive
+    refuses the read outside that folder and after the grant is removed; the owner-side permission list shows the reader
+    grant before the removal and only the owner after it. Balnexa's own refusals are AT-BR-INT-9 original_reads."""
+    import br_provider as P
+    chk = P.int9_check()
+    if chk is None:
+        return {"status": "NOT_TESTED", "blocker": "provider case: each original read is re-authorized by the AI host's Google Drive connector",
+                "missing_evidence": "a host session whose Drive read outside the granted folder, and after the grant was removed, is refused"}
+    want, act, path = chk
+    R.compare(want, act, sorted(want))
+    return {"expected": want, "actual": dict(act, record=os.path.relpath(path, ROOT)), "negative": {"refusals": ["outside_read", "after_removal_read"]}}
 
 
 @R.case("AT-BR-INT-9", "secret_scan")

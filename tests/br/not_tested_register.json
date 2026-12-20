@@ -11,7 +11,7 @@
    "automated_cover": "AT-BR-S08 variants order, resume, approval, storage and reports19 run the whole intake of the synthetic multi-year file set through the database commands, with the host's reads given as fixture facts; AT-BR-S29 covers the mail connector fixtures (label filter, pagination, Outlook fallback); AT-BR-INT-9 original_reads covers the consent and revocation refusals",
    "blocker": "provider case: real Google Drive and mail access by an AI host",
    "missing_evidence": "a host run that reads the synthetic files from Drive and mail",
-   "how_to_close": "a recorded Claude and ChatGPT host session against a non-production instance with the synthetic file set on a test Drive folder and test mailbox (no real data)",
+   "how_to_close": "a recorded Claude and ChatGPT host session against a non-production instance with the synthetic file set on a test Drive folder and test mailbox (no real data); recorded sessions go to EVIDENCE/provider_sessions/<date>_<host>/ (tests/py/br_provider.py)",
    "owner_acceptance": null
   },
   {
@@ -22,18 +22,7 @@
    "automated_cover": "AT-BR-S31 matrix: every file of the synthetic format matrix gets exactly one outcome, unread files are listed with their origins, and the same bytes from mail and Drive are one file with two origins",
    "blocker": "provider case: a real AI host reading each format (text layer, OCR, spreadsheets, mail bodies)",
    "missing_evidence": "the facts a real host extracts from the synthetic files, compared with the fixture",
-   "how_to_close": "a recorded host session per host (Claude, ChatGPT) reading the synthetic format matrix, its extracts compared with the fixture values",
-   "owner_acceptance": null
-  },
-  {
-   "id": "AT-BR-INT-9",
-   "variant": "drive_reads",
-   "provider_case": "Each original read re-authorized by the AI host's Google Drive connector",
-   "br": ["BR-INT-9", "BR-IN-8"],
-   "automated_cover": "AT-BR-INT-9 original_reads: Balnexa refuses an original outside the consent (NOT_AVAILABLE) and after revocation (UNAUTHENTICATED), and offers no documents or originals scope",
-   "blocker": "provider case: each original read is re-authorized by the AI host's Google Drive connector",
-   "missing_evidence": "a host session whose Drive read outside the granted folder, and after the grant was removed, is refused",
-   "how_to_close": "a recorded host session on a test Drive folder: a read outside the granted folder and a read after the grant is removed, both refused by Drive",
+   "how_to_close": "a recorded host session per host (Claude, ChatGPT) reading the synthetic format matrix, its extracts compared with the fixture values; recorded sessions go to EVIDENCE/provider_sessions/<date>_<host>/ (tests/py/br_provider.py)",
    "owner_acceptance": null
   }
  ]
