@@ -1,0 +1,18 @@
+{
+ "format": "bnx-provider-owner-observations/1",
+ "note": "What the Owner saw in ChatGPT's own interface, outside the host's answers. Recorded by Claude from the Owner's messages in the project thread; never merged into the host's session.",
+ "observations": [
+  {
+   "at": "2026-12-20T18:32:34Z",
+   "case": "S31",
+   "file": "empty-file",
+   "observation": "ChatGPT's chat would not take the upload of empty-file.pdf (0 bytes): the file could not be attached, so it never reached the host. The Owner saw the refusal in the chat interface."
+  },
+  {
+   "at": "2026-12-20T18:31:10Z",
+   "case": "S31",
+   "file": "photo-jpg, photo-heic",
+   "observation": "ChatGPT's round B answer says both photos reached it as WebP (photo-jpg.webp, photo-heic.webp): the chat converts uploaded images, so the host read a converted copy, not the original bytes."
+  }
+ ]
+}

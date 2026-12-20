@@ -1,22 +1,22 @@
 # WP14: provider host sessions (Owner decision 2)
 
-Status: Builder-tested (Claude session complete); ChatGPT session started, not complete (discovery only, see below). Not independently verified. Nothing deployed.
+Status: Builder-tested. Claude session complete; ChatGPT session complete except S31 empty-file (see below). Not independently verified. Nothing deployed.
 
 WP14 Owner decision 2 keeps the three provider cases of `tests/br/not_tested_register.json` blocking until a recorded host
-session on a non-production instance with synthetic data clears them. This note records the first session (Claude,
-2026-12-20, release V2.0-R02 code, tag on `ad168ce`) and what is still open.
+session on a non-production instance with synthetic data clears them. This note records the Claude and ChatGPT sessions
+(2026-12-20, release V2.0-R02 code, tag on `ad168ce`) and what is still open.
 
 ## Results
 
 | Case | Result | Evidence | Open |
 |---|---|---|---|
 | AT-BR-INT-9 `drive_reads` | **PASS** (builder) | `EVIDENCE/provider_sessions/2026-12-20_claude/int9.json` | none; register entry removed (a passing case's entry is stale) |
-| AT-BR-S08 `drive` | NOT_TESTED | Claude: all 35 files read from the test Drive folder, facts equal the fixture, Balnexa batch run with them equals the oracle | ChatGPT session (attempt 1: discovery only) |
-| AT-BR-S31 `host_reading` | NOT_TESTED | Claude: all 20 files (Drive, mail and chat), outcomes and facts equal the fixture, Balnexa batch run with them equals the oracle | ChatGPT session (attempt 1: discovery only) |
+| AT-BR-S08 `drive` | **PASS** (builder) | Claude and ChatGPT: all 35 files read from the test Drive folder, facts equal the fixture, Balnexa batch run with each host's facts equals the oracle | none; register entry removed |
+| AT-BR-S31 `host_reading` | NOT_TESTED | Claude: all 20 files (Drive, mail and chat), outcomes and facts equal the fixture, Balnexa batch run with them equals the oracle. ChatGPT: 19 of 20, all equal | ChatGPT's report of `empty-file` (its chat refused the 0-byte upload) |
 
-Local run on PG16 (V2.0-R02 code plus this branch): AT-BR-S08, AT-BR-S31 and AT-BR-INT-9 give 11 PASS, 0 FAIL, 2
-NOT_TESTED variants; each NOT_TESTED result names the missing ChatGPT session and states that the Claude session's
-facts equal the fixture and its Balnexa batch equals the oracle.
+Local run on PG16 (V2.0-R02 code plus this branch), after the ChatGPT rounds: AT-BR-S08 6 PASS; AT-BR-S31 matrix PASS,
+host_reading NOT_TESTED naming only ChatGPT's pending `empty-file`; AT-BR-LIFE br_gate PASS with the shorter register.
+AT-BR-INT-9 (5 PASS) was run before the rounds; nothing it reads changed.
 
 ## How the session ran
 
@@ -65,14 +65,40 @@ earlier) only as a summary.
 
 ## ChatGPT session
 
-Attempt 1 (2026-12-20 18:01Z, Owner pasted ChatGPT's answer): ChatGPT's Drive and Gmail connectors found the test
-folder, the S08 and S31 subfolders and the five test mails, and left the INT9 subfolders alone. It read no file and had
-no chat attachments, and said so itself (`"session_status": "INCOMPLETE"`, `"statement_extraction_completed": false`).
-Its answer is kept verbatim as `EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-01_discovery.json`; the
-merged `session.json` beside it has 0 files reported and all 55 pending, so both cases stay NOT_TESTED for ChatGPT
-(compare verdict INCOMPLETE, no difference). The session continues in five rounds of 8 to 14 files:
-`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; each round's answer is kept verbatim and merged
-(`tools/s4/provider_session.py merge`).
+Attempt 1 (2026-12-20 18:01Z): discovery only. ChatGPT's Drive and Gmail connectors found the test folder, the S08 and
+S31 subfolders and the five test mails, left the INT9 subfolders alone, and read no file (its own words:
+`"session_status": "INCOMPLETE"`). Kept verbatim as `rounds/round-01_discovery.json`.
+
+Rounds A to E (`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; the Owner pasted all five answers at 18:31Z), kept verbatim as
+`rounds/round-02_A_s31_drive.json` to `rounds/round-06_E_s08_c.json` and merged into `session.json`
+(`tools/s4/provider_session.py merge`). `compare.json`:
+
+| Batch | Reported | Outcomes equal | Facts equal | Classification differences | Pending |
+|---|---|---|---|---|---|
+| S08 | 35 of 35 | 35 | 34 of 34 files with statements (37 statements) | 0 | none |
+| S31 | 19 of 20 | 19 | 15 of 15 | 0 | empty-file |
+
+- AT-BR-S08 `drive` now PASSes on PG16: both hosts' facts equal the fixture, and the Balnexa batch run with each host's
+  facts equals the oracle. Its register entry is removed (a passing case's entry is stale); the BR gate case
+  (`AT-BR-LIFE br_gate`) still passes.
+- AT-BR-S31 `host_reading` stays NOT_TESTED for one file: `empty-file`. ChatGPT's chat would not take the 0-byte upload
+  (the Owner saw the refusal, `owner_observations.json`), so the file never reached the host and ChatGPT left it pending
+  instead of guessing. The case closes when ChatGPT itself reports the file, as the session prompt foresaw ("the empty
+  file may be refused by the upload, then say so in the chat").
+- ChatGPT, unasked, checked the duplicates the same way as Claude: `pdf-text-again` and the mail copy of `a-2025q1`
+  have the same SHA-256 as the Drive files (`5463756e…`, `fc267189…`).
+
+Findings from the ChatGPT session:
+
+- ChatGPT's chat converts uploaded photos: photo-jpg and photo-heic reached the host as WebP. The host reads a converted
+  copy, so a chat upload is never the original under BR-IN-8; the original has to come from Drive or mail.
+- ChatGPT's chat refuses a 0-byte file at upload. The refusal is shown to the user in the chat, not to the host, so the
+  host cannot report the file; Balnexa sees no file at all. This is not silent (the user sees it), but nothing reaches
+  the batch's unread list either.
+- ChatGPT's Gmail attachment fetch failed on the encrypted PDF; ChatGPT then read the message's MIME source and found
+  the encryption in the PDF trailer without opening it, and reported `password_protected`.
+- ChatGPT read the scanned PDF, PNG and TIFF by rendering them to images itself; the Drive connector returned no text for
+  them (as it did for Claude).
 
 ## Limits
 

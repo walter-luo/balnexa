@@ -320,6 +320,8 @@ def merge(out, rounds):
             sys.exit(f"{rp}: host {r.get('host')} != {host}")
         host, acct = r.get("host"), r.get("connector_account", acct)
         srcs.append(os.path.relpath(os.path.abspath(rp), os.path.dirname(os.path.abspath(out))))
+        if r.get("notes"):
+            notes.append({"round": srcs[-1], "notes": r["notes"]})
         for case, rec in r.get("cases", {}).items():
             names = {f["name"] for f in fixture(case)["intake"]["files"]}
             for f in rec.get("files", []):

@@ -1,0 +1,266 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Google Drive connector; Owner's connected account containing the synthetic test folder",
+  "cases": {
+    "S08": {
+      "files": [
+        {
+          "name": "c-2023q1",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2023-01-01",
+              "period_to": "2023-03-31",
+              "opening": "200.00",
+              "closing": "201.25",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-03-28",
+                  "description": "Synthetic interest 2023 Q1",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2023q1.pdf directly through the authenticated Google Drive connector and read the complete extracted PDF text. The statement identifies US dollar account C, currency USD."
+        },
+        {
+          "name": "c-2023q2",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2023-04-01",
+              "period_to": "2023-06-30",
+              "opening": "201.25",
+              "closing": "202.50",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-06-28",
+                  "description": "Synthetic interest 2023 Q2",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2023q2.pdf directly through Google Drive and read its selectable PDF text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2023q4",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2023-10-01",
+              "period_to": "2023-12-31",
+              "opening": "202.50",
+              "closing": "203.75",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-12-28",
+                  "description": "Synthetic interest 2023 Q4",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2023q4.pdf directly through Google Drive and read the complete extracted statement text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2024q1",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2024-01-01",
+              "period_to": "2024-03-31",
+              "opening": "203.75",
+              "closing": "205.00",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-03-28",
+                  "description": "Synthetic interest 2024 Q1",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2024q1.pdf directly through Google Drive and read its complete PDF text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2024q2",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2024-04-01",
+              "period_to": "2024-06-30",
+              "opening": "205.00",
+              "closing": "206.25",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-06-28",
+                  "description": "Synthetic interest 2024 Q2",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2024q2.pdf directly through Google Drive and read the complete extracted statement text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2024q3",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2024-07-01",
+              "period_to": "2024-09-30",
+              "opening": "206.25",
+              "closing": "207.50",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-09-28",
+                  "description": "Synthetic interest 2024 Q3",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2024q3.pdf directly through Google Drive and read its selectable PDF text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2024q4",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2024-10-01",
+              "period_to": "2024-12-31",
+              "opening": "207.50",
+              "closing": "208.75",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-12-28",
+                  "description": "Synthetic interest 2024 Q4",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2024q4.pdf directly through Google Drive and read the complete extracted statement text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2025q1",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2025-01-01",
+              "period_to": "2025-03-31",
+              "opening": "208.75",
+              "closing": "210.00",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-03-28",
+                  "description": "Synthetic interest 2025 Q1",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2025q1.pdf directly through Google Drive and read its complete PDF text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2025q2",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2025-04-01",
+              "period_to": "2025-06-30",
+              "opening": "210.00",
+              "closing": "211.25",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-06-28",
+                  "description": "Synthetic interest 2025 Q2",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2025q2.pdf directly through Google Drive and read the complete extracted statement text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2025q3",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2025-07-01",
+              "period_to": "2025-09-30",
+              "opening": "211.25",
+              "closing": "212.50",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-09-28",
+                  "description": "Synthetic interest 2025 Q3",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2025q3.pdf directly through Google Drive and read its complete extracted statement text. The statement identifies account C and currency USD."
+        },
+        {
+          "name": "c-2025q4",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "C",
+              "period_from": "2025-10-01",
+              "period_to": "2025-12-31",
+              "opening": "212.50",
+              "closing": "213.75",
+              "amount_source": "ocr",
+              "lines": [
+                {
+                  "date": "2025-12-28",
+                  "description": "Synthetic interest 2025 Q4",
+                  "amount": "1.25",
+                  "counter": "cat:income:Interest"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched c-2025q4.pdf directly through the authenticated Google Drive connector. The connector returned no extracted text. Downloaded the original 53855-byte PDF, rendered its page to PNG at 160 DPI, and visually read the scanned statement. The account, USD currency, reporting period, opening balance, transaction and closing balance were legible."
+        }
+      ],
+      "pending": []
+    }
+  }
+}

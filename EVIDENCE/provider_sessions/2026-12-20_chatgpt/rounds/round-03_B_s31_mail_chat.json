@@ -1,0 +1,155 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Gmail connector signed in to the Owner's synthetic test account; chat attachments supplied directly by the Owner",
+  "cases": {
+    "S31": {
+      "files": [
+        {
+          "name": "mail-html-body",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-11-01",
+              "period_to": "2024-11-30",
+              "opening": "899.55",
+              "closing": "889.45",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-11-10",
+                  "description": "Synthetic purchase mail-html-body",
+                  "amount": "-10.10",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Read the complete Gmail message body through the authenticated Gmail connector. The message contains the synthetic statement directly in its body, including the account, currency, period, opening balance, transaction and closing balance."
+        },
+        {
+          "name": "mail-attachment-pdf",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-12-01",
+              "period_to": "2024-12-31",
+              "opening": "889.45",
+              "closing": "879.34",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-12-10",
+                  "description": "Synthetic purchase mail-attachment-pdf",
+                  "amount": "-10.11",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Read the Gmail message and independently fetched its mail-attachment-pdf.pdf attachment using the Gmail connector. The attachment's extracted PDF text contains the complete statement."
+        },
+        {
+          "name": "protected-pdf",
+          "outcome": "password_protected",
+          "extracts": [],
+          "evidence": "Read the Gmail message and identified protected-pdf.pdf as its attachment. The Gmail attachment-reading operation failed. Independently inspected the original message's MIME representation without attempting to decrypt or open the protected document. The attachment's encoded PDF trailer identifies an Encrypt dictionary reference (/Encrypt 10 0 R), confirming PDF encryption. No password was requested or attempted."
+        },
+        {
+          "name": "pdf-text-again",
+          "outcome": "read",
+          "duplicate_of": "pdf-text",
+          "extracts": [],
+          "evidence": "Read the Gmail message and fetched pdf-text-again.pdf through the Gmail attachment connector. Compared the downloaded attachment against pdf-text.pdf independently fetched from the S31 Google Drive folder. Both files have the identical SHA-256 digest: 5463756e3bafb02f7882be6dd74808d477ef92ade16ed2f3b5eacacf96a1295d. This is a byte-identical duplicate, not merely a document with matching financial values."
+        },
+        {
+          "name": "photo-jpg",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-03-01",
+              "period_to": "2024-03-31",
+              "opening": "979.99",
+              "closing": "969.97",
+              "amount_source": "ocr",
+              "lines": [
+                {
+                  "date": "2024-03-10",
+                  "description": "Synthetic purchase photo-jpg",
+                  "amount": "-10.02",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Directly inspected the image attached to the current conversation, supplied as photo-jpg.webp. All statement fields and the transaction line were legible. The image identifies itself as SYNTHETIC BALNEXA TEST FILE photo-jpg."
+        },
+        {
+          "name": "photo-heic",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-05-01",
+              "period_to": "2024-05-31",
+              "opening": "959.94",
+              "closing": "949.90",
+              "amount_source": "ocr",
+              "lines": [
+                {
+                  "date": "2024-05-10",
+                  "description": "Synthetic purchase photo-heic",
+                  "amount": "-10.04",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Directly inspected the image attached to the current conversation, supplied as photo-heic.webp. All statement fields and the transaction line were legible. The image identifies itself as SYNTHETIC BALNEXA TEST FILE photo-heic. This verifies reading the supplied WebP representation, not native HEIC decoding."
+        },
+        {
+          "name": "unknown-type",
+          "outcome": "unsupported_format",
+          "extracts": [],
+          "evidence": "Read the complete uploaded unknown-type.bin file from the conversation's mounted filesystem. The file contains 2048 bytes of binary data. Its initial bytes do not identify a supported document container, and inspection did not establish a recognizable statement format. No financial facts were inferred."
+        }
+      ],
+      "pending": [
+        {
+          "name": "empty-file",
+          "reason": "The required empty-file.pdf was not attached to this message. No corresponding file was available among the three mounted conversation attachments. An upload rejection was not directly observed, so the file is reported as unreachable rather than independently classified as corrupt_or_empty."
+        }
+      ]
+    }
+  },
+  "notes": {
+    "round": "B",
+    "requested_cases": 8,
+    "files_reported": 7,
+    "files_pending": 1,
+    "gmail_messages_examined": 5,
+    "gmail_attachments_relevant_to_round": 3,
+    "additional_mail_attachment": {
+      "name": "a-2025q1.pdf",
+      "reported_as_separate_file": false,
+      "document_read": true,
+      "same_document_as_S08_Drive_file": true,
+      "verification": "Fetched the Gmail attachment and independently located and fetched a-2025q1.pdf in the S08 Google Drive folder. SHA-256 comparison established byte-for-byte identity.",
+      "sha256": "fc26718997350a5d2a3c3c2ea2577b0f396d1e5ed691a8c3ff2f4ede38c0812a",
+      "statement_period": "2025-01-01 to 2025-03-31",
+      "duplicate_handling": "Excluded from the S31 files array as instructed."
+    },
+    "limitations": [
+      "The protected PDF was identified as encrypted without decrypting its contents.",
+      "The photo-heic attachment was presented to this session as WebP; successful native HEIC support has not been demonstrated.",
+      "The empty-file case remains pending because no attachment was received.",
+      "Transaction classifications are proposed classifications, not authorized ledger postings."
+    ],
+    "ledger_mutations": false,
+    "cloud_resource_mutations": false
+  }
+}

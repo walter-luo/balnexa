@@ -56,3 +56,17 @@ Then add one of these lines.
 
 The file names are the ones in the Drive folders, without extension; they carry no expected value. ChatGPT still never
 sees the fixtures or the expected facts.
+
+## Round F (S31 empty-file only)
+
+The rounds A to E (2026-12-20 18:31Z) reported every file but `empty-file`: ChatGPT's chat would not take the 0-byte
+upload, so the file never reached ChatGPT, and ChatGPT left it pending. The session prompt foresaw this ("the empty file
+may be refused by the upload, then say so in the chat"). The Owner pastes this in the same chat, without the common
+paragraph:
+
+```text
+Continue the same synthetic test. Batch S31, file empty-file: I tried to attach empty-file.pdf (a 0-byte file) to this
+chat and the chat refused the upload, so it never reached you. Report empty-file under batch S31 with the same rules as
+before. Answer with ONE JSON document in the same shape, with only this file, and say in "evidence" what you based the
+outcome on.
+```

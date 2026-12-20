@@ -4,17 +4,6 @@
  "baseline": "BR V2.1 (confirmed 2026-12-16)",
  "entries": [
   {
-   "id": "AT-BR-S08",
-   "variant": "drive",
-   "provider_case": "Real Google Drive and mail access by an AI host",
-   "br": ["BR-IN-2", "BR-IN-8"],
-   "automated_cover": "AT-BR-S08 variants order, resume, approval, storage and reports19 run the whole intake of the synthetic multi-year file set through the database commands, with the host's reads given as fixture facts; AT-BR-S29 covers the mail connector fixtures (label filter, pagination, Outlook fallback); AT-BR-INT-9 original_reads covers the consent and revocation refusals",
-   "blocker": "provider case: real Google Drive and mail access by an AI host",
-   "missing_evidence": "a host run that reads the synthetic files from Drive and mail",
-   "how_to_close": "a recorded Claude and ChatGPT host session against a non-production instance with the synthetic file set on a test Drive folder and test mailbox (no real data); recorded sessions go to EVIDENCE/provider_sessions/<date>_<host>/ (tests/py/br_provider.py)",
-   "owner_acceptance": null
-  },
-  {
    "id": "AT-BR-S31",
    "variant": "host_reading",
    "provider_case": "A real AI host reading each file format",
