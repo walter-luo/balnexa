@@ -1,6 +1,6 @@
 # WP14: provider host sessions (Owner decision 2)
 
-Status: Builder-tested. Claude session complete; ChatGPT session complete except S31 empty-file (see below). Not independently verified. Nothing deployed.
+Status: Builder-tested. Claude and ChatGPT sessions complete; all three provider cases pass and the NOT_TESTED register is empty. Not independently verified. Nothing deployed.
 
 WP14 Owner decision 2 keeps the three provider cases of `tests/br/not_tested_register.json` blocking until a recorded host
 session on a non-production instance with synthetic data clears them. This note records the Claude and ChatGPT sessions
@@ -12,11 +12,12 @@ session on a non-production instance with synthetic data clears them. This note 
 |---|---|---|---|
 | AT-BR-INT-9 `drive_reads` | **PASS** (builder) | `EVIDENCE/provider_sessions/2026-12-20_claude/int9.json` | none; register entry removed (a passing case's entry is stale) |
 | AT-BR-S08 `drive` | **PASS** (builder) | Claude and ChatGPT: all 35 files read from the test Drive folder, facts equal the fixture, Balnexa batch run with each host's facts equals the oracle | none; register entry removed |
-| AT-BR-S31 `host_reading` | NOT_TESTED | Claude: all 20 files (Drive, mail and chat), outcomes and facts equal the fixture, Balnexa batch run with them equals the oracle. ChatGPT: 19 of 20, all equal | ChatGPT's report of `empty-file` (its chat refused the 0-byte upload) |
+| AT-BR-S31 `host_reading` | **PASS** (builder) | Claude and ChatGPT: all 20 files, outcomes and facts equal the fixture, Balnexa batch run with each host's facts equals the oracle (ChatGPT read `empty-file` from Drive, see below) | none; register entry removed |
 
-Local run on PG16 (V2.0-R02 code plus this branch), after the ChatGPT rounds: AT-BR-S08 6 PASS; AT-BR-S31 matrix PASS,
-host_reading NOT_TESTED naming only ChatGPT's pending `empty-file`; AT-BR-LIFE br_gate PASS with the shorter register.
-AT-BR-INT-9 (5 PASS) was run before the rounds; nothing it reads changed.
+Local run on PG16 (V2.0-R02 code plus this branch), after the last ChatGPT round: AT-BR-S08 6/6, AT-BR-S31 2/2, AT-BR-INT-9
+5/5 PASS. The NOT_TESTED register is now empty. `AT-BR-LIFE br_gate` first failed on the empty register (its stale-entry
+check needed a register entry); it now runs those checks on a synthetic one-entry register when the real one is empty,
+and passes with an empty, a one-entry and the original two-entry register.
 
 ## How the session ran
 
@@ -76,12 +77,12 @@ Rounds A to E (`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; the Owner pasted all f
 | Batch | Reported | Outcomes equal | Facts equal | Classification differences | Pending |
 |---|---|---|---|---|---|
 | S08 | 35 of 35 | 35 | 34 of 34 files with statements (37 statements) | 0 | none |
-| S31 | 19 of 20 | 19 | 15 of 15 | 0 | empty-file |
+| S31 | 20 of 20 | 20 | 15 of 15 | 0 | none |
 
 - AT-BR-S08 `drive` now PASSes on PG16: both hosts' facts equal the fixture, and the Balnexa batch run with each host's
   facts equals the oracle. Its register entry is removed (a passing case's entry is stale); the BR gate case
   (`AT-BR-LIFE br_gate`) still passes.
-- AT-BR-S31 `host_reading` stays NOT_TESTED for one file: `empty-file`. ChatGPT's chat would not take the 0-byte upload
+- AT-BR-S31 `host_reading` first stayed NOT_TESTED for one file: `empty-file`. ChatGPT's chat would not take the 0-byte upload
   (the Owner saw the refusal, `owner_observations.json`), so the file never reached the host and ChatGPT left it pending
   instead of guessing. The case closes when ChatGPT itself reports the file, as the session prompt foresaw ("the empty
   file may be refused by the upload, then say so in the chat").
@@ -90,6 +91,11 @@ Rounds A to E (`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; the Owner pasted all f
   cannot close this file for ChatGPT; the Owner decides how it is closed.
   The Owner chose mail (19:01Z); the Gmail connector refused to send a 0-byte attachment. With Drive's refusal of an
   empty upload, no connector channel tried carries a 0-byte file to a host; only a Drive web upload by the Owner is left.
+  Round G (19:05Z, `rounds/round-08_G_s31_empty_file_drive.json`): the Owner uploaded `empty-file.pdf` into the S31
+  subfolder at drive.google.com (Drive's web upload accepts a 0-byte file; Claude's own Drive search shows it as
+  `application/pdf`, size 0, created 19:03:55Z). ChatGPT fetched it through its Drive connector, saw size 0 and empty
+  content, and reported `corrupt_or_empty`. Its merged session is then complete: compare verdict MATCH, and
+  `AT-BR-S31 host_reading` passes.
 - ChatGPT, unasked, checked the duplicates the same way as Claude: `pdf-text-again` and the mail copy of `a-2025q1`
   have the same SHA-256 as the Drive files (`5463756e…`, `fc267189…`).
 
@@ -100,6 +106,9 @@ Findings from the ChatGPT session:
 - ChatGPT's chat refuses a 0-byte file at upload. The refusal is shown to the user in the chat, not to the host, so the
   host cannot report the file; Balnexa sees no file at all. This is not silent (the user sees it), but nothing reaches
   the batch's unread list either.
+- A 0-byte file reaches no host through any connector channel tried: ChatGPT's chat, the Gmail connector (send) and the
+  Drive connector (upload) all refuse it; only Drive's web upload accepts it. Once on Drive, both hosts read it and report
+  `corrupt_or_empty`.
 - ChatGPT's Gmail attachment fetch failed on the encrypted PDF; ChatGPT then read the message's MIME source and found
   the encryption in the PDF trailer without opening it, and reported `password_protected`.
 - ChatGPT read the scanned PDF, PNG and TIFF by rendering them to images itself; the Drive connector returned no text for
@@ -116,6 +125,7 @@ Findings from the ChatGPT session:
 
 ## Clean-up (Owner, when the sessions are done)
 
-Keep the test folder and the five `[SYNTHETIC BALNEXA TEST]` mails until the ChatGPT session has read them. Then delete
-the Drive test folder (synthetic files only), or at least remove its `INT9_granted` share to the second account, and
-delete the mails.
+Both sessions are done, so the test material can go: delete the Drive test folder
+"Balnexa_Test_Provider_Session_2026-12-20 (SYNTHETIC)" (synthetic files only; this also ends its `INT9_granted` share
+to the second account) and the five `[SYNTHETIC BALNEXA TEST]` mails. Keep them instead if a reviewer is to repeat the
+sessions.

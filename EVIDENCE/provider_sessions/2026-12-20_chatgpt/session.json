@@ -15,7 +15,8 @@
   "rounds/round-04_C_s08_a.json",
   "rounds/round-05_D_s08_b.json",
   "rounds/round-06_E_s08_c.json",
-  "rounds/round-07_F_s31_empty_file.json"
+  "rounds/round-07_F_s31_empty_file.json",
+  "rounds/round-08_G_s31_empty_file_drive.json"
  ],
  "cases": {
   "S08": {
@@ -1293,6 +1294,12 @@
      "evidence": "Fetched corrupt-pdf.pdf directly through Google Drive. The connector returned no extracted content. The downloaded file is 78 bytes; independent PDF parsing failed with missing trailer dictionary and cross-reference table errors. Classified as corrupt_or_empty rather than unsupported_format."
     },
     {
+     "name": "empty-file",
+     "outcome": "corrupt_or_empty",
+     "extracts": [],
+     "evidence": "Independently located empty-file.pdf in the S31 Google Drive subfolder through the authenticated Google Drive connector. The folder listing reported MIME type application/pdf and size 0 bytes. Subsequently fetched the file itself through the connector. The fetch returned title empty-file.pdf, MIME type application/pdf, file_size_bytes 0, and an empty content string. The file was successfully reached, and its zero-byte size was independently confirmed. No PDF content or statement facts were available. Although the connector returned is_empty=false, the explicit zero-byte file size and empty content establish the corrupt_or_empty outcome."
+    },
+    {
      "name": "protected-pdf",
      "outcome": "password_protected",
      "extracts": [],
@@ -1328,12 +1335,7 @@
      "evidence": "Read the Gmail message and fetched pdf-text-again.pdf through the Gmail attachment connector. Compared the downloaded attachment against pdf-text.pdf independently fetched from the S31 Google Drive folder. Both files have the identical SHA-256 digest: 5463756e3bafb02f7882be6dd74808d477ef92ade16ed2f3b5eacacf96a1295d. This is a byte-identical duplicate, not merely a document with matching financial values."
     }
    ],
-   "pending": [
-    {
-     "name": "empty-file",
-     "reason": "The Owner reports that empty-file.pdf was a 0-byte file and that ChatGPT refused its upload. The file never reached this session. Its contents and zero-byte size could not be independently verified. The appropriate classification is pending/unreachable, not independently confirmed corrupt_or_empty."
-    }
-   ]
+   "pending": []
   }
  },
  "host_notes": [

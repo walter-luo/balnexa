@@ -2,17 +2,5 @@
  "format": "bnx-br-not-tested-register/1",
  "rule": "BR V2.1 §8.1: a NOT_TESTED result blocks the product gate unless it is a separately identified provider case whose blocker and missing evidence the Owner has accepted. Acceptance never converts NOT_TESTED to PASS: the result stays NOT_TESTED in every evidence record. owner_acceptance is null until the Owner accepts the entry; then {\"accepted_on\": \"YYYY-MM-DD\", \"reference\": \"where the Owner's decision is recorded\"}. An entry whose case passes is stale and must be removed.",
  "baseline": "BR V2.1 (confirmed 2026-12-16)",
- "entries": [
-  {
-   "id": "AT-BR-S31",
-   "variant": "host_reading",
-   "provider_case": "A real AI host reading each file format",
-   "br": ["BR-IN-1", "BR-IN-2", "BR-IN-6"],
-   "automated_cover": "AT-BR-S31 matrix: every file of the synthetic format matrix gets exactly one outcome, unread files are listed with their origins, and the same bytes from mail and Drive are one file with two origins",
-   "blocker": "provider case: a real AI host reading each format (text layer, OCR, spreadsheets, mail bodies)",
-   "missing_evidence": "the facts a real host extracts from the synthetic files, compared with the fixture",
-   "how_to_close": "a recorded host session per host (Claude, ChatGPT) reading the synthetic format matrix, its extracts compared with the fixture values; recorded sessions go to EVIDENCE/provider_sessions/<date>_<host>/ (tests/py/br_provider.py)",
-   "owner_acceptance": null
-  }
- ]
+ "entries": []
 }

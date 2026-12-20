@@ -161,7 +161,8 @@ authorize no deployment. Any production upgrade still needs the Owner's separate
    AT-BR-S31 [host_reading]) stay blocking, and the BR gate stays BLOCKED. They are cleared by a recorded host session on a
    non-production instance with synthetic data before the production go-live, not by acceptance. Reason: these cases cover
    real Drive reads and the AI host's reading, which no local test exercises; a NOT_TESTED is never counted as a PASS.
-   Progress (2026-12-20): `docs/v2/WP14_Provider_Host_Session.md`.
+   Progress (2026-12-20): all three provider cases pass with recorded Claude and ChatGPT sessions (builder evidence) and
+   the NOT_TESTED register is empty: `docs/v2/WP14_Provider_Host_Session.md`.
 3. **BR-TAX-5: deferred** (R-14-02; first to V2.0-R02, then, after the closure verification made V2.0-R02 the fix release,
    to the release after it). Reason: adding a feature now would change the tested and tagged release;
    RP-17 already covers the evidence-supported deductions and credits from filed tax documents.

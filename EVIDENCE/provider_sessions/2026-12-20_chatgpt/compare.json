@@ -12,16 +12,14 @@
   },
   "S31": {
    "files": 20,
-   "recorded": 19,
-   "outcome_match": 19,
+   "recorded": 20,
+   "outcome_match": 20,
    "facts_match": 15,
    "extracts": 15,
-   "pending": [
-    "empty-file"
-   ]
+   "pending": []
   }
  },
  "differences": [],
  "classification": [],
- "verdict": "INCOMPLETE"
+ "verdict": "MATCH"
 }
