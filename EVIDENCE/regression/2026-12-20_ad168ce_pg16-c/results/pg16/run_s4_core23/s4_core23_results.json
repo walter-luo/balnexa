@@ -1,0 +1,51 @@
+{
+ "server": "pg16",
+ "seconds": 48.9,
+ "pass": 6,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-CHK-01",
+   "ref": "F-LIVE-9; 9047 (fin.draft.check_statement answers what fin.draft.create_statement would, holds and texts included, and stores nothing: no draft, no audit entry, no idempotency record; with supersedes_plan_id the open draft stays frozen; the AI then submits once)",
+   "status": "PASS",
+   "detail": "misread -> BALANCE_CHAIN with figures, nothing stored; good reading -> REVIEW_QUEUE as the draft then got; a superseding check leaves the draft frozen",
+   "seconds": 7.38
+  },
+  {
+   "id": "AT-CHK-02",
+   "ref": "F-LIVE-9; 9047 (the check refuses what the draft refuses: an account the connection may not see, a connection without finance.draft, a missing field; nothing is stored)",
+   "status": "PASS",
+   "detail": "NOT_AVAILABLE, SCOPE_NOT_CONSENTED, VALIDATION_FAILED; nothing stored",
+   "seconds": 7.68
+  },
+  {
+   "id": "AT-SIN-02",
+   "ref": "F-SIN-2; 9047 (a merge whose target UUID holds a Luhn-valid 9-digit run is no longer refused as SIN_CANDIDATE; the guard still refuses a SIN in a free-text field)",
+   "status": "PASS",
+   "detail": "merge into a UUID with a Luhn-valid run accepted (MERGED); a SIN-shaped label still refused (SIN_CANDIDATE)",
+   "seconds": 7.71
+  },
+  {
+   "id": "AT-SIN-03",
+   "ref": "9088 (static: every UUID parameter of a command's input schema sits under a key the SIN guard exempts, or is audited under one; the reassignment's audit subject uses id keys; AT-REG-18 runs a Luhn-run institution UUID)",
+   "status": "PASS",
+   "detail": "126 commands: UUID parameters outside the exempt keys are only ['cmd_file_tax_document.revision_of', 'cmd_resolve_account_proposal.merge_into'], each audited under an id key; the reassignment's subject keys are ['account_id', 'event_id', 'from_institution_id', 'to_institution_id']",
+   "seconds": 8.46
+  },
+  {
+   "id": "AT-SIN-04",
+   "ref": "9089 (record ids are references: a UUID whose last group holds a Luhn-valid run of nine is not read as a SIN inside a command text, as a key or in an array (bnx.sin_ids_blanked, the command guard of bnx.idem_begin), nor in an operating-log entry (sys.oplog.check_entry; AT-BR-S33 failed at random on it); a SIN beside it is still found; PR86-F06: only a UUID that stands on its own is set aside, and a SIN label next to its run still refuses)",
+   "status": "PASS",
+   "detail": "a Luhn-run UUID in a text, a key or an array is blanked before the scan, keys kept apart; a SIN beside it or under it is still found; the operating-log check accepts an entry naming the id and refuses one with a SIN beside it; a SIN label next to the id, an id glued to other letters and a provider-shaped value under taxpayer_ids are refused (PR86-F06)",
+   "seconds": 9.36
+  },
+  {
+   "id": "AT-PRIV-01",
+   "ref": "9089, PR86-F07 (field-aware free-text guard: a note, reason, comment, remark or summary holding a phone number, street address, postal code or an account-number-shaped run is refused before anything is stored; statement text under description keeps its reference numbers; values are made at run time and never written)",
+   "status": "PASS",
+   "detail": "notes, reasons, comments and summaries (at any depth, strings or lists) holding an account-number run, a phone number, a street address or a postal code are named by kind and path, never by value; dates, times and record ids pass; a statement description keeps its reference number; handoff_prepare with a phone in its note is refused (VALIDATION_FAILED, kind and path only) and a clean note is accepted",
+   "seconds": 8.34
+  }
+ ]
+}
