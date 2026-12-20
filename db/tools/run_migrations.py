@@ -23,11 +23,13 @@ Fail-closed rules
   * Draft-04 0001 (privileged bootstrap) and 0007 (needed RESET ROLE) are refused: they are superseded by
     db/bootstrap/B001_bootstrap.sql and 0101; the originals are kept unchanged in db/history/draft04.
 
+  * the directory holds only migration files named <4 digits>_<lower-case name>.sql, no version twice (PR86-C02); with
+    --manifest it must hold exactly the manifest's files with their SHA-256, checked on the bytes that are applied.
+
 Usage: run_migrations.py --dsn "host=... port=... user=bnx_migrator dbname=..." [--dir DIR] [--upto NNNN]
-                         [--inject-failure NNNN] [--log FILE]
+                         [--inject-failure NNNN] [--log FILE] [--manifest FILE]
 """
 import argparse, hashlib, json, os, re, sys
-import psycopg
 
 EXT_FROM = "9000"          # first version of the conversion/extension lane
 S4_FROM = "9002"           # first S4 extension migration (needs bootstrap B002)
@@ -49,16 +51,54 @@ def log(fh, msg):
         fh.write(msg + "\n"); fh.flush()
 
 
-def load(mdir, upto=None):
-    """-> (bodies, hashes, names) of the migration files in mdir, keyed by version"""
-    files = sorted(f for f in os.listdir(mdir) if re.match(r"^\d{4}_.*\.sql$", f))
+FILE_RE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
+
+
+def inventory(mdir):
+    """-> the migration file names of mdir, sorted; the one inventory that both the release checks
+    (deploy/upgrade_release.py, tools/s4/release_manifest.py) and this runner use (PR86-C02). Anything in the directory that
+    is not exactly <4 digits>_<lower-case name>.sql, a sub-directory, or a version listed twice stops the run before
+    anything is applied."""
+    bad, files, seen = [], [], {}
+    for f in sorted(os.listdir(mdir)):
+        if not os.path.isfile(os.path.join(mdir, f)) or not FILE_RE.match(f):
+            bad.append(f)
+            continue
+        seen.setdefault(f[:4], []).append(f)
+        files.append(f)
+    if bad:
+        raise Stop(2, "FAIL malformed migration directory: not a migration file name " + ", ".join(bad[:5]))
+    dup = sorted(v for v, fs in seen.items() if len(fs) > 1)
+    if dup:
+        raise Stop(2, "FAIL duplicate migration version " + ", ".join(f"{v} ({' '.join(seen[v])})" for v in dup[:5]))
     for f in files:
         if f[:4] in REFUSED:
             raise Stop(2, f"FAIL refused migration {f}: {REFUSED[f[:4]]}")
+    return files
+
+
+def load(mdir, upto=None, expected=None):
+    """-> (bodies, hashes, names) of the migration files in mdir, keyed by version. With expected ({file name: sha256}, the
+    signed release manifest's list), the directory must hold exactly those files with those hashes, checked on the bytes that
+    are then applied (PR86-C02: the checked set is the executed set)."""
+    files = inventory(mdir)
+    raw = {f: open(os.path.join(mdir, f), "rb").read() for f in files}
+    if expected is not None:
+        extra = sorted(set(files) - set(expected))
+        missing = sorted(set(expected) - set(files))
+        changed = sorted(f for f in files if f in expected and hashlib.sha256(raw[f]).hexdigest() != expected[f])
+        if extra or missing or changed:
+            raise Stop(2, "FAIL migrations differ from the release manifest: " + "; ".join(
+                f"{k} {', '.join(v[:3])}" for k, v in (("not listed", extra), ("missing", missing), ("changed", changed)) if v))
     if upto:
         files = [f for f in files if f[:4] <= upto]
-    bodies = {f[:4]: open(os.path.join(mdir, f), "rb").read() for f in files}
+    bodies = {f[:4]: raw[f] for f in files}
     return bodies, {v: hashlib.sha256(b).hexdigest() for v, b in bodies.items()}, {f[:4]: f for f in files}
+
+
+def manifest_list(path):
+    """{file name: sha256} of the migrations a release manifest lists"""
+    return {x["file"]: x["sha256"] for x in json.load(open(path, encoding="utf-8"))["migrations"]}
 
 
 def plan(cur, bodies, hashes, names, emit):
@@ -137,6 +177,7 @@ def main():
     ap.add_argument("--inject-failure", help="raise after applying this version's body (atomicity test)")
     ap.add_argument("--expect-user", default="bnx_migrator")
     ap.add_argument("--log")
+    ap.add_argument("--manifest", help="a release manifest: the directory must hold exactly its migrations with their hashes")
     a = ap.parse_args()
     fh = open(a.log, "a", encoding="utf-8") if a.log else None
     try:
@@ -147,7 +188,8 @@ def main():
 
 
 def run(a, fh):
-    bodies, hashes, names = load(a.dir, a.upto)
+    bodies, hashes, names = load(a.dir, a.upto, manifest_list(a.manifest) if a.manifest else None)
+    import psycopg      # here, so the release tools can use the inventory without a database driver
     with psycopg.connect(a.dsn, autocommit=False) as cx:
         cur = cx.cursor()
         cur.execute("select session_user, current_user, r.rolsuper, r.rolinherit, version() from pg_roles r "

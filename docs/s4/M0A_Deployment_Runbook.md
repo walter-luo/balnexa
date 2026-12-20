@@ -72,7 +72,12 @@
       install_instance.py … --bind-owner-sub <subject>
       ```
 
-      It adds the Owner's identity and removes the placeholder.
+      It adds the Owner's identity and removes the placeholder. On a real instance (V2.0-R02 and later, PR93-P1-02) the
+      command also needs the Owner's signed binding statement and the release checks of a real install: on the Owner's
+      machine, `release_sign.py authorize-bind --private <key> --release <release> --commit <sha> --instance <instance uid>
+      --owner-sub <subject> --out <file outside the repository>`, then `install_instance.py … --bind-owner-sub <subject>
+      --bind-authorization <file>`. The installer verifies it with the key committed at the Owner's tag and refuses a statement
+      for another release, commit, manifest, instance or subject, or outside its dates (at most 30 days).
    4. Sign in again.
 7. **Close the probe.** Render with `--install-probe 0` and redeploy. This can wait for a test instance; the probe only ever shows a signer their own subject.
 8. **Checks:**

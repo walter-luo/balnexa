@@ -8,7 +8,8 @@ after go-live).
 Input: the output directory of one regression run (scratchpad regrun.sh: <suite>.txt per server and suite, blackbox.txt,
 pwa_<server>.txt, sim.txt, ev/<server>/<suite>/*_results.json). Output: EVIDENCE/regression/<date>_<short sha>/ with the raw
 outputs, the per-suite result JSON files and INDEX.md (commit, the SHA-256 of the release manifest at that commit, branch,
-time, per-suite pass/fail/skip, totals).
+time, whether the tested tree was clean (from each server's BR run: commit and git status; PR86-C04), per-suite
+pass/fail/skip, totals). The BR summaries are kept under results/<server>/br/.
 
 Only text outputs and result JSON are kept (database dumps and other large artefacts are not); files over 2 MiB are skipped
 and listed. The repository SIN scan (guard C6) must stay clean before the record is committed.
@@ -75,6 +76,23 @@ def main():
         for k, v in (("pass", pa), ("fail", fa), ("skip", sk)):
             tot[k] += v
         rows.append((name[:-4], pa, fa, sk))
+    # PR86-C04: the tested inputs. Each server's BR run states the commit and the git status of the tree it ran in; a record
+    # is made only of a run of --sha, and says whether the tree was clean (the release gate accepts clean records only)
+    trees = []
+    for p in sorted(glob.glob(os.path.join(a.src, "ev", "*", "br", "summary.json"))):
+        env = json.load(open(p)).get("environment") or {}
+        srv = os.path.basename(os.path.dirname(os.path.dirname(p)))
+        if env.get("commit") != a.sha:
+            sys.exit(f"{os.path.relpath(p, a.src)}: the run tested commit {env.get('commit')}, not {a.sha}")
+        trees.append((srv, env.get("dirty"), env.get("dirty_files") or []))
+        os.makedirs(os.path.join(out, "results", srv, "br"), exist_ok=True)
+        shutil.copyfile(p, os.path.join(out, "results", srv, "br", "summary.json"))
+    if not trees:
+        sys.exit("no BR summary (ev/<server>/br/summary.json): the tested commit and tree cannot be stated")
+    if all(d is False for _, d, _ in trees):
+        tree = "- Tree: clean (`git status --porcelain` empty in the run of " + ", ".join(s for s, _, _ in trees) + ")"
+    else:
+        tree = "- Tree: DIRTY (" + "; ".join(f"{s}: " + (", ".join(f[:3]) or str(d)) for s, d, f in trees if d is not False) + ")"
     for p in sorted(glob.glob(os.path.join(a.src, "ev", "*", "*", "*results*.json"))):
         if os.path.getsize(p) > MAX:
             skipped.append(os.path.relpath(p, a.src)); continue
@@ -82,7 +100,7 @@ def main():
         os.makedirs(os.path.join(out, "results", os.path.dirname(rel)), exist_ok=True)
         shutil.copyfile(p, os.path.join(out, "results", rel))
     lines = [f"# Regression record {when:%Y-%m-%d %H:%M} UTC — commit `{a.sha}`", "",
-             f"- Branch: `{a.branch}`", f"- Commit: `{a.sha}`", f"- Manifest: `{manifest_sha(a.sha)}`", f"- Finished: {when.isoformat()}", f"- Label: `{a.label}`" if a.label else "",
+             f"- Branch: `{a.branch}`", f"- Commit: `{a.sha}`", f"- Manifest: `{manifest_sha(a.sha)}`", f"- Finished: {when.isoformat()}", tree, f"- Label: `{a.label}`" if a.label else "",
              "- Runner: author (`AUTHOR_RUNTIME_EVIDENCE`); local PostgreSQL 16 and 17, Node black-box and Playwright PWA suites, "
              "dispatcher simulation (scratchpad `regrun.sh`)", f"- Note: {a.note}" if a.note else "", "",
              f"**Totals:** {tot['pass']} pass, {tot['fail']} fail, {tot['skip']} skip", "",

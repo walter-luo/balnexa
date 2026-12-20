@@ -1134,7 +1134,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "69984aef38a55ba60e6907dbfcd327895e61960df2e2192a46876ca664a4abdc"
+    "sha256": "895816dacd6240307245a52f2dbd33fd2b1dda9b5ba6861f277cf36f39c4a03a"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1162,7 +1162,7 @@
    },
    {
     "path": "db/tools/run_migrations.py",
-    "sha256": "902241b78251c7ffdc0815335d0c4a055054d4905545f1e7f6cbf9d3dc31141c"
+    "sha256": "323e26bb730b8bc0944ba5558577a8853af5ba725b8c548153581d39de846d35"
    },
    {
     "path": "deploy/README_owner_deploy_zh.txt",
@@ -1178,7 +1178,7 @@
    },
    {
     "path": "deploy/install_instance.py",
-    "sha256": "6e7f2011107f1e91981cf1df82f38c60e7f2029a0857289715394c090e90853c"
+    "sha256": "d01e286dbbbe4fe328226c7e2ba9b9b9d7bcf7966c299dba5a998543d2850276"
    },
    {
     "path": "deploy/neon_ws_bridge.mjs",
@@ -1198,11 +1198,15 @@
    },
    {
     "path": "deploy/upgrade_release.py",
-    "sha256": "9930a73880289c44d9a243b20eb436f6f840efc2180ef0de86d37672d70a533e"
+    "sha256": "cfdf98fce37127efc312258deba5d13a541e5d917b1ad1da2429e8d4c96fa499"
+   },
+   {
+    "path": "spec/sin-detector/sin_detector_v1.json",
+    "sha256": "061417e1831f3838664533fb3f894bec7ecba6bbbc2533ec152aa747d9ea28b6"
    },
    {
     "path": "tools/s4/release_sign.py",
-    "sha256": "7efab9cb6718784462db9f4df2bb022d2bbe990b089d3f0669f8282597e2794f"
+    "sha256": "0b2970395bc89455cc27dae445d2a8b580cf6a94089bc62f07adc9418e52140a"
    }
   ],
   "roots": [
@@ -1216,9 +1220,10 @@
    "deploy",
    "db/bootstrap",
    "db/tools",
+   "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "941bc04985635668c6f78e8fe4f2d8970e9496d3ff0e0f600bb1fbac70118ffc"
+  "sha256": "48b72117170aed16041cbf061d461fa20d3727706cf011fe610dd3ea4f82bc1e"
  },
  "worker": {
   "supports_schema": {
@@ -1231,7 +1236,7 @@
     "9089"
    ]
   },
-  "version": "V2.0-R01",
+  "version": "V2.0-R02",
   "work_kinds": [
    "plan.execute",
    "staging.promote"
