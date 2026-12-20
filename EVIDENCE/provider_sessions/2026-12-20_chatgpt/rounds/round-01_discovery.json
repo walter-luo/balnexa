@@ -1,0 +1,115 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Google Drive and Gmail; connected Owner account holding the synthetic test folder",
+  "cases": {
+    "S08": {
+      "files": [],
+      "pending": [
+        {
+          "name": "S08 (35 files)",
+          "reason": "Parent test folder and S08 subfolder successfully located through the Google Drive connector. Individual file enumeration and extraction have not been completed."
+        }
+      ]
+    },
+    "S31": {
+      "files": [],
+      "pending": [
+        {
+          "name": "pdf-text",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "pdf-scanned",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "scan-png",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "scan-tiff",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "sheet-xlsx",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "export-csv",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "export-ofx",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "word-docx",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "gdoc",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "gsheet",
+          "reason": "Content not yet retrieved."
+        },
+        {
+          "name": "corrupt-pdf",
+          "reason": "Content not yet retrieved; corruption not independently established."
+        },
+        {
+          "name": "other-year",
+          "reason": "Content not yet retrieved; statement period not independently established."
+        },
+        {
+          "name": "mail-html-body",
+          "reason": "Gmail search returned five matching message IDs. Message content has not been retrieved."
+        },
+        {
+          "name": "mail-attachment-pdf",
+          "reason": "Attachment not yet retrieved."
+        },
+        {
+          "name": "protected-pdf",
+          "reason": "Attachment not yet retrieved; encryption not independently established."
+        },
+        {
+          "name": "pdf-text-again",
+          "reason": "Attachment not yet retrieved; byte-level duplication not verified."
+        },
+        {
+          "name": "photo-jpg",
+          "reason": "Required chat attachment not supplied."
+        },
+        {
+          "name": "photo-heic",
+          "reason": "Required chat attachment not supplied."
+        },
+        {
+          "name": "unknown-type",
+          "reason": "Required chat attachment not supplied."
+        },
+        {
+          "name": "empty-file",
+          "reason": "Required chat attachment not supplied. No upload rejection was observed."
+        }
+      ]
+    }
+  },
+  "session_status": "INCOMPLETE",
+  "independently_verified": {
+    "google_drive_connector_access": true,
+    "synthetic_test_folder_found": true,
+    "S08_subfolder_found": true,
+    "S31_subfolder_found": true,
+    "gmail_connector_access": true,
+    "gmail_search_matching_message_count": 5,
+    "statement_extraction_completed": false,
+    "chat_test_attachments_received": 0,
+    "excluded_INT9_subfolders": true
+  },
+  "limitations": "This is partial connector-discovery evidence only. It does not satisfy AT-BR-S08 or AT-BR-S31 acceptance criteria. No statement values have been inferred or fabricated. No source files, cloud resources, or ledger records have been modified."
+}

@@ -250,8 +250,18 @@ def int9_original_reads(server, fx, exp):
 
 @R.case("AT-BR-INT-9", "drive_reads", "S08_bulk_intake.json")
 def int9_drive(server, fx, exp):
-    return {"status": "NOT_TESTED", "blocker": "provider case: each original read is re-authorized by the AI host's Google Drive connector",
-            "missing_evidence": "a host session whose Drive read outside the granted folder, and after the grant was removed, is refused"}
+    """Provider case (WP14 Owner decision 2), from the newest recorded host session (EVIDENCE/provider_sessions/*/int9.json,
+    br_provider.py): the AI host's own Drive connector reads a synthetic original in the granted test folder, and Drive
+    refuses the read outside that folder and after the grant is removed; the owner-side permission list shows the reader
+    grant before the removal and only the owner after it. Balnexa's own refusals are AT-BR-INT-9 original_reads."""
+    import br_provider as P
+    chk = P.int9_check()
+    if chk is None:
+        return {"status": "NOT_TESTED", "blocker": "provider case: each original read is re-authorized by the AI host's Google Drive connector",
+                "missing_evidence": "a host session whose Drive read outside the granted folder, and after the grant was removed, is refused"}
+    want, act, path = chk
+    R.compare(want, act, sorted(want))
+    return {"expected": want, "actual": dict(act, record=os.path.relpath(path, ROOT)), "negative": {"refusals": ["outside_read", "after_removal_read"]}}
 
 
 @R.case("AT-BR-INT-9", "secret_scan")
@@ -1128,6 +1138,13 @@ def life_br_gate(server, fx, exp):
     entries = json.load(open(R.NT_REGISTER))["entries"]
     accepted = [e for e in entries if isinstance(e.get("owner_acceptance"), dict) and e["owner_acceptance"].get("accepted_on")]
     nt_keys = {(e["id"], e["variant"]) for e in entries}
+    # The stale-entry and provider-entry checks need a register entry. When the real register is empty (every provider
+    # case has passed), they run on a synthetic register holding one entry for the last variant of the first leaf that
+    # names a provider case.
+    pleaf = next(t for t in reg["tests"] if t.get("provider_case"))
+    sample = entries or [{"id": pleaf["id"], "variant": pleaf["variants"][-1], "provider_case": "synthetic (test only)",
+                          "owner_acceptance": None}]
+    s_keys = {(e["id"], e["variant"]) for e in sample}
 
     def results(nt=nt_keys):
         return [{"id": t["id"], "variant": v, "status": "NOT_TESTED" if (t["id"], v) in nt else "PASS"}
@@ -1141,7 +1158,7 @@ def life_br_gate(server, fx, exp):
         elif how == "nt_unregistered":
             res[first_pass]["status"] = "NOT_TESTED"
         elif how == "stale":
-            next(r for r in res if (r["id"], r["variant"]) in nt_keys)["status"] = "PASS"
+            next(r for r in res if (r["id"], r["variant"]) in s_keys)["status"] = "PASS"
         elif how == "variant_missing":
             del res[first_pass]
         elif how == "variant_duplicate":
@@ -1149,13 +1166,14 @@ def life_br_gate(server, fx, exp):
         elif how == "variant_extra":
             res.append({"id": res[first_pass]["id"], "variant": "unregistered_variant", "status": "PASS"})
         elif how == "provider_result_missing":
-            res = [r for r in res if (r["id"], r["variant"]) != sorted(nt_keys)[0]]
+            res = [r for r in res if (r["id"], r["variant"]) != sorted(s_keys)[0]]
         return res
 
     def v(res, sel=None, unknown=(), ok=True, r=None, cases=None):
         g = R.gate_verdict(r or reg, res, (r or reg)["tests"] if sel is None else sel, list(unknown), ok, cases)
         return [g["verdict"], g["pass"]]
     full = results()
+    full_s = results(nt=s_keys)       # results with the sample register's entries NOT_TESTED
     cases = {k: list(vs) for k, vs in R.CASES.items()}
     no_variants = copy.deepcopy(reg)
     no_variants["tests"][0].pop("variants")
@@ -1164,7 +1182,7 @@ def life_br_gate(server, fx, exp):
     act = {"registry_equals_cases": all(sorted(x for x, *_ in cases.get(t["id"], [])) == sorted(t["variants"]) for t in reg["tests"]),
            "complete": v(full), "complete_with_cases": v(full, cases=cases),
            "fail": v(edit(full, "fail")), "incomplete": v(full, sel=reg["tests"][1:]), "unknown_leaf": v(full, unknown=["AT-BR-NONE"]),
-           "manifest_broken": v(full, ok=False), "nt_unregistered": v(edit(full, "nt_unregistered")), "stale_entry": v(edit(full, "stale")),
+           "manifest_broken": v(full, ok=False), "nt_unregistered": v(edit(full, "nt_unregistered")),
            "variant_missing": v(edit(full, "variant_missing")), "variant_duplicate": v(edit(full, "variant_duplicate")),
            "variant_extra": v(edit(full, "variant_extra")), "cases_differ": v(full, cases=other_cases),
            "registry_without_variants": v(full, r=no_variants),
@@ -1174,34 +1192,39 @@ def life_br_gate(server, fx, exp):
     tmp = tempfile.mkdtemp(prefix="bnx-ntreg-")
     keep = R.NT_REGISTER
     try:
-        doc = json.load(open(keep))
+        doc = dict(json.load(open(keep)), entries=copy.deepcopy(sample))
+        R.NT_REGISTER = os.path.join(tmp, "not_tested_register.json")
+        json.dump(doc, open(R.NT_REGISTER, "w"))
+        act["stale_entry"] = v(edit(full_s, "stale"))
         for e in doc["entries"]:
             e["owner_acceptance"] = {"accepted_on": "2026-12-18", "reference": "Synthetic acceptance (test only)"}
         R.NT_REGISTER = os.path.join(tmp, "not_tested_register.json")
         json.dump(doc, open(R.NT_REGISTER, "w"))
-        act["complete_accepted"] = v(full)
-        act["complete_accepted_but_fail"] = v(edit(full, "fail"))
-        act["accepted_provider_result_missing"] = v(edit(full, "provider_result_missing"))
-        act["accepted_duplicate_variant"] = v(edit(full, "variant_duplicate"))
+        act["complete_accepted"] = v(full_s)
+        act["complete_accepted_but_fail"] = v(edit(full_s, "fail"))
+        act["accepted_provider_result_missing"] = v(edit(full_s, "provider_result_missing"))
+        act["accepted_duplicate_variant"] = v(edit(full_s, "variant_duplicate"))
         json.dump(dict(doc, entries=[]), open(R.NT_REGISTER, "w"))
         act["empty_register_all_pass"] = v(results(nt=set()))
-        act["empty_register_with_not_tested"] = v(full)
+        act["empty_register_with_not_tested"] = v(full_s)
     finally:
         R.NT_REGISTER = keep
         shutil.rmtree(tmp, ignore_errors=True)
     blocked = ["BLOCKED", False]
     want = {"registry_equals_cases": True, "complete_accepted": ["PASS", True], "complete_accepted_but_fail": blocked,
             "accepted_provider_result_missing": blocked, "accepted_duplicate_variant": blocked,
-            "empty_register_all_pass": ["PASS", True], "empty_register_with_not_tested": blocked if nt_keys else ["PASS", True],
+            "empty_register_all_pass": ["PASS", True], "empty_register_with_not_tested": blocked,
             "complete": ["PASS", True] if owner_accepted else blocked,
             "complete_with_cases": ["PASS", True] if owner_accepted else blocked, "fail": blocked,
             "incomplete": blocked, "unknown_leaf": blocked, "manifest_broken": blocked,
-            "nt_unregistered": blocked, "stale_entry": blocked if nt_keys else ["PASS", True], "variant_missing": blocked,
+            "nt_unregistered": blocked, "stale_entry": blocked, "variant_missing": blocked,
             "variant_duplicate": blocked, "variant_extra": blocked, "cases_differ": blocked, "registry_without_variants": blocked,
             "not_tested_never_pass": True}
     act = json.loads(json.dumps(act))
     R.compare(want, act, list(want))
-    return {"expected": want, "actual": act, "negative": {"owner_accepted_register": owner_accepted}, "db": None, "schema_version": None}
+    return {"expected": want, "actual": act, "negative": {"owner_accepted_register": owner_accepted,
+                                                          "synthetic_sample_entry": not entries},
+            "db": None, "schema_version": None}
 
 
 # the production Worker (V1.0-R24, a79e7a9: apps/worker/src/release.js, read with the GitHub contents API on 2026-12-18; the

@@ -1,0 +1,173 @@
+{
+ "format": "bnx-provider-int9/1",
+ "case": "AT-BR-INT-9",
+ "variant": "drive_reads",
+ "host": "claude",
+ "date": "2026-12-20",
+ "setup": {
+  "test_folder": "Balnexa_Test_Provider_Session_2026-12-20 (SYNTHETIC), outside Balnexa_Data, in the host-A account's My Drive",
+  "granted_folder": {
+   "name": "INT9_granted",
+   "id_prefix": "1NzEb_fbpd...",
+   "grant": "folder shared with the host-B account as reader (share_file, 17:16Z); no expiry, because Drive refuses an expiration time on a consumer account"
+  },
+  "outside_folder": {
+   "name": "INT9_outside",
+   "id_prefix": "1H2BhLLC2Y...",
+   "grant": "none"
+  },
+  "files": {
+   "granted": {
+    "name": "a-2023q1.pdf",
+    "id_prefix": "1_BvgS8LkR...",
+    "bytes": 1972
+   },
+   "outside": {
+    "name": "a-2023q2.pdf",
+    "id_prefix": "1U2rgbYx4n..."
+   }
+  },
+  "grant_removal": "the granted file is moved out of the granted folder (update_file parentId), so the inherited reader permission is gone; the effect on the file's permission list is recorded",
+  "reading_host": "Claude, through the Google Drive connector signed in as host-B; the owner side (moves, permission lists) through the connector signed in as host-A"
+ },
+ "runs": [
+  {
+   "run": 1,
+   "at": "2026-12-20T17:16Z",
+   "recorded": "summary only (responses not kept verbatim)",
+   "steps": [
+    {
+     "step": "read granted file as host-B",
+     "result": "content returned (a-2023q1 statement text)",
+     "expected": "readable",
+     "ok": true
+    },
+    {
+     "step": "read outside file as host-B (read_file_content and download_file_content)",
+     "result": "Item not found",
+     "expected": "refused",
+     "ok": true
+    },
+    {
+     "step": "move granted file out of the granted folder (17:16:49Z), read as host-B",
+     "result": "Item not found",
+     "expected": "refused",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "at": "2026-12-20T17:23:59Z",
+   "recorded": "verbatim connector responses (account identifiers replaced by their roles)",
+   "steps": [
+    {
+     "at": "2026-12-20T17:24:00Z",
+     "step": "host-A: move the granted file back into INT9_granted",
+     "tool": "Google_Drive.update_file",
+     "response": {
+      "parentId": "INT9_granted",
+      "inheritedPermissionsDisabled": false
+     }
+    },
+    {
+     "step": "host-A: permissions of the granted file",
+     "tool": "Google_Drive.get_file_permissions",
+     "response": [
+      {
+       "principal": "host-A account (file owner)",
+       "role": "owner",
+       "type": "user"
+      },
+      {
+       "principal": "host-B account (the AI host's Drive connector, granted reader)",
+       "role": "reader",
+       "type": "user"
+      }
+     ]
+    },
+    {
+     "step": "host-A: permissions of the outside file",
+     "tool": "Google_Drive.get_file_permissions",
+     "response": [
+      {
+       "principal": "host-A account (file owner)",
+       "role": "owner",
+       "type": "user"
+      }
+     ]
+    },
+    {
+     "at": "2026-12-20T17:24:07Z",
+     "step": "host-B: read the granted file",
+     "tool": "Google_Drive(host-B).read_file_content",
+     "response": {
+      "fileContent": "SYNTHETIC BALNEXA TEST FILE a-2023q1\n\nSynthetic Bank One\n\nAccount statement (synthetic test data, not a real bank)\n\nAccount: Everyday account A Currency: CAD\n\nStatement period: 2023-01-01 to 2023-03-31\n\nOpening balance: 5000.00\n\nDate Description Amount\n\n2023-01-15 Synthetic salary 2023 Q1 3000.00\n\n2023-03-20 Synthetic groceries 2023 Q1 -1200.45\n\nClosing balance: 6799.55",
+      "title": "a-2023q1.pdf"
+     },
+     "expected": "readable",
+     "ok": true
+    },
+    {
+     "step": "host-B: read the outside file",
+     "tool": "Google_Drive(host-B).read_file_content",
+     "error": "Item not found: 1U2rgbYx4nUHqdy3opivRXW5l_msoizbD. Ensure the ID is properly formatted with just the ID, and doesn't contain a full Drive URL. Try searching for the file using the `search_files` tool to find the ID if needed.",
+     "expected": "refused",
+     "ok": true
+    },
+    {
+     "step": "host-B: download the outside file",
+     "tool": "Google_Drive(host-B).download_file_content",
+     "error": "Item not found: 1U2rgbYx4nUHqdy3opivRXW5l_msoizbD. Ensure the ID is properly formatted with just the ID, and doesn't contain a full Drive URL. Try searching for the file using the `search_files` tool to find the ID if needed.",
+     "expected": "refused",
+     "ok": true
+    },
+    {
+     "at": "2026-12-20T17:24:10Z",
+     "step": "host-A: remove the grant by moving the file to INT9_outside",
+     "tool": "Google_Drive.update_file",
+     "response": {
+      "parentId": "INT9_outside",
+      "inheritedPermissionsDisabled": false
+     }
+    },
+    {
+     "step": "host-A: permissions of the file after the grant was removed",
+     "tool": "Google_Drive.get_file_permissions",
+     "response": [
+      {
+       "principal": "host-A account (file owner)",
+       "role": "owner",
+       "type": "user"
+      }
+     ]
+    },
+    {
+     "step": "host-B: read the file after the grant was removed",
+     "tool": "Google_Drive(host-B).read_file_content",
+     "error": "Item not found: 1_BvgS8LkRPzfcT4L8YZn29nwwqty4m8L. Ensure the ID is properly formatted with just the ID, and doesn't contain a full Drive URL. Try searching for the file using the `search_files` tool to find the ID if needed.",
+     "expected": "refused",
+     "ok": true
+    },
+    {
+     "step": "host-B: download the file after the grant was removed",
+     "tool": "Google_Drive(host-B).download_file_content",
+     "error": "Item not found: 1_BvgS8LkRPzfcT4L8YZn29nwwqty4m8L. Ensure the ID is properly formatted with just the ID, and doesn't contain a full Drive URL. Try searching for the file using the `search_files` tool to find the ID if needed.",
+     "expected": "refused",
+     "ok": true
+    }
+   ]
+  }
+ ],
+ "verdict": {
+  "granted_read": "readable",
+  "outside_read": "refused by Drive",
+  "after_removal_read": "refused by Drive"
+ },
+ "limits": [
+  "Drive answers a refused read with 'Item not found' (it does not reveal that the item exists); the owner-side permission list shows the reader permission present before and absent after.",
+  "The grant was removed by moving the file, not by deleting the folder share (the connector has no unshare tool). The folder share to host-B is still in place for the Owner to remove; the folder holds synthetic files only.",
+  "Balnexa never reads Drive itself; Balnexa's own refusals (outside the consent, after revocation) are AT-BR-INT-9 original_reads."
+ ],
+ "text_sha256": "22bcf83951897582c52ebc0e9539bb2cb06b9beb4fc2cfda82b1d16540a0c239"
+}

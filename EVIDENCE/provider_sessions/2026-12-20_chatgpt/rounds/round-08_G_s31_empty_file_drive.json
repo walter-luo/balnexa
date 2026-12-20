@@ -1,0 +1,19 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Google Drive connector; Owner's connected account containing the synthetic test folder",
+  "cases": {
+    "S31": {
+      "files": [
+        {
+          "name": "empty-file",
+          "outcome": "corrupt_or_empty",
+          "extracts": [],
+          "evidence": "Independently located empty-file.pdf in the S31 Google Drive subfolder through the authenticated Google Drive connector. The folder listing reported MIME type application/pdf and size 0 bytes. Subsequently fetched the file itself through the connector. The fetch returned title empty-file.pdf, MIME type application/pdf, file_size_bytes 0, and an empty content string. The file was successfully reached, and its zero-byte size was independently confirmed. No PDF content or statement facts were available. Although the connector returned is_empty=false, the explicit zero-byte file size and empty content establish the corrupt_or_empty outcome."
+        }
+      ],
+      "pending": []
+    }
+  }
+}

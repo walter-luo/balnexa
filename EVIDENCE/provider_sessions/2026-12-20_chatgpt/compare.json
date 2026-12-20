@@ -1,0 +1,25 @@
+{
+ "session": "EVIDENCE/provider_sessions/2026-12-20_chatgpt/session.json",
+ "host": "chatgpt",
+ "cases": {
+  "S08": {
+   "files": 35,
+   "recorded": 35,
+   "outcome_match": 35,
+   "facts_match": 34,
+   "extracts": 37,
+   "pending": []
+  },
+  "S31": {
+   "files": 20,
+   "recorded": 20,
+   "outcome_match": 20,
+   "facts_match": 15,
+   "extracts": 15,
+   "pending": []
+  }
+ },
+ "differences": [],
+ "classification": [],
+ "verdict": "MATCH"
+}

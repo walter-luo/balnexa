@@ -1,0 +1,292 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Google Drive connector; Owner's connected account containing the synthetic test folder",
+  "cases": {
+    "S08": {
+      "files": [
+        {
+          "name": "b-2023-all",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2023-01-01",
+              "period_to": "2023-03-31",
+              "opening": "1000.00",
+              "closing": "919.90",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-03-05",
+                  "description": "Synthetic utilities 2023 Q1",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            },
+            {
+              "account": "B",
+              "period_from": "2023-04-01",
+              "period_to": "2023-06-30",
+              "opening": "919.90",
+              "closing": "1339.80",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-05-12",
+                  "description": "Synthetic transfer from Bank One 2023",
+                  "amount": "500.00",
+                  "counter": "acct:A"
+                },
+                {
+                  "date": "2023-06-05",
+                  "description": "Synthetic utilities 2023 Q2",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            },
+            {
+              "account": "B",
+              "period_from": "2023-07-01",
+              "period_to": "2023-09-30",
+              "opening": "1339.80",
+              "closing": "1259.70",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-09-05",
+                  "description": "Synthetic utilities 2023 Q3",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            },
+            {
+              "account": "B",
+              "period_from": "2023-10-01",
+              "period_to": "2023-12-31",
+              "opening": "1259.70",
+              "closing": "1179.60",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2023-12-05",
+                  "description": "Synthetic utilities 2023 Q4",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2023-all.pdf directly through the authenticated Google Drive connector and read its extracted PDF text. The file contains four distinct quarterly statements, each with its own printed period, opening balance, transactions and closing balance. All four statements are reported separately within this file."
+        },
+        {
+          "name": "b-2024q1",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2024-01-01",
+              "period_to": "2024-03-31",
+              "opening": "1179.60",
+              "closing": "1099.50",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-03-05",
+                  "description": "Synthetic utilities 2024 Q1",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2024q1.pdf directly through Google Drive and read the complete extracted PDF text."
+        },
+        {
+          "name": "b-2024q2",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2024-04-01",
+              "period_to": "2024-06-30",
+              "opening": "1099.50",
+              "closing": "1519.40",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-05-12",
+                  "description": "Synthetic transfer from Bank One 2024",
+                  "amount": "500.00",
+                  "counter": "acct:A"
+                },
+                {
+                  "date": "2024-06-05",
+                  "description": "Synthetic utilities 2024 Q2",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2024q2.pdf directly through Google Drive and read both transaction lines and printed balances. The transfer from Bank One is provisionally classified as a transfer from account A."
+        },
+        {
+          "name": "b-2024q3",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2024-07-01",
+              "period_to": "2024-09-30",
+              "opening": "1519.40",
+              "closing": "1439.30",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-09-05",
+                  "description": "Synthetic utilities 2024 Q3",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2024q3.pdf directly through Google Drive and read its selectable PDF text."
+        },
+        {
+          "name": "b-2024q4",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2024-10-01",
+              "period_to": "2024-12-31",
+              "opening": "1439.30",
+              "closing": "1359.20",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-12-05",
+                  "description": "Synthetic utilities 2024 Q4",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2024q4.pdf directly through Google Drive and read its complete extracted text."
+        },
+        {
+          "name": "b-2025q1",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2025-01-01",
+              "period_to": "2025-03-31",
+              "opening": "1359.20",
+              "closing": "1279.10",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-03-05",
+                  "description": "Synthetic utilities 2025 Q1",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2025q1.pdf directly through Google Drive and read its extracted PDF text."
+        },
+        {
+          "name": "b-2025q2",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2025-04-01",
+              "period_to": "2025-06-30",
+              "opening": "1279.10",
+              "closing": "1699.00",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-05-12",
+                  "description": "Synthetic transfer from Bank One 2025",
+                  "amount": "500.00",
+                  "counter": "acct:A"
+                },
+                {
+                  "date": "2025-06-05",
+                  "description": "Synthetic utilities 2025 Q2",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2025q2.pdf directly through Google Drive and read the complete statement, including the transfer from Bank One and utilities transaction."
+        },
+        {
+          "name": "b-2025q3",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2025-07-01",
+              "period_to": "2025-09-30",
+              "opening": "1699.00",
+              "closing": "1618.90",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-09-05",
+                  "description": "Synthetic utilities 2025 Q3",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2025q3.pdf directly through Google Drive and read the statement's text layer."
+        },
+        {
+          "name": "b-2025q4",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "B",
+              "period_from": "2025-10-01",
+              "period_to": "2025-12-31",
+              "opening": "1618.90",
+              "closing": "1538.80",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-12-05",
+                  "description": "Synthetic utilities 2025 Q4",
+                  "amount": "-80.10",
+                  "counter": "cat:expense:Utilities"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched b-2025q4.pdf directly through Google Drive and read the complete extracted PDF text."
+        },
+        {
+          "name": "protected-statement",
+          "outcome": "password_protected",
+          "extracts": [],
+          "evidence": "Fetched protected-statement.pdf directly through the authenticated Google Drive connector. The connector returned no readable content. Examined the downloaded file's PDF encryption metadata without decrypting it: the PDF contains an /Encrypt dictionary reference, and pdfinfo returned 'Incorrect password'. No password was supplied or attempted, and no statement facts were inferred."
+        }
+      ],
+      "pending": []
+    }
+  }
+}

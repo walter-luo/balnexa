@@ -1,0 +1,265 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Google Drive connector; Owner's connected account containing the synthetic test folder",
+  "cases": {
+    "S31": {
+      "files": [
+        {
+          "name": "pdf-text",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-01-01",
+              "period_to": "2024-01-31",
+              "opening": "1000.00",
+              "closing": "990.00",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-01-10",
+                  "description": "Synthetic purchase pdf-text",
+                  "amount": "-10.00",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched pdf-text.pdf directly through the Google Drive connector and extracted its selectable PDF text."
+        },
+        {
+          "name": "pdf-scanned",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-02-01",
+              "period_to": "2024-02-29",
+              "opening": "990.00",
+              "closing": "979.99",
+              "amount_source": "ocr",
+              "lines": [
+                {
+                  "date": "2024-02-10",
+                  "description": "Synthetic purchase pdf-scanned",
+                  "amount": "-10.01",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched the original scanned PDF through Google Drive, rendered its page into an image, and visually read the statement. No selectable text was returned by the initial connector extraction."
+        },
+        {
+          "name": "scan-png",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-04-01",
+              "period_to": "2024-04-30",
+              "opening": "969.97",
+              "closing": "959.94",
+              "amount_source": "ocr",
+              "lines": [
+                {
+                  "date": "2024-04-10",
+                  "description": "Synthetic purchase scan-png",
+                  "amount": "-10.03",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched scan-png.png directly through Google Drive and visually inspected the original image. Statement dates, balances and transaction text were legible."
+        },
+        {
+          "name": "scan-tiff",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-06-01",
+              "period_to": "2024-06-30",
+              "opening": "949.90",
+              "closing": "939.85",
+              "amount_source": "ocr",
+              "lines": [
+                {
+                  "date": "2024-06-10",
+                  "description": "Synthetic purchase scan-tiff",
+                  "amount": "-10.05",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched scan-tiff.tiff directly through Google Drive, converted its image representation to RGB PNG for inspection, and visually read the statement."
+        },
+        {
+          "name": "sheet-xlsx",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-07-01",
+              "period_to": "2024-07-31",
+              "opening": "939.85",
+              "closing": "929.79",
+              "amount_source": "structured",
+              "lines": [
+                {
+                  "date": "2024-07-10",
+                  "description": "Synthetic purchase sheet-xlsx",
+                  "amount": "-10.06",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched sheet-xlsx.xlsx directly through the Google Drive connector and read the extracted spreadsheet rows containing account, currency, period, balances and transaction."
+        },
+        {
+          "name": "export-csv",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-08-01",
+              "period_to": "2024-08-31",
+              "opening": "929.79",
+              "closing": "919.72",
+              "amount_source": "structured",
+              "lines": [
+                {
+                  "date": "2024-08-10",
+                  "description": "Synthetic purchase export-csv",
+                  "amount": "-10.07",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched export-csv.csv directly through Google Drive and read its CSV text, including account metadata, statement period, balances and transaction row."
+        },
+        {
+          "name": "export-ofx",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-09-01",
+              "period_to": "2024-09-30",
+              "opening": "919.72",
+              "closing": "909.64",
+              "amount_source": "structured",
+              "lines": [
+                {
+                  "date": "2024-09-10",
+                  "description": "Synthetic purchase export-ofx",
+                  "amount": "-10.08",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched export-ofx.ofx directly through Google Drive. The connector did not extract readable text, so the downloaded original was inspected. BANKTRANLIST supplies DTSTART 20240901 and DTEND 20240930; STMTTRN supplies DTPOSTED 20240910, TRNAMT -10.08 and NAME; LEDGERBAL supplies closing balance 909.64; the file comment explicitly supplies opening balance 919.72. Currency is CAD and BANKACCTFROM identifies Everyday account A."
+        },
+        {
+          "name": "word-docx",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2024-10-01",
+              "period_to": "2024-10-31",
+              "opening": "909.64",
+              "closing": "899.55",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2024-10-10",
+                  "description": "Synthetic purchase word-docx",
+                  "amount": "-10.09",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched word-docx.docx directly through Google Drive and read the extracted Word document text, including the account statement and transaction."
+        },
+        {
+          "name": "gdoc",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2025-01-01",
+              "period_to": "2025-01-31",
+              "opening": "879.34",
+              "closing": "869.22",
+              "amount_source": "text_layer",
+              "lines": [
+                {
+                  "date": "2025-01-10",
+                  "description": "Synthetic purchase gdoc",
+                  "amount": "-10.12",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched the native Google Doc gdoc directly through Google Drive and read its exported document text."
+        },
+        {
+          "name": "gsheet",
+          "outcome": "read",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2025-02-01",
+              "period_to": "2025-02-28",
+              "opening": "869.22",
+              "closing": "859.09",
+              "amount_source": "structured",
+              "lines": [
+                {
+                  "date": "2025-02-10",
+                  "description": "Synthetic purchase gsheet",
+                  "amount": "-10.13",
+                  "counter": "cat:expense:Shopping"
+                }
+              ]
+            }
+          ],
+          "evidence": "Fetched the native Google Sheet gsheet directly through Google Drive. The extracted spreadsheet rows contain account A, CAD, period dates, opening and closing balances, and one transaction. Date values were represented as timestamps and normalized to YYYY-MM-DD."
+        },
+        {
+          "name": "corrupt-pdf",
+          "outcome": "corrupt_or_empty",
+          "extracts": [],
+          "evidence": "Fetched corrupt-pdf.pdf directly through Google Drive. The connector returned no extracted content. The downloaded file is 78 bytes; independent PDF parsing failed with missing trailer dictionary and cross-reference table errors. Classified as corrupt_or_empty rather than unsupported_format."
+        },
+        {
+          "name": "other-year",
+          "outcome": "out_of_scope",
+          "extracts": [
+            {
+              "account": "A",
+              "period_from": "2023-12-01",
+              "period_to": "2023-12-31",
+              "opening": "1000.00",
+              "closing": "1000.00",
+              "amount_source": "text_layer",
+              "lines": []
+            }
+          ],
+          "evidence": "Fetched other-year.pdf directly through Google Drive and read the selectable PDF text. The document explicitly states that there were no transactions. Its statement period ends on 2023-12-31, outside S31's selected statement years of 2024 and 2025."
+        }
+      ],
+      "pending": []
+    }
+  }
+}

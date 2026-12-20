@@ -1,0 +1,18 @@
+{
+  "format": "bnx-provider-session/1",
+  "host": "chatgpt",
+  "instance": "non-production; synthetic files only",
+  "connector_account": "Chat attachment channel; no connector used for this file",
+  "cases": {
+    "S31": {
+      "files": [],
+      "pending": [
+        {
+          "name": "empty-file",
+          "reason": "The Owner reports that empty-file.pdf was a 0-byte file and that ChatGPT refused its upload. The file never reached this session. Its contents and zero-byte size could not be independently verified. The appropriate classification is pending/unreachable, not independently confirmed corrupt_or_empty."
+        }
+      ]
+    }
+  },
+  "evidence": "Based on the Owner's explicit report in the current message that empty-file.pdf contained 0 bytes and the chat interface refused its upload, together with the independently observable absence of the attachment in this conversation. No file content was received, opened, or inspected. Upload rejection and file size are OWNER_REPORTED, not independently verified."
+}
