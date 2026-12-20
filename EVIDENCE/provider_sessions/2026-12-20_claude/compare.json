@@ -12,19 +12,14 @@
   },
   "S31": {
    "files": 20,
-   "recorded": 16,
-   "outcome_match": 16,
-   "facts_match": 13,
-   "extracts": 13,
-   "pending": [
-    "mail-attachment-pdf",
-    "mail-html-body",
-    "pdf-text-again",
-    "protected-pdf"
-   ]
+   "recorded": 20,
+   "outcome_match": 20,
+   "facts_match": 15,
+   "extracts": 15,
+   "pending": []
   }
  },
  "differences": [],
  "classification": [],
- "verdict": "INCOMPLETE"
+ "verdict": "MATCH"
 }

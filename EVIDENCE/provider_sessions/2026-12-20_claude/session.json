@@ -1216,26 +1216,73 @@
      "name": "empty-file",
      "outcome": "corrupt_or_empty",
      "evidence": "0 bytes; Drive refused the upload of an empty file, read as a chat attachment"
-    }
-   ],
-   "pending": [
+    },
     {
      "name": "mail-html-body",
-     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-11-01",
+       "period_to": "2024-11-30",
+       "opening": "899.55",
+       "closing": "889.45",
+       "lines": [
+        {
+         "date": "2024-11-10",
+         "description": "Synthetic purchase mail-html-body",
+         "amount": "-10.10",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
     },
     {
      "name": "mail-attachment-pdf",
-     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+     "outcome": "read",
+     "extracts": [
+      {
+       "account": "A",
+       "amount_source": "text_layer",
+       "period_from": "2024-12-01",
+       "period_to": "2024-12-31",
+       "opening": "889.45",
+       "closing": "879.34",
+       "lines": [
+        {
+         "date": "2024-12-10",
+         "description": "Synthetic purchase mail-attachment-pdf",
+         "amount": "-10.11",
+         "counter": "cat:expense:Shopping"
+        }
+       ]
+      }
+     ]
     },
     {
      "name": "protected-pdf",
-     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+     "outcome": "password_protected",
+     "evidence": "downloaded bytes are an encrypted PDF (pypdf is_encrypted=True)"
     },
     {
      "name": "pdf-text-again",
-     "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"
+     "outcome": "read",
+     "duplicate_of": "pdf-text",
+     "evidence": "BINARY application/pdf 1940 bytes; SHA-256 equal to the Drive file pdf-text (downloaded from Drive for the check): same document, second origin"
     }
-   ]
+   ],
+   "pending": []
   }
- }
+ },
+ "extra_checks": [
+  {
+   "case": "S08",
+   "name": "a-2025q1 (mail copy)",
+   "same_bytes_as": "a-2025q1",
+   "sha256": "fc26718997350a5d2a3c3c2ea2577b0f396d1e5ed691a8c3ff2f4ede38c0812a",
+   "evidence": "mail attachment with the same SHA-256 as the Drive file: one document, two origins"
+  }
+ ]
 }

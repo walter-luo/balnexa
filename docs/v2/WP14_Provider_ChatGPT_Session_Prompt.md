@@ -11,7 +11,8 @@ host_reading`, tests/py/br_provider.py).
 1. In ChatGPT, turn on the Google Drive connector (and Gmail, if the mail files were sent) for the test account.
 2. Start a new chat, attach the four chat files (`photo-jpg.jpg`, `photo-heic.heic`, `unknown-type.bin`,
    `empty-file.pdf`; the empty file may be refused by the upload, then say so in the chat), and paste the prompt below.
-3. Save ChatGPT's whole JSON answer as a file and give it to Claude in the project thread. Claude records it as
+3. If ChatGPT stops before reading every file, continue in rounds: `docs/v2/WP14_Provider_ChatGPT_Rounds.md`.
+4. Save ChatGPT's whole JSON answer as a file and give it to Claude in the project thread. Claude records it as
    `EVIDENCE/provider_sessions/<date>_chatgpt/session.json` with ChatGPT's raw answer beside it.
 
 ## Prompt

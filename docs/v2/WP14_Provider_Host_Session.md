@@ -1,6 +1,6 @@
 # WP14: provider host sessions (Owner decision 2)
 
-Status: Builder-tested (Claude session); ChatGPT session not yet recorded. Not independently verified. Nothing deployed.
+Status: Builder-tested (Claude session complete); ChatGPT session started, not complete (discovery only, see below). Not independently verified. Nothing deployed.
 
 WP14 Owner decision 2 keeps the three provider cases of `tests/br/not_tested_register.json` blocking until a recorded host
 session on a non-production instance with synthetic data clears them. This note records the first session (Claude,
@@ -11,11 +11,12 @@ session on a non-production instance with synthetic data clears them. This note 
 | Case | Result | Evidence | Open |
 |---|---|---|---|
 | AT-BR-INT-9 `drive_reads` | **PASS** (builder) | `EVIDENCE/provider_sessions/2026-12-20_claude/int9.json` | none; register entry removed (a passing case's entry is stale) |
-| AT-BR-S08 `drive` | NOT_TESTED | Claude: all 35 files read from the test Drive folder, facts equal the fixture, Balnexa batch run with them equals the oracle | ChatGPT session |
-| AT-BR-S31 `host_reading` | NOT_TESTED | Claude: 16 of 20 files (Drive and chat), outcomes and facts equal the fixture | the 4 mail files (waiting for the Owner's decision on self-addressed test mail); ChatGPT session |
+| AT-BR-S08 `drive` | NOT_TESTED | Claude: all 35 files read from the test Drive folder, facts equal the fixture, Balnexa batch run with them equals the oracle | ChatGPT session (attempt 1: discovery only) |
+| AT-BR-S31 `host_reading` | NOT_TESTED | Claude: all 20 files (Drive, mail and chat), outcomes and facts equal the fixture, Balnexa batch run with them equals the oracle | ChatGPT session (attempt 1: discovery only) |
 
 Local run on PG16 (V2.0-R02 code plus this branch): AT-BR-S08, AT-BR-S31 and AT-BR-INT-9 give 11 PASS, 0 FAIL, 2
-NOT_TESTED variants; the two NOT_TESTED results name exactly the open items above.
+NOT_TESTED variants; each NOT_TESTED result names the missing ChatGPT session and states that the Claude session's
+facts equal the fixture and its Balnexa batch equals the oracle.
 
 ## How the session ran
 
@@ -26,15 +27,21 @@ NOT_TESTED variants; the two NOT_TESTED results name exactly the open items abov
 2. The files were uploaded to a test folder `Balnexa_Test_Provider_Session_2026-12-20 (SYNTHETIC)` in the Owner's
    Google Drive, outside `Balnexa_Data`. The empty file could not be uploaded (Drive refuses an empty non-Google file), so
    it is read as a chat attachment. The chat files (photo-jpg, photo-heic, unknown-type, empty-file) were read by the host
-   model from the local files.
+   model from the local files. With the Owner's approval (2026-12-20 17:58Z) five self-addressed mails with the subject
+   prefix `[SYNTHETIC BALNEXA TEST]` were sent from and to the Owner's mailbox: the S31 HTML body, three S31 attachments
+   (mail-attachment-pdf, protected-pdf, pdf-text-again) and a mail copy of S08 a-2025q1.
 3. Claude, as host, read every Drive file through its Google Drive connector (`transcript_s08.jsonl`,
    `transcript_s31.jsonl`: the connector's text, verbatim). Where the connector gave no text (TIFF, OFX: unsupported
    mime type; protected and corrupt PDF: empty text), the host downloaded the bytes, checked they equal the rendered file
    and read them (the TIFF and the scanned page images by vision). `host_extract.py` turns the transcripts into
    `session.json`; re-running it gives the committed file byte for byte.
-4. `provider_session.py compare` (`compare.json`): S08 35/35 outcomes and 34/34 fact sets equal the fixture (the
-   protected statement has no facts); S31 16/16 outcomes and 13/13 fact sets; every proposed classification equals the
-   fixture's; verdict INCOMPLETE only because of the 4 pending mail files.
+   The host read the mail through its Gmail connector (body text; attachments downloaded and read). The attachment
+   pdf-text-again and the mail copy of a-2025q1 have the same SHA-256 as their Drive files (downloaded again for the
+   check): one document, two origins; the S08 mail copy is recorded under `extra_checks`, because every S08 fixture file
+   is a Drive file.
+4. `provider_session.py compare` (`compare.json`): verdict MATCH. S08 35/35 outcomes and 34/34 fact sets equal the
+   fixture (the protected statement has no facts); S31 20/20 outcomes and 15/15 fact sets; every proposed classification
+   equals the fixture's.
 5. `AT-BR-S08 drive` and `AT-BR-S31 host_reading` (`tests/py/br_provider.py`) run the whole Balnexa intake with the host's
    facts and proposed classifications in place of the fixture's and compare the batch with the oracle, for every host
    whose session is complete. A session whose facts differ fails the case; a missing host or pending file keeps it
@@ -56,6 +63,17 @@ earlier) only as a summary.
 - Drive refuses an expiration time on a share from a consumer account, and the connector has no unshare tool: removing
   a grant is done by moving the file out of the shared folder or by the Owner in the Drive UI.
 
+## ChatGPT session
+
+Attempt 1 (2026-12-20 18:01Z, Owner pasted ChatGPT's answer): ChatGPT's Drive and Gmail connectors found the test
+folder, the S08 and S31 subfolders and the five test mails, and left the INT9 subfolders alone. It read no file and had
+no chat attachments, and said so itself (`"session_status": "INCOMPLETE"`, `"statement_extraction_completed": false`).
+Its answer is kept verbatim as `EVIDENCE/provider_sessions/2026-12-20_chatgpt/rounds/round-01_discovery.json`; the
+merged `session.json` beside it has 0 files reported and all 55 pending, so both cases stay NOT_TESTED for ChatGPT
+(compare verdict INCOMPLETE, no difference). The session continues in five rounds of 8 to 14 files:
+`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; each round's answer is kept verbatim and merged
+(`tools/s4/provider_session.py merge`).
+
 ## Limits
 
 - Builder evidence: Claude rendered the files from the fixtures and then read them as host, so its session is not blind.
@@ -67,5 +85,6 @@ earlier) only as a summary.
 
 ## Clean-up (Owner, when the sessions are done)
 
-Delete the Drive test folder (synthetic files only), or at least remove its `INT9_granted` share to the second account,
-and delete the `[SYNTHETIC BALNEXA TEST]` mails if they were sent.
+Keep the test folder and the five `[SYNTHETIC BALNEXA TEST]` mails until the ChatGPT session has read them. Then delete
+the Drive test folder (synthetic files only), or at least remove its `INT9_granted` share to the second account, and
+delete the mails.

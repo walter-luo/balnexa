@@ -59,6 +59,7 @@ def outcome_for(case, ex):
     return "read" if years & SEL[case] else "out_of_scope"
 
 recs = {"S08": [], "S31": []}
+extra = []
 notes = {}
 for case in ("S08", "S31"):
     seen = {}
@@ -66,8 +67,13 @@ for case in ("S08", "S31"):
         r = json.loads(l); seen.setdefault(r["name"], []).append(r)
     for name, rs in seen.items():
         r = rs[0]; text = r["fileContent"]; note = []
-        if name == "protected-statement":
-            recs[case].append({"name": name, "outcome": "password_protected", "evidence": "connector text empty; downloaded bytes are an encrypted PDF (pypdf is_encrypted=True)"}); continue
+        if name == "a-2025q1 (mail copy)":
+            extra.append({"case": case, "name": name, "same_bytes_as": r["same_bytes_as"], "sha256": r["sha256"],
+                          "evidence": "mail attachment with the same SHA-256 as the Drive file: one document, two origins"}); continue
+        if name == "pdf-text-again":
+            recs[case].append({"name": name, "outcome": "read", "duplicate_of": r["same_bytes_as"], "evidence": r["fileContent"]}); continue
+        if name in ("protected-statement", "protected-pdf"):
+            recs[case].append({"name": name, "outcome": "password_protected", "evidence": ("connector text empty; " if r["tool"].startswith("Google_Drive") else "") + "downloaded bytes are an encrypted PDF (pypdf is_encrypted=True)"}); continue
         if name == "corrupt-pdf":
             recs[case].append({"name": name, "outcome": "corrupt_or_empty", "evidence": "connector text empty; downloaded 78 bytes, PDF has no EOF marker (PdfStreamError)"}); continue
         if name == "empty-file":
@@ -112,10 +118,11 @@ for case in ("S08", "S31"):
 
 pending = {
  "S08": [],
- "S31": [{"name": n, "reason": "mail channel: waiting for the Owner's decision on self-addressed test mail"} for n in ("mail-html-body", "mail-attachment-pdf", "protected-pdf", "pdf-text-again")],
+ "S31": [],
 }
 s = {"format": "bnx-provider-session/1", "host": "claude", "instance": "non-production; synthetic files only",
      "connector_account": "host-A (Owner's Google account, test folder outside Balnexa_Data)",
-     "cases": {c: {"files": recs[c], "pending": pending[c]} for c in recs}}
+     "cases": {c: {"files": recs[c], "pending": pending[c]} for c in recs},
+     "extra_checks": extra}
 json.dump(s, open(sys.argv[2] if len(sys.argv) > 2 else f"{EV}/session.json", "w"), indent=1)
 print({c: len(recs[c]) for c in recs})

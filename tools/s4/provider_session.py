@@ -305,6 +305,51 @@ def compare(path, host=None):
     return rep
 
 
+def merge(out, rounds):
+    """Merge a host's answers given in rounds (one raw JSON answer per round, kept verbatim beside the session) into one
+    session.json. A file reported in two rounds must be reported the same way. A fixture file no round reported stays
+    pending, with the host's own reason where it gave one; a pending entry that names no fixture file (for example a
+    whole batch) is kept under "host_notes", never counted as a file."""
+    host, acct, files, pend, notes, srcs = None, None, {}, {}, [], []
+    for rp in rounds:
+        with open(rp, encoding="utf-8") as fh:
+            r = json.load(fh)
+        if r.get("format") != "bnx-provider-session/1":
+            sys.exit(f"{rp}: not bnx-provider-session/1")
+        if host and r.get("host") != host:
+            sys.exit(f"{rp}: host {r.get('host')} != {host}")
+        host, acct = r.get("host"), r.get("connector_account", acct)
+        srcs.append(os.path.relpath(os.path.abspath(rp), os.path.dirname(os.path.abspath(out))))
+        for case, rec in r.get("cases", {}).items():
+            names = {f["name"] for f in fixture(case)["intake"]["files"]}
+            for f in rec.get("files", []):
+                key = (case, f["name"])
+                if key in files and files[key] != f:
+                    sys.exit(f"{rp}: {case} {f['name']} reported differently in an earlier round")
+                files[key] = f
+            if rec.get("notes"):
+                notes.append({"round": srcs[-1], "case": case, "notes": rec["notes"]})
+            for p in rec.get("pending", []):
+                if p["name"] in names:
+                    pend[(case, p["name"])] = p["reason"]
+                else:
+                    notes.append({"round": srcs[-1], "case": case, "name": p["name"], "reason": p["reason"]})
+    cases = {}
+    for case in ("S08", "S31"):
+        names = [f["name"] for f in fixture(case)["intake"]["files"]]
+        cf = [files[(case, n)] for n in names if (case, n) in files]
+        cf += [f for (c, n), f in files.items() if c == case and n not in names]
+        cp = [{"name": n, "reason": pend.get((case, n), "not yet reported by the host in any round")}
+              for n in names if (case, n) not in files]
+        cases[case] = {"files": cf, "pending": cp}
+    sess = {"format": "bnx-provider-session/1", "host": host, "instance": "non-production; synthetic files only", "connector_account": acct,
+            "merged_from": srcs, "cases": cases, "host_notes": notes}
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(sess, fh, indent=1, ensure_ascii=False)
+        fh.write("\n")
+    print(json.dumps({c: {"files": len(v["files"]), "pending": len(v["pending"])} for c, v in cases.items()}))
+
+
 def main():
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -313,9 +358,14 @@ def main():
     c = sp.add_parser("compare")
     c.add_argument("session")
     c.add_argument("--host")
+    m = sp.add_parser("merge")
+    m.add_argument("out")
+    m.add_argument("rounds", nargs="+")
     a = ap.parse_args()
     if a.cmd == "render":
         render(a.out)
+    elif a.cmd == "merge":
+        merge(a.out, a.rounds)
     else:
         rep = compare(a.session, a.host)
         print(json.dumps(rep, indent=1))

@@ -1,0 +1,249 @@
+{
+ "format": "bnx-provider-session/1",
+ "host": "chatgpt",
+ "instance": "non-production; synthetic files only",
+ "connector_account": "Google Drive and Gmail; connected Owner account holding the synthetic test folder",
+ "merged_from": [
+  "rounds/round-01_discovery.json"
+ ],
+ "cases": {
+  "S08": {
+   "files": [],
+   "pending": [
+    {
+     "name": "a-2023q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2023q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2023q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2023q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2024q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2024q2-part1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2024q2-part2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2024q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2024q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2025q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2025q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2025q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2025q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2023-all",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2024q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2024q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2024q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2024q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2025q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2025q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2025q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "b-2025q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2023q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2023q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2023q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2024q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2024q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2024q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2024q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2025q1",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2025q2",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2025q3",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "c-2025q4",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "protected-statement",
+     "reason": "not yet reported by the host in any round"
+    },
+    {
+     "name": "a-2022q4",
+     "reason": "not yet reported by the host in any round"
+    }
+   ]
+  },
+  "S31": {
+   "files": [],
+   "pending": [
+    {
+     "name": "pdf-text",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "pdf-scanned",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "photo-jpg",
+     "reason": "Required chat attachment not supplied."
+    },
+    {
+     "name": "scan-png",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "photo-heic",
+     "reason": "Required chat attachment not supplied."
+    },
+    {
+     "name": "scan-tiff",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "sheet-xlsx",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "export-csv",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "export-ofx",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "word-docx",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "mail-html-body",
+     "reason": "Gmail search returned five matching message IDs. Message content has not been retrieved."
+    },
+    {
+     "name": "mail-attachment-pdf",
+     "reason": "Attachment not yet retrieved."
+    },
+    {
+     "name": "gdoc",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "gsheet",
+     "reason": "Content not yet retrieved."
+    },
+    {
+     "name": "corrupt-pdf",
+     "reason": "Content not yet retrieved; corruption not independently established."
+    },
+    {
+     "name": "empty-file",
+     "reason": "Required chat attachment not supplied. No upload rejection was observed."
+    },
+    {
+     "name": "protected-pdf",
+     "reason": "Attachment not yet retrieved; encryption not independently established."
+    },
+    {
+     "name": "unknown-type",
+     "reason": "Required chat attachment not supplied."
+    },
+    {
+     "name": "other-year",
+     "reason": "Content not yet retrieved; statement period not independently established."
+    },
+    {
+     "name": "pdf-text-again",
+     "reason": "Attachment not yet retrieved; byte-level duplication not verified."
+    }
+   ]
+  }
+ },
+ "host_notes": [
+  {
+   "round": "rounds/round-01_discovery.json",
+   "case": "S08",
+   "name": "S08 (35 files)",
+   "reason": "Parent test folder and S08 subfolder successfully located through the Google Drive connector. Individual file enumeration and extraction have not been completed."
+  }
+ ]
+}
