@@ -88,6 +88,8 @@ Rounds A to E (`docs/v2/WP14_Provider_ChatGPT_Rounds.md`; the Owner pasted all f
   Round F (19:00Z, `rounds/round-07_F_s31_empty_file.json`): told of the refusal, ChatGPT still kept `empty-file`
   pending: the file never reached it, and it would not classify a file from the Owner's report alone. So the chat channel
   cannot close this file for ChatGPT; the Owner decides how it is closed.
+  The Owner chose mail (19:01Z); the Gmail connector refused to send a 0-byte attachment. With Drive's refusal of an
+  empty upload, no connector channel tried carries a 0-byte file to a host; only a Drive web upload by the Owner is left.
 - ChatGPT, unasked, checked the duplicates the same way as Claude: `pdf-text-again` and the mail copy of `a-2025q1`
   have the same SHA-256 as the Drive files (`5463756e…`, `fc267189…`).
 

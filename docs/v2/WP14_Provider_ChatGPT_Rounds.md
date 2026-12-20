@@ -70,3 +70,19 @@ chat and the chat refused the upload, so it never reached you. Report empty-file
 before. Answer with ONE JSON document in the same shape, with only this file, and say in "evidence" what you based the
 outcome on.
 ```
+
+In round F (19:00Z) ChatGPT kept `empty-file` pending: it would not classify a file that never reached it. The Owner
+then chose to send the file by mail (19:01Z), but the Gmail connector refuses a 0-byte attachment ("is empty, so
+nothing was sent"; "Attachment content must be specified"), and the Drive connector refuses an empty non-Google
+upload. No connector channel tried can carry a 0-byte file to a host.
+
+## Round G (S31 empty-file through Drive, if the Owner uploads it)
+
+If the Owner uploads `empty-file.pdf` (0 bytes, Library `v2/provider_session/chat_files/`) into the S31 subfolder of the
+test folder at drive.google.com, the Owner pastes this in the same chat:
+
+```text
+Continue the same synthetic test. Batch S31, file empty-file: it is now in the Drive subfolder S31 as empty-file.pdf.
+Open it through your Google Drive connector and report empty-file under batch S31 with the same rules as before.
+Answer with ONE JSON document in the same shape, with only this file, and say in "evidence" what you observed.
+```
