@@ -1,10 +1,17 @@
 {
- "name": "Balnexa 账知家",
+ "name": "Balnexa",
  "short_name": "Balnexa",
  "start_url": "/app/",
  "scope": "/app/",
  "display": "standalone",
  "background_color": "#14201a",
  "theme_color": "#14201a",
- "icons": [{ "src": "/app/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+ "icons": [
+  {
+   "src": "/app/icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
 }

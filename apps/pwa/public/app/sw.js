@@ -11,7 +11,7 @@ const SHELL = ['/app/', '/app/index.html', '/app/app.css', '/app/js/main.js', '/
   '/app/fonts/dm-serif-display-latin-400-normal.woff2', '/app/fonts/dm-serif-display-latin-ext-400-normal.woff2',
   '/app/fonts/source-sans-3-latin-400-normal.woff2', '/app/fonts/source-sans-3-latin-ext-400-normal.woff2',
   '/app/fonts/source-sans-3-latin-600-normal.woff2', '/app/fonts/source-sans-3-latin-ext-600-normal.woff2',
-  '/app/i18n/en.json', '/app/i18n/zh-Hans.json', '/app/menu.json', '/app/manifest.webmanifest', '/app/icon.svg'];
+  '/app/i18n/en.json', '/app/i18n/zh-Hans.json', '/app/menu.json', '/app/manifest.webmanifest', '/app/manifest.zh-Hans.webmanifest', '/app/icon.svg'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

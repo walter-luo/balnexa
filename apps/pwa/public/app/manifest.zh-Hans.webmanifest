@@ -1,0 +1,17 @@
+{
+ "name": "账知家",
+ "short_name": "账知家",
+ "start_url": "/app/",
+ "scope": "/app/",
+ "display": "standalone",
+ "background_color": "#14201a",
+ "theme_color": "#14201a",
+ "icons": [
+  {
+   "src": "/app/icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}
