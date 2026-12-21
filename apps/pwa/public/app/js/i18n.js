@@ -32,7 +32,7 @@ export function t(key, vars = {}) {
   let s = dict[key];
   if (s === undefined) {
     if (lang === 'en') s = key;
-    else { untranslated('key', key); s = dict['ui.untranslated'] ?? '（未翻译）'; }
+    else { untranslated('key', key); s = dict['app.untranslated'] ?? '（未翻译）'; }
   }
   return s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? `{${k}}`));
 }
@@ -67,7 +67,7 @@ export function label(name) {
   if (lang === 'en') return String(name).replace(/_/g, ' ');
   if (wordsKnown(String(name))) return words(String(name)).map((w) => t(`word.${w}`)).join('');
   untranslated('field', name);
-  return t('ui.untranslated_field');
+  return t('app.untranslated_field');
 }
 // a system code (a status, a kind, true/false) in the chosen language. code(v) answers { text, known }: known is false only
 // for a code the Chinese catalog does not name, and then text is the localized marker (the caller shows the raw code as data).
@@ -80,7 +80,7 @@ export function code(v, { words: byWords = false } = {}) {
   if (has(`value.${s}`)) return { text: t(`value.${s}`), known: true };
   if (byWords && CODE.test(s) && wordsKnown(s)) return { text: words(s).map((w) => t(`word.${w}`)).join(''), known: true };
   untranslated('value', s);
-  return { text: t('ui.untranslated_value'), known: false };
+  return { text: t('app.untranslated_value'), known: false };
 }
 export const value = (v, o) => code(v, o).text;
 // a catalog entry's description: the Chinese text of the PWA catalog; in English the Core's own description; a Chinese
@@ -93,7 +93,7 @@ export function taskDesc(fn, fallback) {
   if (dict[`taskdesc.${fn}`]) return dict[`taskdesc.${fn}`];
   if (!fallback) return '';
   untranslated('taskdesc', fn);
-  return t('ui.untranslated_desc');
+  return t('app.untranslated_desc');
 }
 // a record that carries a name in both languages (name_en + name_zh, title_en + title_zh, x + x_zh) shows one of them,
 // the chosen language's, under the common key; the other language's column is not shown (falls back when it is empty)

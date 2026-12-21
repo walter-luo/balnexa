@@ -2126,10 +2126,10 @@
  "taskdesc.bnx.q_unresolved_notes": "截至某日仍未结、你可以查看的待明确资金：账户、方向、未结金额、开始日期以及当前备注和版本。",
  "taskdesc.bnx.q_upcoming": "首页“即将到期”：有效定期系列在提醒期内的未结提醒，按到期日排列；预期扣费只是预测，从不记账。",
  "taskdesc.bnx.q_whoami": "本连接代表谁：成员、角色和授权范围，以及是哪个 Balnexa 实例（项目编号，合成数据或真实数据）。",
- "ui.untranslated": "（未翻译）",
- "ui.untranslated_field": "（未翻译的字段）",
- "ui.untranslated_value": "（未翻译的值）",
- "ui.untranslated_desc": "（此任务暂无中文说明）",
- "ui.update_ready": "账知家有新版本可用。",
- "ui.update_reload": "立即刷新"
+ "app.untranslated": "（未翻译）",
+ "app.untranslated_field": "（未翻译的字段）",
+ "app.untranslated_value": "（未翻译的值）",
+ "app.untranslated_desc": "（此任务暂无中文说明）",
+ "app.update_ready": "账知家有新版本可用。",
+ "app.update_reload": "立即刷新"
 }

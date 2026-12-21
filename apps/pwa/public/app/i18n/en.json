@@ -2126,10 +2126,10 @@
  "taskdesc.bnx.q_unresolved_notes": "",
  "taskdesc.bnx.q_upcoming": "",
  "taskdesc.bnx.q_whoami": "",
- "ui.untranslated": "(untranslated)",
- "ui.untranslated_field": "(untranslated field)",
- "ui.untranslated_value": "(untranslated value)",
- "ui.untranslated_desc": "(no description in this language)",
- "ui.update_ready": "A new version of Balnexa is ready.",
- "ui.update_reload": "Reload now"
+ "app.untranslated": "(untranslated)",
+ "app.untranslated_field": "(untranslated field)",
+ "app.untranslated_value": "(untranslated value)",
+ "app.untranslated_desc": "(no description in this language)",
+ "app.update_ready": "A new version of Balnexa is ready.",
+ "app.update_reload": "Reload now"
 }

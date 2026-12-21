@@ -16,7 +16,7 @@ const { t } = i18n;
 const dat = (v) => h('span', { class: 'data' }, v ?? '');
 // a catalog text whose placeholders take nodes (such as a data span) as well as strings
 // a hold reason in the chosen language; one the catalog does not name says so and keeps the code (PR #98 review P1-1)
-const holdStr = (c) => (i18n.has(`hold.${c}`) ? t(`hold.${c}`) : i18n.current() === 'en' ? c : `${t('ui.untranslated_value')} (${c})`);
+const holdStr = (c) => (i18n.has(`hold.${c}`) ? t(`hold.${c}`) : i18n.current() === 'en' ? c : `${t('app.untranslated_value')} (${c})`);
 const holdText = (c) => (i18n.has(`hold.${c}`) ? t(`hold.${c}`) : codeNode(c));
 const tn = (key, vars) => t(key).split(/\{(\w+)\}/).map((part, i) => (i % 2 ? (vars[part] ?? `{${part}}`) : part));
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
@@ -1689,8 +1689,8 @@ if (!navigator.onLine) document.body.classList.add('offline');
 // (PR #98 review P1-4). The first install (no worker before) needs no reload.
 function updateNotice() {
   if (document.getElementById('update-banner')) return;
-  document.body.prepend(h('div', { id: 'update-banner', class: 'update-banner', role: 'status' }, t('ui.update_ready'), ' ',
-    h('button', { type: 'button', id: 'update-reload', onclick: () => location.reload() }, t('ui.update_reload'))));
+  document.body.prepend(h('div', { id: 'update-banner', class: 'update-banner', role: 'status' }, t('app.update_ready'), ' ',
+    h('button', { type: 'button', id: 'update-reload', onclick: () => location.reload() }, t('app.update_reload'))));
 }
 if ('serviceWorker' in navigator) {
   const hadWorker = !!navigator.serviceWorker.controller;
