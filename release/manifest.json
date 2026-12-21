@@ -616,7 +616,7 @@
   {
    "file": "9090_v2_fx_reference_feed.sql",
    "min_worker_release": "V2.0-R02",
-   "sha256": "ab9db150a641033e9545b0f39d199fc1284dc44cb8ccc01d3bd530dd39310dd6",
+   "sha256": "faff02e779889601b789df7fb1c63f3d26fa0751511d99494a0667453c7dbfc9",
    "version": "9090"
   }
  ],

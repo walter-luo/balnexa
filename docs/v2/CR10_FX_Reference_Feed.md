@@ -116,7 +116,8 @@ and counted.
 
 The Worker of V2.0-R02 accepts schema 9088 to 9089 only, so it refuses a 9090 database. The Worker of this change accepts
 9089 to 9090 (`apps/worker/src/release.js`). Order: (1) deploy the new Worker on the 9089 database with `BNX_FX_FEED = "on"`
-(the feed call fails alone until 9090, tested in UT-FXFEED-01); (2) apply 9090; (3) the next backstop tick downloads.
+(the feed call fails alone until 9090; UT-FXFEED-01 checks this against a database double without the feed functions,
+not a real 9089 database); (2) apply 9090; (3) the next backstop tick downloads.
 
 ## Decisions made in this change (for the Owner's information)
 
@@ -150,8 +151,12 @@ The Worker of V2.0-R02 accepts schema 9088 to 9089 only, so it refuses a 9090 da
   world; all ten are killed (the leaf reports how many oracle leaves differ for each).
 - AT-BR-S38 `worker`: node case UT-FXFEED-01 (tests/blackbox/unit.test.mjs): claim id passed through, streamed byte limit
   (chunked over-limit stops and cancels, exactly 2,000,000 bytes passes, multibyte over the limit, a character split
-  across chunks), a 503 body never read, and a 9089 database where the feed fails alone.
-- Regression: see the PR for the recorded runs on PG16 C, PG17 C and PG17 ICU.
+  across chunks), a 503 body never read, and a database double without the feed functions (as on 9089) where the feed
+  fails alone and the other jobs run.
+- Regression: full runs at `a30842e` on PG16 C, PG17 C and PG17 ICU (EVIDENCE/regression/2026-12-21_a30842e_*):
+  695 and 373 pass; 2 tests failed on every server, both stale test lists (AT-INV-01 helper list, AT-BR-LIFE
+  br_gate registry without the S38 mutation variant). Fixed in the next commit; AT-INV-01, AT-BR-LIFE and AT-BR-S38
+  rerun on all three servers: PASS. The full combined regression runs after PR #98 is merged.
 
 ## Live qualification (review finding 11)
 

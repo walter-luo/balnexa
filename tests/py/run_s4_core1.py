@@ -806,7 +806,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.cmd_withdraw_plan",
     # 9090 CR-10 Bank of Canada daily reference rates (BR-ACC-7 V2.2)
     "bnx.fx_feed_series", "bnx.fx_feed_run", "bnx.trg_oplog_fx_feed_run", "bnx.fx_feed_expected_date", "bnx.fx_feed_plan",
-    "bnx.wrk_fx_feed_due", "bnx.wrk_record_fx_feed", "bnx.fx_reference_leg", "bnx.fx_reference_cross",
+    "bnx.wrk_fx_feed_due", "bnx.wrk_record_fx_feed", "bnx.fx_reference_cross",
+    # 9090 after the PR #99 review: claims, per-series coverage, newest-quote lookup, run-reference trigger
+    "bnx.fx_feed_claim", "bnx.fx_feed_coverage", "bnx.fx_feed_covered", "bnx.fx_feed_weekdays",
+    "bnx.fx_reference_pair", "bnx.fx_reference_step", "bnx.trg_fx_quote_feed_run",
 }
 
 

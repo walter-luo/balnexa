@@ -14,7 +14,7 @@
 --       Bank publishes it (PLN from 2026-05-01) and a known gap of the Bank's (MYR and THB: 2020-01-02..2026-04-30). RUB, SAR
 --       and VND are not seeded: the Bank stopped them (2026-04-30, 2019-12-31). Only a series whose currency is in
 --       bnx.currency is seeded: at 9090 that is AUD, CHF, CNY, EUR, GBP, HKD, JPY, SGD and USD; the migration that adds a
---       currency adds its series row too (the PLN/MYR/THB dates above are kept for that, and AT-BR-S38 tests them).
+--       currency adds its series row too (the PLN/MYR/THB dates above are kept for that, and the AT-BR-S38 oracle models them).
 --   NEW bnx.fx_feed_claim (class F, append-only): one row per request handed to the Worker; a download records only against
 --       an unused, unexpired claim and only for exactly the claimed request, so two concurrent ticks never both download.
 --   NEW bnx.fx_feed_run (class F, append-only): one row per download attempt (its claim, outcome RECORDED, NO_NEW_DATA or

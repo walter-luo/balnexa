@@ -1166,6 +1166,7 @@
    "provider_case": null,
    "variants": [
     "feed",
+    "mutation",
     "worker"
    ]
   }
