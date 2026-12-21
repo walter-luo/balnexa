@@ -259,6 +259,9 @@ possible (forward-only migrations; the Owner chose no rollback plan).
 - Revision 4 (`17d9862`, EVIDENCE/regression/2026-12-21_17d9862_*): PG16 C + PG17 C 709 pass, 0 fail; PG17 ICU en-US
   380 pass, 0 fail; BR acceptance 56/56 leaves on each server; blackbox 52/0, PWA 33/0, dispatch simulation PASS.
   CI on `17d9862` (db-tests on PG16 C, PG17 C, PG17 ICU en-US, executor image, secret scan) is green.
+- Revision 5 (`d9cd736`, EVIDENCE/regression/2026-12-21_d9cd736_*): PG16 C + PG17 C 709 pass, 0 fail; PG17 ICU en-US
+  380 pass, 0 fail; BR acceptance 56/56 leaves (112 variants) on each server; blackbox 52/0, PWA 33/0, dispatch
+  simulation PASS. CI on `d9cd736` (db-tests on PG16 C, PG17 C, PG17 ICU en-US, executor image, secret scan) is green.
 
 ## Live qualification (review finding 11, re-review N4)
 
@@ -273,7 +276,7 @@ last tick must be UP_TO_DATE with no failure. Phase 2 moves the opening to 2019-
 revise nothing, leave every known value unchanged, and the whole window is compared again. Evidence:
 `EVIDENCE/fx_feed_live/2026-12-21_live_run_{pg16,pg17,pg17icu}.json`.
 
-Result 2026-12-21 14:27 UTC, rerun with the same figures on the revision 4 migration at 17:59 to 18:04 UTC (PASS on PG16 C, PG17 C,
+Result 2026-12-21 14:27 UTC, rerun with the same figures on the revision 5 migration at 21:57 UTC (PASS on PG16 C, PG17 C,
 PG17 ICU, schema 9090, expected date 2026-12-18; the transition check of "Deployment order" was rerun too and PASSES):
 
 - The group list matches the intended and seeded series: none missing, none extra; 18 listed series have a currency

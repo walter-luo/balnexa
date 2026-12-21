@@ -555,14 +555,14 @@
  },
  "rerun_ticks": [
   {
-   "at": "2026-12-21T17:59:55.454Z",
+   "at": "2026-12-21T21:57:43.901Z",
    "bank": {
     "bytes": 100224,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "5643",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:54 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:43 GMT"
     },
     "keys": [
      "observations",
@@ -607,13 +607,13 @@
     "reason": "BACKFILL",
     "recorded": 1251,
     "revised": 0,
-    "run_id": "4f91ae3b-489b-4f2c-b62b-ec680f2ad6f4",
+    "run_id": "a2db72f7-c55a-4b92-a583-56422c9ffbb6",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2019-05-27&end_date=2019-12-12"
    },
    "tick": 1
   },
   {
-   "at": "2026-12-21T17:59:55.457Z",
+   "at": "2026-12-21T21:57:43.903Z",
    "bank": null,
    "result": {
     "due": false,
@@ -622,7 +622,7 @@
    "tick": 2
   }
  ],
- "run_at": "2026-12-21T17:59:29+00:00",
+ "run_at": "2026-12-21T21:57:22+00:00",
  "schema_version": "9090",
  "server": "pg16",
  "terminal": {
@@ -637,14 +637,14 @@
  },
  "ticks": [
   {
-   "at": "2026-12-21T17:59:36.104Z",
+   "at": "2026-12-21T21:57:28.474Z",
    "bank": {
     "bytes": 10403,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "1000",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:36 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:28 GMT"
     },
     "keys": [
      "observations",
@@ -689,20 +689,20 @@
     "reason": "FORWARD",
     "recorded": 81,
     "revised": 0,
-    "run_id": "74a37319-52fe-46b3-b428-5a1b8e8b9ba9",
+    "run_id": "318596ed-294a-4fd6-8f12-25b12d05d32d",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2026-12-08&end_date=2026-12-18"
    },
    "tick": 1
   },
   {
-   "at": "2026-12-21T17:59:37.982Z",
+   "at": "2026-12-21T21:57:29.997Z",
    "bank": {
     "bytes": 176483,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9445",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:36 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:28 GMT"
     },
     "keys": [
      "observations",
@@ -747,20 +747,20 @@
     "reason": "BACKFILL",
     "recorded": 2241,
     "revised": 0,
-    "run_id": "2fc6ac93-d1f4-4aa4-8718-8673bb7dde1c",
+    "run_id": "5fb2b87d-2f78-4434-873b-307f4368b31d",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2025-12-06&end_date=2026-12-07"
    },
    "tick": 2
   },
   {
-   "at": "2026-12-21T17:59:39.852Z",
+   "at": "2026-12-21T21:57:31.552Z",
    "bank": {
     "bytes": 177867,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9572",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:38 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:30 GMT"
     },
     "keys": [
      "observations",
@@ -805,20 +805,20 @@
     "reason": "BACKFILL",
     "recorded": 2259,
     "revised": 0,
-    "run_id": "0b04b032-3131-4930-87c7-c74361645d02",
+    "run_id": "005bc7b1-81d3-4b1d-a331-0191e8e1d479",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2024-12-04&end_date=2025-12-05"
    },
    "tick": 3
   },
   {
-   "at": "2026-12-21T17:59:41.734Z",
+   "at": "2026-12-21T21:57:33.132Z",
    "bank": {
     "bytes": 177175,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9396",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:40 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:31 GMT"
     },
     "keys": [
      "observations",
@@ -863,20 +863,20 @@
     "reason": "BACKFILL",
     "recorded": 2250,
     "revised": 0,
-    "run_id": "e4372c97-ae9c-4e4e-acc1-ee2cde91b7ab",
+    "run_id": "cb4e5e40-b99d-45bf-a8b4-2e1e0c3e960b",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2023-12-03&end_date=2024-12-03"
    },
    "tick": 4
   },
   {
-   "at": "2026-12-21T17:59:43.594Z",
+   "at": "2026-12-21T21:57:34.683Z",
    "bank": {
     "bytes": 177087,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9775",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:42 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:33 GMT"
     },
     "keys": [
      "observations",
@@ -921,20 +921,20 @@
     "reason": "BACKFILL",
     "recorded": 2250,
     "revised": 0,
-    "run_id": "a62b6407-115b-43eb-8572-15ddb8f6e900",
+    "run_id": "55d9a005-460e-46a0-aec3-c4f836bc4d15",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2022-12-01&end_date=2023-12-02"
    },
    "tick": 5
   },
   {
-   "at": "2026-12-21T17:59:45.620Z",
+   "at": "2026-12-21T21:57:36.350Z",
    "bank": {
     "bytes": 177761,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9900",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:44 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:34 GMT"
     },
     "keys": [
      "observations",
@@ -979,20 +979,20 @@
     "reason": "BACKFILL",
     "recorded": 2259,
     "revised": 0,
-    "run_id": "bce1ec6e-77e0-43db-b0c9-1610492198cf",
+    "run_id": "99fbc178-7e74-4a67-a223-770a69b50b05",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2021-11-29&end_date=2022-11-30"
    },
    "tick": 6
   },
   {
-   "at": "2026-12-21T17:59:47.552Z",
+   "at": "2026-12-21T21:57:37.869Z",
    "bank": {
     "bytes": 176234,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9591",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:46 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:36 GMT"
     },
     "keys": [
      "observations",
@@ -1037,20 +1037,20 @@
     "reason": "BACKFILL",
     "recorded": 2241,
     "revised": 0,
-    "run_id": "965b3659-0844-49e0-83db-7758b8d449e1",
+    "run_id": "1c605541-5093-46f3-bbb6-2604101de61e",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2020-11-27&end_date=2021-11-28"
    },
    "tick": 7
   },
   {
-   "at": "2026-12-21T17:59:49.320Z",
+   "at": "2026-12-21T21:57:39.285Z",
    "bank": {
     "bytes": 169324,
     "headers": {
      "cache-control": "max-age=30",
      "content-length": "9452",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 21 Dec 2026 17:59:47 GMT"
+     "date": "Mon, 21 Dec 2026 21:57:37 GMT"
     },
     "keys": [
      "observations",
@@ -1095,13 +1095,13 @@
     "reason": "BACKFILL",
     "recorded": 2151,
     "revised": 0,
-    "run_id": "03527d51-0898-4e15-94fd-676693fa8082",
+    "run_id": "adfbe6ad-6649-40ae-959e-1ba945095488",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2019-12-13&end_date=2020-11-26"
    },
    "tick": 8
   },
   {
-   "at": "2026-12-21T17:59:49.322Z",
+   "at": "2026-12-21T21:57:39.288Z",
    "bank": null,
    "result": {
     "due": false,
