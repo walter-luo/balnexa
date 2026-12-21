@@ -310,7 +310,7 @@ export default {
       m = p.match(/^\/\.well-known\/oauth-protected-resource\/(mcp|api)$/);
       if (req.method === 'GET' && m) return json(200, oauth.prMetadata(env, m[1]), { 'cache-control': 'max-age=300' });
       if (req.method === 'POST' && p === '/oauth/register') return await oauth.register(req, env);
-      if (req.method === 'GET' && p === '/oauth/authorize') return await oauth.authorizeGet(url, env);
+      if (req.method === 'GET' && p === '/oauth/authorize') return await oauth.authorizeGet(url, env, req);
       if (req.method === 'POST' && p === '/oauth/authorize') {      // describe / approve / deny from the signed-in PWA
         const cred = credential(req, env);
         if (!cred || cred.kind !== 'session') return json(401, { error: 'UNAUTHENTICATED' });

@@ -3,7 +3,7 @@
 // The three generic renderers of the PWA (CORE-9): a form from a catalog entry's input_schema, a table for any list of
 // records (filter, sort, CSV export), and a detail view for any record. Every task in the closed menu that has no daily
 // screen of its own is served by these three, so no menu entry is a dead end (OR-U-01, "smallest reusable UI").
-import { t, label, fmtTime, isTimestamp, value, localize, current } from './i18n.js';
+import { t, label, labelKnown, fmtTime, isTimestamp, value, code, localize, current } from './i18n.js';
 
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -14,7 +14,7 @@ export function h(tag, attrs = {}, ...kids) {
     else if (k === 'text') el.textContent = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
   return el;
 }
 
@@ -30,6 +30,22 @@ const LA_FIELDS = /ledger_account_id$/;
 
 // one language at a time (Owner 2026-12-21): a category is named in the chosen language only
 const catLabel = (c) => (current() === 'zh' ? (c.name_zh || c.name_en) : (c.name_en || c.name_zh));
+// a category named by the household in the other language only is the household's own text (data)
+const catOwn = (c) => !(current() === 'zh' ? c.name_zh : c.name_en);
+
+// Provenance (PR #98 review P1-2): what a value is comes from where it sits (its column, its schema), never from its content.
+// A system code is shown in the chosen language; a code the catalog does not name shows the localized marker and keeps the
+// raw code beside it as data. Everything else (names, notes, amounts, ids, dates) is the household's data, shown as stored
+// and marked class "data" (the one-language test, AT-UI-03, reads every other text as screen text).
+export const dataNode = (v, attrs = {}) => h('span', { ...attrs, class: attrs.class ? `data ${attrs.class}` : 'data' }, v);
+// a field name: in the chosen language, or the localized marker with the raw name kept as data (like an unnamed code)
+export function labelNode(name) {
+  return labelKnown(name) ? label(name) : h('span', { class: 'unknown' }, label(name), ' ', h('code', { class: 'data' }, String(name)));
+}
+export function codeNode(v, opts = {}) {
+  const c = code(v, opts);
+  return c.known ? h('span', { class: 'code-v' }, c.text) : h('span', { class: 'code-v unknown' }, c.text, ' ', h('code', { class: 'data' }, String(v)));
+}
 
 function fieldFor(name, sch, opts) {
   const id = uid('f'), types = [].concat(sch.type || []);
@@ -37,22 +53,26 @@ function fieldFor(name, sch, opts) {
   let input;
   if (AC_FIELDS.test(name) && opts.ledger) {
     input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'),
-      opts.ledger.accounts.map((a) => h('option', { value: a.account_currency_id }, `${a.label} · ${a.currency}`)));
+      opts.ledger.accounts.map((a) => h('option', { value: a.account_currency_id, class: 'data' }, `${a.label} · ${a.currency}`)));
   } else if (LA_FIELDS.test(name) && opts.ledger) {
     input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'),
-      opts.ledger.accounts.map((a) => h('option', { value: a.ledger_account_id }, `${a.label} · ${a.currency}`)),
-      opts.ledger.categories.map((c) => h('option', { value: c.ledger_account_id }, `${catLabel(c)} · ${c.currency}`)));
+      opts.ledger.accounts.map((a) => h('option', { value: a.ledger_account_id, class: 'data' }, `${a.label} · ${a.currency}`)),
+      opts.ledger.categories.map((c) => h('option', { value: c.ledger_account_id, class: catOwn(c) ? 'data' : null }, `${catLabel(c)} · ${c.currency}`)));
   } else if (Array.isArray(sch.enum) && sch.enum.every((x) => typeof x === 'boolean' || x === 'true' || x === 'false')) {
     input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'), h('option', { value: 'true' }, String(value(true))), h('option', { value: 'false' }, String(value(false))));
   } else if (Array.isArray(sch.enum)) {
-    input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'), sch.enum.map((x) => h('option', { value: String(x) }, String(value(x)))));
+    // a schema enum is a system code; one the catalog does not name says so (and keeps the code), AT-UI-04 keeps it from happening
+    input = h('select', { id, name, 'data-field': df }, h('option', { value: '' }, '—'), sch.enum.map((x) => {
+      const c = code(x);
+      return h('option', { value: String(x), class: c.known ? null : 'unknown' }, c.known ? c.text : `${c.text} (${x})`);
+    }));
   } else if (types.includes('array') || types.includes('object')) {
     input = h('textarea', { id, name, rows: 3, 'data-json': '1', spellcheck: 'false', 'data-field': df });
   } else {
     const type = sch.format === 'date' ? 'date' : sch.format === 'date-time' ? 'datetime-local' : 'text';
     input = h('input', { id, name, type, autocomplete: 'off', 'data-field': df });
   }
-  return h('div', { class: 'field' }, h('label', { for: id }, label(name)), input);
+  return h('div', { class: 'field' }, h('label', { for: id }, labelNode(name)), input);
 }
 
 function readValue(el, sch) {
@@ -93,11 +113,22 @@ const show = (v) => (v === null || v === undefined ? '' : scalar(v) ? String(v)
   : Array.isArray(v) ? `[${v.length}]` : JSON.stringify(v));
 const STATUS_COLS = /(^|_)(status|state)$/;
 // columns whose values are codes from a closed list: shown in the chosen language when the catalog names the code
-const CODE_COLS = /(^|_)(status|state|kind|type|types|role|direction|mode|verdict|outcome|phase|quality|certainty|classification|action|decision|regime|cadence|class|severity|result|channel|handling|basis|visibility|scope|provider|method|purpose|policy|enabled|active|held|hold|corrected|posted|partial|explained|clean|grantable|fetched)$/;
+const CODE_COLS = /(^|_)(status|state|kind|type|types|role|direction|mode|verdict|outcome|phase|quality|certainty|classification|action|decision|regime|cadence|class|severity|result|channel|handling|basis|visibility|scope|provider|method|purpose|policy|enabled|active|held|hold|corrected|posted|partial|explained|clean|grantable|fetched|excludes)$/;
 // R21 (ISS-20261125-034): on screen a timestamp is in the viewer's time zone with the zone named; CSV keeps the stored value
+const isCode = (v, c) => c && scalar(v) && v !== null && typeof v !== 'number' && !/^-?\d+(\.\d+)?$/.test(String(v)) && CODE_COLS.test(c);
 const disp = (v, c) => (isTimestamp(v) ? fmtTime(v)
   : typeof v === 'boolean' ? show(value(v))
-    : c && scalar(v) && v !== null && CODE_COLS.test(c) ? show(value(v, { words: STATUS_COLS.test(c) })) : show(v));
+    : isCode(v, c) ? show(value(v, { words: STATUS_COLS.test(c) })) : show(v));
+// the node a cell or a detail value shows: a system code, a yes/no, or the household's data
+function cell(v, c) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return h('span', { class: 'code-v' }, value(v));
+  if (isTimestamp(v)) return dataNode(fmtTime(v), { title: v });
+  if (isCode(v, c)) return codeNode(v, { words: STATUS_COLS.test(c) });
+  return dataNode(show(v));
+}
+// a list of codes (hold reasons, kinds, scopes ...) is named by its key; any other list is data
+const CODE_LISTS = /(^|_)(types|kinds|statuses|states|reasons|codes|scopes|roles|modes|actions|classes|channels|providers|methods|purposes|policies|flags)$/;
 
 export function csv(rows, cols) {
   // RFC 4180 quoting; a cell starting with = + - @ tab or CR is prefixed with ' so that a spreadsheet never runs it as a formula,
@@ -121,7 +152,7 @@ export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
   const fid = uid('filter');
   const filter = h('input', { id: fid, type: 'search', oninput: () => draw(), 'data-field': 'ui.filter', 'aria-label': t('table.filter') });
   const thead = h('thead', {}, h('tr', {}, cols.map((c) => {
-    const btn = h('button', { type: 'button', class: 'sort', onclick: () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); } }, label(c));
+    const btn = h('button', { type: 'button', class: 'sort', onclick: () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); } }, labelNode(c));
     return h('th', { scope: 'col', 'aria-sort': 'none', 'data-col': c }, btn);
   })));
   function draw() {
@@ -134,7 +165,7 @@ export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
       cols.map((c) => {
         const v = r[c], s = show(v);
         const cls = (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(s)) ? 'n' : STATUS_COLS.test(c) ? `st st-${s}` : null;
-        return h('td', { class: cls, 'data-label': label(c), title: isTimestamp(v) ? v : null }, disp(v, c));
+        return h('td', { class: cls, 'data-label': label(c), title: isTimestamp(v) ? v : null }, cell(v, c));
       }))));
     count.textContent = t('table.rows', { n: view.length });
   }
@@ -149,28 +180,33 @@ export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
     h('div', { class: 'table-tools' }, h('label', { for: fid }, t('table.filter')), filter,
       h('button', { type: 'button', onclick: exportCsv }, t('table.csv'))),
     count,
-    h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': caption || name },
+    h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': caption || label(name) },
       h('table', {}, caption ? h('caption', {}, caption) : null, thead, tbody)));
 }
 
 // -------------------------------------------------------------------------------------------------------------- detail
 export function renderDetail(obj, { name = 'result', depth = 0 } = {}) {
-  if (scalar(obj)) return h('p', {}, show(typeof obj === 'boolean' ? value(obj) : obj));
+  if (scalar(obj)) return h('p', {}, cell(obj, name));
   if (Array.isArray(obj)) {
-    return obj.length && obj.every(isObj) ? renderTable(obj, { caption: label(name), name })
-      : h('p', {}, obj.map((x) => show(value(x))).join(', ') || t('table.empty'));
+    if (obj.length && obj.every(isObj)) return renderTable(obj, { caption: label(name), name });
+    if (!obj.length) return h('p', {}, t('table.empty'));
+    // scalars of a code list are codes; of any other list, data (a person's text that happens to equal a code stays as typed)
+    const each = obj.map((x) => (scalar(x) && x !== null && typeof x !== 'number' && CODE_LISTS.test(name) ? codeNode(x)
+      : isObj(x) || Array.isArray(x) ? renderDetail(x, { name, depth: depth + 1 }) : cell(x, null)));
+    return h('p', {}, each.flatMap((n, i) => (i ? [', ', n] : [n])));
   }
+  if (depth > 20) return h('pre', { class: 'mono block data' }, JSON.stringify(obj, null, 1));   // never reached by real results
   const dl = h('dl', { class: depth ? 'detail nested' : 'detail' });
   for (const [k, v] of Object.entries(localize(obj))) {
-    if (typeof v === 'string' && (v.length > 160 || v.includes('\n'))) {      // a prompt or a document text: verbatim, copyable
-      const pre = h('pre', { class: 'mono block', tabindex: '0' }, v);
-      dl.append(h('dt', {}, label(k)), h('dd', {}, pre, h('button', { type: 'button', onclick: async (e) => {
+    if (typeof v === 'string' && !isCode(v, k) && (v.length > 160 || v.includes('\n'))) {   // a prompt or a document text: verbatim, copyable
+      const pre = h('pre', { class: 'mono block data', tabindex: '0' }, v);
+      dl.append(h('dt', {}, labelNode(k)), h('dd', {}, pre, h('button', { type: 'button', onclick: async (e) => {
         try { await navigator.clipboard.writeText(v); e.target.textContent = t('task.copied'); } catch { window.getSelection().selectAllChildren(pre); }
       } }, t('task.copy'))));
       continue;
     }
-    dl.append(h('dt', {}, label(k)), h('dd', {}, scalar(v) ? h('span', { class: STATUS_COLS.test(k) ? `st st-${v}` : null, title: isTimestamp(v) ? v : null }, disp(v, k))
-      : depth > 3 ? JSON.stringify(v) : renderDetail(v, { name: k, depth: depth + 1 })));
+    dl.append(h('dt', {}, labelNode(k)), h('dd', {}, scalar(v) ? h('span', { class: STATUS_COLS.test(k) ? `st st-${v}` : null }, cell(v, k))
+      : renderDetail(v, { name: k, depth: depth + 1 })));
   }
   return dl;
 }

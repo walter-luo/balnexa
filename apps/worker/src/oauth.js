@@ -53,9 +53,28 @@ export const challenge = (env, invalid) =>
 
 const PAGE_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
-// shown instead of a redirect when the client or its redirect URI cannot be trusted (RFC 6749 §4.1.2.1); static text only
-const page = (status, msg) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Balnexa</title><p>${msg}</p></html>`,
-  { status, headers: PAGE_HEADERS });
+// shown instead of a redirect when the client or its redirect URI cannot be trusted (RFC 6749 §4.1.2.1); static text only.
+// One language, the one the app was last set to on this browser (cookie bnx_lang, set by the PWA), else the browser's
+// language (Owner 2026-12-21: the sign-in error pages follow the chosen language; PR #98 review P3)
+const PAGE_TEXT = {
+  en: { title: 'Balnexa', missing: 'Invalid request: client_id and redirect_uri are required.',
+    unknown: 'Unknown client or unregistered redirect URI. Nothing was sent back to the application.', reason: 'reason',
+    state: 'Invalid request: state is too long.' },
+  zh: { title: '账知家', missing: '请求无效：缺少 client_id 和 redirect_uri。',
+    unknown: '未知的应用，或回调地址未登记。没有向该应用发回任何内容。', reason: '原因代码',
+    state: '请求无效：state 参数过长。' },
+};
+export function pageLang(req) {
+  const ck = /(?:^|;\s*)bnx_lang=(zh|en)(?:;|$)/.exec((req && req.headers.get('cookie')) || '');
+  if (ck) return ck[1];
+  return /^zh\b/i.test(((req && req.headers.get('accept-language')) || '').trim()) ? 'zh' : 'en';
+}
+const page = (status, lang, key, code) => {
+  const T = PAGE_TEXT[lang] || PAGE_TEXT.en;
+  const msg = code ? `${T[key]} (${T.reason}: ${code})` : T[key];
+  return new Response(`<!doctype html><html lang="${lang === 'zh' ? 'zh-Hans' : 'en'}"><meta charset="utf-8"><title>${T.title}</title><p>${msg}</p></html>`,
+    { status, headers: PAGE_HEADERS });
+};
 const back = (ru, params) => {
   const u = new URL(ru);
   for (const [k, v] of Object.entries(params)) if (v) u.searchParams.set(k, v);
@@ -110,17 +129,17 @@ export async function client(env, clientId, redirectUri, { cimd = false } = {}) 
   return c;
 }
 
-export async function authorizeGet(url, env) {
-  const q = url.searchParams;
+export async function authorizeGet(url, env, req) {
+  const q = url.searchParams, lang = pageLang(req);
   const cid = q.get('client_id'), ru = q.get('redirect_uri'), state = q.get('state');
-  if (!cid || !ru) return page(400, 'Invalid request: client_id and redirect_uri are required.');
+  if (!cid || !ru) return page(400, lang, 'missing');
   const c = await client(env, cid, ru, { cimd: true });
   // R15: a fixed reason code (never client input) so that a refused host can be diagnosed from the page the member sees
   if (!c.known || !c.redirect_ok) {
     const why = !c.known ? (c.why || (c.cimd_allowed ? 'client_unknown' : 'client_not_registered')) : 'redirect_uri_not_registered';
-    return page(400, `Unknown client or unregistered redirect URI. Nothing was sent back to the application. (reason: ${why})`);
+    return page(400, lang, 'unknown', why);
   }
-  if (state && state.length > 500) return page(400, 'Invalid request: state is too long.');
+  if (state && state.length > 500) return page(400, lang, 'state');
   const err = (e) => found(back(ru, { error: e, state }));
   if (q.get('response_type') !== 'code') return err('unsupported_response_type');
   if (q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(q.get('code_challenge') || '')) return err('invalid_request');

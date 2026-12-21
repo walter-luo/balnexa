@@ -19,6 +19,8 @@ Rules checked (--check, also run in CI):
      migration is deployed before the migration runs). The value is the first manifest release that listed it; a migration
      first seen by this run gets this release
   R4 the committed manifest matches what this run builds (no drift), unless --write is given
+  R5 the PWA shell cache (apps/pwa/public/app/sw.js VERSION) is bnx-shell-<release>-<first 12 hex of the SHA-256 over the
+     shell files>, so any change to a shell file installs a new cache (PR #98 review P1-4); --write sets it
 
 Usage:  release_manifest.py --write     (rebuild release/manifest.json)
         release_manifest.py --check     (exit 1 on any rule violation or drift)"""
@@ -87,9 +89,30 @@ def executor_version():
     return m.group(1) if m else None
 
 
+SW = "apps/pwa/public/app/sw.js"
+
+
 def shell_version():
-    m = re.search(r"VERSION\s*=\s*'([^']+)'", read("apps/pwa/public/app/sw.js"))
+    m = re.search(r"VERSION\s*=\s*'([^']+)'", read(SW))
     return m.group(1) if m else None
+
+
+def shell_expected():
+    """R5: the cache name the shell files call for: the release and a digest over every file of the SHELL list"""
+    lst = re.search(r"const SHELL = \[(.*?)\];", read(SW), re.S).group(1)
+    paths = sorted({"apps/pwa/public/app/" + ("index.html" if u in ("/app/", "/app/index.html") else u[len("/app/"):])
+                    for u in re.findall(r"'(/app/[^']*)'", lst)})
+    h = hashlib.sha256()
+    for p in paths:
+        h.update(p.encode() + b"\0" + open(os.path.join(ROOT, p), "rb").read() + b"\0")
+    return f"bnx-shell-{worker_release()['version']}-{h.hexdigest()[:12]}"
+
+
+def set_shell_version():
+    s, want = read(SW), shell_expected()
+    new = re.sub(r"(const VERSION\s*=\s*')[^']+(')", lambda m: m.group(1) + want + m.group(2), s, count=1)
+    if new != s:
+        open(os.path.join(ROOT, SW), "w").write(new)
 
 
 def skills():
@@ -125,6 +148,8 @@ def build(prev):
     for m in migs:
         if m["version"] in olds and olds[m["version"]] != m["sha256"]:
             errs.append(f"R4 migration {m['file']} changed after it was released (migrations are immutable)")
+    if shell_version() != shell_expected():
+        errs.append(f"R5 {SW} VERSION is {shell_version()}, the shell files call for {shell_expected()}: run --write")
     sk, tmpl = skills()
     man = {"format": "bnx-release-manifest/1.0", "worker": w, "executor": executor_version(), "pwa_shell": shell_version(),
            "migrations": migs, "skills": sk, "ai_entry_template": tmpl, "sbom": sbom(), "source": source()}
@@ -138,6 +163,8 @@ def main():
     g.add_argument("--check", action="store_true")
     a = ap.parse_args()
     prev = json.load(open(OUT)) if os.path.exists(OUT) else None
+    if a.write:
+        set_shell_version()                    # R5 first: sw.js is release source, so the source digest below includes it
     man, errs = build(prev)
     if a.write:
         errs = [e for e in errs if not e.startswith("R4")]
