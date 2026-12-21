@@ -1,0 +1,631 @@
+{
+ "accounts": {
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "E": {
+   "currency": "EUR",
+   "institution": "Synthetic Bank Three",
+   "kind": "bank_deposit"
+  },
+  "U": {
+   "currency": "USD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-02-28",
+ "baselines": {},
+ "events": [
+  {
+   "account": "C",
+   "amount": "2000.00",
+   "date": "2026-02-02",
+   "type": "opening"
+  },
+  {
+   "account": "U",
+   "amount": "1000.00",
+   "date": "2026-02-02",
+   "type": "opening"
+  },
+  {
+   "account": "E",
+   "amount": "500.00",
+   "date": "2026-02-02",
+   "type": "opening"
+  },
+  {
+   "account": "U",
+   "amount": "200.00",
+   "category": "Synthetic salary",
+   "date": "2026-02-10",
+   "type": "income"
+  }
+ ],
+ "fx_feed": {
+  "expected_dates": [
+   "2026-02-11T21:59:00Z",
+   "2026-02-11T22:00:00Z",
+   "2026-02-14T15:00:00Z",
+   "2026-02-16T14:00:00Z",
+   "2026-02-16T21:59:59Z",
+   "2026-02-16T22:00:00Z",
+   "2026-07-02T20:59:00Z",
+   "2026-07-02T21:00:00Z",
+   "2026-07-05T12:00:00Z"
+  ],
+  "first_date": "2017-01-03",
+  "note": "Synthetic Bank of Canada Valet answers (made-up rates). 2026-02-16 is a synthetic no-publication day. Times are UTC; Toronto is UTC-5 in February and UTC-4 in July.",
+  "positions": [
+   {
+    "as_of": "2026-02-14",
+    "reporting_currency": "CAD"
+   },
+   {
+    "as_of": "2026-02-16",
+    "reporting_currency": "USD"
+   }
+  ],
+  "publication_et": "17:00",
+  "rates": {
+   "before the first rate": {
+    "base": "USD",
+    "date": "2026-01-25",
+    "quote": "CAD"
+   },
+   "cross": {
+    "base": "EUR",
+    "date": "2026-02-13",
+    "quote": "USD"
+   },
+   "cross inverse": {
+    "base": "USD",
+    "date": "2026-02-17",
+    "quote": "EUR"
+   },
+   "cross on a weekend": {
+    "base": "EUR",
+    "date": "2026-02-15",
+    "quote": "USD"
+   },
+   "cross stale": {
+    "base": "EUR",
+    "date": "2026-02-27",
+    "quote": "USD"
+   },
+   "friday": {
+    "base": "USD",
+    "date": "2026-02-13",
+    "quote": "CAD"
+   },
+   "inverse": {
+    "base": "CAD",
+    "date": "2026-02-13",
+    "quote": "EUR"
+   },
+   "no publication day": {
+    "base": "USD",
+    "date": "2026-02-16",
+    "quote": "CAD"
+   },
+   "saturday": {
+    "base": "USD",
+    "date": "2026-02-14",
+    "quote": "CAD"
+   },
+   "settlement day": {
+    "base": "USD",
+    "date": "2026-02-12",
+    "quote": "CAD"
+   },
+   "transaction date": {
+    "base": "USD",
+    "date": "2026-02-10",
+    "quote": "CAD"
+   },
+   "unsupported": {
+    "base": "ISK",
+    "date": "2026-02-13",
+    "quote": "CAD"
+   }
+  },
+  "refused_requests": [
+   {
+    "name": "series not published",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-17",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXISKCAD"
+     ],
+     "start_date": "2026-02-17"
+    }
+   },
+   {
+    "name": "expected date not due",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-17",
+     "expected_date": "2026-02-18",
+     "series": [
+      "FXUSDCAD"
+     ],
+     "start_date": "2026-02-17"
+    }
+   },
+   {
+    "name": "end after today",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-18",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXUSDCAD"
+     ],
+     "start_date": "2026-02-17"
+    }
+   },
+   {
+    "name": "end before start",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-16",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXUSDCAD"
+     ],
+     "start_date": "2026-02-17"
+    }
+   },
+   {
+    "name": "window over 366 days",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-17",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXUSDCAD"
+     ],
+     "start_date": "2025-02-15"
+    }
+   },
+   {
+    "name": "before the first date",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2017-01-05",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXUSDCAD"
+     ],
+     "start_date": "2017-01-02"
+    }
+   },
+   {
+    "name": "series twice",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-17",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXUSDCAD",
+      "FXUSDCAD"
+     ],
+     "start_date": "2026-02-17"
+    }
+   }
+  ],
+  "reporting_currency": "CAD",
+  "source": "BoC Valet",
+  "steps": [
+   {
+    "answer": "valet",
+    "name": "first run after publication",
+    "now": "2026-02-11T22:30:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "backfill one",
+    "now": "2026-02-11T22:31:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "backfill two",
+    "now": "2026-02-11T22:32:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "nothing due",
+    "now": "2026-02-11T22:33:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "same window again",
+    "now": "2026-02-11T22:34:00Z",
+    "request": {
+     "end_date": "2026-02-11",
+     "series": [
+      "FXEURCAD",
+      "FXUSDCAD"
+     ],
+     "start_date": "2026-02-01"
+    }
+   },
+   {
+    "name": "save report",
+    "now": "2026-02-11T23:00:00Z",
+    "save_report": {
+     "params": {
+      "as_of": "2026-02-11",
+      "reporting_currency": "CAD"
+     },
+     "report_code": "RP-13"
+    }
+   },
+   {
+    "name": "settlement by the Owner",
+    "now": "2026-02-11T23:01:00Z",
+    "settlement": {
+     "as_of": "2026-02-12",
+     "base": "USD",
+     "quote": "CAD",
+     "rate": "1.3500",
+     "source": "Synthetic conversion advice"
+    }
+   },
+   {
+    "answer": "valet",
+    "name": "before publication",
+    "now": "2026-02-12T21:59:00Z"
+   },
+   {
+    "answer": {
+     "error": "TIMEOUT"
+    },
+    "name": "timeout",
+    "now": "2026-02-12T22:30:00Z"
+   },
+   {
+    "answer": {
+     "raw": "Service unavailable",
+     "status": 503
+    },
+    "name": "http 503",
+    "now": "2026-02-12T22:31:00Z"
+   },
+   {
+    "answer": {
+     "raw": "<html><body>Maintenance</body></html>",
+     "status": 200
+    },
+    "name": "not json",
+    "now": "2026-02-12T22:32:00Z"
+   },
+   {
+    "answer": {
+     "raw": "",
+     "status": 301
+    },
+    "name": "redirect",
+    "now": "2026-02-12T22:33:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "seriesDetail": {}
+     },
+     "status": 200
+    },
+    "name": "no observations",
+    "now": "2026-02-12T22:34:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       "2026-02-12"
+      ]
+     },
+     "status": 200
+    },
+    "name": "observation not an object",
+    "now": "2026-02-12T22:35:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "1.3601"
+        },
+        "d": "2026-02-30"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "impossible date",
+    "now": "2026-02-12T22:36:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "1.3601"
+        },
+        "d": "2026-02-11"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "date outside the request",
+    "now": "2026-02-12T22:37:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "1.3601"
+        },
+        "d": "2026-02-12"
+       },
+       {
+        "FXEURCAD": {
+         "v": "1.4801"
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "date twice",
+    "now": "2026-02-12T22:38:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "n/a"
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "value not a number",
+    "now": "2026-02-12T22:39:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "0.0000"
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "value zero",
+    "now": "2026-02-12T22:40:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "-1.3601"
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "value negative",
+    "now": "2026-02-12T22:41:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "1.36010000001"
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "value too long",
+    "now": "2026-02-12T22:42:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": 1.3601
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "value as a JSON number",
+    "now": "2026-02-12T22:43:00Z"
+   },
+   {
+    "answer": {
+     "json": {
+      "observations": [
+       {
+        "FXUSDCAD": {
+         "v": "13.6010"
+        },
+        "d": "2026-02-12"
+       }
+      ]
+     },
+     "status": 200
+    },
+    "name": "value ten times too high",
+    "now": "2026-02-12T22:44:00Z"
+   },
+   {
+    "answer": {
+     "error": "BODY_TOO_LARGE"
+    },
+    "name": "body too large (Worker)",
+    "now": "2026-02-12T22:45:00Z"
+   },
+   {
+    "answer": {
+     "pad_to": 2000001,
+     "status": 200
+    },
+    "name": "body too large (database)",
+    "now": "2026-02-12T22:46:00Z"
+   },
+   {
+    "answer": "valet",
+    "extra_series": {
+     "FXGBPCAD": "1.8500"
+    },
+    "name": "recovered, with an unrequested series",
+    "now": "2026-02-12T23:30:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "friday",
+    "now": "2026-02-13T22:30:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "saturday",
+    "now": "2026-02-14T22:30:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "no publication monday",
+    "now": "2026-02-16T22:30:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "retry monday evening",
+    "now": "2026-02-17T01:30:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "unsupported currency held",
+    "now": "2026-02-17T02:00:00Z",
+    "unsupported_account": {
+     "currency": "ISK",
+     "minor_units": 0
+    }
+   },
+   {
+    "answer": "valet",
+    "name": "same notice not repeated",
+    "now": "2026-02-17T05:00:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "tuesday",
+    "now": "2026-02-17T22:30:00Z"
+   },
+   {
+    "check": "rates",
+    "name": "rates checked",
+    "now": "2026-02-17T22:31:00Z"
+   },
+   {
+    "check": "saved_report",
+    "name": "report saved before later rates",
+    "now": "2026-02-17T22:32:00Z"
+   },
+   {
+    "answer": "valet",
+    "name": "revised rate",
+    "now": "2026-02-17T22:40:00Z",
+    "request": {
+     "end_date": "2026-02-11",
+     "series": [
+      "FXUSDCAD"
+     ],
+     "start_date": "2026-02-09"
+    },
+    "revise": {
+     "FXUSDCAD": {
+      "2026-02-10": "1.3725"
+     }
+    }
+   },
+   {
+    "check": "saved_report",
+    "name": "report saved before a revised rate",
+    "now": "2026-02-17T22:41:00Z"
+   }
+  ],
+  "valet": {
+   "FXEURCAD": {
+    "2026-01-26": "1.4810",
+    "2026-01-27": "1.4815",
+    "2026-01-28": "1.4802",
+    "2026-01-29": "1.4798",
+    "2026-01-30": "1.4794",
+    "2026-02-02": "1.4799",
+    "2026-02-03": "1.4786",
+    "2026-02-04": "1.4782",
+    "2026-02-05": "1.4778",
+    "2026-02-06": "1.4783",
+    "2026-02-09": "1.4770",
+    "2026-02-10": "1.4766",
+    "2026-02-11": "1.4762",
+    "2026-02-12": "1.4767",
+    "2026-02-13": "1.4754",
+    "2026-02-17": "1.4750"
+   },
+   "FXUSDCAD": {
+    "2026-01-26": "1.3591",
+    "2026-01-27": "1.3587",
+    "2026-01-28": "1.3594",
+    "2026-01-29": "1.3612",
+    "2026-01-30": "1.3608",
+    "2026-02-02": "1.3615",
+    "2026-02-03": "1.3633",
+    "2026-02-04": "1.3629",
+    "2026-02-05": "1.3636",
+    "2026-02-06": "1.3654",
+    "2026-02-09": "1.3650",
+    "2026-02-10": "1.3657",
+    "2026-02-11": "1.3675",
+    "2026-02-12": "1.3671",
+    "2026-02-13": "1.3678",
+    "2026-02-17": "1.3696"
+   }
+  }
+ }
+}

@@ -10,7 +10,7 @@ import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
 import { evaluate } from '../../apps/worker/src/binding.js';
 import { jwksResolver, verifyGoogleIdToken, verifyGithubJobToken, GITHUB_ISSUER, AuthError } from '../../apps/worker/src/jwt.js';
-import { dispatch, handleItem, KINDS, DEFER, isBackstopTick } from '../../apps/worker/src/dispatch.js';
+import { dispatch, handleItem, KINDS, DEFER, isBackstopTick, fxFeedTick, fxFeedUrl, FX_FEED_BASE, FX_FEED_MAX_BYTES } from '../../apps/worker/src/dispatch.js';
 import { RELEASE } from '../../apps/worker/src/release.js';
 import * as mcp from '../../apps/worker/src/mcp.js';
 import * as oauth from '../../apps/worker/src/oauth.js';
@@ -180,6 +180,79 @@ test('UT-DISPATCH-03 the dispatch watch runs before any claim on every tick that
   assert.equal(failed.r.neon, true);
   assert.match(failed.r.watch.error, /boom/);
   assert.ok(failed.names.includes('wrk_claim'), 'a failed watch never blocks the work');
+});
+
+test('UT-FXFEED-01 Bank of Canada download (CR-10): opt-in, backstop only, one request built from the due answer, body passed unparsed, failures mapped (9090)', async () => {
+  const rq = { series: ['FXEURCAD', 'FXUSDCAD'], start_date: '2026-02-01', end_date: '2026-02-11', expected_date: '2026-02-11' };
+  assert.equal(fxFeedUrl(rq), `${FX_FEED_BASE}FXEURCAD,FXUSDCAD/json?start_date=2026-02-01&end_date=2026-02-11`);
+  assert.equal(FX_FEED_BASE, 'https://www.bankofcanada.ca/valet/observations/');
+  for (const bad of [{ ...rq, series: [] }, { ...rq, series: ['FXUSDCAD/../x'] }, { ...rq, series: ['fxusdcad'] }, { ...rq, start_date: '2026-2-1' },
+                     { ...rq, end_date: '2026-02-11&x=1' }, { ...rq, series: Array(31).fill('FXUSDCAD') }, null]) {
+    assert.throws(() => fxFeedUrl(bad), /FX_FEED_REQUEST_INVALID/);
+  }
+  // a database that answers due / record and keeps what it was given
+  const fakeDb = (due) => {
+    const calls = [];
+    return { calls, async one(role, sql, params) {
+      const fn = sql.replace(/^select bnx\.([a-z_]+).*$/s, '$1');
+      calls.push([role, fn, params && params[0] ? JSON.parse(params[0]) : null]);
+      if (fn === 'wrk_fx_feed_due') return due;
+      if (fn === 'wrk_record_fx_feed') return { outcome: 'RECORDED', recorded: 1 };
+      return null;
+    } };
+  };
+  const res = (status, text, headers = {}) => ({ status, headers: new Map(Object.entries(headers)), text: async () => text });
+  const now = new Date('2026-02-12T00:00:00Z').getTime();
+  const fetched = [];
+  const okFetch = async (url, init) => { fetched.push([url, init.method, init.redirect, init.headers.accept, !!init.signal]); return res(200, '{"observations":[]}'); };
+  // not due: no request at all
+  let db = fakeDb({ due: false, reason: 'UP_TO_DATE' });
+  assert.deepEqual(await fxFeedTick(db, now, okFetch), { due: false, reason: 'UP_TO_DATE' });
+  assert.deepEqual([fetched.length, db.calls.map((c) => c[1])], [0, ['wrk_fx_feed_due']]);
+  assert.deepEqual(db.calls[0], ['bnx_worker', 'wrk_fx_feed_due', { now: '2026-02-12T00:00:00.000Z' }]);
+  // due: exactly one GET, body text handed over as it came
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  const out = await fxFeedTick(db, now, okFetch);
+  assert.equal(out.outcome, 'RECORDED');
+  assert.deepEqual(fetched, [[fxFeedUrl(rq), 'GET', 'manual', 'application/json', true]]);
+  assert.deepEqual(db.calls[1], ['bnx_worker', 'wrk_record_fx_feed', { now: '2026-02-12T00:00:00.000Z', request: rq, http_status: 200, body: '{"observations":[]}' }]);
+  // failures: HTTP status (no body), redirect, timeout, network error, oversize (declared and actual); never a second request
+  const cases = [
+    [async () => res(503, 'down'), { http_status: 503 }],
+    [async () => res(301, ''), { http_status: 301 }],
+    [async () => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; }, { error: 'TIMEOUT' }],
+    [async () => { throw new TypeError('network'); }, { error: 'FETCH_FAILED' }],
+    [async () => res(200, 'x', { 'content-length': String(FX_FEED_MAX_BYTES + 1) }), { http_status: 200, error: 'BODY_TOO_LARGE' }],
+    [async () => res(200, 'x'.repeat(FX_FEED_MAX_BYTES + 1)), { http_status: 200, error: 'BODY_TOO_LARGE' }],
+  ];
+  for (const [f, want] of cases) {
+    db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+    await fxFeedTick(db, now, f);
+    const rec = db.calls.filter((c) => c[1] === 'wrk_record_fx_feed');
+    assert.equal(rec.length, 1);
+    assert.deepEqual(rec[0][2], { now: '2026-02-12T00:00:00.000Z', request: rq, ...want });
+  }
+  // a malformed due answer never reaches the network; a database failure is reported, not thrown
+  db = fakeDb({ due: true, request: { ...rq, series: ['FXUSDCAD,../'] } });
+  assert.match((await fxFeedTick(db, now, okFetch)).error, /FX_FEED_REQUEST_INVALID/);
+  assert.equal(fetched.length, 1);
+  assert.match((await fxFeedTick({ one: async () => { throw new Error('db down'); } }, now, okFetch)).error, /db down/);
+  // the dispatcher: only on backstop ticks and only when the instance set BNX_FX_FEED = "on"
+  const run = async (iso, flag) => {
+    const d = mockDb([]);
+    const one = d.one;
+    d.one = async (role, sql, params) => (sql.includes('wrk_fx_feed_due') ? (d.calls.push([role, 'wrk_fx_feed_due', params]), { due: false, reason: 'UP_TO_DATE' }) : one(role, sql, params));
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db: d, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) }, fxFetch: okFetch };
+    if (flag) env.BNX_FX_FEED = flag;
+    const r = await dispatch(env, new Date(iso).getTime());
+    return [r.fx, d.calls.filter((c) => c[1] === 'wrk_fx_feed_due').length];
+  };
+  assert.deepEqual(await run('2026-11-01T06:02:00Z'), [null, 0], 'unset: off (test environments)');
+  assert.deepEqual(await run('2026-11-01T06:02:00Z', 'off'), [null, 0]);
+  assert.deepEqual(await run('2026-10-30T13:20:00Z', 'on'), [null, 0], 'a hinted tick never downloads');
+  assert.deepEqual(await run('2026-11-01T06:02:00Z', 'on'), [{ due: false, reason: 'UP_TO_DATE' }, 1]);
+  assert.equal(fetched.length, 1);
 });
 
 test('UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)', async () => {

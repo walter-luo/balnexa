@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.24"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.25"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -63,6 +63,9 @@ ORACLE_VERSION = "br-oracle/1.24"            # 1.1: dated item legs, transfer si
                                             #       (AT-BR-INT-2); bitemporal ownership, holder and scope revisions: accepted or
                                             #       refused with the pinned reason, read by date and recorded revision, the unknown
                                             #       residual kept (AT-BR-INT-7)
+                                            # 1.25: Bank of Canada daily reference feed: windows, answer validation, failure
+                                            #       notice, revisions, rates read through CAD, saved reports changed only by a
+                                            #       rate dated on or before them (AT-BR-S38, CR-10)
 ZERO = Decimal("0")
 
 
@@ -314,6 +317,8 @@ def expected(fixture):
         out["handoff"] = handoff(fixture)
     if "recurring" in fixture:
         out["recurring"] = recurring(fixture)
+    if "fx_feed" in fixture:
+        out["fx_feed"] = fx_feed(fixture)
     if "ownership_history" in fixture:
         out["ownership_history"] = ownership_history(fixture)
     if "ownership_view" in fixture:
@@ -2770,6 +2775,286 @@ def _mail_run(fixture, m, files, run, state):
                          "already_read": sum(len(ids) for mbn in run["mailboxes"] if not m["mailboxes"][mbn].get("unsupported")
                                              for fo in MAIL_FOLDERS for ids in m["mailboxes"][mbn]["folders"].get(fo, []))}
     return res
+
+# ------------------------------------------------------------------------------------------------ BoC reference feed (AT-BR-S38)
+BOC_SERIES = ("AUD", "BRL", "CNY", "EUR", "HKD", "INR", "IDR", "JPY", "MYR", "MXN", "NZD", "NOK", "PEN", "PLN", "SGD", "ZAR", "KRW",
+              "SEK", "CHF", "TWD", "THB", "TRY", "GBP", "USD")   # FX_RATES_DAILY, Bank of Canada (BR §9.1, checked 2026-12-21)
+FEED_REASONS_FETCH = ("FETCH_FAILED", "TIMEOUT", "BODY_TOO_LARGE")
+
+
+def fx_feed(fixture):
+    """BR-ACC-7 as changed by CR-10 (AT-BR-S38). Once each business day after publication (17:00 Toronto) the reference rate of
+    every held currency (and the reporting currency) is downloaded from the Bank of Canada Valet answer and recorded as a
+    REFERENCE quote 'X -> CAD', back to seven days before the currency's first movement and never before 2017-01-03.
+    Windows: forward first (every series not yet covered to the expected date, one request, a new series from ten days
+    back), then one backward window of one series (at most 366 days). An answer that is not a complete, well-formed Valet
+    answer for exactly the request records nothing (reason named); the third failure for one expected date with no success
+    since raises one Owner notice. A rate already recorded unchanged is not recorded again; a changed one is a revision.
+    A run that sees no rate for the expected date within a day of its publication covers only the day before (retried).
+    Reading: settlement of that date > newest reference on or before (STALE after 7 days) > the pair derived through CAD
+    (base->CAD / quote->CAD at 10 decimals HALF_EVEN, the older leg's date) > MISSING. A saved converted report is FX_CHANGED
+    only by a rate dated on or before its as-of date."""
+    import datetime as dt
+    import re
+    from decimal import ROUND_HALF_EVEN
+    from zoneinfo import ZoneInfo
+    F = fixture["fx_feed"]
+    TZ = ZoneInfo("America/Toronto")
+    FIRST = dt.date.fromisoformat(F["first_date"])
+    PUB = dt.time.fromisoformat(F["publication_et"])
+    day = dt.timedelta(days=1)
+    ts = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00"))                       # noqa: E731
+    iso = lambda d: d and d.isoformat()                                                        # noqa: E731
+    r10 = lambda x: x.quantize(Decimal("1e-10"), ROUND_HALF_EVEN)                             # noqa: E731
+    txt = lambda x: format(x.normalize(), "f") if x is not None else None                     # noqa: E731
+
+    def expected_date(now):
+        loc = now.astimezone(TZ)
+        d = loc.date() if loc.time() >= PUB else loc.date() - day
+        while d.isoweekday() > 5:
+            d -= day
+        return d
+
+    cur_of = {k: v["currency"] for k, v in fixture["accounts"].items()}
+    first_move = {}
+    for e in fixture["events"]:
+        if e["type"] in LEDGER_EVENTS:
+            c = cur_of[e["account"]]
+            first_move[c] = min(first_move.get(c, e["date"]), e["date"])
+    held = set(cur_of.values())
+    runs, quotes, settlements, notices, seq = [], [], [], [], [0]
+
+    def nextv():
+        seq[0] += 1
+        return seq[0]
+
+    def plan(now):
+        exp = expected_date(now)
+        out = []
+        for c in sorted((held | {F["reporting_currency"]}) - {"CAD"}):
+            s = "FX" + c + "CAD" if c in BOC_SERIES else None
+            if s is None:
+                out.append((c, None, None, None, None))
+                continue
+            fm = first_move.get(c)
+            need = max(FIRST, dt.date.fromisoformat(fm) - 7 * day if fm else exp - 10 * day)
+            mine = [r for r in runs if r["outcome"] != "FAILED" and s in r["series"]]
+            out.append((c, s, need, min((r["start"] for r in mine), default=None), max((r["covered_to"] for r in mine), default=None)))
+        return exp, out
+
+    def due(now):
+        exp, p = plan(now)
+        unsup = [c for c, s, *_ in p if s is None]
+        for c in unsup:
+            if ("FX_FEED_UNSUPPORTED", c) not in notices:
+                notices.append(("FX_FEED_UNSUPPORTED", c))
+        res = {"unsupported": unsup, "expected_date": iso(exp)}
+        fwd = [(s, ct) for c, s, n, cf, ct in p if s and (ct is None or ct < exp)]
+        if fwd:
+            d0 = max(FIRST, min(exp - 10 * day if ct is None else ct + day for s, ct in fwd))
+            return dict(res, due=True, reason="FORWARD", request={"series": sorted(s for s, _ in fwd), "start_date": iso(d0),
+                                                                  "end_date": iso(min(exp, d0 + 366 * day)), "expected_date": iso(exp)})
+        bwd = sorted((n, s, cf) for c, s, n, cf, ct in p if s and cf is not None and cf > n)
+        if bwd:
+            n, s, cf = bwd[0]
+            return dict(res, due=True, reason="BACKFILL", request={"series": [s], "start_date": iso(max(n, cf - 367 * day)),
+                                                                   "end_date": iso(cf - day), "expected_date": iso(exp)})
+        return dict(res, due=False, request=None, reason="NO_FOREIGN_CURRENCY" if not p else
+                    "NO_SUPPORTED_CURRENCY" if not any(s for _, s, *_ in p) else "UP_TO_DATE")
+
+    def request_ok(now, rq):
+        ser = rq["series"]
+        try:
+            d0, d1, exp = (dt.date.fromisoformat(rq[k]) for k in ("start_date", "end_date", "expected_date"))
+        except (KeyError, ValueError):
+            return False
+        return (0 < len(ser) <= 30 and len(set(ser)) == len(ser) and all(s[2:5] in BOC_SERIES and s == "FX" + s[2:5] + "CAD" for s in ser)
+                and d0 <= d1 and (d1 - d0).days <= 366 and d0 >= FIRST and d1 <= now.astimezone(TZ).date() and exp == expected_date(now))
+
+    def latest_ref(c, d0, d1):
+        """newest recorded BoC quote of c dated in [d0, d1]: by date, then recording order"""
+        xs = [q for q in quotes if q["c"] == c and d0 <= q["d"] <= d1]
+        return max(xs, key=lambda q: (q["d"], q["v"]), default=None)
+
+    def honest(rq, step):
+        valet = {s: dict(m) for s, m in F["valet"].items()}
+        for s, m in step.get("revise", {}).items():
+            valet[s].update(m)
+        d0, d1 = dt.date.fromisoformat(rq["start_date"]), dt.date.fromisoformat(rq["end_date"])
+        obs, d = [], d0
+        while d <= d1:
+            o = {s: {"v": valet[s][iso(d)]} for s in rq["series"] if iso(d) in valet.get(s, {})}
+            if o:
+                o.update({s: {"v": v} for s, v in step.get("extra_series", {}).items()})
+                obs.append(dict(o, d=iso(d)))
+            d += day
+        return {"seriesDetail": {s: {"label": s[2:5] + "/CAD"} for s in rq["series"]}, "observations": obs}
+
+    def answer(rq, step):
+        """(status, body text, error) as the Worker passes them"""
+        a = step["answer"]
+        if a == "valet":
+            return 200, json.dumps(honest(rq, step)), None
+        if "error" in a:
+            return None, None, a["error"]
+        if "pad_to" in a:
+            b = json.dumps(honest(rq, step))
+            return a["status"], b + " " * (a["pad_to"] - len(b)), None
+        return a["status"], a["raw"] if "raw" in a else json.dumps(a["json"]), None
+
+    def validate(rq, status, body, error):
+        if error is not None:
+            return (error if error in FEED_REASONS_FETCH else "FETCH_FAILED"), None
+        if status != 200:
+            return "HTTP_STATUS", None
+        if len(body) > 2000000:
+            return "BODY_TOO_LARGE", None
+        try:
+            j = json.loads(body)
+        except ValueError:
+            return "NOT_JSON", None
+        if not isinstance(j, dict) or not isinstance(j.get("observations"), list):
+            return "NO_OBSERVATIONS", None
+        d0, d1 = dt.date.fromisoformat(rq["start_date"]), dt.date.fromisoformat(rq["end_date"])
+        rows, seen = [], []
+        for o in j["observations"]:
+            if not isinstance(o, dict) or not isinstance(o.get("d"), str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", o["d"]):
+                return "DATE_INVALID", None
+            try:
+                d = dt.date.fromisoformat(o["d"])
+            except ValueError:
+                return "DATE_INVALID", None
+            if not d0 <= d <= d1:
+                return "DATE_OUTSIDE_REQUEST", None
+            if d in seen:
+                return "DATE_DUPLICATE", None
+            seen.append(d)
+            for s in sorted(rq["series"]):
+                if s not in o or o[s] == {}:
+                    continue
+                if not isinstance(o[s], dict) or not isinstance(o[s].get("v"), str) or not re.fullmatch(r"[0-9]{1,8}(\.[0-9]{1,10})?", o[s]["v"]):
+                    return "VALUE_INVALID", None
+                if Decimal(o[s]["v"]) <= 0:
+                    return "VALUE_INVALID", None
+                rows.append((s[2:5], d, Decimal(o[s]["v"])))
+        for c in sorted({r[0] for r in rows}):
+            prev = None
+            for _, d, r in sorted(x for x in rows if x[0] == c):
+                if prev is None:
+                    q = latest_ref(c, d - 31 * day, d - day)
+                    prev = q and q["r"]
+                if prev is not None and (r < prev / 2 or r > prev * 2):
+                    return "VALUE_IMPLAUSIBLE", None
+                prev = r
+        return None, (rows, seen)
+
+    def record(now, rq, step):
+        status, body, error = answer(rq, step)
+        exp = dt.date.fromisoformat(rq["expected_date"])
+        d0, d1 = dt.date.fromisoformat(rq["start_date"]), dt.date.fromisoformat(rq["end_date"])
+        reason, ok = validate(rq, status, body, error)
+        if reason:
+            runs.append({"at": now, "expected": exp, "series": rq["series"], "start": d0, "outcome": "FAILED", "covered_to": None})
+            last_ok = max((r["at"] for r in runs if r["outcome"] != "FAILED"), default=None)
+            fails = sum(1 for r in runs if r["outcome"] == "FAILED" and r["expected"] == exp and (last_ok is None or r["at"] > last_ok))
+            alerted = False
+            if fails >= 3 and ("FX_FEED_FAILED", iso(exp)) not in [(k, x) for k, x, *_ in notices]:
+                notices.append(("FX_FEED_FAILED", iso(exp), fails))
+                alerted = True
+            return {"outcome": "FAILED", "reason": reason, "alerted": alerted}
+        rows, seen = ok
+        n_rec = n_rev = 0
+        v = None
+        for c, d, r in sorted(rows, key=lambda x: (x[1], x[0])):
+            q = latest_ref(c, d, d)
+            if q and q["r"] == r:
+                continue
+            n_rev += 1 if q else 0
+            v = v or nextv()
+            quotes.append({"c": c, "d": d, "r": r, "v": v})
+            n_rec += 1
+        cov = d1
+        if d1 == exp and exp not in seen and now < dt.datetime.combine(exp + day, PUB, TZ):
+            cov = d1 - day
+        runs.append({"at": now, "expected": exp, "series": rq["series"], "start": d0, "outcome": "RECORDED" if n_rec else "NO_NEW_DATA",
+                     "covered_to": cov})
+        return {"outcome": "RECORDED" if n_rec else "NO_NEW_DATA", "recorded": n_rec, "revised": n_rev, "covered_to": iso(cov)}
+
+    # ---- rates as every report reads them (fx_rate_at)
+    def ref(c, d):
+        q = latest_ref(c, dt.date.min, d)
+        return q and (q["r"], q["d"])
+
+    def rate(b, c, d):
+        none = {"rate": None, "quality": "MISSING", "rate_date": None, "source": None}
+        if b == c:
+            return {"rate": "1", "quality": "IDENTITY", "rate_date": None, "source": None}
+        for (x, y, inv) in ((b, c, False), (c, b, True)):
+            s = [q for q in settlements if q["base"] == x and q["quote"] == y and q["as_of"] == iso(d)]
+            if s:
+                r = Decimal(s[-1]["rate"])
+                return {"rate": txt(r10(1 / r) if inv else r), "quality": "EVIDENCED_SETTLEMENT", "rate_date": iso(d), "source": s[-1]["source"]}
+        for (x, y, inv) in ((b, c, False), (c, b, True)):
+            if y == "CAD" and ref(x, d):
+                r, rd = ref(x, d)
+                return {"rate": txt(r10(1 / r) if inv else r), "quality": "STALE" if (d - rd).days > 7 else "REFERENCE",
+                        "rate_date": iso(rd), "source": F["source"]}
+        if "CAD" not in (b, c) and ref(b, d) and ref(c, d):
+            (r1, d1), (r2, d2) = ref(b, d), ref(c, d)
+            dm = min(d1, d2)
+            return {"rate": txt(r10(r1 / r2)), "quality": "STALE" if (d - dm).days > 7 else "REFERENCE", "rate_date": iso(dm),
+                    "source": f"cross via CAD: {F['source']} / {F['source']}"}
+        return none
+
+    saved, out_steps, out_checks = None, {}, {}
+    for step in F["steps"]:
+        now = ts(step["now"])
+        if "unsupported_account" in step:
+            held.add(step["unsupported_account"]["currency"])
+        if "save_report" in step:
+            saved = {"as_of": step["save_report"]["params"]["as_of"], "v": seq[0]}
+            continue
+        if "settlement" in step:
+            settlements.append(dict(step["settlement"], v=nextv()))
+            continue
+        if step.get("check") == "saved_report":
+            later = [q for q in quotes + [{"d": dt.date.fromisoformat(s["as_of"]), "v": s["v"]} for s in settlements]
+                     if q["v"] > saved["v"] and iso(q["d"]) <= saved["as_of"]]
+            out_checks[step["name"]] = {"status": "STALE" if later else "CURRENT", "reasons": ["FX_CHANGED"] if later else []}
+            continue
+        if step.get("check") == "rates":
+            continue
+        dd = due(now)
+        rq = dict(step["request"], expected_date=dd["request"]["expected_date"] if dd["due"] else dd["expected_date"]) if "request" in step \
+            else dd["request"]
+        out_steps[step["name"]] = {"due": dd["due"], "reason": dd["reason"], "request": dd["request"], "unsupported": dd["unsupported"],
+                                   "run": record(now, rq, step) if rq is not None else None}
+    refused = {}
+    for x in F["refused_requests"]:
+        refused[x["name"]] = "accepted" if request_ok(ts(x["now"]), x["request"]) else "REQUEST_INVALID"
+    rates = {n: rate(q["base"], q["quote"], dt.date.fromisoformat(q["date"])) for n, q in F["rates"].items()}
+    known = defaultdict(lambda: ZERO)
+    positions = {}
+    for p in F["positions"]:
+        b = Book(fixture)
+        for e in fixture["events"]:
+            if e["date"] <= p["as_of"]:
+                b.apply(e)
+        known = defaultdict(lambda: ZERO)
+        for a in b.kind:
+            known[b.cur[a]] += -b.bal[a] if b.liability(a) else b.bal[a]
+        rc = p["reporting_currency"]
+        for c in sorted(known):
+            r = rate(c, rc, dt.date.fromisoformat(p["as_of"]))
+            positions[f"{p['as_of']} {rc} {c}"] = dict(r, known_net=f"{known[c]:.2f}", value=None if r["rate"] is None else
+                                                      f"{(known[c] * Decimal(r["rate"])).quantize(Decimal('0.01'), ROUND_HALF_EVEN)}")
+    return {"steps": out_steps, "saved_report": out_checks, "refused": refused, "rates": rates, "positions": positions,
+            "expected_dates": {s: iso(expected_date(ts(s))) for s in F["expected_dates"]},
+            "quotes": sorted(f"{q['c']} {iso(q['d'])} {txt(q['r'])}" for q in quotes),
+            "notices": {"FX_FEED_FAILED": [n[2] for n in notices if n[0] == "FX_FEED_FAILED"],
+                        "FX_FEED_UNSUPPORTED": [n[1] for n in notices if n[0] == "FX_FEED_UNSUPPORTED"]},
+            "runs": {"total": len(runs), "failed": sum(1 for r in runs if r["outcome"] == "FAILED")}}
+
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
     import glob, sys

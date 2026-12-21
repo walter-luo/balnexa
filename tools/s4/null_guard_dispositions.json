@@ -783,5 +783,25 @@
    "verdict": "fail_closed",
    "reason": "absent cleanup_verified or restored_header records the drill as FAIL; tools and failure_reason are informational"
   }
+ },
+ "wrk_fx_feed_due": {
+  "now": {
+   "verdict": "optional",
+   "reason": "now absent or null -> transaction time (the Worker passes its clock; tests pass simulated times); the answer only says what to download"
+  }
+ },
+ "wrk_record_fx_feed": {
+  "body": {
+   "verdict": "fail_closed",
+   "reason": "body absent, null or empty is not a Valet answer: a FAILED run with reason NOT_JSON (or the fetch error), no quote recorded; counts toward the FX_FEED_FAILED Owner notice"
+  },
+  "error": {
+   "verdict": "fail_closed",
+   "reason": "error is sent only when the fetch failed; absent -> the HTTP status and body are judged; present but null or empty -> FETCH_FAILED (a FAILED run, no quote recorded)"
+  },
+  "http_status": {
+   "verdict": "fail_closed",
+   "reason": "http_status absent or null -> HTTP_STATUS: a FAILED run, no quote recorded"
+  }
  }
 }

@@ -1152,6 +1152,22 @@
     "gateway",
     "pwa"
    ]
+  },
+  {
+   "id": "AT-BR-S38",
+   "title": "Daily Bank of Canada reference rates: download, refusal of bad answers, rates through CAD (CR-10)",
+   "br": [
+    "BR-ACC-7"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-10",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "feed",
+    "worker"
+   ]
   }
  ]
 }

@@ -612,6 +612,12 @@
    "min_worker_release": "V2.0-R01",
    "sha256": "a0181dcc640f96a240ec76f77c613dfe15f5f661f76fbe25f165a75373f5bcf6",
    "version": "9089"
+  },
+  {
+   "file": "9090_v2_fx_reference_feed.sql",
+   "min_worker_release": "V2.0-R02",
+   "sha256": "b4480a56fcfe4797a5cca4f2ded890145b08df1d6fd33fe90d471f3b7c9bb08b",
+   "version": "9090"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R02",
@@ -1090,7 +1096,7 @@
    },
    {
     "path": "apps/worker/src/dispatch.js",
-    "sha256": "f4f5224a1d0769e851545399e85e86e43d757cf9eb9367f7cb3dcc4b5177a79e"
+    "sha256": "4d6cd8a3f15abd7013d8d33fb065afe3891e10f0c045c51f51e3d39a6c42aef1"
    },
    {
     "path": "apps/worker/src/exec_schemas.js",
@@ -1134,7 +1140,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "895816dacd6240307245a52f2dbd33fd2b1dda9b5ba6861f277cf36f39c4a03a"
+    "sha256": "b25bb5f5913dd5a418c45a86447208043e7a17c5c997653bc0a1a7e7a53efa68"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1146,7 +1152,7 @@
    },
    {
     "path": "apps/worker/wrangler.template.toml",
-    "sha256": "daec25f7008bdbd6a5d3be6d25c919c0bec77a230c73b09db0ad55ae1ea26819"
+    "sha256": "11d62b06817bf95d707c95d50256c757a8e38601ba3847143334e373dd57370f"
    },
    {
     "path": "db/bootstrap/B001_bootstrap.sql",
@@ -1223,7 +1229,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "48b72117170aed16041cbf061d461fa20d3727706cf011fe610dd3ea4f82bc1e"
+  "sha256": "bd3535e70174d1942433317c1441484e175c6cc8b2ed71ed72ed8d0169968318"
  },
  "worker": {
   "supports_schema": {
@@ -1232,8 +1238,8 @@
     "0109"
    ],
    "extension": [
-    "9088",
-    "9089"
+    "9089",
+    "9090"
    ]
   },
   "version": "V2.0-R02",

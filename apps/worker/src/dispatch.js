@@ -80,7 +80,58 @@ export async function dispatch(env, nowMs = Date.now()) {
   await env.KV.put('bnx:drained', String(st.drained_generation));
   const recurring = decision.backstop ? await recurringTick(env.db, nowMs) : null;
   const backup = decision.backstop ? await backupWatch(env.db, nowMs) : null;
-  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup, watch };
+  const fx = decision.backstop && env.BNX_FX_FEED === 'on' ? await fxFeedTick(env.db, nowMs, env.fxFetch) : null;   // CR-10
+  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup, watch, fx };
+}
+
+// BR V2.2 CR-10 (9090; BR-ACC-7, AT-BR-S38): the Bank of Canada daily reference rates. On backstop ticks only and only
+// where the instance's configuration sets BNX_FX_FEED = "on" (wrangler.template.toml; test environments leave it unset):
+// the database says whether a download is due and what to ask for; this Worker makes at most one request to the Valet API
+// and hands the HTTP status and the body text, unparsed, to bnx.wrk_record_fx_feed, which validates and records it
+// all-or-nothing (the Worker spends no CPU on the response). Network failures are recorded as FAILED runs; any other
+// failure is logged and the next backstop tick tries again. Valet needs no key and has no cost (checked 2026-12-21).
+export const FX_FEED_BASE = 'https://www.bankofcanada.ca/valet/observations/';
+export const FX_FEED_TIMEOUT_MS = 15000;
+export const FX_FEED_MAX_BYTES = 2000000;
+
+export function fxFeedUrl(rq) {
+  const series = rq && Array.isArray(rq.series) ? rq.series : [];
+  const day = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+  if (!series.length || series.length > 30 || !series.every((s) => /^FX[A-Z]{3}CAD$/.test(s)) || !day.test(rq.start_date) || !day.test(rq.end_date)) {
+    throw new Error('FX_FEED_REQUEST_INVALID');
+  }
+  return `${FX_FEED_BASE}${series.join(',')}/json?start_date=${rq.start_date}&end_date=${rq.end_date}`;
+}
+
+export async function fxFeedTick(db, nowMs, fetchImpl) {
+  const get = typeof fetchImpl === 'function' ? fetchImpl : globalThis.fetch;
+  try {
+    const now = new Date(nowMs).toISOString();
+    const due = await db.one('bnx_worker', 'select bnx.wrk_fx_feed_due($1::jsonb) r', [JSON.stringify({ now })]);
+    if (!due || due.due !== true) return { due: false, reason: due && due.reason };
+    const url = fxFeedUrl(due.request);
+    const rec = { now, request: due.request };
+    try {
+      const res = await get(url, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'manual',
+                                   signal: AbortSignal.timeout(FX_FEED_TIMEOUT_MS) });
+      rec.http_status = res.status;
+      if (res.status === 200) {
+        const declared = Number(res.headers && res.headers.get ? res.headers.get('content-length') : 0) || 0;
+        if (declared > FX_FEED_MAX_BYTES) {
+          rec.error = 'BODY_TOO_LARGE';
+        } else {
+          const text = await res.text();
+          if (text.length > FX_FEED_MAX_BYTES) rec.error = 'BODY_TOO_LARGE'; else rec.body = text;
+        }
+      }
+    } catch (e) {
+      rec.error = e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'TIMEOUT' : 'FETCH_FAILED';
+    }
+    const out = await db.one('bnx_worker', 'select bnx.wrk_record_fx_feed($1::jsonb) r', [JSON.stringify(rec)]);
+    return { due: true, reason: due.reason, url, ...out };
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 200) };
+  }
 }
 
 // WP13 (9086; BR-BKP-2, AT-BR-QUEUE): on every tick that reads the database, before claiming. A backstop tick more than one
