@@ -960,7 +960,7 @@ def life_upgrade_tool(server, fx, exp):
         act["chain"] = W13.verify(server, db)["verdict"]
         with H.definer() as cx:
             facts1 = cx.execute("select bnx.bkp_header_facts()").fetchone()[0]
-        act["rerun"] = _tool(server, db, "--release", rel, "--commit", commit, "--manifest", man)[1].get("result")
+        act["rerun"] = _r(_tool(server, db, "--release", rel, "--commit", commit, "--manifest", man), "result")[1]   # a refusal shows its code
         with H.definer() as cx:
             act["rerun_changed_nothing"] = cx.execute("select bnx.bkp_header_facts()").fetchone()[0] == facts1
         act["first_again"] = _tool(server, db, *good)[1]
@@ -1044,7 +1044,7 @@ def life_upgrade_tool(server, fx, exp):
         rc2, r2 = _tool(server, db, *nx)
         act["next.resume"] = _r((rc2, r2), "result", "from", "to", "auth_source") + [isinstance(r2, dict) and r2.get("run_id") == begun["run_id"]
                                                                                    and r2.get("auth_id") == begun["auth_id"] == a4["auth_id"]]
-        act["next.rerun"] = _tool(server, db, *nx)[1].get("result")
+        act["next.rerun"] = _r(_tool(server, db, *nx), "result")[1]
         st = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_status()")[0][0]
         act["runs"] = [(x["release"], x["auth_source"], x["state"], x["from_head"], x["to_head"]) for x in st["runs"]]
         act["authorizations"] = [(x["release"], x["state"]) for x in st["authorizations"]]
