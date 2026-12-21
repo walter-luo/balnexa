@@ -58,7 +58,7 @@
    "2026-07-05T12:00:00Z"
   ],
   "first_date": "2017-01-03",
-  "note": "Synthetic Bank of Canada Valet answers (made-up rates). 2026-02-16 is a synthetic no-publication day. Times are UTC; Toronto is UTC-5 in February and UTC-4 in July.",
+  "note": "Synthetic Bank of Canada Valet answers (made-up rates). 2026-02-16 is a synthetic no-publication day; the Bank gives no EUR rate on 2026-02-19 (a series gap). Times are UTC; Toronto is UTC-5 in February and UTC-4 in July. On Friday 2026-02-13 the JPY rate is published late (absent from the first answer). During the outage the answer lists the dates without any rate.",
   "positions": [
    {
     "as_of": "2026-02-14",
@@ -67,6 +67,10 @@
    {
     "as_of": "2026-02-16",
     "reporting_currency": "USD"
+   },
+   {
+    "as_of": "2026-02-17",
+    "reporting_currency": "JPY"
    }
   ],
   "publication_et": "17:00",
@@ -74,6 +78,61 @@
    "before the first rate": {
     "base": "USD",
     "date": "2026-01-25",
+    "quote": "CAD"
+   },
+   "transaction date": {
+    "base": "USD",
+    "date": "2026-02-10",
+    "quote": "CAD"
+   },
+   "settlement day": {
+    "base": "USD",
+    "date": "2026-02-12",
+    "quote": "CAD"
+   },
+   "same date, both orientations: the later recorded": {
+    "base": "USD",
+    "date": "2026-02-20",
+    "quote": "CAD"
+   },
+   "same date, the other orientation": {
+    "base": "CAD",
+    "date": "2026-02-20",
+    "quote": "USD"
+   },
+   "friday": {
+    "base": "USD",
+    "date": "2026-02-13",
+    "quote": "CAD"
+   },
+   "saturday": {
+    "base": "USD",
+    "date": "2026-02-14",
+    "quote": "CAD"
+   },
+   "no publication day": {
+    "base": "USD",
+    "date": "2026-02-16",
+    "quote": "CAD"
+   },
+   "inverse": {
+    "base": "CAD",
+    "date": "2026-02-12",
+    "quote": "EUR"
+   },
+   "override wins (inverse)": {
+    "base": "CAD",
+    "date": "2026-02-13",
+    "quote": "EUR"
+   },
+   "series gap day": {
+    "base": "EUR",
+    "date": "2026-02-19",
+    "quote": "CAD"
+   },
+   "newer inverse beats older direct": {
+    "base": "EUR",
+    "date": "2026-02-22",
     "quote": "CAD"
    },
    "cross": {
@@ -91,40 +150,25 @@
     "date": "2026-02-15",
     "quote": "USD"
    },
-   "cross stale": {
+   "cross with a newer inverse leg": {
     "base": "EUR",
-    "date": "2026-02-27",
+    "date": "2026-02-22",
     "quote": "USD"
    },
-   "friday": {
-    "base": "USD",
+   "cross stale": {
+    "base": "EUR",
+    "date": "2026-03-06",
+    "quote": "USD"
+   },
+   "reporting-only currency history": {
+    "base": "JPY",
+    "date": "2026-01-26",
+    "quote": "CAD"
+   },
+   "cross of two downloaded series": {
+    "base": "GBP",
     "date": "2026-02-13",
-    "quote": "CAD"
-   },
-   "inverse": {
-    "base": "CAD",
-    "date": "2026-02-13",
-    "quote": "EUR"
-   },
-   "no publication day": {
-    "base": "USD",
-    "date": "2026-02-16",
-    "quote": "CAD"
-   },
-   "saturday": {
-    "base": "USD",
-    "date": "2026-02-14",
-    "quote": "CAD"
-   },
-   "settlement day": {
-    "base": "USD",
-    "date": "2026-02-12",
-    "quote": "CAD"
-   },
-   "transaction date": {
-    "base": "USD",
-    "date": "2026-02-10",
-    "quote": "CAD"
+    "quote": "JPY"
    },
    "unsupported": {
     "base": "ISK",
@@ -217,43 +261,58 @@
      ],
      "start_date": "2026-02-17"
     }
+   },
+   {
+    "name": "without the calendar series",
+    "now": "2026-02-17T23:00:00Z",
+    "request": {
+     "end_date": "2026-02-17",
+     "expected_date": "2026-02-17",
+     "series": [
+      "FXEURCAD"
+     ],
+     "start_date": "2026-02-17"
+    }
    }
   ],
   "reporting_currency": "CAD",
   "source": "BoC Valet",
   "steps": [
    {
-    "answer": "valet",
     "name": "first run after publication",
-    "now": "2026-02-11T22:30:00Z"
+    "now": "2026-02-11T22:30:00Z",
+    "answer": "valet"
    },
    {
-    "answer": "valet",
-    "name": "backfill one",
-    "now": "2026-02-11T22:31:00Z"
+    "name": "backfill",
+    "now": "2026-02-11T22:31:00Z",
+    "answer": "valet"
    },
    {
-    "answer": "valet",
-    "name": "backfill two",
-    "now": "2026-02-11T22:32:00Z"
-   },
-   {
-    "answer": "valet",
     "name": "nothing due",
-    "now": "2026-02-11T22:33:00Z"
+    "now": "2026-02-11T22:32:00Z",
+    "answer": "valet"
    },
    {
-    "answer": "valet",
-    "name": "same window again",
-    "now": "2026-02-11T22:34:00Z",
-    "request": {
-     "end_date": "2026-02-11",
-     "series": [
-      "FXEURCAD",
-      "FXUSDCAD"
-     ],
-     "start_date": "2026-02-01"
+    "name": "save report JPY",
+    "now": "2026-02-11T22:35:00Z",
+    "save_report": {
+     "params": {
+      "as_of": "2026-02-11",
+      "reporting_currency": "JPY"
+     },
+     "report_code": "RP-13"
     }
+   },
+   {
+    "name": "new reporting currency",
+    "now": "2026-02-11T22:36:00Z",
+    "answer": "valet"
+   },
+   {
+    "name": "reporting currency history",
+    "now": "2026-02-11T22:37:00Z",
+    "answer": "valet"
    },
    {
     "name": "save report",
@@ -278,305 +337,390 @@
     }
    },
    {
-    "answer": "valet",
     "name": "before publication",
-    "now": "2026-02-12T21:59:00Z"
+    "now": "2026-02-12T21:59:00Z",
+    "answer": "valet"
    },
    {
+    "name": "two ticks at once",
+    "now": "2026-02-12T22:20:00Z",
+    "concurrent": true
+   },
+   {
+    "name": "tick during an open claim",
+    "now": "2026-02-12T22:25:00Z",
+    "answer": "valet"
+   },
+   {
+    "name": "timeout",
+    "now": "2026-02-12T22:31:00Z",
     "answer": {
      "error": "TIMEOUT"
-    },
-    "name": "timeout",
-    "now": "2026-02-12T22:30:00Z"
+    }
    },
    {
+    "name": "http 503",
+    "now": "2026-02-12T22:32:00Z",
     "answer": {
      "raw": "Service unavailable",
      "status": 503
-    },
-    "name": "http 503",
-    "now": "2026-02-12T22:31:00Z"
+    }
    },
    {
+    "name": "not json",
+    "now": "2026-02-12T22:33:00Z",
     "answer": {
      "raw": "<html><body>Maintenance</body></html>",
      "status": 200
-    },
-    "name": "not json",
-    "now": "2026-02-12T22:32:00Z"
+    }
    },
    {
+    "name": "redirect",
+    "now": "2026-02-12T22:34:00Z",
     "answer": {
      "raw": "",
      "status": 301
-    },
-    "name": "redirect",
-    "now": "2026-02-12T22:33:00Z"
+    }
    },
    {
+    "name": "no observations",
+    "now": "2026-02-12T22:35:00Z",
     "answer": {
      "json": {
       "seriesDetail": {}
      },
      "status": 200
-    },
-    "name": "no observations",
-    "now": "2026-02-12T22:34:00Z"
+    }
    },
    {
-    "answer": {
-     "json": {
-      "observations": [
-       "2026-02-12"
-      ]
-     },
-     "status": 200
-    },
-    "name": "observation not an object",
-    "now": "2026-02-12T22:35:00Z"
+    "name": "unexpected top-level key",
+    "now": "2026-02-12T22:36:00Z",
+    "answer": "valet",
+    "add_top": {
+     "message": "synthetic"
+    }
    },
    {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "1.3601"
-        },
-        "d": "2026-02-30"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "impossible date",
-    "now": "2026-02-12T22:36:00Z"
+    "name": "series detail without a requested series",
+    "now": "2026-02-12T22:37:00Z",
+    "answer": "valet",
+    "drop_detail": "FXJPYCAD"
    },
    {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "1.3601"
-        },
-        "d": "2026-02-11"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "date outside the request",
-    "now": "2026-02-12T22:37:00Z"
+    "name": "series detail in another unit",
+    "now": "2026-02-12T22:38:00Z",
+    "answer": "valet",
+    "unit": {
+     "FXEURCAD": "Euros per Canadian dollar"
+    }
    },
    {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "1.3601"
-        },
-        "d": "2026-02-12"
-       },
-       {
-        "FXEURCAD": {
-         "v": "1.4801"
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "date twice",
-    "now": "2026-02-12T22:38:00Z"
-   },
-   {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "n/a"
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "value not a number",
-    "now": "2026-02-12T22:39:00Z"
-   },
-   {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "0.0000"
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "value zero",
-    "now": "2026-02-12T22:40:00Z"
-   },
-   {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "-1.3601"
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "value negative",
-    "now": "2026-02-12T22:41:00Z"
-   },
-   {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "1.36010000001"
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "value too long",
-    "now": "2026-02-12T22:42:00Z"
-   },
-   {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": 1.3601
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "value as a JSON number",
-    "now": "2026-02-12T22:43:00Z"
-   },
-   {
-    "answer": {
-     "json": {
-      "observations": [
-       {
-        "FXUSDCAD": {
-         "v": "13.6010"
-        },
-        "d": "2026-02-12"
-       }
-      ]
-     },
-     "status": 200
-    },
-    "name": "value ten times too high",
-    "now": "2026-02-12T22:44:00Z"
-   },
-   {
-    "answer": {
-     "error": "BODY_TOO_LARGE"
-    },
-    "name": "body too large (Worker)",
-    "now": "2026-02-12T22:45:00Z"
-   },
-   {
-    "answer": {
-     "pad_to": 2000001,
-     "status": 200
-    },
-    "name": "body too large (database)",
-    "now": "2026-02-12T22:46:00Z"
-   },
-   {
+    "name": "unrequested series in an observation",
+    "now": "2026-02-12T22:39:00Z",
     "answer": "valet",
     "extra_series": {
      "FXGBPCAD": "1.8500"
-    },
-    "name": "recovered, with an unrequested series",
-    "now": "2026-02-12T23:30:00Z"
+    }
    },
    {
-    "answer": "valet",
+    "name": "observation not an object",
+    "now": "2026-02-12T22:40:00Z",
+    "answer": {
+     "observations": [
+      "2026-02-12"
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "impossible date",
+    "now": "2026-02-12T22:41:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "1.3601"
+       },
+       "d": "2026-02-30"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "date outside the request",
+    "now": "2026-02-12T22:42:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "1.3601"
+       },
+       "d": "2026-02-11"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "date twice",
+    "now": "2026-02-12T22:43:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "1.3601"
+       },
+       "d": "2026-02-12"
+      },
+      {
+       "FXEURCAD": {
+        "v": "1.4801"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value not a number",
+    "now": "2026-02-12T22:44:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "n/a"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value zero",
+    "now": "2026-02-12T22:45:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "0.0000"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value negative",
+    "now": "2026-02-12T22:46:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "-1.3601"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value too long",
+    "now": "2026-02-12T22:47:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "1.36010000001"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value as a JSON number",
+    "now": "2026-02-12T22:48:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": 1.3601
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value with another key",
+    "now": "2026-02-12T22:49:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "1.3601",
+        "status": "final"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "value ten times too high",
+    "now": "2026-02-12T22:50:00Z",
+    "answer": {
+     "observations": [
+      {
+       "FXUSDCAD": {
+        "v": "13.6010"
+       },
+       "d": "2026-02-12"
+      }
+     ],
+     "status": 200
+    }
+   },
+   {
+    "name": "body too large (Worker)",
+    "now": "2026-02-12T22:51:00Z",
+    "answer": {
+     "error": "BODY_TOO_LARGE"
+    }
+   },
+   {
+    "name": "body too large (database)",
+    "now": "2026-02-12T22:52:00Z",
+    "answer": {
+     "pad_to": 2000001,
+     "status": 200
+    }
+   },
+   {
+    "name": "recovered",
+    "now": "2026-02-12T23:30:00Z",
+    "answer": "valet"
+   },
+   {
     "name": "friday",
-    "now": "2026-02-13T22:30:00Z"
+    "now": "2026-02-13T22:30:00Z",
+    "answer": "valet",
+    "late": {
+     "FXJPYCAD": [
+      "2026-02-13"
+     ]
+    }
    },
    {
-    "answer": "valet",
-    "name": "saturday",
-    "now": "2026-02-14T22:30:00Z"
+    "name": "override by the Owner",
+    "now": "2026-02-13T22:40:00Z",
+    "override": {
+     "base": "EUR",
+     "quote": "CAD",
+     "rate_date": "2026-02-13",
+     "rate": "1.5000",
+     "reason": "Synthetic owner override"
+    }
    },
    {
-    "answer": "valet",
+    "name": "saturday: a late series fetched again",
+    "now": "2026-02-14T22:30:00Z",
+    "answer": "valet"
+   },
+   {
     "name": "no publication monday",
-    "now": "2026-02-16T22:30:00Z"
+    "now": "2026-02-16T22:30:00Z",
+    "answer": "valet"
    },
    {
-    "answer": "valet",
     "name": "retry monday evening",
-    "now": "2026-02-17T01:30:00Z"
+    "now": "2026-02-17T01:30:00Z",
+    "answer": "valet"
    },
    {
-    "answer": "valet",
     "name": "unsupported currency held",
     "now": "2026-02-17T02:00:00Z",
+    "answer": "valet",
     "unsupported_account": {
      "currency": "ISK",
      "minor_units": 0
     }
    },
    {
-    "answer": "valet",
     "name": "same notice not repeated",
-    "now": "2026-02-17T05:00:00Z"
+    "now": "2026-02-17T05:00:00Z",
+    "answer": "valet"
    },
    {
-    "answer": "valet",
     "name": "tuesday",
-    "now": "2026-02-17T22:30:00Z"
+    "now": "2026-02-17T22:30:00Z",
+    "answer": "valet"
    },
    {
-    "check": "rates",
-    "name": "rates checked",
-    "now": "2026-02-17T22:31:00Z"
+    "name": "reference quotes by the Owner",
+    "now": "2026-02-17T22:33:00Z",
+    "reference": [
+     {
+      "base": "CAD",
+      "quote": "USD",
+      "as_of": "2026-02-20",
+      "rate": "0.7300",
+      "source": "Synthetic bank board"
+     },
+     {
+      "base": "CAD",
+      "quote": "EUR",
+      "as_of": "2026-02-21",
+      "rate": "0.6800",
+      "source": "Synthetic bank board"
+     }
+    ]
    },
    {
-    "check": "saved_report",
     "name": "report saved before later rates",
-    "now": "2026-02-17T22:32:00Z"
+    "now": "2026-02-17T22:34:00Z",
+    "check": "saved_report",
+    "snapshot": "save report"
    },
    {
-    "answer": "valet",
+    "name": "save report GBP",
+    "now": "2026-02-17T22:35:00Z",
+    "save_report": {
+     "params": {
+      "as_of": "2026-02-17",
+      "reporting_currency": "GBP"
+     },
+     "report_code": "RP-13"
+    }
+   },
+   {
+    "name": "old report without an as-of date",
+    "now": "2026-02-17T22:36:00Z",
+    "legacy_snapshot": {
+     "from": "save report GBP",
+     "created_at": "2026-02-17T22:36:00Z"
+    }
+   },
+   {
+    "name": "older report without an as-of date",
+    "now": "2026-02-17T22:37:00Z",
+    "legacy_snapshot": {
+     "from": "save report GBP",
+     "created_at": "2026-02-08T12:00:00Z"
+    }
+   },
+   {
     "name": "revised rate",
     "now": "2026-02-17T22:40:00Z",
-    "request": {
-     "end_date": "2026-02-11",
-     "series": [
-      "FXUSDCAD"
-     ],
-     "start_date": "2026-02-09"
-    },
+    "answer": "valet",
     "revise": {
      "FXUSDCAD": {
       "2026-02-10": "1.3725"
@@ -584,9 +728,44 @@
     }
    },
    {
-    "check": "saved_report",
     "name": "report saved before a revised rate",
-    "now": "2026-02-17T22:41:00Z"
+    "now": "2026-02-17T22:41:00Z",
+    "check": "saved_report",
+    "snapshot": "save report"
+   },
+   {
+    "name": "old report after the revision",
+    "now": "2026-02-17T22:42:00Z",
+    "check": "saved_report",
+    "snapshot": "old report without an as-of date"
+   },
+   {
+    "name": "older report after the revision",
+    "now": "2026-02-17T22:43:00Z",
+    "check": "saved_report",
+    "snapshot": "older report without an as-of date"
+   },
+   {
+    "name": "outage",
+    "now": "2026-02-24T22:30:00Z",
+    "answer": "valet",
+    "withhold_from": "2026-02-18",
+    "date_only": true
+   },
+   {
+    "name": "back after the outage",
+    "now": "2026-02-25T22:30:00Z",
+    "answer": "valet"
+   },
+   {
+    "name": "new reporting currency history",
+    "now": "2026-02-25T22:31:00Z",
+    "answer": "valet"
+   },
+   {
+    "name": "up to date",
+    "now": "2026-02-25T22:32:00Z",
+    "answer": "valet"
    }
   ],
   "valet": {
@@ -606,7 +785,60 @@
     "2026-02-11": "1.4762",
     "2026-02-12": "1.4767",
     "2026-02-13": "1.4754",
-    "2026-02-17": "1.4750"
+    "2026-02-17": "1.4750",
+    "2026-02-18": "1.4745",
+    "2026-02-20": "1.4752",
+    "2026-02-23": "1.4748",
+    "2026-02-24": "1.4741",
+    "2026-02-25": "1.4739"
+   },
+   "FXGBPCAD": {
+    "2026-01-26": "1.8512",
+    "2026-01-27": "1.8507",
+    "2026-01-28": "1.8521",
+    "2026-01-29": "1.8530",
+    "2026-01-30": "1.8526",
+    "2026-02-02": "1.8519",
+    "2026-02-03": "1.8533",
+    "2026-02-04": "1.8541",
+    "2026-02-05": "1.8536",
+    "2026-02-06": "1.8548",
+    "2026-02-09": "1.8552",
+    "2026-02-10": "1.8545",
+    "2026-02-11": "1.8557",
+    "2026-02-12": "1.8563",
+    "2026-02-13": "1.8560",
+    "2026-02-17": "1.8571",
+    "2026-02-18": "1.8566",
+    "2026-02-19": "1.8574",
+    "2026-02-20": "1.8580",
+    "2026-02-23": "1.8577",
+    "2026-02-24": "1.8585",
+    "2026-02-25": "1.8590"
+   },
+   "FXJPYCAD": {
+    "2026-01-26": "0.009104",
+    "2026-01-27": "0.009112",
+    "2026-01-28": "0.009098",
+    "2026-01-29": "0.009121",
+    "2026-01-30": "0.009117",
+    "2026-02-02": "0.009125",
+    "2026-02-03": "0.009131",
+    "2026-02-04": "0.009119",
+    "2026-02-05": "0.009127",
+    "2026-02-06": "0.009140",
+    "2026-02-09": "0.009136",
+    "2026-02-10": "0.009144",
+    "2026-02-11": "0.009150",
+    "2026-02-12": "0.009138",
+    "2026-02-13": "0.009146",
+    "2026-02-17": "0.009152",
+    "2026-02-18": "0.009149",
+    "2026-02-19": "0.009157",
+    "2026-02-20": "0.009161",
+    "2026-02-23": "0.009155",
+    "2026-02-24": "0.009163",
+    "2026-02-25": "0.009170"
    },
    "FXUSDCAD": {
     "2026-01-26": "1.3591",
@@ -624,8 +856,60 @@
     "2026-02-11": "1.3675",
     "2026-02-12": "1.3671",
     "2026-02-13": "1.3678",
-    "2026-02-17": "1.3696"
+    "2026-02-17": "1.3696",
+    "2026-02-18": "1.3702",
+    "2026-02-19": "1.3699",
+    "2026-02-20": "1.3710",
+    "2026-02-23": "1.3705",
+    "2026-02-24": "1.3712",
+    "2026-02-25": "1.3708"
    }
+  },
+  "unit_names": {
+   "EUR": "euro",
+   "GBP": "pound sterling",
+   "JPY": "Japanese yen",
+   "USD": "US dollar"
+  },
+  "daily_claim_limit": 30,
+  "claim_minutes": 10,
+  "minor_units": {
+   "JPY": 0
   }
- }
+ },
+ "literal": {
+  "fx_feed.rates.cross.rate": "1.0786664717",
+  "fx_feed.rates.cross inverse.rate": "0.9285423729",
+  "fx_feed.rates.inverse.rate": "0.6771856166",
+  "fx_feed.rates.newer inverse beats older direct.rate": "1.4705882353",
+  "fx_feed.rates.newer inverse beats older direct.rate_date": "2026-02-21",
+  "fx_feed.rates.override wins (inverse).rate": "0.6666666667",
+  "fx_feed.rates.override wins (inverse).quality": "OVERRIDE",
+  "fx_feed.rates.same date, the other orientation.rate": "0.7293946025",
+  "fx_feed.rates.cross with a newer inverse leg.rate": "1.0726391213",
+  "fx_feed.rates.cross stale.rate": "1.0752115553",
+  "fx_feed.rates.cross stale.quality": "STALE",
+  "fx_feed.rates.cross of two downloaded series.rate": "202.9302427291",
+  "fx_feed.rates.transaction date.rate": "1.3725",
+  "fx_feed.rates.saturday.rate_date": "2026-02-13",
+  "fx_feed.rates.series gap day.rate_date": "2026-02-18",
+  "fx_feed.rates.reporting-only currency history.rate": "0.009104",
+  "fx_feed.positions.2026-02-14 CAD USD.value": "1641.36",
+  "fx_feed.positions.2026-02-14 CAD EUR.value": "737.70",
+  "fx_feed.steps.new reporting currency.run.recorded": "8",
+  "fx_feed.steps.new reporting currency.run.revised": "0",
+  "fx_feed.steps.revised rate.run.recorded": "7",
+  "fx_feed.steps.revised rate.run.revised": "1",
+  "fx_feed.steps.no publication monday.run.covered_to": "2026-02-15",
+  "fx_feed.steps.outage.run.reason": "PUBLICATION_GAP",
+  "fx_feed.steps.back after the outage.run.gaps": "1",
+  "fx_feed.steps.back after the outage.run.recorded": "23",
+  "fx_feed.steps.two ticks at once.second.reason": "IN_PROGRESS",
+  "fx_feed.saved_report.older report after the revision.status": "CURRENT",
+  "fx_feed.saved_report.old report after the revision.status": "STALE",
+  "fx_feed.positions.2026-02-17 JPY USD.value": "179580",
+  "fx_feed.steps.friday.run.coverage.FXJPYCAD": "2026-02-12",
+  "fx_feed.steps.saturday: a late series fetched again.run.recorded": "1"
+ },
+ "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3678 = 1.07866647171...; an inverse is 1 / rate at 10 decimals; a leg that is itself an inverse is rounded first (1 / 0.68 = 1.4705882353, then / 1.3710); the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series."
 }
