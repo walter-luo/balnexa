@@ -243,6 +243,9 @@ possible (forward-only migrations; the Owner chose no rollback plan).
   380 pass, 0 fail; BR acceptance 56/56 leaves (112 variants) on each server; blackbox 52/0, PWA 33/0, dispatch
   simulation PASS. CI on `63bd31d` had found AT-INVL-01 still typing a reference rate; `b5eb079` fixed it and its CI
   (db-tests on PG16 C, PG17 C, PG17 ICU en-US, executor image, secret scan) is green.
+- Revision 4 (`17d9862`, EVIDENCE/regression/2026-12-21_17d9862_*): PG16 C + PG17 C 709 pass, 0 fail; PG17 ICU en-US
+  380 pass, 0 fail; BR acceptance 56/56 leaves on each server; blackbox 52/0, PWA 33/0, dispatch simulation PASS.
+  CI on `17d9862` (db-tests on PG16 C, PG17 C, PG17 ICU en-US, executor image, secret scan) is green.
 
 ## Live qualification (review finding 11, re-review N4)
 
