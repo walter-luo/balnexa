@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.25"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.26"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -66,6 +66,10 @@ ORACLE_VERSION = "br-oracle/1.25"            # 1.1: dated item legs, transfer si
                                             # 1.25: Bank of Canada daily reference feed: windows, answer validation, failure
                                             #       notice, revisions, rates read through CAD, saved reports changed only by a
                                             #       rate dated on or before them (AT-BR-S38, CR-10)
+                                            # 1.26: the feed rewritten from the design note after review (PR #99): claims,
+                                            #       per-series coverage and gaps, publication calendar and outage, history for
+                                            #       reporting-only currencies, the newest reference quote in either orientation
+                                            #       (same date: later recorded, then direct), positions in minor units
 ZERO = Decimal("0")
 
 

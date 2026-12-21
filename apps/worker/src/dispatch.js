@@ -90,6 +90,9 @@ export async function dispatch(env, nowMs = Date.now()) {
 // and hands the HTTP status and the body text, unparsed, to bnx.wrk_record_fx_feed, which validates and records it
 // all-or-nothing (the Worker spends no CPU on the response). Network failures are recorded as FAILED runs; any other
 // failure is logged and the next backstop tick tries again. Valet needs no key and has no cost (checked 2026-12-21).
+// The request carries the claim the database made for it (claim_id); it is passed back unchanged. On a database without 9090
+// (this Worker deployed first, as the release requires) the due call fails, the tick reports the error and the other jobs of
+// the tick have already run.
 export const FX_FEED_BASE = 'https://www.bankofcanada.ca/valet/observations/';
 export const FX_FEED_TIMEOUT_MS = 15000;
 export const FX_FEED_MAX_BYTES = 2000000;
@@ -101,6 +104,34 @@ export function fxFeedUrl(rq) {
     throw new Error('FX_FEED_REQUEST_INVALID');
   }
   return `${FX_FEED_BASE}${series.join(',')}/json?start_date=${rq.start_date}&end_date=${rq.end_date}`;
+}
+
+// The body as text, or null once more than `max` bytes arrive (the rest is never read): the limit counts bytes as they stream
+// in, whatever the declared length (a chunked answer declares none) and however many bytes a character takes. Invalid UTF-8
+// becomes U+FFFD and the database refuses it as JSON or as a value.
+export async function readLimited(res, max) {
+  const body = res.body;
+  if (body && typeof body.getReader === 'function') {
+    const reader = body.getReader();
+    const parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      parts.push(value);
+    }
+    const all = new Uint8Array(n);
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.byteLength; }
+    return new TextDecoder('utf-8').decode(all);
+  }
+  const text = await res.text();                        // no stream (a test double): the same limit in bytes
+  return new TextEncoder().encode(text).byteLength > max ? null : text;
 }
 
 export async function fxFeedTick(db, nowMs, fetchImpl) {
@@ -117,12 +148,10 @@ export async function fxFeedTick(db, nowMs, fetchImpl) {
       rec.http_status = res.status;
       if (res.status === 200) {
         const declared = Number(res.headers && res.headers.get ? res.headers.get('content-length') : 0) || 0;
-        if (declared > FX_FEED_MAX_BYTES) {
-          rec.error = 'BODY_TOO_LARGE';
-        } else {
-          const text = await res.text();
-          if (text.length > FX_FEED_MAX_BYTES) rec.error = 'BODY_TOO_LARGE'; else rec.body = text;
-        }
+        const text = declared > FX_FEED_MAX_BYTES ? null : await readLimited(res, FX_FEED_MAX_BYTES);
+        if (text === null) rec.error = 'BODY_TOO_LARGE'; else rec.body = text;
+      } else if (res.body && typeof res.body.cancel === 'function') {
+        await res.body.cancel().catch(() => {});          // the body of a refused status is never read
       }
     } catch (e) {
       rec.error = e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'TIMEOUT' : 'FETCH_FAILED';

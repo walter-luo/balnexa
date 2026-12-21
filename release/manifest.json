@@ -616,7 +616,7 @@
   {
    "file": "9090_v2_fx_reference_feed.sql",
    "min_worker_release": "V2.0-R02",
-   "sha256": "b4480a56fcfe4797a5cca4f2ded890145b08df1d6fd33fe90d471f3b7c9bb08b",
+   "sha256": "ab9db150a641033e9545b0f39d199fc1284dc44cb8ccc01d3bd530dd39310dd6",
    "version": "9090"
   }
  ],
@@ -1096,7 +1096,7 @@
    },
    {
     "path": "apps/worker/src/dispatch.js",
-    "sha256": "4d6cd8a3f15abd7013d8d33fb065afe3891e10f0c045c51f51e3d39a6c42aef1"
+    "sha256": "796d4fc7f617ad6fce143019dca998d0f70959ecbd6e91b7c3b9b01767517311"
    },
    {
     "path": "apps/worker/src/exec_schemas.js",
@@ -1229,7 +1229,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "bd3535e70174d1942433317c1441484e175c6cc8b2ed71ed72ed8d0169968318"
+  "sha256": "77b716f855c4989984d699ac9968a82155d9d2bb590403af023094186cabb9cd"
  },
  "worker": {
   "supports_schema": {
