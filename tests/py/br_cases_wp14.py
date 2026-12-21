@@ -825,8 +825,8 @@ def life_upgrade_tool(server, fx, exp):
     no upgrade record and no authorization. With them it upgrades to the release in one transaction, records the run
     (RELEASE_CANDIDATE) and the PRODUCTION_DEPLOY it used once, and leaves the ledger (fingerprint, version), the business
     tables and the audit chain intact; a second run applies and changes nothing (UP_TO_DATE), and a second --first-upgrade is
-    refused. A database migrated to 9089 without the tool is refused (FIRST_UPGRADE_UNRECORDED), never UP_TO_DATE.
-    The next release (a synthetic 9090): needs a verified backup of the current data and an AVAILABLE in-app PRODUCTION_DEPLOY
+    refused. A database migrated to the release head without the tool is refused (FIRST_UPGRADE_UNRECORDED), never UP_TO_DATE.
+    The next release (a synthetic migration after the head): needs a verified backup of the current data and an AVAILABLE in-app PRODUCTION_DEPLOY
     recorded for this release on this instance: none, one for another release, a withdrawn, an expired one, and one recorded on
     another instance are refused before any migration; a build whose migration fails is recorded FAILED with nothing of it
     applied and its authorization used, so a retry needs a new one; a run that stopped after it began is resumed with the
@@ -844,6 +844,8 @@ def life_upgrade_tool(server, fx, exp):
         H = W13.household_at(server, fx, mdir=d)
         db = H.db
         rel = json.load(open(os.path.join(ROOT, "release", "manifest.json")))["worker"]["version"]
+        head = json.load(open(os.path.join(ROOT, "release", "manifest.json")))["migrations"][-1]["version"]   # this release's head
+        nxv = str(int(head) + 1)                                                                            # the synthetic next one
         commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         backup = _seed_verified_backup(H)
         with H.definer() as cx:
@@ -966,19 +968,19 @@ def life_upgrade_tool(server, fx, exp):
         fresh_db = h.fresh(server)
         act["unrecorded"] = _tool(server, fresh_db, "--release", rel, "--commit", commit, "--manifest", man)[1]
 
-        # the next release: a synthetic 9090 and its signed manifest (and a broken build of it, which fails in the migration runner)
+        # the next release: a synthetic head+1 migration and its signed manifest (and a broken build of it, which fails in the migration runner)
         def next_release(body, tag):
             d2 = os.path.join(nxt, tag)
             os.makedirs(d2)
             for f in os.listdir(os.path.join(ROOT, "db", "migrations")):
                 if f.endswith(".sql"):
                     shutil.copy(os.path.join(ROOT, "db", "migrations", f), d2)
-            nf = "9090_synthetic_next_release.sql"
+            nf = nxv + "_synthetic_next_release.sql"
             open(os.path.join(d2, nf), "w").write("-- synthetic next release (AT-BR-LIFE upgrade_tool only)\nset role bnx_definer;\n" + body + "reset role;\n")
             m2 = json.load(open(os.path.join(ROOT, "release", "manifest.json")))
             m2["worker"]["version"] = "V2.0-R90"
-            m2["worker"]["supports_schema"]["extension"] = ["9089", "9090"]
-            m2["migrations"].append({"file": nf, "min_worker_release": "V2.0-R90", "version": "9090",
+            m2["worker"]["supports_schema"]["extension"] = [head, nxv]
+            m2["migrations"].append({"file": nf, "min_worker_release": "V2.0-R90", "version": nxv,
                                      "sha256": hashlib.sha256(open(os.path.join(d2, nf), "rb").read()).hexdigest()})
             mp = os.path.join(nxt, tag + "-manifest.json")      # outside the migration directory: it holds migrations only
             json.dump(m2, open(mp, "w"))
@@ -1038,7 +1040,7 @@ def life_upgrade_tool(server, fx, exp):
         act["next.after_failure"] = _tool(server, db, *nx)[1]     # the failed run used the authorization
         a4 = record("V2.0-R90", "Synthetic release approval, second attempt")
         # a run that began and stopped before its migrations (the tool was interrupted): the same command resumes it
-        begun = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_begin('V2.0-R90', %s, '9089', '9090')", (commit,))[0][0]
+        begun = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_begin('V2.0-R90', %s, %s, %s)", (commit, head, nxv))[0][0]
         rc2, r2 = _tool(server, db, *nx)
         act["next.resume"] = _r((rc2, r2), "result", "from", "to", "auth_source") + [isinstance(r2, dict) and r2.get("run_id") == begun["run_id"]
                                                                                    and r2.get("auth_id") == begun["auth_id"] == a4["auth_id"]]
@@ -1075,7 +1077,7 @@ def life_upgrade_tool(server, fx, exp):
                 "interrupted.after_record": [1, "FAILED", "after_record", True, P],
                 "interrupted.before_commit": [1, "FAILED", "before_commit", True, P],
                 "state_after_refusals": [P, True, True],
-                "first_upgrade": [0, "UPGRADED", P, "9089", "RELEASE_CANDIDATE", True],
+                "first_upgrade": [0, "UPGRADED", P, head, "RELEASE_CANDIDATE", True],
                 "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
                 "rerun_changed_nothing": True, "first_again": "FIRST_UPGRADE_RECORDED", "unrecorded": "FIRST_UPGRADE_UNRECORDED",
                 "next.stale_backup": "PRE_UPGRADE_BACKUP_STALE", "next.no_authorization": "OWNER_AUTHORIZATION_MISSING",
@@ -1083,10 +1085,10 @@ def life_upgrade_tool(server, fx, exp):
                 "next.other_release": "OWNER_AUTHORIZATION_MISSING", "next.scope": ["V2.0-R90", True],
                 "next.withdrawn": "OWNER_AUTHORIZATION_MISSING", "next.expired": "OWNER_AUTHORIZATION_MISSING",
                 "next.other_instance": "OWNER_AUTHORIZATION_MISSING",
-                "next.broken": (1, "FAILED", "9089", False), "next.after_failure": "OWNER_AUTHORIZATION_MISSING",
-                "next.resume": [0, "UPGRADED", "9089", "9090", "APP", True], "next.rerun": "UP_TO_DATE",
-                "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", P, "9089"), ("V2.0-R90", "APP", "FAILED", "9089", "9090"),
-                         ("V2.0-R90", "APP", "COMPLETED", "9089", "9090")],
+                "next.broken": (1, "FAILED", head, False), "next.after_failure": "OWNER_AUTHORIZATION_MISSING",
+                "next.resume": [0, "UPGRADED", head, nxv, "APP", True], "next.rerun": "UP_TO_DATE",
+                "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", P, head), ("V2.0-R90", "APP", "FAILED", head, nxv),
+                         ("V2.0-R90", "APP", "COMPLETED", head, nxv)],
                 "authorizations": [(rel, "USED"), ("V2.0-R91", "WITHDRAWN"), ("V2.0-R90", "WITHDRAWN"), ("V2.0-R90", "EXPIRED"),
                                    ("V2.0-R90", "USED"), ("V2.0-R90", "USED")],
                 "used_per_run": [1, 1, 1],
