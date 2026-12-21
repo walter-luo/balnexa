@@ -165,7 +165,9 @@ possible (forward-only migrations; the Owner chose no rollback plan).
    report in an unsaved reporting currency converts at once. At 9090 that is nine series, about 2,250 values a year.
 10. The test seam `Household.bank_rate` (tests/py/fixture.py) records a Bank rate the way a download does (claim, RECORDED
    run, quote naming it, one version) for suites that need a reference rate but do not test the feed; it is test code
-   only. S05, S15 and S25 fixtures now name the source `BoC Valet`.
+   only (used by AT-FX-01, AT-INVL-01, core12 and the BR leaves S05, S15 and S25). S05, S15 and S25
+   fixtures now name the source `BoC Valet`; AT-INVL-01 now takes Bank USD->CAD rates and expects their inverses to 10
+   decimals, HALF_EVEN.
 
 ## Tests
 

@@ -166,6 +166,9 @@ def position(H, cred=None, **q):
     return H.app.call("q_investment_position", cred or H.owner, {"account_currency_id": H.inv["account_currency_id"], **q})
 
 
+BANK_USD_CAD = (("2026-01-10", "1.3514"), ("2026-02-10", "1.3333"), ("2026-03-01", "1.3699"), ("2026-03-31", "1.3889"))
+
+
 @test("AT-INVL-01", "OR-R-08 AT-INV-01 (realized vs unrealized vs FX; missing NAV flagged; estimated vs confirmed proceeds)")
 def t_inv(server, ev):
     H = inv_household(server, "bnx_c9inv")
@@ -175,8 +178,9 @@ def t_inv(server, ev):
     l1 = H.cmd(H.owner, "record_investment_lot", account_currency_id=acid, instrument_id=X, units="100", cost="1000.00",
                acquired_on="2026-01-10", source_journal_id=sub)["lot_id"]
     H.cmd(H.owner, "record_investment_lot", account_currency_id=acid, instrument_id=X, units="50", cost="600.00", acquired_on="2026-02-10")
-    for d, r in (("2026-01-10", "0.74"), ("2026-02-10", "0.75"), ("2026-03-01", "0.73"), ("2026-03-31", "0.72")):
-        quote(H, base="CAD", quote="USD", as_of=d, rate=r, quality="REFERENCE", source="Synthetic reference feed")
+    # reference rates come only from the Bank (CR-10 decision B): USD->CAD as the Bank publishes it; CAD->USD reads its inverse
+    for d, r in BANK_USD_CAD:
+        H.bank_rate("USD", d, r)
     est = H.cmd(H.owner, "record_lot_disposal", lot_id=l1, units="40", proceeds="520.00", disposed_on="2026-03-01",
                 proceeds_quality="ESTIMATED")["disposal_id"]
     out = {}
@@ -214,18 +218,19 @@ def t_inv(server, ev):
     H.cmd(H.owner, "record_investment_lot", account_currency_id=acid, instrument_id=Y, units="10", cost="100.00", acquired_on="2026-02-10")
     H.cmd(H.owner, "record_valuation", instrument_id=Y, valuation_date="2026-01-05", price="8", currency="USD", source="Synthetic NAV")
     out["USD NAV without a rate"] = position(H, as_of="2026-03-31")
-    # a later USD NAV converts through the inverse of the stale CAD->USD reference (03-01, 29 days old): computed and flagged
+    # a later USD NAV converts at the stale Bank USD->CAD reference (03-01, 29 days old): computed and flagged
     H.cmd(H.owner, "record_valuation", instrument_id=Y, valuation_date="2026-03-30", price="8", currency="USD", source="Synthetic NAV")
     out["USD NAV at a stale rate"] = position(H, as_of="2026-03-31")
     H.close()
     json.dump(out, open(os.path.join(ev, "AT-INVL-01.json"), "w"), indent=1, default=str)
 
     # independent expectation (Decimal): lot 1 100 u / 1000.00 on 01-10, lot 2 50 u / 600.00 on 02-10; 40 u of lot 1 sold
-    # 03-01; NAV 12.50 on 03-31; CAD->USD 0.74 / 0.75 / 0.73 / 0.72 on 01-10 / 02-10 / 03-01 / 03-31
+    # 03-01; NAV 12.50 on 03-31; Bank USD->CAD 1.3514 / 1.3333 / 1.3699 / 1.3889 on 01-10 / 02-10 / 03-01 / 03-31, so CAD->USD
+    # is the inverse to 10 decimals, HALF_EVEN (BR-ACC-7)
     alloc = D("1000.00") * 40 / 100
     cost_rem = D("1000.00") + D("600.00") - alloc
     mv = 110 * D("12.50")
-    r_acq1, r_acq2, r_disp, r_now = D("0.74"), D("0.75"), D("0.73"), D("0.72")
+    r_acq1, r_acq2, r_disp, r_now = ((D(1) / D(r)).quantize(D("1E-10"), ROUND_HALF_EVEN) for _, r in BANK_USD_CAD)
     cost_usd = (D("1000.00") - alloc) * r_acq1 + D("600.00") * r_acq2
 
     def exp(proceeds, quality):
@@ -262,8 +267,7 @@ def t_inv(server, ev):
           and u["totals"]["unrealized"] is None and u["totals"]["cost_remaining"] == m2(cost_rem + 100), f"{u}")
     st_ = out["USD NAV at a stale rate"]
     ys = next(i for i in st_["instruments"] if i["instrument_id"] == Y)
-    inv073 = (D(1) / D("0.73")).quantize(D("1E-10"), ROUND_HALF_EVEN)
-    check(ys["valuation"]["status"] == "OK" and "NAV_FX_STALE" in ys["warnings"] and ys["market_value"] == m2(10 * D(8) * inv073), f"{ys}")
+    check(ys["valuation"]["status"] == "OK" and "NAV_FX_STALE" in ys["warnings"] and ys["market_value"] == m2(10 * D(8) * D("1.3699")), f"{ys}")
     e = exp("515.00", "CONFIRMED")
     return (f"two lots, 40 units of the first sold: without a NAV the market value and unrealized gain are null and MISSING_NAV is "
             f"flagged (realized estimated 120.00); with NAV 12.50: cost {e['cost_remaining']}, market value {e['market_value']}, "
