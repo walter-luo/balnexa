@@ -1663,6 +1663,75 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
   assert.deepEqual([...t0.errors, ...s.errors, ...e.errors, ...c.errors], []);
 });
 
+// One language at a time (Owner 2026-12-21: "也包括网页版都应该是二选一，而不是二种语言同时出现"; BR-GEN-2). Every screen,
+// every menu task and the result of every query that runs without input are read in English and in Chinese. In English
+// no Chinese character may appear; in Chinese no English word may appear in the screen's own text (headings, labels,
+// buttons, column headers, status values, hints, messages). The language picker names the other language in that
+// language (an element with its own lang attribute), and a value the household typed or a statement printed is data,
+// not screen text: table cells and detail values are checked for the other language's catalog-backed names only.
+const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
+// proper names and codes that are the same in both languages
+const KEEP = new Set(['Balnexa', 'Google', 'Neon', 'Drive', 'Gmail', 'MCP', 'AI', 'API', 'CSV', 'PDF', 'JSON', 'PNG', 'JPEG', 'WebP',
+  'SVG', 'HEIC', 'URL', 'UTC', 'ID', 'OAuth', 'ChatGPT', 'Claude', 'OpenAI', 'Anthropic', 'CRA', 'SIN', 'ITN', 'PIN', 'GIS',
+  'CAD', 'USD', 'CNY', 'HKD', 'EUR', 'GBP', 'JPY', 'MB', 'KB', 'GB', 'TD', 'RBC', 'BMO', 'CIBC', 'HSBC', 'ICBC', 'R-BAL', 'T4',
+  'T5', 'RRSP', 'TFSA', 'FHSA', 'RESP', 'RDSP', 'GIC', 'ETF', 'NOTE_CONFLICT', 'A+', 'A−', 'OCR', 'QR']);
+async function langViolations(p, lang) {
+  return p.evaluate(({ lang, keep }) => {
+    const CJK = /[\u3400-\u9fff\uf900-\ufaff]/, KEEP = new Set(keep), out = [];
+    const roots = [document.querySelector('header'), document.querySelector('main'), document.querySelector('nav'), document.getElementById('status')];
+    const walker = (root) => document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (const root of roots.filter(Boolean)) {
+      const w = walker(root);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const el = n.parentElement, txt = n.textContent.trim();
+        if (!txt || !el) continue;
+        if (el.closest('[hidden], script, style, template')) continue;
+        if (el.closest('[lang]') && el.closest('[lang]') !== document.documentElement
+          && !el.closest('[lang]').getAttribute('lang').startsWith(lang === 'en' ? 'en' : 'zh')) {
+          if (el.closest('#lang, .radio')) continue;             // the language picker names the other language in that language
+        }
+        const data = el.closest('td:not(.st), dd, pre, code, .mono, .data, option');
+        const where = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''}`;
+        if (lang === 'en') {
+          if (CJK.test(txt)) out.push(`${data ? 'data' : 'ui'} ${where}: ${txt.slice(0, 80)}`);
+        } else if (!data) {
+          const bad = (txt.match(/[A-Za-z]{2,}[A-Za-z_]*/g) || []).filter((x) => !KEEP.has(x) && !/^(RP|AT)$/.test(x));
+          if (bad.length) out.push(`ui ${where}: ${txt.slice(0, 80)} [${[...new Set(bad)].slice(0, 6).join(' ')}]`);
+        }
+      }
+    }
+    return out;
+  }, { lang, keep: [...KEEP] });
+}
+
+test('AT-UI-03 one language at a time: no Chinese on any English screen and no English screen text on any Chinese screen', async () => {
+  const p = await page(owner);
+  await open(p, 'menu');
+  const tasks = await p.$$eval('a[data-task]', (as) => as.map((a) => a.getAttribute('href').slice(2)));
+  const routes = ['home', 'add', `activity?m=${MONTH}`, `activity?m=${MONTH}&mode=calendar`, 'review', 'reports', 'menu', 'settings', 'setup',
+    'accounts', ...new Set(tasks)];
+  const found = {};
+  for (const lang of ['en', 'zh']) {
+    await p.evaluate((l) => localStorage.setItem('bnx.lang', l), lang);
+    for (const r of routes) {
+      try { await open(p, r); } catch { found[`${lang} ${r}`] = ['screen did not load']; continue; }
+      // a query that needs no input is run, so that its result table and its column headers are read too
+      if (r.startsWith('task/bnx.q_')) {
+        const btn = p.locator('main form.task-form button[type=submit]');
+        if (await btn.count()) {
+          await btn.click();
+          await p.waitForFunction(() => document.querySelector('#res-h') || document.querySelector('#status').textContent.trim(), null, { timeout: 5000 }).catch(() => {});
+          await p.waitForLoadState('networkidle');
+        }
+      }
+      const v = await langViolations(p, lang);
+      if (v.length) found[`${lang} ${r}`] = [...new Set(v)];
+    }
+  }
+  if (process.env.BNX_LANG_REPORT) fs.writeFileSync(process.env.BNX_LANG_REPORT, JSON.stringify(found, null, 1));
+  assert.deepEqual(found, {});
+});
+
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
   const external = contexts.flatMap((c) => c.log.external);
   const ai = contexts.flatMap((c) => c.log.ai);

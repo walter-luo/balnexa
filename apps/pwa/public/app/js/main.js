@@ -1014,7 +1014,8 @@ async function task(fn, params) {
       out.replaceChildren(h('h2', { id: 'res-h' }, t('task.result')), renderResult(r, api.restName(e)));
     } catch (err) { fail(err); }
   });
-  screen(`task.${fn}`, h('p', { class: 'hint' }, e.description), f, out);
+  const desc = i18n.taskDesc(fn, e.description);
+  screen(`task.${fn}`, desc ? h('p', { class: 'hint' }, desc) : '', f, out);
   if (e.kind === 'query' && !Object.keys((e.input_schema || {}).properties || {}).length) f.requestSubmit();
 }
 
