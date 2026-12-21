@@ -12,6 +12,10 @@ import * as fields from './fields.js';
 import { errorText as ruleText } from './field_check.js';
 
 const { t } = i18n;
+// a value the household typed (a name, a note) is data, not screen text: it is shown as typed, in either language
+const dat = (v) => h('span', { class: 'data' }, v ?? '');
+// a catalog text whose placeholders take nodes (such as a data span) as well as strings
+const tn = (key, vars) => t(key).split(/\{(\w+)\}/).map((part, i) => (i % 2 ? (vars[part] ?? `{${part}}`) : part));
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
 const TRACKER = 'https://github.com/walter-luo/balnexa';   // the public project's issue tracker
 const S = { navigated: false, me: null, tier: 0, cat: new Map(), menu: null, ledger: null, rows: new Map(), cfg: null,
@@ -165,11 +169,11 @@ async function report(code, extra = {}) {
 }
 function balanceRows(rows) {
   return h('ul', { class: 'rows', id: 'home-balances' }, rows.map((r) => h('li', { 'data-ac': r.account_currency_id || null },
-    h('span', { class: 'name' }, r.account_label, h('small', {}, [r.institution, r.currency].filter(Boolean).join(' · '))),
+    h('span', { class: 'name' }, dat(r.account_label), h('small', { class: 'data' }, [r.institution, r.currency].filter(Boolean).join(' · '))),
     h('span', { class: 'amt' }, money(r.currency, r.balance)))));
 }
 async function home() {
-  const hello = h('p', { class: 'hint', id: 'home-hello' }, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) }));
+  const hello = h('p', { class: 'hint', id: 'home-hello' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) }));
   screen('home.title', h('p', { class: 'hint' }, t('app.loading')));
   const month = today().slice(0, 7), M = monthRange(month);
   const got = {};
@@ -222,7 +226,7 @@ async function home() {
   const up = got.up;
   if (up) kids.push(h('section', { class: 'card', 'aria-labelledby': 'up-h' }, h('h2', { id: 'up-h' }, t('home.upcoming')),
     up.items.length ? h('ul', { id: 'home-upcoming', class: 'rows upcoming' }, up.items.map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date },
-      h('span', { class: 'name' }, x.payee, h('small', {}, `${x.due_date} · ${x.account_label}${x.category ? ` · ${x.category}` : ''}`)),
+      h('span', { class: 'name' }, dat(x.payee), h('small', {}, `${x.due_date} · `, dat(x.account_label), x.category ? ` · ${x.category}` : '')),
       h('span', { class: 'amt' }, `${x.currency} ${x.expected_amount}`))))
       : h('p', { class: 'empty', id: 'home-upcoming-none' }, t('home.upcoming.none')),
     h('p', { class: 'hint' }, t('home.upcoming.note'))));
@@ -1122,7 +1126,7 @@ async function settings() {
     [['en', 'English'], ['zh', '中文']].map(([k, lab]) => h('label', { class: 'radio', lang: k === 'zh' ? 'zh-Hans' : 'en' },
       h('input', { type: 'radio', name: 'lang', value: k, checked: i18n.current() === k, 'data-field': 'ui.lang',
         onchange: async () => { await i18n.load(k); render(); } }), lab)));
-  const kids = [h('h2', {}, t('settings.display')), sizes, langs, h('p', { class: 'hint', id: 'set-who' }, t('home.hello', { name: S.me.display_name, role: t(`role.${S.me.role}`) })),
+  const kids = [h('h2', {}, t('settings.display')), sizes, langs, h('p', { class: 'hint', id: 'set-who' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) })),
     h('button', { type: 'button', id: 'signout', onclick: signOut }, t('settings.signout'))];
   if (entry('bnx.q_config_status')) {
     try { kids.push(h('h2', {}, t('settings.config')), renderDetail(await api.query('config_status'), { name: 'config' })); } catch (e) { fail(e); }
@@ -1458,9 +1462,9 @@ async function unresolved() {
   const item = (x) => {
     const w = waiting.get(x.clearing_item_id);
     const li = h('li', { class: 'card uf', 'data-item': x.clearing_item_id, 'data-version': String(x.note_version) },
-      h('p', { class: 'name' }, `${x.account_label} · ${x.currency}`, h('small', {}, `${t(`unresolved.kind.${x.kind}`)} · ${t(`unresolved.dir.${x.direction}`)} · ${t('unresolved.opened', { date: x.opened })}`)),
+      h('p', { class: 'name' }, dat(x.account_label), ` · ${x.currency}`, h('small', {}, `${t(`unresolved.kind.${x.kind}`)} · ${t(`unresolved.dir.${x.direction}`)} · ${t('unresolved.opened', { date: x.opened })}`)),
       h('p', { class: 'amt' }, money(x.currency, x.open_amount)),
-      h('p', { class: 'note-text' }, x.note ? x.note : h('span', { class: 'empty' }, t('unresolved.no_note'))),
+      h('p', { class: 'note-text' }, x.note ? dat(x.note) : h('span', { class: 'empty' }, t('unresolved.no_note'))),
       w ? h('p', { class: 'note waiting' }, t('unresolved.waiting', { note: w.body.note || '—', state: t(`pending.state.${w.state}`) })) : '',
       canEdit ? h('button', { type: 'button', class: 'uf-edit', onclick: () => edit(x, w, li) }, t('unresolved.edit')) : '');
     return li;

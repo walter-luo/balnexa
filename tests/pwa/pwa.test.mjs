@@ -458,13 +458,18 @@ test('AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day 
 test('AT-UI-01 bilingual: 中文 switches every screen label and the document language; identities and amounts unchanged', async () => {
   const p = await page(owner);
   await open(p, 'accounts');
-  const en = await p.textContent('main table tbody');
+  // identities and amounts are the same in both languages; a status cell shows the chosen language (one language at a time)
+  const cells = () => p.$$eval('main table tbody td:not(.st)', (tds) => tds.map((td) => td.textContent));
+  const st = () => p.$$eval('main table tbody td.st', (tds) => tds.map((td) => td.textContent));
+  const en = await cells(), enSt = await st();
+  assert.ok(enSt.includes('ok') && enSt.includes('NO_OPENING'), enSt.join(' '));
   await p.click('#lang');
   await p.waitForFunction(() => document.documentElement.lang === 'zh-Hans');
   await open(p, 'home');
   assert.match(await p.textContent('main h1'), /首页/);
   await open(p, 'accounts');
-  assert.equal(await p.textContent('main table tbody'), en);
+  assert.deepEqual(await cells(), en);
+  assert.deepEqual(await st(), enSt.map((x) => ({ ok: '正常', NO_OPENING: '无期初余额' })[x] ?? x));
   await open(p, 'menu');
   assert.match(await p.textContent('main'), /8\. 与其他项目交接/);
   const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/pwa/public/app/i18n/zh-Hans.json'), 'utf8'));
@@ -1674,10 +1679,13 @@ const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
 const KEEP = new Set(['Balnexa', 'Google', 'Neon', 'Drive', 'Gmail', 'MCP', 'AI', 'API', 'CSV', 'PDF', 'JSON', 'PNG', 'JPEG', 'WebP',
   'SVG', 'HEIC', 'URL', 'UTC', 'ID', 'OAuth', 'ChatGPT', 'Claude', 'OpenAI', 'Anthropic', 'CRA', 'SIN', 'ITN', 'PIN', 'GIS',
   'CAD', 'USD', 'CNY', 'HKD', 'EUR', 'GBP', 'JPY', 'MB', 'KB', 'GB', 'TD', 'RBC', 'BMO', 'CIBC', 'HSBC', 'ICBC', 'R-BAL', 'T4',
-  'T5', 'RRSP', 'TFSA', 'FHSA', 'RESP', 'RDSP', 'GIC', 'ETF', 'NOTE_CONFLICT', 'A+', 'A−', 'OCR', 'QR']);
+  'T5', 'RRSP', 'TFSA', 'FHSA', 'RESP', 'RDSP', 'GIC', 'ETF', 'NOTE_CONFLICT', 'A+', 'A−', 'OCR', 'QR', 'WEBP', 'BAL', 'CA', 'US',
+  'CN', 'TCFO', 'EST', 'EDT', 'CST', 'CDT', 'MST', 'MDT', 'PST', 'PDT', 'AST', 'ADT', 'NST', 'NDT', 'GMT']);
+// the mail folders Balnexa reads are named by the household in Gmail and are shown as named (BR-IN-9)
+const FOLDERS = /@Banking( International)?/g;
 async function langViolations(p, lang) {
-  return p.evaluate(({ lang, keep }) => {
-    const CJK = /[\u3400-\u9fff\uf900-\ufaff]/, KEEP = new Set(keep), out = [];
+  return p.evaluate(({ lang, keep, fsrc }) => {
+    const CJK = /[\u3400-\u9fff\uf900-\ufaff]/, KEEP = new Set(keep), folders = new RegExp(fsrc, 'g'), out = [];
     const roots = [document.querySelector('header'), document.querySelector('main'), document.querySelector('nav'), document.getElementById('status')];
     const walker = (root) => document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (const root of roots.filter(Boolean)) {
@@ -1685,7 +1693,7 @@ async function langViolations(p, lang) {
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         const el = n.parentElement, txt = n.textContent.trim();
         if (!txt || !el) continue;
-        if (el.closest('[hidden], script, style, template')) continue;
+        if (el.closest('[hidden], script, style, template') || (el.checkVisibility && !el.checkVisibility())) continue;   // not shown
         if (el.closest('[lang]') && el.closest('[lang]') !== document.documentElement
           && !el.closest('[lang]').getAttribute('lang').startsWith(lang === 'en' ? 'en' : 'zh')) {
           if (el.closest('#lang, .radio')) continue;             // the language picker names the other language in that language
@@ -1695,13 +1703,13 @@ async function langViolations(p, lang) {
         if (lang === 'en') {
           if (CJK.test(txt)) out.push(`${data ? 'data' : 'ui'} ${where}: ${txt.slice(0, 80)}`);
         } else if (!data) {
-          const bad = (txt.match(/[A-Za-z]{2,}[A-Za-z_]*/g) || []).filter((x) => !KEEP.has(x) && !/^(RP|AT)$/.test(x));
+          const bad = (txt.replace(folders, '').match(/[A-Za-z]{2,}[A-Za-z_]*/g) || []).filter((x) => !KEEP.has(x) && !/^(RP|AT)$/.test(x));
           if (bad.length) out.push(`ui ${where}: ${txt.slice(0, 80)} [${[...new Set(bad)].slice(0, 6).join(' ')}]`);
         }
       }
     }
     return out;
-  }, { lang, keep: [...KEEP] });
+  }, { lang, keep: [...KEEP], fsrc: FOLDERS.source });
 }
 
 test('AT-UI-03 one language at a time: no Chinese on any English screen and no English screen text on any Chinese screen', async () => {

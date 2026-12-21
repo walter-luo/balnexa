@@ -1002,11 +1002,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "2fcd75b58604767f4241e498f326c1370de7a6bc3ca3b8f9d470db75f2f52217"
+    "sha256": "93e0cfae16fef0af771426d440fbce31397d9bead572ae7e3ffc9e29b2a1fcae"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "e17355f4d46d1a97433e3b62c7982cfa04e8c25b397a0d13c4152c3e80155437"
+    "sha256": "33c21b22c945efb9430276ba49a76f13ede6b84d8efb60ff38deae1f6f8e17d9"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1038,7 +1038,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/main.js",
-    "sha256": "87a260fb320600780e4a211f711612d2aa8f627cf4426b857e4b740d79532227"
+    "sha256": "027a2629cde2dfa812775161e7cbd473eb953731c79f8d822300877dde3bfb5d"
    },
    {
     "path": "apps/pwa/public/app/js/offline.js",
@@ -1227,7 +1227,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "70a81ffa648f5d6e10d31ef1a198afb79b97b42008171ee4acd4eab8e351e42c"
+  "sha256": "ec39e4fb15c03b87e288a688a4db76bf26c241fdb5977652969122aeb1d4bdf8"
  },
  "worker": {
   "supports_schema": {
