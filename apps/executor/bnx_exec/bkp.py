@@ -362,8 +362,10 @@ def restore_into(vault, name, identity, provisioner, target_name, out_dir, workd
         pc = restore.post_checks(tgt)
         got = restore.header_facts(tgt.dsn("bnx_backup"))
         mism = restore.header_compare(tgt.dsn("bnx_backup"), facts, got)
-        if pc["audit_verify"] != 0 or mism:
-            raise BkpError("POST_CHECK: " + ("audit" if pc["audit_verify"] else ",".join(mism[:5])))
+        bad = restore.post_check_failure(pc)
+        if bad or mism:
+            raise BkpError("POST_CHECK: " + ({"AUDIT_VERIFY": "audit", "FX_PROVENANCE": "fx_provenance"}[bad] if bad
+                                             else ",".join(mism[:5])))
         orig = restore_originals(vault, m, identity, os.path.join(out_dir, "originals"), workdir)
         for sub in ("docs", "config"):
             if os.path.isdir(os.path.join(xdir, sub)):

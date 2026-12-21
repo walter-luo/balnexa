@@ -12,6 +12,8 @@ byte limit, failure mapping, opt-in flag, an older schema) is the node case UT-F
 EVIDENCE/fx_feed_live/."""
 import datetime as dt
 import json
+import os
+import sys
 import threading
 import time
 from decimal import Decimal
@@ -22,6 +24,9 @@ import harness as h
 import run_br_acceptance as R
 import br_cases_wp2 as W2
 import br_cases_wp12 as W12
+
+sys.path.insert(0, os.path.join(h.ROOT, "apps", "executor"))
+from bnx_exec import restore as EXEC_RESTORE  # noqa: E402
 
 
 def _definer_all(H, q, p=None):
@@ -167,7 +172,7 @@ def scenario(server, fx, H):
     F = fx["fx_feed"]
     V = Valet(F)
     act = {"steps": {}, "saved_report": {}}
-    facts = {"failed_changed": [], "waited": None, "last_request": None}
+    facts = {"failed_changed": [], "waited": None, "last_request": None, "restored": set()}
     for e in fx["events"]:
         W2.apply(H, e)
     snaps = {}
@@ -214,6 +219,19 @@ def scenario(server, fx, H):
                                  "(select m.id from bnx.member m where m.role = 'owner'), bnx.next_version())",
                               (q["base"], q["quote"], q["rate"], q["as_of"], q["source"]))
             continue
+        if "restored_quote" in step:                     # loaded by a restore (no trigger) naming no valid download (review N9)
+            first = _definer_all(H, "select run_id::text from bnx.fx_feed_run where outcome = 'RECORDED' order by at limit 1")[0][0]
+            with H.definer() as cx:
+                cx.execute("set bnx.restore_mode = 'on'")
+                for q in step["restored_quote"]:
+                    run = first if q["run"] == "the first recorded run" else q["run"]
+                    facts["restored"].add(cx.execute(
+                        "insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, recorded_version) "
+                        "values (gen_random_uuid(), %s, 'CAD', %s, %s, 'BoC Valet', 'REFERENCE', jsonb_build_object('fx_feed_run', "
+                        "%s::text, 'series', 'FX' || %s || 'CAD'), bnx.next_version()) returning id::text",
+                        (q["base"], q["rate"], q["as_of"], run, q["base"])).fetchone()[0])
+                cx.commit()
+            continue
         if step.get("check") == "saved_report":
             st = H.q(H.owner, "snapshot_status", snapshot_id=snaps[step["snapshot"]])
             act["saved_report"][name] = {"status": st["status"], "reasons": sorted(st.get("reasons") or [])}
@@ -245,9 +263,10 @@ def scenario(server, fx, H):
                     "rate_date": x["rate_date"], "source": x["rate_source"], "value": x["value"]}
     act["expected_dates"] = {s: str(_definer_all(H, "select bnx.fx_feed_expected_date(%s::timestamptz)", (s,))[0][0])
                              for s in F["expected_dates"]}
-    act["quotes"] = sorted(f"{b} {d} {r}" for b, d, r in _definer_all(
-        H, "select base, as_of::text, trim_scale(rate)::text from bnx.fx_quote where source = 'BoC Valet' and quality = 'REFERENCE'"
-           " and quote = 'CAD' and recorded_by is null and evidence_ref ? 'fx_feed_run'"))
+    act["quotes"] = sorted(f"{b} {d} {r}" for b, d, r in _definer_all(           # the Bank's quotes, by the one rule (review N8)
+        H, "select q.base, q.as_of::text, trim_scale(q.rate)::text from bnx.fx_quote q where bnx.fx_bank_quote(q)"))
+    act["provenance"] = sorted(f"{b} {d} {p}" for b, d, p in _definer_all(
+        H, "select q.base, q.as_of::text, x.problem from bnx.fx_feed_provenance_problems() x join bnx.fx_quote q on q.id = x.quote_id"))
     act["coverage"] = {s: {"covered_from": str(f), "covered_to": str(t)} for s, f, t in _definer_all(
         H, "select series, covered_from, covered_to from bnx.fx_feed_covered() order by series")}
     act["notices"] = {
@@ -398,11 +417,20 @@ def negatives(H, F, facts):
     log = _definer_all(H, "select count(*), count(*) filter (where length(line) between 10 and 500 and line like '%%| FX_FEED |%%Bank of Canada FX%%'), "
                           "(select count(*) from bnx.fx_feed_run) from bnx.oplog_line where source_kind = 'FX_FEED'")[0]
     neg["one operating-log line per run"] = log[0] == log[1] == log[2]
-    neg["every downloaded quote names its recorded run"] = _definer_all(
-        H, "select count(*) from bnx.fx_quote q where q.recorded_by is null and not exists (select 1 from bnx.fx_feed_run r "
-           "where r.run_id = (q.evidence_ref->>'fx_feed_run')::uuid and r.outcome = 'RECORDED' "
-           "and r.recorded_version = q.recorded_version and q.evidence_ref->>'series' = any(r.series))")[0][0] == 0
-    neg["no provenance problem before the restore"] = _definer_all(H, "select count(*) from bnx.fx_feed_provenance_problems()")[0][0] == 0
+    neg["every quote a download recorded is the Bank's by the rule"] = _definer_all(
+        H, "select count(*) from bnx.fx_quote q join bnx.fx_feed_run r on r.run_id::text = q.evidence_ref->>'fx_feed_run' "
+           "and r.recorded_version = q.recorded_version where q.recorded_by is null and not bnx.fx_bank_quote(q)")[0][0] == 0
+    neg["the provenance check names exactly the restored rows of the scenario"] = {p for (p,) in _definer_all(
+        H, "select quote_id::text from bnx.fx_feed_provenance_problems()")} == facts["restored"] and len(facts["restored"]) == 3
+    # re-review N9: the Executor's restore and restore drill run the same check after loading, and fail on any row it names
+    class Target:
+        def dsn(self, role):
+            return h.dsn(H.server, role, H.br_db)
+    pc = EXEC_RESTORE.post_checks(Target())
+    neg["the restore post-check counts the restored rows and fails the restore (FX_PROVENANCE)"] = (
+        pc["fx_provenance_problems"] == 3 and EXEC_RESTORE.post_check_failure(pc) == "FX_PROVENANCE")
+    neg["control: the post-check passes when every stored quote keeps the rule"] = EXEC_RESTORE.post_check_failure(
+        dict(pc, fx_provenance_problems=0)) is None
     # a restore loads rows without the trigger (review N3): the same rule over the stored rows names what it would refuse, and
     # neither row is ever read (Owner decision 2026-12-21): a direct non-CAD quote, and a typed reference quote naming a run
     before = {k: H.q(H.owner, "fx_rate", **q) for k, q in (("EUR->USD", dict(base="EUR", quote="USD", date="2026-02-26")),
@@ -418,7 +446,7 @@ def negatives(H, F, facts):
                    "(select version from bnx.ledger_state))", (run1,))
         cx.commit()
     neg["after a restore: the stored rows the rule refuses"] = sorted(p for (p,) in _definer_all(
-        H, "select problem from bnx.fx_feed_provenance_problems()")) == ["MEMBER_QUOTE_NAMES_RUN", "RUN_REFERENCE_INVALID"]
+        H, "select problem from bnx.fx_feed_provenance_problems()")) == ["MEMBER_QUOTE_NAMES_RUN"] + ["RUN_REFERENCE_INVALID"] * 4
     after = {k: H.q(H.owner, "fx_rate", **q) for k, q in (("EUR->USD", dict(base="EUR", quote="USD", date="2026-02-26")),
                                                          ("USD->CAD", dict(base="USD", quote="CAD", date="2026-02-26")))}
     neg["a direct non-CAD quote is never read (only the cross through CAD)"] = (
@@ -432,13 +460,26 @@ def negatives(H, F, facts):
 
 
 # One rule of 9090 changed at a time (the text replaced must occur exactly once in the function): the feed case must then
-# fail. Each line names the review finding the rule answers (PR #99 review and re-review, 2026-12-21) or the Owner decision.
-# Not here: the claim's clock and boundary (review N2) and the quote's date and version in its run (review N3) are refusals,
-# checked by the feed case's negative assertions; the count from the last publication before the window (review N1) gives the
-# same result as the count inside the window whenever coverage stops at the last publication, as it now does.
+# fail. Each line names the review finding the rule answers (PR #99 review, re-review and third review, 2026-12-21) or the
+# Owner decision. Not here: the claim's clock and boundary (review N2) and the quote's date and version in its run (review N3)
+# are refusals, checked by the feed case's negative assertions; the count from the last publication before the window (review
+# N1) gives the same result as the count inside the window whenever coverage stops at the last publication, as it now does.
 MUTANTS = [
     ("a typed reference quote is read (Owner decision 2026-12-21)", "bnx.fx_reference_pair(character,character,date,bigint)",
-     "and q.quality = 'REFERENCE' and q.recorded_by is null and q.source = 'BoC Valet'", "and q.quality = 'REFERENCE'"),
+     "continue when not bnx.fx_bank_quote(q);", "continue when q.recorded_by is null and not bnx.fx_bank_quote(q);"),
+    ("a restored quote without a valid download is read (review N9)", "bnx.fx_reference_pair(character,character,date,bigint)",
+     "continue when not bnx.fx_bank_quote(q);", "continue when q.recorded_by is not null or q.source <> 'BoC Valet';"),
+    ("a typed quote with the Bank's source name counts as recorded (review N8)", "bnx.wrk_record_fx_feed(jsonb)",
+     "and q.as_of = x.d and bnx.fx_bank_quote(q)", "and q.as_of = x.d and q.quality = 'REFERENCE' and q.source = 'BoC Valet'"),
+    ("plausibility against a typed quote with the Bank's source name (review N8)", "bnx.wrk_record_fx_feed(jsonb)",
+     "and q.as_of >= x.d - 31 and bnx.fx_bank_quote(q)", "and q.as_of >= x.d - 31 and q.quality = 'REFERENCE' and q.source = 'BoC Valet'"),
+    ("a restored quote counts in the publication calendar (review N9)", "bnx.wrk_record_fx_feed(jsonb)",
+     "and q.as_of between d0 - 14 and d1 + 14 and bnx.fx_bank_quote(q)",
+     "and q.as_of between d0 - 14 and d1 + 14 and q.quality = 'REFERENCE' and q.recorded_by is null"),
+    ("a series owes only the answer's publication dates (review N10)", "bnx.wrk_record_fx_feed(jsonb)",
+     "into owed from unnest(cal) u(pd)", "into owed from unnest(pub) u(pd)"),
+    ("a stored Bank rate does not count for its series (review N10)", "bnx.wrk_record_fx_feed(jsonb)",
+     "and bnx.fx_bank_quote(q));", "and false);"),
     ("the Owner may type a reference rate (Owner decision 2026-12-21)", "bnx.cmd_record_fx_quote(jsonb,jsonb)",
      "if qu in ('REFERENCE','STALE') then", "if false then"),
     ("a recent date without a series' rate is a gap at once (finding 1)", "bnx.wrk_record_fx_feed(jsonb)",
@@ -449,6 +490,9 @@ MUTANTS = [
      "else coalesce((select max(u.pd) from unnest(cal) u(pd) where u.pd between d0 and dlim), d0 - 1) end;", "else dlim end;"),
     ("the expected date published within a day is not covered (review N1)", "bnx.wrk_record_fx_feed(jsonb)",
      "conf := case when d1 = any(cal) then d1", "conf := case when false then d1"),
+    ("an answer with nothing new ends a failure streak (finding 5)", "bnx.wrk_record_fx_feed(jsonb)",
+     "where g.outcome = 'RECORDED' or (g.outcome = 'NO_NEW_DATA' and g.covered_to >= g.expected_date)",
+     "where g.outcome <> 'FAILED'"),
     ("an unrequested series in an observation is ignored (finding 4)", "bnx.wrk_record_fx_feed(jsonb)",
      "if exists (select 1 from jsonb_object_keys(o) k2 where k2 <> 'd' and not k2 = any(ser)) then reason := 'SERIES_UNEXPECTED'; exit obs; end if;",
      ""),
@@ -460,9 +504,9 @@ MUTANTS = [
     ("two ticks may both claim (finding 5)", "bnx.wrk_fx_feed_due(jsonb)", "why := 'IN_PROGRESS';", "why := null;"),
     ("no plausibility check (finding 8)", "bnx.wrk_record_fx_feed(jsonb)", "(x.r < prev / 2 or x.r > prev * 2)", "false"),
     ("any later rate changes a saved report (finding 7)", "bnx.snapshot_status_reasons(bnx.report_snapshot)",
-     "and f.as_of <= coalesce(x.d, (s.created_at at time zone 'UTC')::date))", "and true)"),
-    ("a report without an as-of date is never changed (finding 7)", "bnx.snapshot_status_reasons(bnx.report_snapshot)",
-     "and f.as_of <= coalesce(x.d, (s.created_at at time zone 'UTC')::date))", "and f.as_of <= x.d)"),
+     "and (x.d is null or f.as_of <= x.d))", "and true)"),
+    ("a report without an as-of date is cut at its creation date (finding 7)", "bnx.snapshot_status_reasons(bnx.report_snapshot)",
+     "and (x.d is null or f.as_of <= x.d))", "and f.as_of <= coalesce(x.d, (s.created_at at time zone 'UTC')::date))"),
 ]
 
 

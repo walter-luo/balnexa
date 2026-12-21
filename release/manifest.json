@@ -616,7 +616,7 @@
   {
    "file": "9090_v2_fx_reference_feed.sql",
    "min_worker_release": "V2.0-R02",
-   "sha256": "facabe4d58c5cce213e78e6cebfa6f9d68c93319f25542e05d36be6e2e083e54",
+   "sha256": "ed8ca139287a8801d03b041670e7a8dac1f017063431a6a54c1a1ca5cb98c16e",
    "version": "9090"
   }
  ],
@@ -888,7 +888,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/bkp.py",
-    "sha256": "868b6d53dbf2b4ab8725ebd7a4bff0cfee240746c581a859fa804f8fbec1af1d"
+    "sha256": "4ce07f825aa1deda5bf7cac7c2b94827652e968e249bf1fd55e43f0a6c7fed70"
    },
    {
     "path": "apps/executor/bnx_exec/copydump.py",
@@ -924,7 +924,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/jobs.py",
-    "sha256": "b8ebf50981736b3cbd0c554a1963d11c3c9e138b491854cf9cbeda6266257940"
+    "sha256": "f828d264220acf0e20bd6644f07d93e827ce918142b8eedfe83ad9f22e98f816"
    },
    {
     "path": "apps/executor/bnx_exec/neon.py",
@@ -952,7 +952,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/restore.py",
-    "sha256": "913ae29a79048e3faa76a077724352d55334ffbffb799bb7df813028dfb9b381"
+    "sha256": "569973927c49c4b2cebb39117a871e954a14c65e79e4af8ce1023cd56a5fc9ae"
    },
    {
     "path": "apps/executor/bnx_exec/runner.py",
@@ -1233,7 +1233,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "087808f7a8bfd89f6f88f2cbbcf19b95930222e69a45679b5812ea6c9ff87deb"
+  "sha256": "abc54782dd3f7224c1d8b55bbc2101596aabf936f070dd6aeef33f3fb939745c"
  },
  "worker": {
   "supports_schema": {

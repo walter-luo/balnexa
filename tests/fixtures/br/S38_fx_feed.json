@@ -174,6 +174,11 @@
     "base": "ISK",
     "date": "2026-02-13",
     "quote": "CAD"
+   },
+   "a restored rate without a valid download is not read": {
+    "base": "USD",
+    "date": "2026-02-21",
+    "quote": "CAD"
    }
   },
   "refused_requests": [
@@ -658,6 +663,14 @@
     }
    },
    {
+    "name": "retry friday: an empty answer for the late series",
+    "now": "2026-02-13T23:30:00Z",
+    "answer": {
+     "status": 200,
+     "observations": []
+    }
+   },
+   {
     "name": "saturday: a late series fetched again, a revised rate",
     "now": "2026-02-14T22:30:00Z",
     "answer": "valet",
@@ -768,6 +781,57 @@
     ]
    },
    {
+    "name": "typed rates from before this release under the Bank's source name",
+    "now": "2026-02-17T22:33:40Z",
+    "typed_reference": [
+     {
+      "base": "USD",
+      "quote": "CAD",
+      "as_of": "2026-02-19",
+      "rate": "1.3699",
+      "source": "BoC Valet"
+     },
+     {
+      "base": "EUR",
+      "quote": "CAD",
+      "as_of": "2026-02-17",
+      "rate": "0.6800",
+      "source": "BoC Valet"
+     },
+     {
+      "base": "USD",
+      "quote": "CAD",
+      "as_of": "2026-02-24",
+      "rate": "1.5000",
+      "source": "BoC Valet"
+     }
+    ]
+   },
+   {
+    "name": "rates restored without a valid download",
+    "now": "2026-02-17T22:33:50Z",
+    "restored_quote": [
+     {
+      "base": "USD",
+      "as_of": "2026-02-21",
+      "rate": "1.2500",
+      "run": "the first recorded run"
+     },
+     {
+      "base": "USD",
+      "as_of": "2026-02-23",
+      "rate": "1.3705",
+      "run": "not-a-uuid"
+     },
+     {
+      "base": "EUR",
+      "as_of": "2026-02-18",
+      "rate": "0.7000",
+      "run": "00000000-0000-4000-8000-000000000000"
+     }
+    ]
+   },
+   {
     "name": "report saved before later rates",
     "now": "2026-02-17T22:34:00Z",
     "check": "saved_report",
@@ -804,6 +868,13 @@
     "answer": "valet",
     "withhold_from": "2026-02-18",
     "date_only": true
+   },
+   {
+    "name": "friday: a timeout during the outage",
+    "now": "2026-02-20T23:30:00Z",
+    "answer": {
+     "error": "TIMEOUT"
+    }
    },
    {
     "name": "monday: nothing published",
@@ -1115,7 +1186,6 @@
   "fx_feed.steps.back after the outage.run.gaps": "1",
   "fx_feed.steps.back after the outage.run.recorded": "53",
   "fx_feed.steps.two ticks at once.second.reason": "IN_PROGRESS",
-  "fx_feed.saved_report.older report after the revision.status": "CURRENT",
   "fx_feed.saved_report.old report after the revision.status": "STALE",
   "fx_feed.positions.2026-02-17 JPY USD.value": "179580",
   "fx_feed.rates.inverse of the Bank's rate.rate": "0.7293946025",
@@ -1129,10 +1199,25 @@
   "fx_feed.steps.friday.run.coverage.FXJPYCAD": "2026-02-12",
   "fx_feed.steps.monday: nothing published.run.outcome": "NO_NEW_DATA",
   "fx_feed.steps.monday: nothing published.run.covered_to": "2026-02-17",
-  "fx_feed.steps.outage, third failure.run.alerted": "True",
   "fx_feed.saved_report.report saved before a revised rate.status": "CURRENT",
   "fx_feed.saved_report.report as of the revised date.status": "STALE",
-  "fx_feed.owner_reference.CAD->USD 2026-02-20": "FX_REFERENCE_BANK_ONLY"
+  "fx_feed.owner_reference.CAD->USD 2026-02-20": "FX_REFERENCE_BANK_ONLY",
+  "fx_feed.saved_report.older report after the revision.status": "STALE",
+  "fx_feed.steps.outage, second failure.run.alerted": true,
+  "fx_feed.steps.outage, third failure.run.alerted": false,
+  "fx_feed.steps.outage, third failure.run.failures_in_a_row": 4,
+  "fx_feed.steps.friday: a timeout during the outage.run.failures_in_a_row": 1,
+  "fx_feed.steps.retry friday: an empty answer for the late series.run.outcome": "NO_NEW_DATA",
+  "fx_feed.steps.retry friday: an empty answer for the late series.run.coverage.FXJPYCAD": "2026-02-12",
+  "fx_feed.steps.retry friday: an empty answer for the late series.run.coverage.FXUSDCAD": "2026-02-13",
+  "fx_feed.steps.back after the outage.run.revised": 0,
+  "fx_feed.provenance": [
+   "EUR 2026-02-18 RUN_REFERENCE_INVALID",
+   "USD 2026-02-21 RUN_REFERENCE_INVALID",
+   "USD 2026-02-23 RUN_REFERENCE_INVALID"
+  ],
+  "fx_feed.rates.a restored rate without a valid download is not read.rate": "1.371",
+  "fx_feed.rates.a restored rate without a valid download is not read.rate_date": "2026-02-20"
  },
- "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3683 (the revised USD rate) = 1.07827230870...; an inverse is 1 / rate at 10 decimals; typed reference quotes (refused now, or stored before this release) are never read, so the newest Bank rate on or before the date applies; the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series. The rolling outage: daily requests from 2026-02-18 see no publication; coverage stays at 2026-02-17 and the fourth weekday without one (the request of 2026-02-24 after 17:00 Toronto counts 18, 19, 20 and 23 February) fails the run; the third failure raises the notice."
+ "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3683 (the revised USD rate) = 1.07827230870...; an inverse is 1 / rate at 10 decimals; typed reference quotes (refused now, or stored before this release) are never read, so the newest Bank rate on or before the date applies; the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series. The rolling outage: daily requests from 2026-02-18 see no publication; coverage stays at 2026-02-17 and the fourth weekday without one (the request of 2026-02-24 after 17:00 Toronto counts 18, 19, 20 and 23 February) fails the run; a timeout on the Friday evening of the outage is the first failure of the streak (the empty answers between do not end it), so the second PUBLICATION_GAP failure is the third in a row and raises the notice. Rates typed before this release under the Bank's source name (USD 2026-02-19 equal to the Bank's, EUR 2026-02-17 at 0.68, USD 2026-02-24 at 1.50) and rows restored without a valid download (USD 2026-02-21 at 1.25, USD 2026-02-23, EUR 2026-02-18) are never the Bank's: the download after the outage records all 53 Bank rates with no revision, and USD on Saturday 2026-02-21 reads Friday's 1.3710. The Friday retry for the late JPY rate gets an empty answer: Friday is a known publication date (USD recorded), so JPY still owes it and its coverage stays at 2026-02-12. A report saved before as-of dates were stored is changed by any later rate, so both such reports are STALE after the Saturday revision."
 }

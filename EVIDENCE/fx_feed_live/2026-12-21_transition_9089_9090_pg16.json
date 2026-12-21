@@ -24,7 +24,7 @@
  "head_before": "9089",
  "note": "Synthetic household on a local database; public Bank of Canada Valet data; no household data.",
  "quotes": 2205,
- "run_at": "2026-12-21T14:34:51+00:00",
+ "run_at": "2026-12-21T17:59:20+00:00",
  "runs": [
   [
    "RECORDED",
@@ -32,9 +32,9 @@
   ]
  ],
  "server": "pg16",
- "tick_at": "2026-12-21T12:01:00+00:00",
+ "tick_at": "2026-12-21T15:01:00+00:00",
  "tick_on_9089": {
-  "at": "2026-12-21T12:01:00+00:00",
+  "at": "2026-12-21T15:01:00+00:00",
   "kv": {
    "bnx:drained": "0"
   },
@@ -82,7 +82,7 @@
   }
  },
  "tick_on_9090": {
-  "at": "2026-12-21T12:01:00+00:00",
+  "at": "2026-12-21T15:01:00+00:00",
   "kv": {
    "bnx:drained": "0"
   },
@@ -121,7 +121,7 @@
     "reason": "FORWARD",
     "recorded": 81,
     "revised": 0,
-    "run_id": "f66ea04a-b472-4050-b0aa-c6baf6c6501c",
+    "run_id": "7ffc175a-beb8-49d4-94bc-67068eaab556",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2026-12-08&end_date=2026-12-18"
    },
    "hint": 0,
@@ -176,7 +176,7 @@
     "reason": "BACKFILL",
     "recorded": 2124,
     "revised": 0,
-    "run_id": "2bcd7e89-515f-4507-8227-5eef6a79330e",
+    "run_id": "87d023b5-a1f5-41ea-afd4-31a23277b115",
     "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2025-12-25&end_date=2026-12-07"
    },
    "tick": 1

@@ -810,6 +810,8 @@ HELPERS_NOT_IN_DISPOSITION = {
     # 9090 after the PR #99 review: claims, per-series coverage, newest-quote lookup, run-reference trigger
     "bnx.fx_feed_claim", "bnx.fx_feed_coverage", "bnx.fx_feed_covered", "bnx.fx_feed_weekdays", "bnx.fx_feed_provenance_problems",
     "bnx.fx_reference_pair", "bnx.fx_reference_step", "bnx.trg_fx_quote_feed_run",
+    # 9090 after the third review (N8, N9): one Bank-provenance rule for every read of a downloaded rate
+    "bnx.fx_bank_quote",
 }
 
 
