@@ -156,7 +156,9 @@ not a real 9089 database); (2) apply 9090; (3) the next backstop tick downloads.
 - Regression: full runs at `a30842e` on PG16 C, PG17 C and PG17 ICU (EVIDENCE/regression/2026-12-21_a30842e_*):
   695 and 373 pass; 2 tests failed on every server, both stale test lists (AT-INV-01 helper list, AT-BR-LIFE
   br_gate registry without the S38 mutation variant). Fixed in the next commit; AT-INV-01, AT-BR-LIFE and AT-BR-S38
-  rerun on all three servers: PASS. The full combined regression runs after PR #98 is merged.
+  rerun on all three servers: PASS.
+- Combined regression after PR #98 was merged into main (`f48bd2d`, EVIDENCE/regression/2026-12-21_f48bd2d_*):
+  PG16 C + PG17 C 709 pass, 0 fail; PG17 ICU en-US 380 pass, 0 fail; BR acceptance 56/56 leaves on each server.
 
 ## Live qualification (review finding 11)
 
