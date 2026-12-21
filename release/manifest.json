@@ -614,7 +614,7 @@
    "version": "9089"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R02",
+ "pwa_shell": "bnx-shell-V2.0-R02-cc243a19691e",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -966,7 +966,7 @@
    },
    {
     "path": "apps/pwa/public/app/app.css",
-    "sha256": "0f59e5fc798e43910f3349b6acf82c627274ff08f04d1a8a041bd0244b08f047"
+    "sha256": "8e9fdb272240a3d96ff9b6e329630342d645fc53adf72142a72d087a55881848"
    },
    {
     "path": "apps/pwa/public/app/fonts/OFL-DM-Serif-Display.txt",
@@ -1002,11 +1002,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "2fcd75b58604767f4241e498f326c1370de7a6bc3ca3b8f9d470db75f2f52217"
+    "sha256": "b00a7b57133947ad547708b2540f9c165b6785df61492ddc61e7e4b05afdb457"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "e17355f4d46d1a97433e3b62c7982cfa04e8c25b397a0d13c4152c3e80155437"
+    "sha256": "5a63b7d4e2032ac2826db079ee1bf5e4a52420728ba56a1c38127771a22d0f14"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1034,11 +1034,11 @@
    },
    {
     "path": "apps/pwa/public/app/js/i18n.js",
-    "sha256": "4e79b2f8cdb60c182840b96fcfbefa612dc6881d2257cb0c1e23a938309332ec"
+    "sha256": "0faa3d2570c3830ed2803c5e89baca38082776b0678ccd228db6b00979a598c3"
    },
    {
     "path": "apps/pwa/public/app/js/main.js",
-    "sha256": "f3a8426d89149e7c593900a8ccf8bd313ca168bdc3b4b79766ca16f68bbbb87e"
+    "sha256": "0473a3af86e437215aa6d52563bf7e204ae1897cdd28733bce88ad0bfd54ba63"
    },
    {
     "path": "apps/pwa/public/app/js/offline.js",
@@ -1050,11 +1050,15 @@
    },
    {
     "path": "apps/pwa/public/app/js/render.js",
-    "sha256": "1aac18f9eeebc80b3776ad4328d97e4708131a34c5ade1fcac0b73b91ee65ae4"
+    "sha256": "32fa26f568a461ce656b970e55478c214c46d6d0905ef25e952e70976074e016"
    },
    {
     "path": "apps/pwa/public/app/manifest.webmanifest",
-    "sha256": "0e8bcfdd16ba11ebcd94ebc75293145198ba2181ea0809e43cb30d4547eb93fa"
+    "sha256": "39f27b08685e1988ac620c9f8aa278cf74342a13226cf8ea2449b36c5b5817d4"
+   },
+   {
+    "path": "apps/pwa/public/app/manifest.zh-Hans.webmanifest",
+    "sha256": "2916f1b6b1ad637d4de88b17e6d23f57cadf1a44faf27432a4c1f686468757af"
    },
    {
     "path": "apps/pwa/public/app/menu.json",
@@ -1062,7 +1066,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "cd8830d706c7e265336b67947c5c13b1628088160248d766b0a07d1c2aab6fad"
+    "sha256": "f66ceac7b1efe041bd961960326e4564cb1d28f90c61c60976490d5d85cbbd84"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1114,7 +1118,7 @@
    },
    {
     "path": "apps/worker/src/index.js",
-    "sha256": "5ce16cad3ff298dd610540e382c48b96872def0a44e208658791f01f479b7abf"
+    "sha256": "313a4d7dd2804d3c7c2602f1c0212db2d35e5aa745317feb8638455b6f277a0d"
    },
    {
     "path": "apps/worker/src/jwt.js",
@@ -1126,7 +1130,7 @@
    },
    {
     "path": "apps/worker/src/oauth.js",
-    "sha256": "ba0e9f32daaaf9947337b51cf428593010de56b2d3dcb23adb286d1b5ea7f5b6"
+    "sha256": "613524dd2e8e36c678a47b3d60ffcdeadb86f0f681689159d15a8a21014201fe"
    },
    {
     "path": "apps/worker/src/r2presign.js",
@@ -1223,7 +1227,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "48b72117170aed16041cbf061d461fa20d3727706cf011fe610dd3ea4f82bc1e"
+  "sha256": "5596794d7230ee726ed69d45b58be910671116d03e255dda10b168e51935d778"
  },
  "worker": {
   "supports_schema": {
