@@ -41,6 +41,8 @@ a:hover { color: var(--fg); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .75rem 1.25rem;
   border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; font: 400 1.375rem/1.2 var(--display); color: var(--accent); min-width: 0; }
+/* one language at a time (Owner 2026-12-21): the name in the chosen language only, 账知家 or Balnexa */
+html[lang=en] .brand > span[lang=zh-Hans], html[lang=zh-Hans] .brand > span[lang=en] { display: none; }
 .brand img { max-height: 2.25rem; max-width: min(6rem, 25vw); width: auto; object-fit: contain; border-radius: var(--radius); }
 .user { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .9375rem; }
 .user .who { color: var(--muted); }
@@ -153,7 +155,8 @@ tr.clickable:hover, tr.clickable:focus { background: var(--card); }
 .st-STALE::before, .st-frozen::before { content: "◐ "; color: var(--warn); }
 .st-ACCESS_REVOKED::before, .st-FAIL::before, .st-FAILED::before { content: "✕ "; color: var(--err); }
 dl.detail { display: grid; grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr); gap: .25rem .75rem; margin: 0; }
-dl.detail dt { font-weight: 600; color: var(--muted); }
+dl.detail dt { font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+html.big dl.detail { grid-template-columns: minmax(0, 1fr); }   /* 200 % text: the name above its value, like table cards */
 dl.detail dd { margin: 0; overflow-wrap: anywhere; }
 dl.nested { grid-template-columns: minmax(0, 1fr); border-left: 2px solid var(--line); padding-left: .5rem; }
 pre.block { white-space: pre-wrap; background: var(--card); padding: .5rem; border-radius: var(--radius); max-height: 22.5rem; overflow: auto; }
@@ -171,6 +174,8 @@ ol.calendar .tt { overflow-wrap: anywhere; color: var(--muted); }
 html.big ol.calendar .tt { display: none; }             /* at a large text size a day shows its number and count; the list below has the rest */
 .offline-banner { display: none; margin: 0; padding: .5rem 1rem; background: var(--warn); color: #14201a; }
 body.offline .offline-banner { display: block; }
+.update-banner { margin: 0; padding: .5rem 1rem; background: var(--warn); color: #14201a; }
+.update-banner button { margin-left: .5rem; }
 details summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; }
 ul.upcoming { padding-left: 1.25rem; }
 
