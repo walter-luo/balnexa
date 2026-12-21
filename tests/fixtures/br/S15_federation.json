@@ -12,7 +12,7 @@
          "accounts": {"B1": {"kind": "bank_deposit", "currency": "CAD", "institution": "Synthetic Bank B"},
                       "B2": {"kind": "bank_deposit", "currency": "USD", "institution": "Synthetic Bank B"}}}
   },
-  "fx_quotes": [{"at": "B", "base": "USD", "quote": "CAD", "as_of": "2026-03-31", "rate": "1.36", "source": "Synthetic reference rate"}],
+  "fx_quotes": [{"at": "B", "base": "USD", "quote": "CAD", "as_of": "2026-03-31", "rate": "1.36", "source": "BoC Valet"}],
   "steps": [
    {"do": "event", "at": "A", "type": "opening", "account": "A1", "amount": "1000.00", "date": "2026-01-01"},
    {"do": "event", "at": "B", "type": "opening", "account": "B1", "amount": "0.00", "date": "2026-01-01"},

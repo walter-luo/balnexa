@@ -203,8 +203,8 @@ def s15(server, fx, exp):
             names.update({a["account_currency_id"]: an for an, a in i.H.acs.items()})
         for x in fed.get("fx_quotes", []):
             H = inst[x["at"]].H
-            H.cmd(H.owner, "record_fx_quote", base=x["base"], quote=x["quote"], as_of=x["as_of"], rate=x["rate"], quality="REFERENCE",
-                  source=x["source"])
+            assert x["quote"] == "CAD" and x["source"] == "BoC Valet", x   # CR-10 decision B: reference rates come from the Bank
+            H.bank_rate(x["base"], x["as_of"], x["rate"])
         legs, views, fp_checks, neg = {}, {}, [], {}
         for s in fed["steps"]:
             me = inst[s["at"]]; H = me.H

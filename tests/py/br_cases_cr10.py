@@ -35,16 +35,16 @@ def _definer_exec(H, q, p=None):
         cx.commit()
 
 
-def _expect(detail, fn, *a):
+def _expect(detail, fn, *a, **kw):
     """True when the call is refused with this detail, else what happened"""
-    m, d = _refused(fn, *a)
+    m, d = _refused(fn, *a, **kw)
     return True if d == detail else f"refused: {m} {d}" if m != "ok" else "ok"
 
 
-def _refused(fn, *a):
+def _refused(fn, *a, **kw):
     """(primary message, detail) of a refused call; ('ok', None) when it succeeds"""
     try:
-        fn(*a)
+        fn(*a, **kw)
     except psycopg.Error as e:
         return e.diag.message_primary or type(e).__name__, e.diag.message_detail or None
     return "ok", None
@@ -201,10 +201,18 @@ def scenario(server, fx, H):
         if "override" in step:
             H.cmd(H.owner, "fx_override", **step["override"])
             continue
-        if "reference" in step:
+        if "reference" in step:                          # typed by the Owner: refused (Owner decision 2026-12-21)
             for q in step["reference"]:
-                H.cmd(H.owner, "record_fx_quote", base=q["base"], quote=q["quote"], as_of=q["as_of"], rate=q["rate"],
-                      quality="REFERENCE", source=q["source"])
+                m, d = _refused(H.cmd, H.owner, "record_fx_quote", None, base=q["base"], quote=q["quote"], as_of=q["as_of"],
+                                rate=q["rate"], quality="REFERENCE", source=q["source"])
+                act.setdefault("owner_reference", {})[f"{q['base']}->{q['quote']} {q['as_of']}"] = d if m == "VALIDATION_FAILED" else f"{m} {d}"
+            continue
+        if "typed_reference" in step:                    # stored by the command of an earlier release (before 9090), as it stored them
+            for q in step["typed_reference"]:
+                _definer_exec(H, "insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, journal_id, "
+                                 "recorded_by, recorded_version) values (gen_random_uuid(), %s, %s, %s, %s, %s, 'REFERENCE', null, null, "
+                                 "(select m.id from bnx.member m where m.role = 'owner'), bnx.next_version())",
+                              (q["base"], q["quote"], q["rate"], q["as_of"], q["source"]))
             continue
         if step.get("check") == "saved_report":
             st = H.q(H.owner, "snapshot_status", snapshot_id=snaps[step["snapshot"]])
@@ -262,13 +270,17 @@ def scenario(server, fx, H):
 
 @R.case("AT-BR-S38", "feed", "S38_fx_feed.json")
 def s38_feed(server, fx, exp):
-    """Forward window, backfill to seven days before the first journal (for a currency used only to report, too), nothing due
-    before 17:00 Toronto or at a weekend, two ticks at once claim once, a rerun of known rates records nothing new, every
-    malformed or failed answer records nothing with its reason, the third failure in a row raises one Owner notice, an outage
-    (four weekdays without publication) is refused and the series behind are named, a day without publication is retried, a
-    series gap is named and carried over, an unsupported currency is named once, a revision is recorded as one, rates are read
-    override > settlement > the newest reference quote in either orientation or the cross through CAD, positions convert at the
-    report date, and a saved converted report is changed only by a rate dated on or before it (or before its creation date)."""
+    """Forward window over every Bank series of a known currency (a report in any of them converts, saved or not), backfill
+    to seven days before the first journal, nothing due before 17:00 Toronto or at a weekend, two ticks at once claim once, a
+    rerun of known rates records nothing new, every malformed or failed answer records nothing with its reason, the third
+    failure in a row raises one Owner notice, days after the last publication stay uncovered and are requested again, four
+    weekdays without a publication fail the run across daily requests (PUBLICATION_GAP) and the series behind are named, a
+    late series is requested again, a series gap is named and carried over, an unsupported currency is named once, a
+    revision is recorded as one, the Owner cannot type a reference rate and a typed one stored before this release is never
+    read (Owner decision 2026-12-21), rates are read override > settlement > the Bank's quote (other pairs only through CAD),
+    positions convert at the report date, and a saved converted report is changed only by a rate dated on or before it (or
+    before its creation date). Negative assertions: claim expiry, clock and newer claim (review N2), the quote's run, date
+    and version (review N3), restored rows checked by bnx.fx_feed_provenance_problems and never read."""
     want = exp["fx_feed"]
     F = fx["fx_feed"]
     H = W2.world(server, fx)
@@ -313,22 +325,60 @@ def negatives(H, F, facts):
     neg["an expired claim"] = _expect("REQUEST_INVALID", H.worker.call, "wrk_record_fx_feed", dict(body, now=late, request=expired))
     r = H.worker.call("wrk_record_fx_feed", dict(V.worker_input(late, _claim(H, late, ok), {"answer": "valet"})))
     neg["a claim within its time records"] = r["outcome"] == "NO_NEW_DATA"
+    # review N2: the lease ends at expires_at (exclusive, as for wrk_fx_feed_due), at ten minutes of the database's own clock
+    # whatever time the caller states, and when a newer claim exists
+    t1, t2 = "2026-02-25T23:10:00Z", "2026-02-25T23:20:00Z"
+    neg["a record at its claim's exact expiry"] = _expect("REQUEST_INVALID", H.worker.call, "wrk_record_fx_feed",
+                                                          dict(body, now=t2, request=_claim(H, t1, ok)))
+    k1 = _claim(H, "2026-02-25T23:41:00Z", ok)
+    with H.definer() as cx:                     # a claim the database made eleven minutes ago (its stated time is still open)
+        cid = cx.execute("select gen_random_uuid()::text").fetchone()[0]
+        cx.execute("insert into bnx.fx_feed_claim(claim_id, at, expires_at, reason, request, clock) values (%s, %s, %s::timestamptz + "
+                   "interval '10 minutes', 'FORWARD', %s::jsonb, clock_timestamp() - interval '11 minutes')",
+                   (cid, "2026-02-25T23:42:00Z", "2026-02-25T23:42:00Z", json.dumps(dict(ok, claim_id=cid))))
+        cx.commit()
+    neg["a claim older than ten minutes of the database's clock"] = _expect(
+        "REQUEST_INVALID", H.worker.call, "wrk_record_fx_feed", dict(body, now="2026-02-25T23:43:00Z", request=dict(ok, claim_id=cid)))
+    neg["a claim followed by a newer one"] = _expect("REQUEST_INVALID", H.worker.call, "wrk_record_fx_feed",
+                                                     dict(body, now="2026-02-25T23:43:00Z", request=k1))
+    k2 = _claim(H, "2026-02-25T23:44:00Z", ok)
+    r = H.worker.call("wrk_record_fx_feed", dict(V.worker_input("2026-02-25T23:53:59Z", k2, {"answer": "valet"})))
+    neg["control: the newest claim records one second before its expiry"] = r["outcome"] == "NO_NEW_DATA"
     neg["a quote without a recorder must come from a download"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
         H, "insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, recorded_version) "
            "values (gen_random_uuid(), 'USD', 'CAD', 1.3, '2026-02-18', 'Synthetic', 'REFERENCE', 1)"))
     ins = ("insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, recorded_version) values "
-           "(gen_random_uuid(), %s::text, 'CAD', 1.3, '2026-02-26', 'BoC Valet', 'REFERENCE', jsonb_build_object('fx_feed_run', %s::uuid, "
+           "(gen_random_uuid(), %s::text, 'CAD', 1.3, %s::date, 'BoC Valet', 'REFERENCE', jsonb_build_object('fx_feed_run', %s::uuid, "
            "'series', %s::text), coalesce((select r.recorded_version from bnx.fx_feed_run r where r.run_id = %s::uuid), "
-           "(select version from bnx.ledger_state)))")
-    runs = dict(_definer_all(H, "select outcome, (array_agg(run_id::text order by at))[1] from bnx.fx_feed_run group by outcome"))
+           "(select version from bnx.ledger_state)) + %s)")
     nil = "00000000-0000-4000-8000-000000000000"
-    neg["a quote naming no run"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(H, ins, ("USD", nil, "FXUSDCAD", nil)))
-    neg["a quote naming a failed run"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(H, ins, ("USD", runs["FAILED"], "FXUSDCAD", runs["FAILED"])))
+    failed = _definer_all(H, "select run_id::text from bnx.fx_feed_run where outcome = 'FAILED' order by at limit 1")[0][0]
+    # a RECORDED run that did not ask for GBP: a claim made by hand, recorded with the Valet answer (USD only)
+    one = {"end_date": "2026-02-25", "expected_date": "2026-02-25", "series": ["FXUSDCAD"], "start_date": "2026-02-20"}
+    rq1 = _claim(H, "2026-02-25T23:55:00Z", one)
+    r1 = H.worker.call("wrk_record_fx_feed", dict(V.worker_input("2026-02-25T23:55:30Z", rq1,
+                                                                 {"answer": "valet", "revise": {"FXUSDCAD": {"2026-02-24": "1.3714"}}})))
+    run1 = r1["run_id"]
+    neg["a run of the USD series only records a revision"] = r1["outcome"] == "RECORDED" and r1["revised"] == 1
+    neg["a quote naming no run"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(H, ins, ("USD", "2026-02-24", nil, "FXUSDCAD", nil, 0)))
+    neg["a quote naming a failed run"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
+        H, ins, ("USD", "2026-02-24", failed, "FXUSDCAD", failed, 0)))
     neg["a quote of a series its run did not ask for"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
-        H, ins, ("GBP", runs["RECORDED"], "FXGBPCAD", runs["RECORDED"])))
-    neg["a quote named by another series"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(H, ins, ("EUR", runs["RECORDED"], "FXUSDCAD", runs["RECORDED"])))
-    ctl = _refused(lambda: _definer_exec(H, ins, ("USD", runs["RECORDED"], "FXUSDCAD", runs["RECORDED"])))
-    neg["control: a quote naming its own run and series"] = ctl == ("ok", None) or f"refused: {ctl}"
+        H, ins, ("GBP", "2026-02-24", run1, "FXGBPCAD", run1, 0)))
+    neg["a quote named by another series"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
+        H, ins, ("EUR", "2026-02-24", run1, "FXUSDCAD", run1, 0)))
+    # review N3: the quote's date lies inside its run's request, and its version is the run's
+    neg["a quote dated before its run's request"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
+        H, ins, ("USD", "2026-02-19", run1, "FXUSDCAD", run1, 0)))
+    neg["a quote dated after its run's request"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
+        H, ins, ("USD", "2026-02-26", run1, "FXUSDCAD", run1, 0)))
+    neg["a quote of another version than its run"] = _expect("FX_FEED_RUN_REFERENCE", lambda: _definer_exec(
+        H, ins, ("USD", "2026-02-24", run1, "FXUSDCAD", run1, 1)))
+    neg["an Owner's quote naming a run"] = _expect("FX_FEED_RUN_REFERENCE", H.cmd, H.owner, "record_fx_quote", None, base="USD",
+                                                   quote="CAD", as_of="2026-02-24", rate="1.3714", quality="EVIDENCED_SETTLEMENT",
+                                                   source="Synthetic statement", evidence_ref={"fx_feed_run": run1, "series": "FXUSDCAD"})
+    ctl = _refused(lambda: _definer_exec(H, ins, ("USD", "2026-02-20", run1, "FXUSDCAD", run1, 0)))
+    neg["control: a quote naming its own run and series, dated inside its request"] = ctl == ("ok", None) or f"refused: {ctl}"
     for t in ("fx_feed_series", "fx_feed_claim", "fx_feed_run", "fx_feed_coverage"):
         neg[f"{t} is append-only"] = _refused(lambda: _definer_exec(H, f"update bnx.{t} set series = series" if t != "fx_feed_claim"
                                                                   else "update bnx.fx_feed_claim set reason = reason"))[0]
@@ -338,6 +388,13 @@ def negatives(H, F, facts):
                    "make_interval(mins => 20 * g - 10), 'FORWARD', '{}' from generate_series(1, 30) g")
         cx.commit()
     neg["daily claim limit"] = H.worker.call("wrk_fx_feed_due", {"now": "2026-02-26T22:30:00Z"})["reason"] == "DAILY_LIMIT"
+    # a day later, with rates due: an open claim makes a tick wait until its expiry, not at it (expiry exclusive, review N2)
+    _claim(H, "2026-02-27T22:30:00Z", {"end_date": "2026-02-27", "expected_date": "2026-02-27", "series": ["FXUSDCAD"],
+                                       "start_date": "2026-02-26"})
+    neg["a tick one second before an open claim's expiry waits"] = H.worker.call(
+        "wrk_fx_feed_due", {"now": "2026-02-27T22:39:59Z"})["reason"] == "IN_PROGRESS"
+    neg["a tick at an open claim's exact expiry claims"] = H.worker.call(
+        "wrk_fx_feed_due", {"now": "2026-02-27T22:40:00Z"})["reason"] == "FORWARD"
     log = _definer_all(H, "select count(*), count(*) filter (where length(line) between 10 and 500 and line like '%%| FX_FEED |%%Bank of Canada FX%%'), "
                           "(select count(*) from bnx.fx_feed_run) from bnx.oplog_line where source_kind = 'FX_FEED'")[0]
     neg["one operating-log line per run"] = log[0] == log[1] == log[2]
@@ -345,25 +402,58 @@ def negatives(H, F, facts):
         H, "select count(*) from bnx.fx_quote q where q.recorded_by is null and not exists (select 1 from bnx.fx_feed_run r "
            "where r.run_id = (q.evidence_ref->>'fx_feed_run')::uuid and r.outcome = 'RECORDED' "
            "and r.recorded_version = q.recorded_version and q.evidence_ref->>'series' = any(r.series))")[0][0] == 0
+    neg["no provenance problem before the restore"] = _definer_all(H, "select count(*) from bnx.fx_feed_provenance_problems()")[0][0] == 0
+    # a restore loads rows without the trigger (review N3): the same rule over the stored rows names what it would refuse, and
+    # neither row is ever read (Owner decision 2026-12-21): a direct non-CAD quote, and a typed reference quote naming a run
+    before = {k: H.q(H.owner, "fx_rate", **q) for k, q in (("EUR->USD", dict(base="EUR", quote="USD", date="2026-02-26")),
+                                                          ("USD->CAD", dict(base="USD", quote="CAD", date="2026-02-26")))}
+    with H.definer() as cx:
+        cx.execute("set bnx.restore_mode = 'on'")
+        cx.execute("insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, recorded_version) values "
+                   "(gen_random_uuid(), 'EUR', 'USD', 9.9, '2026-02-26', 'BoC Valet', 'REFERENCE', jsonb_build_object('fx_feed_run', "
+                   "%s::uuid, 'series', 'FXEURCAD'), (select version from bnx.ledger_state))", (run1,))
+        cx.execute("insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, recorded_by, recorded_version) "
+                   "values (gen_random_uuid(), 'USD', 'CAD', 9.9, '2026-02-26', 'Synthetic bank board', 'REFERENCE', "
+                   "jsonb_build_object('fx_feed_run', %s::uuid), (select m.id from bnx.member m where m.role = 'owner'), "
+                   "(select version from bnx.ledger_state))", (run1,))
+        cx.commit()
+    neg["after a restore: the stored rows the rule refuses"] = sorted(p for (p,) in _definer_all(
+        H, "select problem from bnx.fx_feed_provenance_problems()")) == ["MEMBER_QUOTE_NAMES_RUN", "RUN_REFERENCE_INVALID"]
+    after = {k: H.q(H.owner, "fx_rate", **q) for k, q in (("EUR->USD", dict(base="EUR", quote="USD", date="2026-02-26")),
+                                                         ("USD->CAD", dict(base="USD", quote="CAD", date="2026-02-26")))}
+    neg["a direct non-CAD quote is never read (only the cross through CAD)"] = (
+        after["EUR->USD"] == before["EUR->USD"] and str(after["EUR->USD"].get("source", "")).startswith("cross via CAD"))
+    neg["a typed reference quote is never read"] = after["USD->CAD"] == before["USD->CAD"] and after["USD->CAD"]["source"] == "BoC Valet"
+    def as_app():
+        with psycopg.connect(h.dsn(H.server, "bnx_app", H.br_db)) as cx:
+            cx.execute("select * from bnx.fx_feed_provenance_problems()").fetchall()
+    neg["app role cannot run the provenance check"] = _refused(as_app)[0]
     return neg
 
 
 # One rule of 9090 changed at a time (the text replaced must occur exactly once in the function): the feed case must then
-# fail. Each line names the review finding the rule answers (PR #99 review, 2026-12-21).
+# fail. Each line names the review finding the rule answers (PR #99 review and re-review, 2026-12-21) or the Owner decision.
+# Not here: the claim's clock and boundary (review N2) and the quote's date and version in its run (review N3) are refusals,
+# checked by the feed case's negative assertions; the count from the last publication before the window (review N1) gives the
+# same result as the count inside the window whenever coverage stops at the last publication, as it now does.
 MUTANTS = [
-    ("direct quote first, whatever its date (finding 3)", "bnx.fx_reference_pair(character,character,date,bigint)",
-     "order by q.as_of desc, q.recorded_version desc, (q.base <> p_base), q.id desc",
-     "order by (q.base <> p_base), q.as_of desc, q.recorded_version desc, q.id desc"),
-    ("coverage by date, not by series (finding 1)", "bnx.wrk_record_fx_feed(jsonb)",
-     "if d1 = exp_ and grace and not exists (select 1 from jsonb_array_elements(rows_) e where e->>'series' = k and (e->>'d')::date = exp_) then",
-     "if d1 = exp_ and grace and not (exp_ = any(pub)) then"),
+    ("a typed reference quote is read (Owner decision 2026-12-21)", "bnx.fx_reference_pair(character,character,date,bigint)",
+     "and q.quality = 'REFERENCE' and q.recorded_by is null and q.source = 'BoC Valet'", "and q.quality = 'REFERENCE'"),
+    ("the Owner may type a reference rate (Owner decision 2026-12-21)", "bnx.cmd_record_fx_quote(jsonb,jsonb)",
+     "if qu in ('REFERENCE','STALE') then", "if false then"),
+    ("a recent date without a series' rate is a gap at once (finding 1)", "bnx.wrk_record_fx_feed(jsonb)",
+     "if ug is not null then covs := ug - 1; end if;", ""),
     ("a date without any rate counts as published (finding 1)", "bnx.wrk_record_fx_feed(jsonb)",
      "if has_v then pub := pub || d; end if;", "pub := pub || d;"),
+    ("days after the last publication count as covered (review N1)", "bnx.wrk_record_fx_feed(jsonb)",
+     "else coalesce((select max(u.pd) from unnest(cal) u(pd) where u.pd between d0 and dlim), d0 - 1) end;", "else dlim end;"),
+    ("the expected date published within a day is not covered (review N1)", "bnx.wrk_record_fx_feed(jsonb)",
+     "conf := case when d1 = any(cal) then d1", "conf := case when false then d1"),
     ("an unrequested series in an observation is ignored (finding 4)", "bnx.wrk_record_fx_feed(jsonb)",
      "if exists (select 1 from jsonb_object_keys(o) k2 where k2 <> 'd' and not k2 = any(ser)) then reason := 'SERIES_UNEXPECTED'; exit obs; end if;",
      ""),
-    ("a currency used only to report is not fetched (finding 2)", "bnx.fx_feed_plan(timestamp with time zone)",
-     "union select s.fx_policy->>'reporting_currency' from bnx.report_snapshot s where s.fx_policy ? 'reporting_currency'", ""),
+    ("only the currencies in use are fetched (review N5)", "bnx.fx_feed_plan(timestamp with time zone)",
+     "union select s.currency::text, true from bnx.fx_feed_series s where s.active),", "),"),
     ("no history before the expected date (finding 2)", "bnx.fx_feed_plan(timestamp with time zone)",
      "coalesce((select min(je.transaction_date) from bnx.journal_entry je) - 7,",
      "coalesce((select min(je.transaction_date) from bnx.journal_entry je where false) - 7,"),

@@ -58,7 +58,7 @@
    "2026-07-05T12:00:00Z"
   ],
   "first_date": "2017-01-03",
-  "note": "Synthetic Bank of Canada Valet answers (made-up rates). 2026-02-16 is a synthetic no-publication day; the Bank gives no EUR rate on 2026-02-19 (a series gap). Times are UTC; Toronto is UTC-5 in February and UTC-4 in July. On Friday 2026-02-13 the JPY rate is published late (absent from the first answer). During the outage the answer lists the dates without any rate.",
+  "note": "Synthetic Bank of Canada Valet answers (made-up rates). 2026-02-16 is a synthetic no-publication day; the Bank gives no EUR rate on 2026-02-19 (a series gap). Times are UTC; Toronto is UTC-5 in February and UTC-4 in July. On Friday 2026-02-13 the JPY rate is published late (absent from the first answer). During the outage the answer lists the dates without any rate. Reference rates come only from the Bank (Owner decision 2026-12-21): the Owner's typed reference quotes are refused, and typed reference quotes stored before this release are never read. From 2026-02-18 the Bank publishes nothing until 2026-02-25 (a rolling outage seen by daily requests). On Saturday the Bank revises the 2026-02-13 USD rate.",
   "positions": [
    {
     "as_of": "2026-02-14",
@@ -90,12 +90,12 @@
     "date": "2026-02-12",
     "quote": "CAD"
    },
-   "same date, both orientations: the later recorded": {
+   "the Bank's rate, not a typed one": {
     "base": "USD",
     "date": "2026-02-20",
     "quote": "CAD"
    },
-   "same date, the other orientation": {
+   "inverse of the Bank's rate": {
     "base": "CAD",
     "date": "2026-02-20",
     "quote": "USD"
@@ -130,7 +130,7 @@
     "date": "2026-02-19",
     "quote": "CAD"
    },
-   "newer inverse beats older direct": {
+   "a newer typed inverse rate is not used": {
     "base": "EUR",
     "date": "2026-02-22",
     "quote": "CAD"
@@ -150,7 +150,7 @@
     "date": "2026-02-15",
     "quote": "USD"
    },
-   "cross with a newer inverse leg": {
+   "a newer typed direct rate is not used": {
     "base": "EUR",
     "date": "2026-02-22",
     "quote": "USD"
@@ -419,7 +419,7 @@
     "now": "2026-02-12T22:39:00Z",
     "answer": "valet",
     "extra_series": {
-     "FXGBPCAD": "1.8500"
+     "FXNOKCAD": "0.1300"
     }
    },
    {
@@ -631,9 +631,65 @@
     }
    },
    {
-    "name": "saturday: a late series fetched again",
+    "name": "save report friday",
+    "now": "2026-02-13T22:45:00Z",
+    "save_report": {
+     "params": {
+      "as_of": "2026-02-13",
+      "reporting_currency": "CAD"
+     },
+     "report_code": "RP-13"
+    }
+   },
+   {
+    "name": "old report without an as-of date",
+    "now": "2026-02-13T22:50:00Z",
+    "legacy_snapshot": {
+     "from": "save report friday",
+     "created_at": "2026-02-13T22:50:00Z"
+    }
+   },
+   {
+    "name": "older report without an as-of date",
+    "now": "2026-02-13T22:51:00Z",
+    "legacy_snapshot": {
+     "from": "save report friday",
+     "created_at": "2026-02-08T12:00:00Z"
+    }
+   },
+   {
+    "name": "saturday: a late series fetched again, a revised rate",
     "now": "2026-02-14T22:30:00Z",
-    "answer": "valet"
+    "answer": "valet",
+    "revise": {
+     "FXUSDCAD": {
+      "2026-02-13": "1.3683"
+     }
+    }
+   },
+   {
+    "name": "report saved before a revised rate",
+    "now": "2026-02-14T22:31:00Z",
+    "check": "saved_report",
+    "snapshot": "save report"
+   },
+   {
+    "name": "report as of the revised date",
+    "now": "2026-02-14T22:32:00Z",
+    "check": "saved_report",
+    "snapshot": "save report friday"
+   },
+   {
+    "name": "old report after the revision",
+    "now": "2026-02-14T22:33:00Z",
+    "check": "saved_report",
+    "snapshot": "old report without an as-of date"
+   },
+   {
+    "name": "older report after the revision",
+    "now": "2026-02-14T22:34:00Z",
+    "check": "saved_report",
+    "snapshot": "older report without an as-of date"
    },
    {
     "name": "no publication monday",
@@ -665,7 +721,7 @@
     "answer": "valet"
    },
    {
-    "name": "reference quotes by the Owner",
+    "name": "reference quotes typed by the Owner",
     "now": "2026-02-17T22:33:00Z",
     "reference": [
      {
@@ -680,6 +736,33 @@
       "quote": "EUR",
       "as_of": "2026-02-21",
       "rate": "0.6800",
+      "source": "Synthetic bank board"
+     }
+    ]
+   },
+   {
+    "name": "typed reference rates from before this release",
+    "now": "2026-02-17T22:33:30Z",
+    "typed_reference": [
+     {
+      "base": "USD",
+      "quote": "CAD",
+      "as_of": "2026-02-20",
+      "rate": "1.3800",
+      "source": "Synthetic bank board"
+     },
+     {
+      "base": "CAD",
+      "quote": "EUR",
+      "as_of": "2026-02-21",
+      "rate": "0.6800",
+      "source": "Synthetic bank board"
+     },
+     {
+      "base": "EUR",
+      "quote": "USD",
+      "as_of": "2026-02-21",
+      "rate": "1.2000",
       "source": "Synthetic bank board"
      }
     ]
@@ -702,52 +785,50 @@
     }
    },
    {
-    "name": "old report without an as-of date",
-    "now": "2026-02-17T22:36:00Z",
-    "legacy_snapshot": {
-     "from": "save report GBP",
-     "created_at": "2026-02-17T22:36:00Z"
-    }
-   },
-   {
-    "name": "older report without an as-of date",
-    "now": "2026-02-17T22:37:00Z",
-    "legacy_snapshot": {
-     "from": "save report GBP",
-     "created_at": "2026-02-08T12:00:00Z"
-    }
-   },
-   {
-    "name": "revised rate",
-    "now": "2026-02-17T22:40:00Z",
+    "name": "wednesday: nothing published",
+    "now": "2026-02-18T22:30:00Z",
     "answer": "valet",
-    "revise": {
-     "FXUSDCAD": {
-      "2026-02-10": "1.3725"
-     }
-    }
+    "withhold_from": "2026-02-18",
+    "date_only": true
    },
    {
-    "name": "report saved before a revised rate",
-    "now": "2026-02-17T22:41:00Z",
-    "check": "saved_report",
-    "snapshot": "save report"
+    "name": "thursday: nothing published",
+    "now": "2026-02-19T22:30:00Z",
+    "answer": "valet",
+    "withhold_from": "2026-02-18",
+    "date_only": true
    },
    {
-    "name": "old report after the revision",
-    "now": "2026-02-17T22:42:00Z",
-    "check": "saved_report",
-    "snapshot": "old report without an as-of date"
+    "name": "friday: nothing published",
+    "now": "2026-02-20T22:30:00Z",
+    "answer": "valet",
+    "withhold_from": "2026-02-18",
+    "date_only": true
    },
    {
-    "name": "older report after the revision",
-    "now": "2026-02-17T22:43:00Z",
-    "check": "saved_report",
-    "snapshot": "older report without an as-of date"
+    "name": "monday: nothing published",
+    "now": "2026-02-23T22:30:00Z",
+    "answer": "valet",
+    "withhold_from": "2026-02-18",
+    "date_only": true
    },
    {
     "name": "outage",
     "now": "2026-02-24T22:30:00Z",
+    "answer": "valet",
+    "withhold_from": "2026-02-18",
+    "date_only": true
+   },
+   {
+    "name": "outage, second failure",
+    "now": "2026-02-25T01:30:00Z",
+    "answer": "valet",
+    "withhold_from": "2026-02-18",
+    "date_only": true
+   },
+   {
+    "name": "outage, third failure",
+    "now": "2026-02-25T04:30:00Z",
     "answer": "valet",
     "withhold_from": "2026-02-18",
     "date_only": true
@@ -863,53 +944,195 @@
     "2026-02-23": "1.3705",
     "2026-02-24": "1.3712",
     "2026-02-25": "1.3708"
+   },
+   "FXAUDCAD": {
+    "2026-01-26": "0.8898",
+    "2026-01-27": "0.8912",
+    "2026-01-28": "0.8926",
+    "2026-01-29": "0.8905",
+    "2026-01-30": "0.8919",
+    "2026-02-02": "0.8898",
+    "2026-02-03": "0.8912",
+    "2026-02-04": "0.8926",
+    "2026-02-05": "0.8905",
+    "2026-02-06": "0.8919",
+    "2026-02-09": "0.8898",
+    "2026-02-10": "0.8912",
+    "2026-02-11": "0.8926",
+    "2026-02-12": "0.8905",
+    "2026-02-13": "0.8919",
+    "2026-02-17": "0.8898",
+    "2026-02-18": "0.8912",
+    "2026-02-19": "0.8926",
+    "2026-02-20": "0.8905",
+    "2026-02-23": "0.8919",
+    "2026-02-24": "0.8898",
+    "2026-02-25": "0.8912"
+   },
+   "FXCHFCAD": {
+    "2026-01-26": "1.5508",
+    "2026-01-27": "1.5530",
+    "2026-01-28": "1.5552",
+    "2026-01-29": "1.5519",
+    "2026-01-30": "1.5541",
+    "2026-02-02": "1.5508",
+    "2026-02-03": "1.5530",
+    "2026-02-04": "1.5552",
+    "2026-02-05": "1.5519",
+    "2026-02-06": "1.5541",
+    "2026-02-09": "1.5508",
+    "2026-02-10": "1.5530",
+    "2026-02-11": "1.5552",
+    "2026-02-12": "1.5519",
+    "2026-02-13": "1.5541",
+    "2026-02-17": "1.5508",
+    "2026-02-18": "1.5530",
+    "2026-02-19": "1.5552",
+    "2026-02-20": "1.5519",
+    "2026-02-23": "1.5541",
+    "2026-02-24": "1.5508",
+    "2026-02-25": "1.5530"
+   },
+   "FXCNYCAD": {
+    "2026-01-26": "0.1889",
+    "2026-01-27": "0.1893",
+    "2026-01-28": "0.1897",
+    "2026-01-29": "0.1891",
+    "2026-01-30": "0.1895",
+    "2026-02-02": "0.1889",
+    "2026-02-03": "0.1893",
+    "2026-02-04": "0.1897",
+    "2026-02-05": "0.1891",
+    "2026-02-06": "0.1895",
+    "2026-02-09": "0.1889",
+    "2026-02-10": "0.1893",
+    "2026-02-11": "0.1897",
+    "2026-02-12": "0.1891",
+    "2026-02-13": "0.1895",
+    "2026-02-17": "0.1889",
+    "2026-02-18": "0.1893",
+    "2026-02-19": "0.1897",
+    "2026-02-20": "0.1891",
+    "2026-02-23": "0.1895",
+    "2026-02-24": "0.1889",
+    "2026-02-25": "0.1893"
+   },
+   "FXHKDCAD": {
+    "2026-01-26": "0.1746",
+    "2026-01-27": "0.1748",
+    "2026-01-28": "0.1750",
+    "2026-01-29": "0.1747",
+    "2026-01-30": "0.1749",
+    "2026-02-02": "0.1746",
+    "2026-02-03": "0.1748",
+    "2026-02-04": "0.1750",
+    "2026-02-05": "0.1747",
+    "2026-02-06": "0.1749",
+    "2026-02-09": "0.1746",
+    "2026-02-10": "0.1748",
+    "2026-02-11": "0.1750",
+    "2026-02-12": "0.1747",
+    "2026-02-13": "0.1749",
+    "2026-02-17": "0.1746",
+    "2026-02-18": "0.1748",
+    "2026-02-19": "0.1750",
+    "2026-02-20": "0.1747",
+    "2026-02-23": "0.1749",
+    "2026-02-24": "0.1746",
+    "2026-02-25": "0.1748"
+   },
+   "FXSGDCAD": {
+    "2026-01-26": "1.0193",
+    "2026-01-27": "1.0205",
+    "2026-01-28": "1.0217",
+    "2026-01-29": "1.0199",
+    "2026-01-30": "1.0211",
+    "2026-02-02": "1.0193",
+    "2026-02-03": "1.0205",
+    "2026-02-04": "1.0217",
+    "2026-02-05": "1.0199",
+    "2026-02-06": "1.0211",
+    "2026-02-09": "1.0193",
+    "2026-02-10": "1.0205",
+    "2026-02-11": "1.0217",
+    "2026-02-12": "1.0199",
+    "2026-02-13": "1.0211",
+    "2026-02-17": "1.0193",
+    "2026-02-18": "1.0205",
+    "2026-02-19": "1.0217",
+    "2026-02-20": "1.0199",
+    "2026-02-23": "1.0211",
+    "2026-02-24": "1.0193",
+    "2026-02-25": "1.0205"
    }
   },
   "unit_names": {
    "EUR": "euro",
    "GBP": "pound sterling",
    "JPY": "Japanese yen",
-   "USD": "US dollar"
+   "USD": "US dollar",
+   "AUD": "Australian dollar",
+   "CHF": "Swiss franc",
+   "CNY": "Chinese renminbi",
+   "HKD": "Hong Kong dollar",
+   "SGD": "Singapore dollar"
   },
   "daily_claim_limit": 30,
   "claim_minutes": 10,
   "minor_units": {
    "JPY": 0
-  }
+  },
+  "currencies": [
+   "AUD",
+   "CAD",
+   "CHF",
+   "CNY",
+   "EUR",
+   "GBP",
+   "HKD",
+   "JPY",
+   "SGD",
+   "USD"
+  ]
  },
  "literal": {
-  "fx_feed.rates.cross.rate": "1.0786664717",
+  "fx_feed.rates.cross.rate": "1.0782723087",
   "fx_feed.rates.cross inverse.rate": "0.9285423729",
   "fx_feed.rates.inverse.rate": "0.6771856166",
-  "fx_feed.rates.newer inverse beats older direct.rate": "1.4705882353",
-  "fx_feed.rates.newer inverse beats older direct.rate_date": "2026-02-21",
   "fx_feed.rates.override wins (inverse).rate": "0.6666666667",
   "fx_feed.rates.override wins (inverse).quality": "OVERRIDE",
-  "fx_feed.rates.same date, the other orientation.rate": "0.7293946025",
-  "fx_feed.rates.cross with a newer inverse leg.rate": "1.0726391213",
   "fx_feed.rates.cross stale.rate": "1.0752115553",
   "fx_feed.rates.cross stale.quality": "STALE",
   "fx_feed.rates.cross of two downloaded series.rate": "202.9302427291",
-  "fx_feed.rates.transaction date.rate": "1.3725",
+  "fx_feed.rates.transaction date.rate": "1.3657",
   "fx_feed.rates.saturday.rate_date": "2026-02-13",
   "fx_feed.rates.series gap day.rate_date": "2026-02-18",
   "fx_feed.rates.reporting-only currency history.rate": "0.009104",
-  "fx_feed.positions.2026-02-14 CAD USD.value": "1641.36",
+  "fx_feed.positions.2026-02-14 CAD USD.value": "1641.96",
   "fx_feed.positions.2026-02-14 CAD EUR.value": "737.70",
-  "fx_feed.steps.new reporting currency.run.recorded": "8",
-  "fx_feed.steps.new reporting currency.run.revised": "0",
-  "fx_feed.steps.revised rate.run.recorded": "7",
-  "fx_feed.steps.revised rate.run.revised": "1",
-  "fx_feed.steps.no publication monday.run.covered_to": "2026-02-15",
+  "fx_feed.steps.no publication monday.run.covered_to": "2026-02-13",
   "fx_feed.steps.outage.run.reason": "PUBLICATION_GAP",
   "fx_feed.steps.back after the outage.run.gaps": "1",
-  "fx_feed.steps.back after the outage.run.recorded": "23",
+  "fx_feed.steps.back after the outage.run.recorded": "53",
   "fx_feed.steps.two ticks at once.second.reason": "IN_PROGRESS",
   "fx_feed.saved_report.older report after the revision.status": "CURRENT",
   "fx_feed.saved_report.old report after the revision.status": "STALE",
   "fx_feed.positions.2026-02-17 JPY USD.value": "179580",
+  "fx_feed.rates.inverse of the Bank's rate.rate": "0.7293946025",
+  "fx_feed.rates.the Bank's rate, not a typed one.rate": "1.371",
+  "fx_feed.rates.a newer typed inverse rate is not used.rate": "1.4752",
+  "fx_feed.rates.a newer typed inverse rate is not used.rate_date": "2026-02-20",
+  "fx_feed.rates.a newer typed direct rate is not used.rate": "1.0760029176",
+  "fx_feed.steps.new reporting currency.reason": "UP_TO_DATE",
+  "fx_feed.steps.saturday: a late series fetched again, a revised rate.run.recorded": "2",
+  "fx_feed.steps.saturday: a late series fetched again, a revised rate.run.revised": "1",
   "fx_feed.steps.friday.run.coverage.FXJPYCAD": "2026-02-12",
-  "fx_feed.steps.saturday: a late series fetched again.run.recorded": "1"
+  "fx_feed.steps.monday: nothing published.run.outcome": "NO_NEW_DATA",
+  "fx_feed.steps.monday: nothing published.run.covered_to": "2026-02-17",
+  "fx_feed.steps.outage, third failure.run.alerted": "True",
+  "fx_feed.saved_report.report saved before a revised rate.status": "CURRENT",
+  "fx_feed.saved_report.report as of the revised date.status": "STALE",
+  "fx_feed.owner_reference.CAD->USD 2026-02-20": "FX_REFERENCE_BANK_ONLY"
  },
- "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3678 = 1.07866647171...; an inverse is 1 / rate at 10 decimals; a leg that is itself an inverse is rounded first (1 / 0.68 = 1.4705882353, then / 1.3710); the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series."
+ "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3683 (the revised USD rate) = 1.07827230870...; an inverse is 1 / rate at 10 decimals; typed reference quotes (refused now, or stored before this release) are never read, so the newest Bank rate on or before the date applies; the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series. The rolling outage: daily requests from 2026-02-18 see no publication; coverage stays at 2026-02-17 and the fourth weekday without one (the request of 2026-02-24 after 17:00 Toronto counts 18, 19, 20 and 23 February) fails the run; the third failure raises the notice."
 }

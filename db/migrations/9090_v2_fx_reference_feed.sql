@@ -16,19 +16,21 @@
 --       bnx.currency is seeded: at 9090 that is AUD, CHF, CNY, EUR, GBP, HKD, JPY, SGD and USD; the migration that adds a
 --       currency adds its series row too (the PLN/MYR/THB dates above are kept for that, and the AT-BR-S38 oracle models them).
 --   NEW bnx.fx_feed_claim (class F, append-only): one row per request handed to the Worker; a download records only against
---       an unused, unexpired claim and only for exactly the claimed request, so two concurrent ticks never both download.
+--       an unused claim, for exactly the claimed request, before it expires (expires_at exclusive, and ten minutes of the
+--       database's own clock) and while no newer claim exists, so two ticks never both download and a late answer is refused.
 --   NEW bnx.fx_feed_run (class F, append-only): one row per download attempt (its claim, outcome RECORDED, NO_NEW_DATA or
 --       FAILED with a reason code, counts, the ledger version of the quotes it recorded).
 --   NEW bnx.fx_feed_coverage (class F, append-only): per successful run and series, the window covered and the publication
 --       dates on which the Bank gave no rate for that series (outside its known gap). Coverage is per series and only a
 --       contiguous run of covered windows counts.
 --   MODIFY bnx.fx_quote: recorded_by may be null only for a quote of the download; such a quote must name a RECORDED run of the
---       same version whose request held its series (trigger).
+--       same version whose request held its series and its date (trigger); a member's quote never names a run.
+--       NEW bnx.fx_feed_provenance_problems(): the same rule over stored rows, for a restored database.
 --   NEW bnx.fx_feed_expected_date(now): the newest Bank of Canada business date whose rates should be published by now
 --       (Monday to Friday, from 17:00 America/Toronto; holidays are not known in advance and simply have no observation).
---   NEW bnx.fx_feed_plan(now) (internal): the currencies in use (accounts, the household's reporting currency, the reporting
---       currency of every saved report, and USD, whose daily rate is the calendar of publication days), without CAD: supported
---       or not, the date rates are needed from (seven days before the earliest journal of any currency, so a reporting
+--   NEW bnx.fx_feed_plan(now) (internal): every currency of bnx.fx_feed_series (so a report in any of them converts) and
+--       every other currency in use (accounts, reporting currencies; unsupported), without CAD; USD's daily rate is the
+--       calendar of publication days: the date rates are needed from (seven days before the earliest journal of any currency, so a reporting
 --       currency converts the whole history; ten days before the expected date when there is no journal; never before the
 --       series' first date) and the contiguous window covered.
 --   NEW bnx.wrk_fx_feed_due(p) (bnx_worker): {due, reason, request {series, start_date, end_date, expected_date, claim_id},
@@ -42,17 +44,20 @@
 --       run with its reason (FETCH_FAILED, TIMEOUT, BODY_TOO_LARGE, HTTP_STATUS, NOT_JSON, NO_OBSERVATIONS, RESPONSE_UNEXPECTED,
 --       SERIES_UNEXPECTED, DATE_INVALID, DATE_OUTSIDE_REQUEST, DATE_DUPLICATE, VALUE_INVALID, VALUE_IMPLAUSIBLE,
 --       PUBLICATION_GAP). A request that is not the claim's is refused (REQUEST_INVALID) with nothing recorded. The third
---       consecutive FAILED run since the last success raises one Owner notice FX_FEED_FAILED. Within 24 hours of a date's
---       publication time, a series without a rate for the expected date covers only to the day before (fetched again on a
---       later tick); after that the missing date is a gap (FX_FEED_SERIES_GAP notice) and reads carry the previous rate.
---   NEW bnx.fx_reference_pair / bnx.fx_reference_cross / bnx.fx_reference_step (internal): the newest reference quote of a
---       pair in either orientation; the reference rate of a pair without CAD derived through CAD
---       from the newest reference quote of each leg on or before the date: rate = (base->CAD) / (quote->CAD) at 10 decimals,
+--       consecutive FAILED run since the last success raises one Owner notice FX_FEED_FAILED. Coverage advances only to a
+--       confirmed date (a publication on or after it is known), so days after the last publication are requested again and
+--       four weekdays without one fail the run (PUBLICATION_GAP), counted across requests from the last recorded publication.
+--       A publication date of the last two weekdays without a series' rate is requested again; an older one is a gap
+--       (FX_FEED_SERIES_GAP notice) and reads carry the previous rate.
+--   NEW bnx.fx_reference_pair / bnx.fx_reference_cross / bnx.fx_reference_step (internal). Owner decision 2026-12-21: reference
+--       rates come only from the Bank of Canada download. A pair with CAD reads the newest downloaded quote in either
+--       orientation; any other pair is derived through CAD from the newest downloaded quote of each leg on or before the date: rate = (base->CAD) / (quote->CAD) at 10 decimals,
 --       HALF_EVEN; rate date = the older leg's date; STALE when that is more than 7 days old or a leg is STALE; source names
 --       both legs; cross_via CAD.
---   MODIFY bnx.fx_rate_at (9012) and bnx.fx_basis_at (9067, reference basis only): the reference step takes the newest
---       reference quote of the pair in either orientation (on one date the later recorded), then the derived cross when newer
---       or the pair has none (marked "-- 9090"); override, settlement, tax and MISSING handling unchanged.
+--   MODIFY bnx.fx_rate_at (9012) and bnx.fx_basis_at (9067, reference basis only): the reference step above (marked
+--       "-- 9090"); override, settlement, tax and MISSING handling unchanged.
+--   MODIFY bnx.cmd_record_fx_quote (9067): a member's REFERENCE or STALE quote is refused (FX_REFERENCE_BANK_ONLY; a rate of
+--       the Owner's own is an override).
 --   MODIFY bnx.snapshot_status_reasons (9075): FX_CHANGED only for a quote or an override dated on or before the saved
 --       report's as-of date, or its creation date (UTC) when it has none (a rate dated later cannot change it).
 --   MODIFY bnx.oplog_line: source_kind FX_FEED; one operating-log line per download run (BR-BKP-4, S-33).
@@ -84,6 +89,7 @@ select c.code, 'FX' || c.code || 'CAD',
 create table bnx.fx_feed_claim(
   claim_id uuid primary key,
   at timestamptz not null, expires_at timestamptz not null check (expires_at > at),
+  clock timestamptz not null default clock_timestamp(),       -- the database's own time of the claim (lease: 10 minutes)
   reason text not null check (reason in ('FORWARD','BACKFILL')),
   request jsonb not null check (jsonb_typeof(request) = 'object'));
 create index fx_feed_claim_at on bnx.fx_feed_claim(at);
@@ -133,23 +139,42 @@ alter table bnx.fx_quote add constraint fx_quote_recorded_by_v2 check (recorded_
   or (quality = 'REFERENCE' and source = 'BoC Valet' and evidence_ref ? 'fx_feed_run' and evidence_ref ? 'series')) not valid;
 alter table bnx.fx_quote validate constraint fx_quote_recorded_by_v2;
 
--- a downloaded quote must name a RECORDED run of its own ledger version whose request held its series (a restore loads the
--- rows as they were)
+-- a downloaded quote must name a RECORDED run of its own ledger version whose request held its series and its date; a member's
+-- quote never names a run (a restore loads the rows as they were: bnx.fx_feed_provenance_problems checks them afterwards)
 create function bnx.trg_fx_quote_feed_run() returns trigger
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare ok boolean;
 begin
-  if bnx.restore_mode() or new.recorded_by is not null then return new; end if;
+  if bnx.restore_mode() then return new; end if;
+  if new.recorded_by is not null then                              -- a member's quote never names a download
+    if new.evidence_ref ? 'fx_feed_run' then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'FX_FEED_RUN_REFERENCE'); end if;
+    return new;
+  end if;
   begin
     select true into ok from bnx.fx_feed_run r
      where r.run_id = (new.evidence_ref->>'fx_feed_run')::uuid and r.outcome = 'RECORDED' and r.recorded_version = new.recorded_version
-       and new.evidence_ref->>'series' = any(r.series) and new.evidence_ref->>'series' = 'FX' || new.base || 'CAD' and new.quote = 'CAD';
+       and new.evidence_ref->>'series' = any(r.series) and new.evidence_ref->>'series' = 'FX' || new.base || 'CAD' and new.quote = 'CAD'
+       and new.as_of between r.start_date and r.end_date;          -- the date lies inside the run's request
   exception when invalid_text_representation then ok := null;
   end;
   if ok is null then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'FX_FEED_RUN_REFERENCE'); end if;
   return new;
 end $$;
 create trigger t_fx_feed_run before insert on bnx.fx_quote for each row execute function bnx.trg_fx_quote_feed_run();
+
+-- the same rule over the stored rows (after a restore, which loads rows without the trigger): every quote that names a download
+-- or has no recorder, and does not satisfy the rule; empty when all hold
+create function bnx.fx_feed_provenance_problems() returns table(quote_id uuid, problem text)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select q.id, case when q.recorded_by is not null then 'MEMBER_QUOTE_NAMES_RUN' else 'RUN_REFERENCE_INVALID' end
+    from bnx.fx_quote q
+   where (q.recorded_by is not null and q.evidence_ref ? 'fx_feed_run')
+      or (q.recorded_by is null and not exists (
+            select 1 from bnx.fx_feed_run r
+             where r.run_id::text = q.evidence_ref->>'fx_feed_run' and r.outcome = 'RECORDED' and r.recorded_version = q.recorded_version
+               and q.evidence_ref->>'series' = any(r.series) and q.evidence_ref->>'series' = 'FX' || q.base || 'CAD' and q.quote = 'CAD'
+               and q.as_of between r.start_date and r.end_date))
+$$;
 
 -- ---------- MODIFY bnx.oplog_line (9087): one line per download run ----------
 do $$
@@ -202,8 +227,9 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select distinct on (isl.series) isl.series, isl.f, isl.t from isl order by isl.series, isl.t desc
 $$;
 
--- per currency in use: support, the date needed from (before the series' first date: not available), and the window covered;
--- USD is always listed (in_use false when nothing else uses it): its daily rate is the calendar of publication days
+-- per currency: every currency the Bank publishes and Balnexa knows (so a report in any of them converts without waiting), and
+-- every other currency in use (unsupported): the date needed from (before the series' first date: not available) and the
+-- window covered; USD, always listed, is the calendar of publication days
 create function bnx.fx_feed_plan(p_now timestamptz)
 returns table(currency char(3), in_use boolean, series text, need_from date, wanted_from date, covered_from date, covered_to date)
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
@@ -211,8 +237,8 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     select ac.currency::text c from bnx.account_currency ac
     union select f.reporting_currency from (select reporting_currency from bnx.financial_policy order by version desc limit 1) f
     union select s.fx_policy->>'reporting_currency' from bnx.report_snapshot s where s.fx_policy ? 'reporting_currency'),
-  listed as (select u.c, true in_use from used u where u.c is not null and u.c <> 'CAD'
-             union all select 'USD', false where not exists (select 1 from used u where u.c = 'USD')),
+  listed as (select u.c, true in_use from used u where u.c is not null and u.c <> 'CAD'          -- in use (supported or not)
+             union select s.currency::text, true from bnx.fx_feed_series s where s.active),            -- and every Bank currency
   w as (select coalesce((select min(je.transaction_date) from bnx.journal_entry je) - 7, bnx.fx_feed_expected_date(p_now) - 10) wanted)
   select l.c::char(3), l.in_use, s.series,
          case when s.series is not null then greatest(s.available_from, w.wanted) end,
@@ -305,7 +331,8 @@ declare at_ timestamptz; rq jsonb := p->'request'; ser text[]; d0 date; d1 date;
         run uuid := gen_random_uuid(); reason text; o jsonb; d date; k text; vt text; r numeric; seen date[] := '{}'; pub date[] := '{}';
         rows_ jsonb := '[]'; n_obs int := 0; n_rec int := 0; n_rev int := 0; n_gap int := 0; latest date; cov date; covs date;
         v bigint; prev numeric; x record; fails int; alerted boolean := false; kl record; grace boolean; streak uuid;
-        gaps_ date[]; has_v boolean; run_len int; covj jsonb := '[]';
+        gaps_ date[]; has_v boolean; run_len int; covj jsonb := '[]'; cal date[]; dlim date; prevpub date; nextpub date; conf date;
+        ug date;
 begin
   if session_user <> 'bnx_worker' then perform bnx.fail('FORBIDDEN', 'P0403'); end if;
   if jsonb_typeof(p) is distinct from 'object' or exists (select 1 from jsonb_object_keys(p) k2 where k2 not in ('now','request','http_status','body','error'))
@@ -324,7 +351,11 @@ begin
   today_et := (at_ at time zone 'America/Toronto')::date;
   -- the request must be exactly an open claim's (a Worker defect or a replay, never the Bank's): refused, nothing recorded
   select k.* into kl from bnx.fx_feed_claim k where k.claim_id = case when rq->>'claim_id' ~ '^[0-9a-f-]{36}$' then (rq->>'claim_id')::uuid end;
-  if kl.claim_id is null or kl.request <> rq or at_ < kl.at or at_ > kl.expires_at
+  -- the lease ends at expires_at (exclusive, as in wrk_fx_feed_due) and ten minutes of the database's own clock after the
+  -- claim, whatever time the caller states; a claim followed by a newer one is stale
+  if kl.claim_id is null or kl.request <> rq or at_ < kl.at or at_ >= kl.expires_at
+     or clock_timestamp() >= kl.clock + interval '10 minutes'
+     or exists (select 1 from bnx.fx_feed_claim k2 where k2.claim_id <> kl.claim_id and (k2.at > kl.at or k2.clock > kl.clock))
      or exists (select 1 from bnx.fx_feed_run r where r.claim_id = kl.claim_id)
      or ser is null or cardinality(ser) <> (select count(distinct e) from unnest(ser) e) or cardinality(ser) > 30
      or not 'FXUSDCAD' = any(ser)
@@ -380,15 +411,32 @@ begin
       if has_v then pub := pub || d; end if;                                  -- a publication date: at least one rate
     end loop;
   end if;
-  -- the publication calendar: the Bank never closes four weekdays in a row (a date with no rate at all is a holiday)
+  -- the publication calendar: this answer's publication dates and the Bank's USD dates already recorded around the window.
+  -- The Bank never closes four weekdays in a row: the count runs from the last publication before the window (so it spans
+  -- consecutive requests) to the end of the window, and on to the next recorded publication after it. Within 24 hours of the
+  -- expected date's publication time that date is not yet counted.
   grace := at_ < ((exp_ + 1)::timestamp + time '17:00') at time zone 'America/Toronto';
+  dlim := case when d1 = exp_ and grace then d1 - 1 else d1 end;
   if reason is null then
+    select coalesce(array_agg(z.pd order by z.pd), '{}') into cal from (
+      select unnest(pub) pd
+      union select q.as_of from bnx.fx_quote q
+             where q.base = 'USD' and q.quote = 'CAD' and q.quality = 'REFERENCE' and q.recorded_by is null
+               and q.as_of between d0 - 14 and d1 + 14) z;
+    select max(u.pd) into prevpub from unnest(cal) u(pd) where u.pd < d0;
+    select min(u.pd) into nextpub from unnest(cal) u(pd) where u.pd > dlim;
     run_len := 0;
-    for d in select g::date from generate_series(d0, case when d1 = exp_ and grace then d1 - 1 else d1 end, interval '1 day') g loop
+    for d in select g::date from generate_series(coalesce(prevpub + 1, d0), coalesce(nextpub - 1, dlim), interval '1 day') g loop
       continue when extract(isodow from d) > 5;
-      if d = any(pub) then run_len := 0; else run_len := run_len + 1; end if;
+      if d = any(cal) then run_len := 0; else run_len := run_len + 1; end if;
       if run_len >= 4 then reason := 'PUBLICATION_GAP'; exit; end if;
     end loop;
+    -- confirmed: to the window's end when its last date is published; to dlim when a publication on or after dlim is known;
+    -- otherwise only to the last publication in the window (the days after it are unresolved, a holiday or an outage, and are
+    -- requested again on the next tick until a later publication confirms them)
+    conf := case when d1 = any(cal) then d1
+                 when nextpub is not null or dlim = any(cal) then dlim
+                 else coalesce((select max(u.pd) from unnest(cal) u(pd) where u.pd between d0 and dlim), d0 - 1) end;
   end if;
   -- plausibility: within each series and date order, against the previous rate (the request's own or the newest recorded
   -- within 31 days before): a rate below half or above twice that rate is refused (a corrupted or shifted value)
@@ -425,13 +473,16 @@ begin
     n_rec := n_rec + 1;
   end loop;
   if n_rec > 0 then v := bnx.next_version(); end if;
-  -- coverage per series: within the grace day, a series without a rate for the expected date covers only to the day before;
-  -- a publication date without its rate (outside the series' known gap) is a gap
+  -- coverage per series: up to the confirmed date; a publication date of the last two weekdays (to the expected date) without
+  -- this series' rate is not yet a gap: coverage stops the day before and it is requested again; an older publication date
+  -- without its rate (outside the series' known gap) is a gap
   foreach k in array ser loop
-    covs := d1;
-    if d1 = exp_ and grace and not exists (select 1 from jsonb_array_elements(rows_) e where e->>'series' = k and (e->>'d')::date = exp_) then
-      covs := exp_ - 1;
-    end if;
+    covs := conf;
+    select min(pd) into ug from unnest(pub) pd, bnx.fx_feed_series s
+     where s.series = k and pd <= covs and bnx.fx_feed_weekdays(pd, exp_) < 2
+       and pd >= s.available_from and not (s.known_gap is not null and pd <@ s.known_gap)
+       and not exists (select 1 from jsonb_array_elements(rows_) e where e->>'series' = k and (e->>'d')::date = pd);
+    if ug is not null then covs := ug - 1; end if;
     select coalesce(array_agg(pd order by pd), '{}') into gaps_ from unnest(pub) pd, bnx.fx_feed_series s
      where s.series = k and pd <= covs and pd >= s.available_from and not (s.known_gap is not null and pd <@ s.known_gap)
        and not exists (select 1 from jsonb_array_elements(rows_) e where e->>'series' = k and (e->>'d')::date = pd);
@@ -465,10 +516,11 @@ begin
     'coverage', (select jsonb_object_agg(e->>'series', e->'covered_to') from jsonb_array_elements(covj) e));
 end $$;
 
--- ---------- the reference quote of a pair: the newest in either orientation ----------
--- the newest REFERENCE (or STALE) quote of base/quote or quote/base on or before the date at version v; on the same date the
--- later recorded quote wins (so both orientations read the same quote), then the direct one; rate is base->quote (an inverse
--- quote is 1/rate at 10 decimals, HALF_EVEN)
+-- ---------- the reference quote of a pair: the Bank of Canada's, in either orientation ----------
+-- Owner decision 2026-12-21 (CR-10, BR-ACC-7): reference rates come only from the Bank of Canada download; a rate the Owner
+-- types is an override. The newest downloaded quote (recorded_by null, source BoC Valet) of base/quote or quote/base on or
+-- before the date at version v; on one date the later recorded one; rate is base->quote (an inverse quote is 1/rate at 10
+-- decimals, HALF_EVEN). The Bank publishes only <currency> -> CAD, so only a pair with CAD has one.
 create function bnx.fx_reference_pair(p_base char(3), p_quote char(3), p_date date, p_v bigint)
 returns table(rate numeric, as_of date, quality text, source text, quote_id uuid, inverse boolean)
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
@@ -476,8 +528,9 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
          q.as_of, q.quality, q.source, q.id, q.base <> p_base
     from bnx.fx_quote q
    where ((q.base = p_base and q.quote = p_quote) or (q.base = p_quote and q.quote = p_base))
-     and q.as_of <= p_date and q.quality in ('REFERENCE','STALE') and q.recorded_version <= p_v
-   order by q.as_of desc, q.recorded_version desc, (q.base <> p_base), q.id desc     -- 9090: newest in either orientation
+     and q.as_of <= p_date and q.quality = 'REFERENCE' and q.recorded_by is null and q.source = 'BoC Valet'
+     and q.recorded_version <= p_v
+   order by q.as_of desc, q.recorded_version desc, (q.base <> p_base), q.id desc
    limit 1
 $$;
 
@@ -499,17 +552,17 @@ begin
                               jsonb_build_object('pair', p_quote || '/CAD', 'quote_id', l2.quote_id, 'rate_date', l2.as_of)));
 end $$;
 
--- the reference step of both readers: the pair's own newest quote, or the cross through CAD when it is newer or the pair has
--- none; null when neither exists
+-- the reference step of both readers: a pair with CAD reads the Bank's quote; any other pair is derived through CAD from the
+-- Bank's two quotes; null when there is none
 create function bnx.fx_reference_step(p_base char(3), p_quote char(3), p_date date, p_v bigint) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare o record; x jsonb;
 begin
-  select * into o from bnx.fx_reference_pair(p_base, p_quote, p_date, p_v);
-  x := bnx.fx_reference_cross(p_base, p_quote, p_date, p_v);
-  if x is not null and (o.as_of is null or (x->>'rate_date')::date > o.as_of) then        -- 9090: the newer of pair and cross
-    return x || '{"inverse": false}';
+  if p_base <> 'CAD' and p_quote <> 'CAD' then
+    x := bnx.fx_reference_cross(p_base, p_quote, p_date, p_v);
+    return case when x is null then null else x || '{"inverse": false}' end;
   end if;
+  select * into o from bnx.fx_reference_pair(p_base, p_quote, p_date, p_v);
   if o.as_of is null then return null; end if;
   return jsonb_build_object('rate', trim_scale(o.rate)::text,
     'quality', case when o.quality = 'STALE' or p_date - o.as_of > 7 then 'STALE' else 'REFERENCE' end,
@@ -547,7 +600,7 @@ begin
                                 'quality', 'EVIDENCED_SETTLEMENT', 'rate_date', p_date, 'quote_id', o.id, 'source', o.source, 'inverse', inv);
     end if;
   end loop;
-  x := bnx.fx_reference_step(p_base, p_quote, p_date, p_v);                   -- 9090: 3. reference: newest of pair and cross
+  x := bnx.fx_reference_step(p_base, p_quote, p_date, p_v);                   -- 9090: 3. reference: the Bank's (via CAD) 
   if x is not null then                                                                                                 -- 9090
     return jsonb_build_object('base', p_base, 'quote', p_quote, 'date', p_date) || x;                                  -- 9090
   end if;                                                                                                               -- 9090
@@ -601,6 +654,47 @@ begin
   end if;
   return jsonb_build_object('basis', p_basis, 'rate', null, 'quality', 'MISSING', 'rate_date', null,
                             'quote_id', miss.id, 'source', miss.source, 'holiday', miss.id is not null, 'inverse', false);
+end $$;
+
+-- ---------- MODIFY bnx.cmd_record_fx_quote (9067) ----------
+-- Owner decision 2026-12-21 (BR-ACC-7): reference rates come only from the Bank of Canada download. A REFERENCE or STALE quote
+-- typed by a member is refused (FX_REFERENCE_BANK_ONLY; the Owner sets a rate of their own as an override, cmd_fx_override).
+-- MISSING, EVIDENCED_SETTLEMENT and TAX are unchanged. Changed lines "-- 9090".
+create or replace function bnx.cmd_record_fx_quote(cred jsonb, cmd jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred); rc jsonb; qu text := cmd->>'quality'; r numeric; d date; j uuid; v bigint; nid uuid := gen_random_uuid();
+begin
+  perform bnx.require(a, 2);
+  rc := bnx.idem_begin(a, 'record_fx_quote', cmd); if rc is not null then return rc; end if;
+  begin d := (cmd->>'as_of')::date; j := (cmd->>'journal_id')::uuid;
+  exception when others then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'as_of or journal_id'); end;
+  if d is null or coalesce(qu, '') not in ('REFERENCE','EVIDENCED_SETTLEMENT','MISSING','STALE','TAX')                  -- 9067
+     or not exists (select 1 from bnx.currency where code = cmd->>'base') or not exists (select 1 from bnx.currency where code = cmd->>'quote')
+     or cmd->>'base' = cmd->>'quote' or coalesce(cmd->>'source', '') !~ '^[A-Za-z0-9][A-Za-z0-9 ._:/-]{0,63}$'
+     or (cmd ? 'evidence_ref' and jsonb_typeof(cmd->'evidence_ref') <> 'object') then
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'base, quote, as_of, quality, source or evidence_ref'); end if;
+  if qu = 'MISSING' then
+    if cmd ? 'rate' then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'a MISSING quote has no rate'); end if;
+  else
+    r := bnx.fin_dec(cmd->>'rate', 10, 18);
+    if r is null or r <= 0 then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'rate'); end if;
+  end if;
+  if qu in ('REFERENCE','STALE') then                                                                                 -- 9090
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'FX_REFERENCE_BANK_ONLY');                                          -- 9090
+  end if;                                                                                                               -- 9090
+  if qu = 'EVIDENCED_SETTLEMENT' and not (cmd ? 'evidence_ref' or j is not null) then
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'a settlement rate needs evidence_ref or journal_id'); end if;
+  if j is not null then
+    if not bnx.journal_counts_at(j, 9223372036854775807)
+       or not exists (select 1 from bnx.journal_line jl join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
+                       where jl.journal_id = j and bnx.actor_can_post(a, ac.id)) then
+      perform bnx.fail('NOT_FOUND', 'P0404'); end if;
+  end if;
+  v := bnx.next_version();
+  insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, journal_id, recorded_by, recorded_version)
+  values (nid, cmd->>'base', cmd->>'quote', r, d, cmd->>'source', qu, cmd->'evidence_ref', j, a.member_id, v);
+  perform bnx.audit(a, 'record_fx_quote', jsonb_build_object('quote_id', nid), cmd, v);
+  return bnx.idem_end(a, 'record_fx_quote', cmd, jsonb_build_object('quote_id', nid, 'ledger_version', v));
 end $$;
 
 -- ---------- MODIFY bnx.snapshot_status_reasons (9075) ----------

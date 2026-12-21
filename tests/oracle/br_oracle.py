@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.26"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.27"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -70,6 +70,11 @@ ORACLE_VERSION = "br-oracle/1.26"            # 1.1: dated item legs, transfer si
                                             #       per-series coverage and gaps, publication calendar and outage, history for
                                             #       reporting-only currencies, the newest reference quote in either orientation
                                             #       (same date: later recorded, then direct), positions in minor units
+                                            # 1.27: re-review of PR #99: every Bank series of a known currency listed, the
+                                            #       publication calendar and outage across requests, coverage only to a
+                                            #       confirmed date, claims refused at expiry or after a newer claim, reference
+                                            #       rates only from the Bank (Owner decision 2026-12-21; typed ones refused or
+                                            #       never read, other pairs only through CAD) (AT-BR-S38)
 ZERO = Decimal("0")
 
 
@@ -2789,20 +2794,29 @@ FEED_REASONS_FETCH = ("FETCH_FAILED", "TIMEOUT", "BODY_TOO_LARGE")
 def fx_feed(fixture):
     """BR-ACC-7 as changed by CR-10 (AT-BR-S38), written from docs/v2/CR10_FX_Reference_Feed.md (not from the SQL).
 
-    In use: every account currency, the household's reporting currency and the reporting currency of every saved report,
-    without CAD; USD is always fetched as the calendar of publication days. History is needed from seven days before the
+    Listed: every Bank series of a currency Balnexa knows (so a report in any of them converts, saved or not: review N5) and
+    every other currency in use (account currencies, the household's reporting currency, the reporting currency of every
+    saved report; the Bank does not publish these: unsupported), without CAD; USD is always fetched as the calendar of
+    publication days. History is needed from seven days before the
     earliest journal of any currency (a reporting currency converts the whole history), never before the series' first date.
     A tick claims one request (forward first: every series in use not covered to the expected date, one window from the oldest
     next date, a new series from ten days back; then backward: the series with the oldest uncovered need and every series whose
     coverage starts on the same date, at most 366 days back), not while an unexpired claim is unanswered and not after 30
     claims in 24 hours. A download records only for its own unused, unexpired claim. Anything wrong in the Bank's answer
-    records nothing (reason named). Coverage is per series: a series without the expected date's rate within a day of its
-    publication covers only to the day before; a publication date (one with any rate) without the series' rate is a gap. Four
-    weekdays in a row with no publication at all is an outage (PUBLICATION_GAP). The third failure in a row since the last
-    success raises one Owner notice per streak. Reading: override (that date) > settlement (that date) > the newest reference
-    quote of the pair in either orientation (on one date the later recorded, so both orientations agree), or the pair derived through CAD when that is newer or the pair
-    has none (STALE after 7 days) > MISSING. A saved converted report is FX_CHANGED only by a rate dated on or before its
-    as-of date (its creation date, UTC, when it has none)."""
+    records nothing (reason named). A claim records only before its expiry (exclusive) and while no newer claim exists.
+    The publication calendar is the answer's publication dates (a date with any rate) and the Bank's USD dates already
+    recorded within 14 days of the window. Four weekdays in a row without a publication is an outage (PUBLICATION_GAP),
+    counted from the last publication before the window to the end of the window (the expected date is not counted within
+    24 hours of its publication time), so it spans consecutive requests. Coverage advances only to a confirmed date: the
+    window's end when it is published, the last counted date when a publication on or after it is known, otherwise only the
+    last publication in the window (later days are unresolved and requested again). Per series: a publication date of the
+    last two weekdays without the series' rate stops its coverage the day before (requested again); an older one is a gap.
+    The third failure in a row since the last success raises one Owner notice per streak. Reading (Owner decision
+    2026-12-21, reference rates only from the Bank): override (that date) > settlement (that date) > for a pair with CAD the
+    newest downloaded quote in either orientation, for any other pair the cross through CAD of the newest downloaded quote of
+    each leg (STALE after 7 days) > MISSING; a typed reference quote (refused now, or stored before this release) is never
+    read. A saved converted report is FX_CHANGED only by a rate dated on or before its as-of date (its creation date, UTC,
+    when it has none)."""
     import datetime as dt
     import re
     from decimal import ROUND_HALF_EVEN
@@ -2821,6 +2835,8 @@ def fx_feed(fixture):
     txt = lambda x: format(x.normalize(), "f") if x is not None else None                     # noqa: E731
     weekday = lambda d: d.isoweekday() <= 5                                                    # noqa: E731
     available = {c: (D("2026-05-01") if c == "PLN" else FIRST) for c in BOC_SERIES}
+    bank = {c for c in BOC_SERIES if c in F.get("currencies", BOC_SERIES)}        # series rows exist only for known currencies
+    owner_reference = {}
     known_gap = {c: (D("2020-01-02"), D("2026-04-30")) for c in ("MYR", "THB")}
 
     def expected_date(now):
@@ -2832,6 +2848,10 @@ def fx_feed(fixture):
 
     def grace(now, exp):
         return now < dt.datetime.combine(exp + day, PUB, TZ)
+
+    def weekdays(a, b):
+        """weekdays in (a, b]"""
+        return sum(1 for i in range(1, (b - a).days + 1) if weekday(a + i * day))
 
     cur_of = {k: v["currency"] for k, v in fixture["accounts"].items()}
     journal_dates = [e["date"] for e in fixture["events"] if e["type"] in LEDGER_EVENTS]
@@ -2866,10 +2886,10 @@ def fx_feed(fixture):
         used = (held | {F["reporting_currency"]} | report_currencies) - {"CAD"}
         wanted = D(min(journal_dates)) - 7 * day if journal_dates else exp - 10 * day
         rows = []
-        for c in sorted(used | {"USD"}):
-            s = "FX" + c + "CAD" if c in BOC_SERIES else None
+        for c in sorted(used | bank | {"USD"}):
+            s = "FX" + c + "CAD" if c in bank else None
             cf, ct = covered(s) if s else (None, None)
-            rows.append({"c": c, "in_use": c in used, "s": s, "need": max(available[c], wanted) if s else None, "wanted": wanted,
+            rows.append({"c": c, "in_use": True, "s": s, "need": max(available[c], wanted) if s else None, "wanted": wanted,
                          "cf": cf, "ct": ct})
         return exp, rows
 
@@ -2924,7 +2944,8 @@ def fx_feed(fixture):
             d0, d1, exp = (D(rq[k]) for k in ("start_date", "end_date", "expected_date"))
         except (KeyError, ValueError, TypeError):
             return False
-        if claim and not any(k["request"] == rq and not k["used"] and k["at"] <= now <= k["at"] + CLAIM for k in claims):
+        if claim and not any(k["request"] == rq and not k["used"] and k["at"] <= now < k["at"] + CLAIM
+                             and not any(k2["at"] > k["at"] for k2 in claims) for k in claims):
             return False
         return (0 < len(ser) <= 30 and len(set(ser)) == len(ser) and "FXUSDCAD" in ser
                 and all(re.fullmatch(r"FX[A-Z]{3}CAD", s) and s[2:5] in BOC_SERIES for s in ser)
@@ -3024,13 +3045,22 @@ def fx_feed(fixture):
                 pub.add(d)
         exp = D(rq["expected_date"])
         last = d1 - day if d1 == exp and grace(now, exp) else d1
-        n, d = 0, d0
-        while d <= last:
+        cal = pub | {q["d"] for q in quotes if q["feed"] and q["b"] == "USD" and d0 - 14 * day <= q["d"] <= d1 + 14 * day}
+        prevpub = max((x for x in cal if x < d0), default=None)
+        nextpub = min((x for x in cal if x > last), default=None)
+        n, d = 0, (prevpub + day if prevpub else d0)
+        while d <= (nextpub - day if nextpub else last):
             if weekday(d):
-                n = 0 if d in pub else n + 1
+                n = 0 if d in cal else n + 1
                 if n >= 4:
                     return "PUBLICATION_GAP", None
             d += day
+        if d1 in cal:
+            conf = d1
+        elif nextpub is not None or last in cal:
+            conf = last
+        else:
+            conf = max((x for x in cal if d0 <= x <= last), default=d0 - day)
         for c in sorted({r[1] for r in rows}):
             prev = None
             for _, _, d, r in sorted(x for x in rows if x[1] == c):
@@ -3038,7 +3068,7 @@ def fx_feed(fixture):
                 if p is not None and (r < p / 2 or r > p * 2):
                     return "VALUE_IMPLAUSIBLE", None
                 prev = r
-        return None, (rows, pub)
+        return None, (rows, pub, conf)
 
     def record(now, k, step):
         rq = k["request"]
@@ -3052,17 +3082,20 @@ def fx_feed(fixture):
             streak = [r for r in runs if r["outcome"] == "FAILED" and (last_ok is None or r["at"] > last_ok)]
             alerted = len(streak) >= 3 and notify("FX_FEED_FAILED", id(streak[0]), count=len(streak))
             return {"outcome": "FAILED", "reason": reason, "alerted": alerted, "failures_in_a_row": len(streak)}
-        rows, pub = ok
+        rows, pub, conf = ok
         new = [(s, c, d, r) for s, c, d, r in rows if boc(c, d) != r]
         revised = sum(1 for s, c, d, r in new if boc(c, d) is not None)
         v = nextv() if new else None
         cov, gaps = {}, {}
         for s in sorted(rq["series"]):
             have = {d for x, _, d, _ in rows if x == s}
-            to = exp - day if d1 == exp and grace(now, exp) and exp not in have else d1
             g = known_gap.get(s[2:5])
-            gaps[s] = sorted(d for d in pub if d <= to and d >= available[s[2:5]] and d not in have
-                             and not (g and g[0] <= d <= g[1]))
+            owed = lambda d, to: d <= to and d >= available[s[2:5]] and d not in have and not (g and g[0] <= d <= g[1])  # noqa: E731
+            to = conf
+            recent = [d for d in pub if owed(d, to) and weekdays(d, exp) < 2]          # not yet a gap: requested again
+            if recent:
+                to = min(recent) - day
+            gaps[s] = sorted(d for d in pub if owed(d, to))
             cov[s] = to
             coverage.append({"series": s, "start": d0, "to": to})
         for s, c, d, r in sorted(new, key=lambda x: (x[2], x[1])):
@@ -3077,23 +3110,21 @@ def fx_feed(fixture):
 
     # ---- rates as every report reads them (fx_rate_at)
     def pair(b, c, d):
-        xs = [q for q in quotes if {q["b"], q["q"]} == {b, c} and q["d"] <= d]
+        xs = [q for q in quotes if q["feed"] and {q["b"], q["q"]} == {b, c} and q["d"] <= d]
         if not xs:
             return None
         q = max(xs, key=lambda q: (q["d"], q["v"], q["b"] == b))
         return {"rate": q["r"] if q["b"] == b else r10(1 / q["r"]), "d": q["d"], "src": q["src"]}
 
     def reference(b, c, d):
-        o = pair(b, c, d)
-        x = None
-        if "CAD" not in (b, c):
+        if "CAD" not in (b, c):                               # only through CAD, never a direct quote of the pair
             l1, l2 = pair(b, "CAD", d), pair(c, "CAD", d)
-            if l1 and l2:
-                dm = min(l1["d"], l2["d"])
-                x = {"rate": txt(r10(l1["rate"] / l2["rate"])), "quality": "STALE" if (d - dm).days > 7 else "REFERENCE",
-                     "rate_date": iso(dm), "source": f"cross via CAD: {l1['src']} / {l2['src']}"[:120]}
-        if x and (o is None or D(x["rate_date"]) > o["d"]):
-            return x
+            if not (l1 and l2):
+                return None
+            dm = min(l1["d"], l2["d"])
+            return {"rate": txt(r10(l1["rate"] / l2["rate"])), "quality": "STALE" if (d - dm).days > 7 else "REFERENCE",
+                    "rate_date": iso(dm), "source": f"cross via CAD: {l1['src']} / {l2['src']}"[:120]}
+        o = pair(b, c, d)
         if o is None:
             return None
         return {"rate": txt(o["rate"]), "quality": "STALE" if (d - o["d"]).days > 7 else "REFERENCE", "rate_date": iso(o["d"]),
@@ -3139,8 +3170,12 @@ def fx_feed(fixture):
         if "override" in step:
             overrides.append(dict(step["override"], v=nextv()))
             continue
-        if "reference" in step:
+        if "reference" in step:                       # typed by the Owner: refused, nothing stored
             for q in step["reference"]:
+                owner_reference[f"{q['base']}->{q['quote']} {q['as_of']}"] = "FX_REFERENCE_BANK_ONLY"
+            continue
+        if "typed_reference" in step:                 # stored by an earlier release's command: kept, never read
+            for q in step["typed_reference"]:
                 quotes.append({"b": q["base"], "q": q["quote"], "d": D(q["as_of"]), "r": Decimal(q["rate"]), "v": nextv(),
                                "src": q["source"], "feed": False})
             continue
@@ -3179,6 +3214,7 @@ def fx_feed(fixture):
         f_, t_ = covered(s)
         cov[s] = {"covered_from": iso(f_), "covered_to": iso(t_)}
     return {"steps": out_steps, "saved_report": out_checks, "refused": refused, "rates": rates, "positions": positions,
+            "owner_reference": owner_reference,
             "expected_dates": {s: iso(expected_date(ts(s))) for s in F["expected_dates"]},
             "quotes": sorted(f"{q['b']} {iso(q['d'])} {txt(q['r'])}" for q in quotes if q["feed"]),
             "coverage": cov,

@@ -1,0 +1,196 @@
+{
+ "applied": [
+  "9090_v2_fx_reference_feed.sql"
+ ],
+ "audit_verify": 0,
+ "checks": {
+  "audit chain verifies": true,
+  "head_before is 9089": true,
+  "journals, F1 and RP-01 unchanged by the download (versions aside)": true,
+  "the migrator applies exactly 9090": true,
+  "then UP_TO_DATE, no failure": true,
+  "tick on 9089 changes nothing": true,
+  "tick on 9089: Neon read, queue status written": true,
+  "tick on 9089: the feed alone fails (function missing)": true,
+  "tick on 9089: watch, recurring and backup ran": true,
+  "tick on 9090 records a download": true
+ },
+ "database": {
+  "collate": "C.UTF-8",
+  "locale_provider": "i",
+  "server_version": "17.12"
+ },
+ "head_after": "9090",
+ "head_before": "9089",
+ "note": "Synthetic household on a local database; public Bank of Canada Valet data; no household data.",
+ "quotes": 2205,
+ "run_at": "2026-12-21T14:35:09+00:00",
+ "runs": [
+  [
+   "RECORDED",
+   2
+  ]
+ ],
+ "server": "pg17icu",
+ "tick_at": "2026-12-21T12:01:00+00:00",
+ "tick_on_9089": {
+  "at": "2026-12-21T12:01:00+00:00",
+  "kv": {
+   "bnx:drained": "0"
+  },
+  "result": {
+   "backstop": true,
+   "backup": {
+    "checked_from": "2026-12-21",
+    "day_failed": [],
+    "drill_overdue": false,
+    "local_date": "2026-12-21",
+    "missed": [],
+    "reference_age_hours": null,
+    "stale": false
+   },
+   "deferred": 0,
+   "drained": 0,
+   "fx": {
+    "error": "function bnx.wrk_fx_feed_due(jsonb) does not exist"
+   },
+   "hint": 0,
+   "neon": true,
+   "processed": 0,
+   "recurring": {
+    "flagged": 0,
+    "ledger_version": 4,
+    "local_date": "2026-12-21",
+    "matched": 0,
+    "reminders_closed": 0,
+    "reminders_opened": 0,
+    "time_zone": "America/Toronto"
+   },
+   "run": true,
+   "status": {
+    "drained_generation": 0,
+    "generation": 0,
+    "queued": 0
+   },
+   "watch": {
+    "backstop": true,
+    "delayed_items": [],
+    "gap_alerted": false,
+    "gap_minutes": null,
+    "instructions_expired": 0
+   }
+  }
+ },
+ "tick_on_9090": {
+  "at": "2026-12-21T12:01:00+00:00",
+  "kv": {
+   "bnx:drained": "0"
+  },
+  "result": {
+   "backstop": true,
+   "backup": {
+    "checked_from": "2026-12-21",
+    "day_failed": [],
+    "drill_overdue": false,
+    "local_date": "2026-12-21",
+    "missed": [],
+    "reference_age_hours": null,
+    "stale": false
+   },
+   "deferred": 0,
+   "drained": 0,
+   "fx": {
+    "coverage": {
+     "FXAUDCAD": "2026-12-18",
+     "FXCHFCAD": "2026-12-18",
+     "FXCNYCAD": "2026-12-18",
+     "FXEURCAD": "2026-12-18",
+     "FXGBPCAD": "2026-12-18",
+     "FXHKDCAD": "2026-12-18",
+     "FXJPYCAD": "2026-12-18",
+     "FXSGDCAD": "2026-12-18",
+     "FXUSDCAD": "2026-12-18"
+    },
+    "covered_to": "2026-12-18",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2026-12-18",
+    "ledger_version": 5,
+    "observations": 81,
+    "outcome": "RECORDED",
+    "reason": "FORWARD",
+    "recorded": 81,
+    "revised": 0,
+    "run_id": "c6701de3-6abf-42d7-8ef7-2b02079bcd6d",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2026-12-08&end_date=2026-12-18"
+   },
+   "hint": 0,
+   "neon": true,
+   "processed": 0,
+   "recurring": {
+    "flagged": 0,
+    "ledger_version": 4,
+    "local_date": "2026-12-21",
+    "matched": 0,
+    "reminders_closed": 0,
+    "reminders_opened": 0,
+    "time_zone": "America/Toronto"
+   },
+   "run": true,
+   "status": {
+    "drained_generation": 0,
+    "generation": 0,
+    "queued": 0
+   },
+   "watch": {
+    "backstop": true,
+    "delayed_items": [],
+    "gap_alerted": false,
+    "gap_minutes": null,
+    "instructions_expired": 0
+   }
+  }
+ },
+ "ticks_after": [
+  {
+   "bank_bytes": 167487,
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2026-12-07",
+     "FXCHFCAD": "2026-12-07",
+     "FXCNYCAD": "2026-12-07",
+     "FXEURCAD": "2026-12-07",
+     "FXGBPCAD": "2026-12-07",
+     "FXHKDCAD": "2026-12-07",
+     "FXJPYCAD": "2026-12-07",
+     "FXSGDCAD": "2026-12-07",
+     "FXUSDCAD": "2026-12-07"
+    },
+    "covered_to": "2026-12-07",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2026-12-07",
+    "ledger_version": 6,
+    "observations": 2124,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2124,
+    "revised": 0,
+    "run_id": "b4dbe924-6b2c-4a57-b28b-f74a61ce73ca",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2025-12-25&end_date=2026-12-07"
+   },
+   "tick": 1
+  },
+  {
+   "bank_bytes": null,
+   "result": {
+    "due": false,
+    "reason": "UP_TO_DATE"
+   },
+   "tick": 2
+  }
+ ],
+ "unchanged_after_download": true,
+ "unchanged_after_tick_on_9089": true,
+ "verdict": "PASS"
+}

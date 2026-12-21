@@ -15,8 +15,8 @@ import run_s4_core25 as C25
 def apply(H, e):
     t = e["type"]
     if t == "reference_quote":
-        return H.cmd(H.owner, "record_fx_quote", base=e["base"], quote=e["quote"], as_of=e["as_of"], rate=e["rate"], quality="REFERENCE",
-                     source=e["source"])
+        assert e["quote"] == "CAD" and e["source"] == "BoC Valet", e      # CR-10 decision B: reference rates come from the Bank
+        return H.bank_rate(e["base"], e["as_of"], e["rate"])
     if t == "fx_conversion":
         f, to = H.acs[e["from"]], H.acs[e["to"]]
         kw = dict(from_account_currency_id=f["account_currency_id"], to_account_currency_id=to["account_currency_id"],
@@ -95,6 +95,10 @@ def s25(server, fx, exp):
                 kw["rate"] = q["rate"]
             if q["quality"] == "EVIDENCED_SETTLEMENT":
                 kw["evidence_ref"] = {"doc": "synthetic-conversion-advice"}
+            if q["quality"] == "REFERENCE":                                  # CR-10 decision B: reference rates come from the Bank
+                assert q["quote"] == "CAD" and q["source"] == "BoC Valet", q
+                H.bank_rate(q["base"], q["as_of"], q["rate"])
+                continue
             H.cmd(H.owner, "record_fx_quote", **kw)
         act = {"queries": {}, "runs": {}}
         for name, qy in fx["fx"]["queries"].items():

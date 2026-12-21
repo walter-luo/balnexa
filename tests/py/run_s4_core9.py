@@ -55,15 +55,36 @@ def quote(H, cred=None, **kw):
     return H.cmd(cred or H.owner, "record_fx_quote", **kw)
 
 
+def refused_detail(fn, code, *a, **kw):
+    """(message, detail) of the refusal fn(*a, **kw) must raise with code."""
+    try:
+        fn(*a, **kw)
+    except psycopg.Error as e:
+        m = e.diag.message_primary or str(e)
+        if code not in m:
+            raise C1.Fail(f"expected {code}, got {m}")
+        return m, e.diag.message_detail
+    raise C1.Fail(f"expected {code}, call succeeded")
+
+
 @test("AT-FX-01", "OR-R-09 AT-FX-01 (quotes labelled; override audited; evidenced settlement authoritative); UA §5.7")
 def t_fx(server, ev):
     H = C4.v2_full(server, "bnx_c9fx")
     out = {}
     out["no quote"] = rate(H, "CAD", "USD", "2026-03-01")
-    quote(H, base="CAD", quote="USD", as_of="2026-03-02", rate="0.7300", quality="REFERENCE", source="Synthetic reference feed")
-    out["reference 3 days old"] = rate(H, "CAD", "USD", "2026-03-05")
-    out["reference 10 days old"] = rate(H, "CAD", "USD", "2026-03-12")
-    out["inverse of reference"] = rate(H, "USD", "CAD", "2026-03-05")
+    # CR-10 decision B (Owner, 2026-12-21): a reference rate comes only from the Bank of Canada download (USD -> CAD)
+    bank = H.bank_rate("USD", "2026-03-02", "1.3700")
+    out["reference 3 days old"] = rate(H, "USD", "CAD", "2026-03-05")
+    out["reference 10 days old"] = rate(H, "USD", "CAD", "2026-03-12")
+    out["inverse of reference"] = rate(H, "CAD", "USD", "2026-03-05")
+    out["Owner REFERENCE refused"] = refused_detail(quote, "VALIDATION_FAILED", H, base="USD", quote="CAD", as_of="2026-03-03",
+                                                    rate="1.36", quality="REFERENCE", source="Synthetic bank board")
+    out["Owner STALE refused"] = refused_detail(quote, "VALIDATION_FAILED", H, base="USD", quote="CAD", as_of="2026-03-03",
+                                                rate="1.36", quality="STALE", source="Synthetic bank board")
+    out["Owner quote naming a download refused"] = refused_detail(
+        quote, "VALIDATION_FAILED", H, base="USD", quote="CAD", as_of="2026-03-02", rate="1.36", quality="EVIDENCED_SETTLEMENT",
+        source="Synthetic statement", evidence_ref={"fx_feed_run": bank["run_id"], "series": "FXUSDCAD"})
+    out["after the refusals"] = rate(H, "USD", "CAD", "2026-03-03")
     quote(H, base="CAD", quote="USD", as_of="2026-03-05", rate="0.7250", quality="EVIDENCED_SETTLEMENT", source="Synthetic statement",
           evidence_ref=EVID)
     v_settle = version(H)
@@ -105,9 +126,15 @@ def t_fx(server, ev):
     json.dump(out, open(os.path.join(ev, "AT-FX-01.json"), "w"), indent=1, default=str)
     q = lambda k: (out[k]["quality"], out[k]["rate"])
     check(q("no quote") == ("MISSING", None), f"{out['no quote']}")
-    check(q("reference 3 days old") == ("REFERENCE", "0.73") and q("reference 10 days old") == ("STALE", "0.73"), f"{out}")
-    check(out["inverse of reference"]["inverse"] and out["inverse of reference"]["rate"] == str((D(1) / D("0.73")).quantize(D("1E-10"), ROUND_HALF_EVEN)), f"{out['inverse of reference']}")
-    check(q("settlement same day") == ("EVIDENCED_SETTLEMENT", "0.725") and q("settlement is not used for another day") == ("REFERENCE", "0.73"), f"{out}")
+    inv = str((D(1) / D("1.37")).quantize(D("1E-10"), ROUND_HALF_EVEN))                       # 0.7299270073
+    check(q("reference 3 days old") == ("REFERENCE", "1.37") and q("reference 10 days old") == ("STALE", "1.37"), f"{out}")
+    check(out["reference 3 days old"]["source"] == "BoC Valet", f"{out['reference 3 days old']}")
+    check(out["inverse of reference"]["inverse"] and out["inverse of reference"]["rate"] == inv, f"{out['inverse of reference']}")
+    for k in ("Owner REFERENCE refused", "Owner STALE refused"):
+        check(out[k][1] == "FX_REFERENCE_BANK_ONLY", f"{k}: {out[k]}")
+    check(out["Owner quote naming a download refused"][1] == "FX_FEED_RUN_REFERENCE", f"{out['Owner quote naming a download refused']}")
+    check(q("after the refusals") == ("REFERENCE", "1.37") and out["after the refusals"]["rate_date"] == "2026-03-02", f"{out['after the refusals']}")
+    check(q("settlement same day") == ("EVIDENCED_SETTLEMENT", "0.725") and q("settlement is not used for another day") == ("REFERENCE", inv), f"{out}")
     check(q("override") == ("OVERRIDE", "0.72") and out["override"]["override_id"] == ovr["override_id"], f"{out['override']}")
     check(out["override, inverse pair"]["rate"] == "1.3888888889" and out["override, inverse pair"]["quality"] == "OVERRIDE", f"{out}")
     check(q("at the version before the override") == ("EVIDENCED_SETTLEMENT", "0.725"), f"{out}")
@@ -115,7 +142,9 @@ def t_fx(server, ev):
     check(q("identity") == ("IDENTITY", "1"), f"{out}")
     check(out["audit of override"] == [("fx_override", ovr["override_id"])], f"{out['audit of override']}")
     check(n0 == n1 == 1 and out["direct update refused"], f"{n0} {n1} {out['direct update refused']}")
-    return ("no quote -> MISSING with a null rate (never 1 or 0); a reference quote is REFERENCE for 7 days, then STALE; the inverse "
+    return ("no quote -> MISSING with a null rate (never 1 or 0); a Bank reference quote (source BoC Valet) is REFERENCE for 7 days, "
+            "then STALE; the Owner cannot record REFERENCE or STALE (FX_REFERENCE_BANK_ONLY) nor name a download "
+            "(FX_FEED_RUN_REFERENCE), and nothing changes; the inverse "
             "pair is 1/rate at 10 decimals HALF_EVEN; an evidenced settlement rate wins over the reference on its own date only; "
             "the Owner override wins over both, is audited with its reason and is versioned (the earlier ledger version still "
             "answers EVIDENCED_SETTLEMENT); a recorded MISSING names its source; same currency -> IDENTITY; member override "

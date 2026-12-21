@@ -134,9 +134,14 @@ export async function readLimited(res, max) {
   return new TextEncoder().encode(text).byteLength > max ? null : text;
 }
 
+async function cancelBody(res) {
+  if (res && res.body && typeof res.body.cancel === 'function') await res.body.cancel().catch(() => {});
+}
+
 export async function fxFeedTick(db, nowMs, fetchImpl) {
   const get = typeof fetchImpl === 'function' ? fetchImpl : globalThis.fetch;
   try {
+    const started = Date.now();
     const now = new Date(nowMs).toISOString();
     const due = await db.one('bnx_worker', 'select bnx.wrk_fx_feed_due($1::jsonb) r', [JSON.stringify({ now })]);
     if (!due || due.due !== true) return { due: false, reason: due && due.reason };
@@ -148,14 +153,17 @@ export async function fxFeedTick(db, nowMs, fetchImpl) {
       rec.http_status = res.status;
       if (res.status === 200) {
         const declared = Number(res.headers && res.headers.get ? res.headers.get('content-length') : 0) || 0;
+        if (declared > FX_FEED_MAX_BYTES) await cancelBody(res);  // declared too large: never read, cancelled
         const text = declared > FX_FEED_MAX_BYTES ? null : await readLimited(res, FX_FEED_MAX_BYTES);
         if (text === null) rec.error = 'BODY_TOO_LARGE'; else rec.body = text;
-      } else if (res.body && typeof res.body.cancel === 'function') {
-        await res.body.cancel().catch(() => {});          // the body of a refused status is never read
+      } else {
+        await cancelBody(res);                            // the body of a refused status is never read, and is cancelled
       }
     } catch (e) {
       rec.error = e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'TIMEOUT' : 'FETCH_FAILED';
     }
+    // the time of recording, not of the tick (the claim expires; a late answer is refused by the database)
+    rec.now = new Date(nowMs + Math.max(0, Date.now() - started)).toISOString();
     const out = await db.one('bnx_worker', 'select bnx.wrk_record_fx_feed($1::jsonb) r', [JSON.stringify(rec)]);
     return { due: true, reason: due.reason, url, ...out };
   } catch (e) {

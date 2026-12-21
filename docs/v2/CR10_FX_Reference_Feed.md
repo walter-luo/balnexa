@@ -7,19 +7,25 @@ Status: **Implemented, Builder-tested** on branch `v2/fx-boc-daily` (draft PR #9
 Bank of Canada into a local synthetic database (see "Live qualification"). Not independently verified, not deployed.
 
 Revision 2 (2026-12-21) answers the independent review of PR #99 (findings 1 to 12; see "Review findings and answers").
+Revision 3 (2026-12-21) answers the re-review at `92ac081` (N1 to N7) and implements the Owner's decision on N6
+(reference rates only from the Bank of Canada, 14:03 UTC; BR §12.2).
 
 ## What changes for the Owner
 
 - The reporting (primary) currency only chooses the currency a report shows converted figures in. Every figure converts at
   the rate of its own date: a balance or valuation at the report's as-of date, a transaction at its transaction date.
 - Balnexa downloads the Bank of Canada daily rates by itself, once each business day after publication, for every
-  currency held, the household's reporting currency and the reporting currency of every saved report, back to seven days
-  before the first movement in the ledger (never before 2017-01-03, the first date of the series). No key, no cost, no new
+  currency Balnexa knows that the Bank publishes (whether held, a reporting currency, or neither, so a report in any of
+  them converts without being saved first), back to seven days before the first movement in the ledger (never before 2017-01-03, the first date of the series). No key, no cost, no new
   service.
 - A settlement rate from a source document still wins for its own date, and an Owner override still wins for its own
   pair and date. Weekends and days without publication use the latest earlier rate, shown with its date; after 7 days it
   is STALE; with no rate at all it is MISSING (never guessed).
-- Pairs without CAD (for example EUR to USD) are derived through CAD and labelled "cross via CAD".
+- Pairs without CAD (for example EUR to USD) are always derived through CAD and labelled "cross via CAD".
+- Reference rates come only from the Bank of Canada download (Owner decision B, 2026-12-21). The Owner can no longer type a
+  reference rate: `record_fx_quote` refuses REFERENCE and STALE with `FX_REFERENCE_BANK_ONLY`; the Owner's own rate is an
+  override for its pair and date. Reference quotes typed before this release stay stored (append-only) but are never
+  read. A currency the Bank does not publish stays MISSING unless overridden.
 - A failed or malformed download records nothing and is retried on the next run; the third failure in a row raises one
   Owner notice (`FX_FEED_FAILED`). A currency the Bank does not publish is named once (`FX_FEED_UNSUPPORTED:<code>`), and
   history the Bank cannot give is named once (`FX_FEED_HISTORY_UNAVAILABLE`). A series more than two business days behind
@@ -47,18 +53,20 @@ Revision 2 (2026-12-21) answers the independent review of PR #99 (findings 1 to 
 | Object | Purpose |
 |---|---|
 | `bnx.fx_feed_series` (class M, seeded, append-only) | Series per known currency, first date the Bank publishes it, the Bank's known gap |
-| `bnx.fx_feed_claim` (class F, append-only) | One row per request handed to the Worker: claim id, 10-minute expiry, reason, exact request |
+| `bnx.fx_feed_claim` (class F, append-only) | One row per request handed to the Worker: claim id, 10-minute expiry, the database clock at the claim (`claimed_db_at`), reason, exact request |
 | `bnx.fx_feed_run` (class F, append-only) | One row per download attempt: its claim (unique), outcome RECORDED / NO_NEW_DATA / FAILED, reason, counts, recorded version |
 | `bnx.fx_feed_coverage` (class F, append-only) | Per successful run and series: window covered and the publication dates without a rate for that series |
 | `bnx.fx_feed_expected_date(now)` | Newest weekday whose rates should be out: today from 17:00 America/Toronto, else the weekday before |
 | `bnx.fx_feed_covered()` | Per series, the contiguous covered window (islands of coverage windows; a hole breaks it) |
-| `bnx.fx_feed_plan(now)` | Per currency in use: series or unsupported, the date needed from, the contiguous window covered |
+| `bnx.fx_feed_plan(now)` | Per active series (every known currency the Bank publishes) and per currency in use without one (unsupported): the date needed from, the contiguous window covered |
 | `bnx.wrk_fx_feed_due(p)` (bnx_worker) | Takes a transaction advisory lock, then FORWARD (all series behind the expected date, one window, with USD) or BACKFILL (the oldest need and every series whose coverage starts on the same date, with USD, at most 366 days), records the claim; IN_PROGRESS while a claim is open, DAILY_LIMIT at 30 claims in 24 hours |
-| `bnx.wrk_record_fx_feed(p)` (bnx_worker) | Accepts only the exact claimed request, once, before expiry; validates the raw answer; records REFERENCE quotes `X -> CAD` (source `BoC Valet`, `evidence_ref {fx_feed_run, series}`), all or nothing, one ledger version |
-| `bnx.fx_reference_pair`, `bnx.fx_reference_cross`, `bnx.fx_reference_step` | Newest pair quote in either orientation; cross through CAD; the reference step of a read |
+| `bnx.wrk_record_fx_feed(p)` (bnx_worker) | Accepts only the exact claimed request, once, strictly before expiry, within 10 minutes of the claim by the database clock, and only for the newest claim; validates the raw answer; records REFERENCE quotes `X -> CAD` (source `BoC Valet`, `evidence_ref {fx_feed_run, series}`), all or nothing, one ledger version |
+| `bnx.fx_reference_pair`, `bnx.fx_reference_cross`, `bnx.fx_reference_step` | Newest Bank quote (`recorded_by` null, source `BoC Valet`) of a CAD pair in either orientation; cross through CAD; the reference step of a read (a pair without CAD reads only the cross) |
+| `bnx.cmd_record_fx_quote` (replaced) | Refuses REFERENCE and STALE with `FX_REFERENCE_BANK_ONLY`; other qualities unchanged |
+| `bnx.fx_feed_provenance_problems()` (definer, not granted to the app) | Re-runs the run-reference check over stored quotes (for a restore): a member quote naming a run, or a download quote whose run, version, series or date does not match |
 | `bnx.fx_rate_at` (9012), `bnx.fx_basis_at` (9067, reference basis) | The reference step (marked `-- 9090`); override, settlement, tax and MISSING handling unchanged |
 | `bnx.snapshot_status_reasons` (9075) | FX_CHANGED only for a quote or override dated on or before the saved report's as-of date (its creation date, UTC, when it has none) |
-| `bnx.fx_quote` | `recorded_by` null only for a download quote; trigger `FX_FEED_RUN_REFERENCE` requires a RECORDED run of the same version whose request held the series |
+| `bnx.fx_quote` | `recorded_by` null only for a download quote; trigger `FX_FEED_RUN_REFERENCE` requires a RECORDED run of the same version whose request held the series and whose window holds the quote's date, and refuses any member quote that names a run |
 | `bnx.oplog_line` | Source kind FX_FEED: one operating-log line per download run |
 
 ### Rate lookup order (`fx_rate_at`, and the reference basis of `fx_basis_at`)
@@ -66,9 +74,9 @@ Revision 2 (2026-12-21) answers the independent review of PR #99 (findings 1 to 
 1. OVERRIDE: an Owner override of this pair on this date (either orientation). An override applies to its own pair only;
    a cross never reads an override.
 2. EVIDENCED_SETTLEMENT: a settlement rate of this date from a source document.
-3. Reference step: the newest REFERENCE quote of the pair on or before the date, in either orientation (on one date the
-   later recorded wins, then the direct orientation, so both orientations read the same quote); the cross via CAD is used
-   when it is newer than that quote or when the pair has none. Rate date = the quote's date or the older leg's date; STALE
+3. Reference step: for a pair with CAD, the newest Bank quote of the pair on or before the date, in either orientation
+   (on one date the later recorded wins, then the direct orientation, so both orientations read the same quote); for a
+   pair without CAD, only the cross via CAD of the two Bank quotes. A quote typed by a member is never a reference. Rate date = the quote's date or the older leg's date; STALE
    when that is more than 7 days before the date or a leg is STALE. Cross rate = (base->CAD) / (quote->CAD), 10 decimals,
    HALF_EVEN.
 4. MISSING.
@@ -83,6 +91,14 @@ Settlement and tax bases of `fx_basis_at` keep their same-date rules.
 - USD is in every request and is the calendar of publication: a date with at least one rate is a publication date. A
   publication date on which a series has no rate (outside its known gap and before its first date) is a gap of that series
   (`FX_FEED_SERIES_GAP`), and reads carry the previous rate.
+- The publication calendar of a run is its own publication dates together with the Bank USD dates already recorded
+  from 14 days before to 14 days after its window (review N1). Weekdays without publication are counted from the last
+  publication before the window (or the window's start) to the first publication after it (or the window's end), so an
+  outage seen by short daily requests is counted across them.
+- A run covers to its end only when that end is a publication date, a later publication is known, or the expected date is
+  still within its grace day (then the day before it); otherwise it covers only to its last publication date in the
+  window, and the days after are fetched again. A series without its rate on a publication date fewer than two weekdays
+  before the expected date covers only to the day before that date (a late series); older missing dates are gaps.
 - Four weekdays in a row without any rate refuse the run (`PUBLICATION_GAP`): the live data from 2019-12-13 to 2026-12-18
   never has more than two weekday closures in a row, so four means the answer is truncated, not that the Bank was closed.
 - A currency used only to report (the household's reporting currency or a saved report's) gets the same history as one
@@ -97,8 +113,13 @@ requested series, or a unit not "Canadian dollars per ..."), DATE_INVALID, DATE_
 VALUE_INVALID (not a string of up to 8 integer and 10 decimal digits above zero), VALUE_IMPLAUSIBLE (below half or above
 twice the previous rate of the request or the newest recorded within 31 days), PUBLICATION_GAP.
 
-A request that is not exactly the claim's, a claim used before or expired, unknown input keys or a malformed request is
-refused with VALIDATION_FAILED `REQUEST_INVALID` and records nothing: that is a Worker defect, not the Bank's.
+A request that is not exactly the claim's, a claim used before, at or after its expiry, more than 10 minutes old by the
+database clock, superseded by a newer claim, unknown input keys or a malformed request is refused with VALIDATION_FAILED
+`REQUEST_INVALID` and records nothing: that is a Worker defect, not the Bank's. A new claim is handed out only after the
+open one has expired (IN_PROGRESS until then).
+
+A quote typed with quality REFERENCE or STALE is refused with `FX_REFERENCE_BANK_ONLY` (Owner decision B). A quote that
+names a run without being that run's own Bank quote is refused with `FX_FEED_RUN_REFERENCE`.
 
 An unchanged rate already recorded is not recorded again (a rerun is NO_NEW_DATA); a changed one is recorded as a revision
 and counted.
@@ -116,8 +137,15 @@ and counted.
 
 The Worker of V2.0-R02 accepts schema 9088 to 9089 only, so it refuses a 9090 database. The Worker of this change accepts
 9089 to 9090 (`apps/worker/src/release.js`). Order: (1) deploy the new Worker on the 9089 database with `BNX_FX_FEED = "on"`
-(the feed call fails alone until 9090; UT-FXFEED-01 checks this against a database double without the feed functions,
-not a real 9089 database); (2) apply 9090; (3) the next backstop tick downloads.
+(the feed call fails alone until 9090); (2) apply 9090; (3) the next backstop tick downloads. UT-FXFEED-01 checks step (1)
+against a database double; `tools/fx_feed_live/transition.py` checks the whole order on a real database (review finding 9):
+a synthetic household on the committed chain up to 9089, one whole Worker tick (the real `dispatch`, `BNX_FX_FEED = "on"`,
+a backstop tick) in which the queue scan, watch, recurring and backup jobs run and only the feed fails ("function
+bnx.wrk_fx_feed_due(jsonb) does not exist") with nothing changed; the migrator then applies exactly 9090; the same tick
+records a download from the live Bank and the feed reaches UP_TO_DATE (2 runs, 2,205 quotes); journals, F1 and RP-01 are
+unchanged apart from the ledger version and the audit chain verifies. PASS on PG16 C, PG17 C and PG17 ICU, 2026-12-21
+(`EVIDENCE/fx_feed_live/2026-12-21_transition_9089_9090_{pg16,pg17,pg17icu}.json`). Going back from 9090 to 9089 is not
+possible (forward-only migrations; the Owner chose no rollback plan).
 
 ## Decisions made in this change (for the Owner's information)
 
@@ -131,24 +159,45 @@ not a real 9089 database); (2) apply 9090; (3) the next backstop tick downloads.
    conversions that read a rate at a transaction date (tax cost pools 9070, tax income slips 9072) pick the feed up
    unchanged; no report was added.
 7. History is fetched from seven days before the first journal of any currency, a superset of BR-ACC-7's "the earliest
-   movement in that currency", so a reporting currency converts the whole history. No BR change is needed.
+   movement in that currency", so a reporting currency converts the whole history.
+8. Owner decision B (2026-12-21, review N6): reference rates only from the Bank; BR-ACC-7 and §12.2 updated.
+9. Every currency Balnexa knows that the Bank publishes is downloaded, not only the currencies in use (review N5): a
+   report in an unsaved reporting currency converts at once. At 9090 that is nine series, about 2,250 values a year.
+10. The test seam `Household.bank_rate` (tests/py/fixture.py) records a Bank rate the way a download does (claim, RECORDED
+   run, quote naming it, one version) for suites that need a reference rate but do not test the feed; it is test code
+   only. S05, S15 and S25 fixtures now name the source `BoC Valet`.
 
 ## Tests
 
-- AT-BR-S38 `feed` (tests/py/br_cases_cr10.py; fixture tests/fixtures/br/S38_fx_feed.json; oracle br_oracle 1.26
-  `fx_feed()`, rewritten from this note): 55 steps over 2026-02-11..25 with USD, EUR, JPY and GBP and an unsupported ISK
-  (first run, backfill, reporting-only currencies and saved-report currencies, two concurrent ticks, a tick during an open
-  claim, 22 failure steps one per reason and variant, recovery, a late series fetched again, an Owner override and Owner
-  reference quotes in both orientations, a day without publication, a revision, a four-day outage refused and the recovery
-  after it), 8 refused requests, 9 expected-date cases (EST and EDT), 20 rate reads, RP-13 positions in CAD, USD and JPY
-  (0 minor units), saved reports old and new. The fixture's `literal` block holds about 31 values worked by hand with
-  exact fractions (for example the cross 1.4754 / 1.3678 = 1.0786664717); the oracle self-check compares itself with them.
-- Negatives in `feed` (about 30, each must give its stated refusal): replay of a used claim, no claim, unknown key, a
-  non-text series, a request other than the claim's, an expired claim, a control claim that records NO_NEW_DATA, five
-  quote inserts refused by `FX_FEED_RUN_REFERENCE` plus a control, append-only on the four feed tables, DAILY_LIMIT, one
-  operating-log line per run, every quote names its run, nothing recorded and no ledger version used by a failure.
-- AT-BR-S38 `mutation`: ten single-rule mutants of the 9090 functions (pg_get_functiondef text changes), each in a fresh
-  world; all ten are killed (the leaf reports how many oracle leaves differ for each).
+- AT-BR-S38 `feed` (tests/py/br_cases_cr10.py; fixture tests/fixtures/br/S38_fx_feed.json; oracle br_oracle 1.27
+  `fx_feed()`, rewritten from this note): 63 steps over 2026-02-11..27 with ten currencies (the nine Bank series and an
+  unsupported ISK): first run, backfill, reporting-only and saved-report currencies, every known Bank currency fetched
+  without being used (N5), two concurrent ticks, a tick during an open claim, 22 failure steps one per reason and variant
+  (an unrequested series is now NOK), recovery, a late series fetched again together with a revised rate on Saturday,
+  saved reports before and after the revision, an Owner override, the Owner's typed reference quotes refused (B), typed
+  reference quotes stored before this release (never read), a day without publication, a series gap, a rolling outage
+  seen by four daily requests from Wednesday to Monday and then three failing ticks (N1), and the recovery after it.
+  Also 8 refused requests, 9 expected-date cases (EST and EDT), 20 rate reads, RP-13 positions in CAD, USD and JPY
+  (0 minor units). The fixture's `literal` block holds 37 values worked by hand with exact fractions (for example the
+  cross 1.4752 / 1.3681 = 1.0782723087); the oracle self-check compares itself with them.
+- Negatives in `feed` (41, each must give its stated refusal): replay of a used claim, no claim, unknown key, a non-text
+  series, a request other than the claim's, an expired claim, a record at the exact expiry, a claim more than 10 minutes
+  old by the database clock, a claim superseded by a newer one, with a control at expiry minus one second (N2); IN_PROGRESS
+  up to the expiry and FORWARD at it; a control claim that records NO_NEW_DATA; quote inserts refused by
+  `FX_FEED_RUN_REFERENCE` (no run, a failed run, a series not asked, another series, a date before and after the run's
+  window, another version, an Owner settlement naming the run) with an in-window control (N3); the provenance check empty
+  before and naming a member quote and a run quote out of its window after a restore-mode insert, rates unchanged, and not
+  granted to the app role (N3); append-only on the four feed tables; DAILY_LIMIT; one operating-log line per run; every
+  quote names its run; nothing recorded and no ledger version used by a failure.
+- AT-BR-S38 `mutation`: 13 single-rule mutants of the 9090 functions (pg_get_functiondef text changes), each in a fresh
+  world; all 13 are killed (the leaf reports how many oracle leaves differ for each): a typed reference quote read, a typed
+  reference accepted (B); a recent missing date a gap at once, a date without any rate published (finding 1); days after
+  the last publication covered, the expected date published within its grace day not covered (N1); an unrequested
+  series ignored (finding 4); only the currencies in use fetched (N5); no history before the expected date (finding 2);
+  two ticks may both claim (finding 5); no plausibility check (finding 8); any later rate changes a saved report and a
+  report without an as-of date never changes (finding 7). N2 and N3 are refusals, asserted directly by the negatives
+  above. The count from the last publication before the window (prevpub) has no mutant of its own: since coverage now
+  stops at the last publication, counting from the window's start gives the same result.
 - AT-BR-S38 `worker`: node case UT-FXFEED-01 (tests/blackbox/unit.test.mjs): claim id passed through, streamed byte limit
   (chunked over-limit stops and cancels, exactly 2,000,000 bytes passes, multibyte over the limit, a character split
   across chunks), a 503 body never read, and a database double without the feed functions (as on 9089) where the feed
@@ -160,28 +209,34 @@ not a real 9089 database); (2) apply 9090; (3) the next backstop tick downloads.
 - Combined regression after PR #98 was merged into main (`f48bd2d`, EVIDENCE/regression/2026-12-21_f48bd2d_*):
   PG16 C + PG17 C 709 pass, 0 fail; PG17 ICU en-US 380 pass, 0 fail; BR acceptance 56/56 leaves on each server.
 
-## Live qualification (review finding 11)
+## Live qualification (review finding 11, re-review N4)
 
-`tools/fx_feed_live/check.py` builds a synthetic household (test harness, no household data) holding CAD and the eight
-other known currencies with a Bank series, one synthetic opening on 2019-12-20, and runs the real `fxFeedTick` (through
-`tools/fx_feed_live/tick.mjs`) against the live Valet API until nothing is due. It then fetches the Bank's CSV of the same
-series and dates (an independent format and parser) and compares every value; adds GBP as a saved report's currency and
-ticks again. Evidence: `EVIDENCE/fx_feed_live/2026-12-21_live_run_{pg16,pg17,pg17icu}.json`.
+`tools/fx_feed_live/check.py` builds a synthetic household (test harness, no household data) holding CAD and USD with one
+synthetic opening on 2019-12-20, and runs the real `fxFeedTick` (through `tools/fx_feed_live/tick.mjs`) against the live
+Valet API until nothing is due. The tool states its own expectations, independent of the database: the nine intended
+series (every known currency the Bank publishes, GBP included), the expected date (computed from America/Toronto), the
+window from seven days before the opening, and the weekdays in it. It then fetches the Bank's CSV of the same series and
+window (an independent format and parser) and compares value for value: every CSV value recorded and equal, nothing
+recorded outside the window, and each series' coverage exactly from the window's start to the last publication. The
+last tick must be UP_TO_DATE with no failure. Phase 2 moves the opening to 2019-06-03; the backfill must reach 2019-05-27,
+revise nothing, leave every known value unchanged, and the whole window is compared again. Evidence:
+`EVIDENCE/fx_feed_live/2026-12-21_live_run_{pg16,pg17,pg17icu}.json`.
 
-Result 2026-12-21 (PASS on PG16 C, PG17 C, PG17 ICU, schema 9090):
+Result 2026-12-21 14:27 UTC (PASS on PG16 C, PG17 C, PG17 ICU, schema 9090, expected date 2026-12-18):
 
-- The group list matches the seed: no listed series of a known currency is missing, no seeded series is unlisted; 18
-  listed series have a currency Balnexa does not know.
-- 8 download runs (1 forward, 7 one-year backfills, 9,307 to 159,589 bytes each), then UP_TO_DATE; 13,984 quotes
-  (1,748 dates x 8 series, 2019-12-13..2026-12-18). The CSV has 13,984 values in the same range: 0 differ, 0 missing,
-  0 extra. No gap, no notice. 83 weekdays without publication (holidays), never more than two in a row.
-- Rerun with GBP: 8 more runs record 1,748 GBP quotes; USD, fetched again, records nothing new and revises nothing.
+- The group list matches the intended and seeded series: none missing, none extra; 18 listed series have a currency
+  Balnexa does not know.
+- 8 download runs, then UP_TO_DATE: 15,732 quotes (1,748 dates x 9 series, 2019-12-13..2026-12-18). The CSV has 15,732
+  values in the same window: 0 differ, 0 missing, 0 outside the window, coverage as expected for all nine series. No
+  gap, no notice. 83 weekdays without publication (holidays), never more than two in a row.
+- Phase 2: one more run records 1,251 quotes (139 dates x 9, 2019-05-27..2019-12-12), then UP_TO_DATE. 16,983 quotes
+  equal the CSV, 0 revised, every earlier value unchanged.
 - The Bank served the JSON compressed (`content-length` is the compressed size); the Worker's limit counts the decoded
   bytes.
 
 ## Not tested
 
-- The real Cloudflare scheduler (cron) and the hosted test instance: the go-live rehearsal runs there in another thread;
+- The real Cloudflare runtime and scheduler (cron) and the hosted test instance (the Worker code runs under Node here): the go-live rehearsal runs there in another thread;
   this change does not touch it.
 - An answer from the Bank that is wrong in a way the live data did not show: covered only by the fixture's synthetic
   failures and the mutation leaf.
@@ -202,6 +257,33 @@ Result 2026-12-21 (PASS on PG16 C, PG17 C, PG17 ICU, schema 9090):
 | 10 | CI failure on 7c2a8dd (AT-BR-LIFE `upgrade_tool`) | Not reproduced locally or in CI on 79f1233 (green); the test now names a refused rerun by its code, so a recurrence shows its cause. Root cause unknown |
 | 11 | Live qualification | Done in this environment, see above |
 | 12 | Manifest unsigned, release string | `release/manifest.json` regenerated, unsigned; the release string changes at release preparation together with PR #98 (see "Operator actions"), then the Owner signs |
+
+### Re-review at `92ac081` (2026-12-21) and answers (revision 3)
+
+| # | Finding | Answer |
+|---|---|---|
+| N1 | Outage across short consecutive requests advances silently | Publication calendar of a run includes the recorded Bank USD dates 14 days around its window; weekdays without publication counted from the last publication before the window; coverage stops at the last publication unless a later one is known; S38 steps Wednesday..Monday "nothing published" then three failing ticks with the alert; mutants "days after the last publication covered" and "expected date within grace not covered" killed |
+| N2 | Claim clock, boundary and stale claims | Claim stores the database clock; a record at or after expiry, more than 10 minutes after the claim by the database clock, or for a superseded claim is refused; a new claim only after expiry; negatives at expiry, expiry minus 1 s (control), 11 minutes, superseded, IN_PROGRESS up to the expiry |
+| N3 | A quote's date must lie in its run's window; restored rows | Trigger checks the date in the run's window and refuses a member quote naming a run; `fx_feed_provenance_problems()` re-checks stored rows after a restore; negatives for every refusal, an in-window control and a restore-mode insert |
+| N4 | Live check: independent series and window, GBP values, terminal state | `check.py` states series, expected date and window itself; compares all nine series value for value with the CSV, checks coverage per series, requires UP_TO_DATE; phase 2 backfill compared in full; PASS on three servers |
+| N5 | An unsaved ad hoc report currency is not in the plan | Every known Bank currency is fetched (nine series); mutant "only the currencies in use" killed |
+| N6 | Source policy | Owner decision B: Bank-only reference rates; typed REFERENCE/STALE refused (`FX_REFERENCE_BANK_ONLY`); the cross only for pairs without CAD; BR §12.2 |
+| N7 | Cancellation tests | UT-FXFEED-01 asserts the body is cancelled for a declared oversize body and for every non-200 answer, and the record time is the time of recording |
+
+Original findings still partial after the first answer:
+
+| # | Now |
+|---|---|
+| 1 | N1 above |
+| 2 | N5 above (history from seven days before the first journal for every series) |
+| 4 | N3 above (date, member and restore checks) |
+| 5 | N1 and N2 above; the Worker records with the time of recording |
+| 7 | Cutoff is the saved report's as-of date, else its creation date (UTC); S38 adds a report saved before a revised rate (CURRENT) and one as of the revised date (STALE). Limitation kept: for a saved report without an as-of date the creation date is a fallback, not proof of its valuation horizon |
+| 8 | 13 mutants including N1, N5 and B; the oracle (1.27) counts the outage across requests as the SQL does, and the N1 steps use daily requests, not one wide window |
+| 9 | Real 9089 to 9090 transition with the real Worker tick, see "Deployment order" |
+| 10 | Unchanged: root cause of the 7c2a8dd CI failure unknown; HEAD CI of this revision is the evidence |
+| 11 | N4 above |
+| 12 | Unchanged: release identity and signature at release preparation |
 
 ## Operator actions (for the deployment; none is done)
 

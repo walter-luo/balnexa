@@ -216,7 +216,13 @@ test('UT-FXFEED-01 Bank of Canada download (CR-10): opt-in, backstop only, one r
   const out = await fxFeedTick(db, now, okFetch);
   assert.equal(out.outcome, 'RECORDED');
   assert.deepEqual(fetched, [[fxFeedUrl(rq), 'GET', 'manual', 'application/json', true]]);
-  assert.deepEqual(db.calls[1], ['bnx_worker', 'wrk_record_fx_feed', { now: '2026-02-12T00:00:00.000Z', request: rq, http_status: 200, body: '{"observations":[]}' }]);
+  // the record carries the time of recording (the tick time plus the real time elapsed), never earlier than the claim
+  const recNow = (call) => { const { now: t, ...rest } = call[2]; const ms = Date.parse(t) - now; assert.ok(ms >= 0 && ms < 5000, `record time ${t}`); return rest; };
+  assert.deepEqual([db.calls[1][0], db.calls[1][1], recNow(db.calls[1])], ['bnx_worker', 'wrk_record_fx_feed', { request: rq, http_status: 200, body: '{"observations":[]}' }]);
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  await fxFeedTick(db, now, async (u, i) => { await new Promise((r) => setTimeout(r, 120)); return okFetch(u, i); });
+  assert.ok(Date.parse(db.calls[1][2].now) - now >= 100, 'a slow answer is recorded at its own time, not the tick time');
+  fetched.length = 1;
   // failures: HTTP status (no body), redirect, timeout, network error, oversize (declared and actual); never a second request
   const cases = [
     [async () => res(503, 'down'), { http_status: 503 }],
@@ -231,13 +237,14 @@ test('UT-FXFEED-01 Bank of Canada download (CR-10): opt-in, backstop only, one r
     await fxFeedTick(db, now, f);
     const rec = db.calls.filter((c) => c[1] === 'wrk_record_fx_feed');
     assert.equal(rec.length, 1);
-    assert.deepEqual(rec[0][2], { now: '2026-02-12T00:00:00.000Z', request: rq, ...want });
+    assert.deepEqual(recNow(rec[0]), { request: rq, ...want });
   }
   // the byte limit while streaming (a chunked answer declares no length; a character can take several bytes)
   const chunked = (parts) => {
     let read = 0, cancelled = false;
     const body = { getReader: () => ({ read: async () => (read < parts.length ? { done: false, value: parts[read++] } : { done: true }),
-                                         cancel: async () => { cancelled = true; } }) };
+                                         cancel: async () => { cancelled = true; } }),
+                   cancel: async () => { cancelled = true; } };
     return { r: { status: 200, headers: new Map(), body, text: async () => { throw new Error('text() must not be used'); } },
              state: () => [read, cancelled] };
   };
@@ -258,13 +265,19 @@ test('UT-FXFEED-01 Bank of Canada download (CR-10): opt-in, backstop only, one r
   for (const parts of [[enc.encode('x'.repeat(FX_FEED_MAX_BYTES + 1))], [enc.encode('é'.repeat(FX_FEED_MAX_BYTES / 2)), enc.encode('é')]]) {
     db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
     await fxFeedTick(db, now, async () => chunked(parts).r);
-    assert.deepEqual(db.calls.filter((x) => x[1] === 'wrk_record_fx_feed')[0][2], { now: '2026-02-12T00:00:00.000Z', request: rq, http_status: 200, error: 'BODY_TOO_LARGE' });
+    assert.deepEqual(recNow(db.calls.filter((x) => x[1] === 'wrk_record_fx_feed')[0]), { request: rq, http_status: 200, error: 'BODY_TOO_LARGE' });
   }
   // a refused status: the body is cancelled, never read
   c = chunked([enc.encode('down')]);
   db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
   await fxFeedTick(db, now, async () => ({ ...c.r, status: 503 }));
-  assert.deepEqual(c.state(), [0, false]);
+  assert.deepEqual(c.state(), [0, true], 'a refused status: nothing read, the body cancelled');
+  // a declared length over the limit: nothing read, the body cancelled
+  c = chunked([enc.encode('x')]);
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  await fxFeedTick(db, now, async () => ({ ...c.r, headers: new Map([['content-length', String(FX_FEED_MAX_BYTES + 1)]]) }));
+  assert.deepEqual(c.state(), [0, true], 'a declared oversize body: nothing read, the body cancelled');
+  assert.deepEqual(recNow(db.calls.filter((x) => x[1] === 'wrk_record_fx_feed')[0]), { request: rq, http_status: 200, error: 'BODY_TOO_LARGE' });
   // a malformed due answer never reaches the network; a database failure is reported, not thrown
   db = fakeDb({ due: true, request: { ...rq, series: ['FXUSDCAD,../'] } });
   assert.match((await fxFeedTick(db, now, okFetch)).error, /FX_FEED_REQUEST_INVALID/);
