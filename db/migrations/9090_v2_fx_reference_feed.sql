@@ -51,7 +51,7 @@
 --       date) raises one Owner notice FX_FEED_FAILED. Coverage advances only to a
 --       confirmed date (a publication on or after it is known), so days after the last publication are requested again and
 --       four weekdays without one fail the run (PUBLICATION_GAP), counted across requests from the last recorded publication.
---       A publication date (of the answer, or a Bank USD date already recorded) without a series' rate in the answer or stored
+--       A publication date (of the answer, or a date with a Bank rate of any series already recorded) without a series' rate in the answer or stored
 --       is owed: of the last two weekdays it is requested again; an older one is a gap (FX_FEED_SERIES_GAP notice) and reads
 --       carry the previous rate.
 --   NEW bnx.fx_reference_pair / bnx.fx_reference_cross / bnx.fx_reference_step (internal). Owner decision 2026-12-21: reference
@@ -60,12 +60,16 @@
 --       HALF_EVEN; rate date = the older leg's date; STALE when that is more than 7 days old or a leg is STALE; source names
 --       both legs; cross_via CAD.
 --   MODIFY bnx.fx_rate_at (9012) and bnx.fx_basis_at (9067, reference basis only): the reference step above (marked
---       "-- 9090"); override, settlement, tax and MISSING handling unchanged.
+--       "-- 9090"); a holiday marker (MISSING) on the reference basis is cancelled only by a newer Bank quote of that date
+--       (fx_bank_quote); override, settlement and tax handling unchanged.
 --   MODIFY bnx.cmd_record_fx_quote (9067): a member's REFERENCE or STALE quote is refused (FX_REFERENCE_BANK_ONLY; a rate of
 --       the Owner's own is an override).
 --   MODIFY bnx.snapshot_status_reasons (9075): FX_CHANGED only for a quote or an override dated on or before the saved
---       report's as-of date (a rate dated later cannot change it). Every report saved since 9075/9076 stores its as-of date;
---       one saved before has no known valuation horizon and any later quote or override marks it (BR-RPT-4 over-marking).
+--       report's own date: the as-of date of its stored result (the date the report normalised), else of its saved filters
+--       (a rate dated later cannot change it). A report with neither (saved before 9075) has no known horizon and any later
+--       quote or override marks it (BR-RPT-4 over-marking).
+--   MODIFY bnx.cmd_create_report_snapshot (9076): the saved filters keep the report's own date as "as_of"; a raw "as_of"
+--       parameter no longer replaces it.
 --   MODIFY bnx.oplog_line: source_kind FX_FEED; one operating-log line per download run (BR-BKP-4, S-33).
 --   bnx.clean_start_class: fx_feed_series KEEP (reference seed); fx_feed_claim, fx_feed_run, fx_feed_coverage CLEAR.
 -- Expand-only. No catalog change (Worker-only functions). The Worker of V2.0-R02 does not accept schema 9090: the Worker of
@@ -422,7 +426,8 @@ begin
       if has_v then pub := pub || d; end if;                                  -- a publication date: at least one rate
     end loop;
   end if;
-  -- the publication calendar: this answer's publication dates and the Bank's USD dates already recorded around the window.
+  -- the publication calendar: this answer's publication dates and every date with a Bank rate of any series already recorded
+  -- around the window (a valid Bank observation proves the date was published, whichever series it is: fourth review N12).
   -- The Bank never closes four weekdays in a row: the count runs from the last publication before the window (so it spans
   -- consecutive requests) to the end of the window, and on to the next recorded publication after it. Within 24 hours of the
   -- expected date's publication time that date is not yet counted.
@@ -432,7 +437,7 @@ begin
     select coalesce(array_agg(z.pd order by z.pd), '{}') into cal from (
       select unnest(pub) pd
       union select q.as_of from bnx.fx_quote q
-             where q.base = 'USD' and q.quote = 'CAD' and q.as_of between d0 - 14 and d1 + 14 and bnx.fx_bank_quote(q)) z;
+             where q.quote = 'CAD' and q.as_of between d0 - 14 and d1 + 14 and bnx.fx_bank_quote(q)) z;
     select max(u.pd) into prevpub from unnest(cal) u(pd) where u.pd < d0;
     select min(u.pd) into nextpub from unnest(cal) u(pd) where u.pd > dlim;
     run_len := 0;
@@ -489,7 +494,7 @@ begin
   end loop;
   if n_rec > 0 then v := bnx.next_version(); end if;
   -- coverage per series, up to the confirmed date. The series owes a rate for every publication date of the calendar in the
-  -- window up to that date (this answer's, or a Bank USD date already recorded: re-review N10), from its first date and outside
+  -- window up to that date (this answer's, or a date with a Bank rate already recorded: N10, N12), from its first date and outside
   -- its known gap, that has neither its rate in this answer nor the Bank's stored quote. An owed date of the last two weekdays
   -- (to the expected date) is not yet a gap: coverage stops the day before and it is requested again; an older one is a gap
   foreach k in array ser loop
@@ -644,7 +649,8 @@ begin
      and q.quality = 'MISSING' and q.recorded_version <= p_v
      and not exists (select 1 from bnx.fx_quote q2 where q2.base = q.base and q2.quote = q.quote and q2.as_of = p_date
                        and q2.recorded_version > q.recorded_version and q2.recorded_version <= p_v
-                       and q2.quality = case p_basis when 'settlement' then 'EVIDENCED_SETTLEMENT' when 'tax' then 'TAX' else 'REFERENCE' end)
+                       and q2.quality = case p_basis when 'settlement' then 'EVIDENCED_SETTLEMENT' when 'tax' then 'TAX' else 'REFERENCE' end
+                       and (p_basis in ('settlement', 'tax') or bnx.fx_bank_quote(q2)))                                -- 9090 (N14)
    order by q.recorded_version desc, q.id desc limit 1;
   if miss.id is null then
     if p_basis not in ('settlement', 'tax') then                                                                         -- 9090
@@ -722,7 +728,10 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   with x as (select coalesce((select r.depends_on from bnx.report_snapshot_result r where r.snapshot_id = s.id),
                              array['ledger','opening','ownership','fx']) deps,                         -- R-BAL/1: the 9013 set
                     s.report_code = 'R-BAL' rbal,
-                    (s.filters->>'as_of')::date d,
+                    -- the report's own date: the stored result's as-of date (the date the report normalised: a period
+                    -- report's end, a tax report's year end), else the saved filters' (R-BAL, reports without a result)
+                    coalesce((select (r.result->>'as_of')::date from bnx.report_snapshot_result r where r.snapshot_id = s.id),
+                             (s.filters->>'as_of')::date) d,                                                     -- 9090 (N13)
                     (select version from bnx.ledger_state) vnow)
   select array_remove(array[
     case when 'ledger' = any(x.deps) and exists (select 1 from bnx.journal_entry je join bnx.journal_line jl on jl.journal_id = je.id
@@ -767,6 +776,79 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
          then 'DEFINITION_CHANGED' end], null)
   from x
 $$;
+
+-- ---------- MODIFY bnx.cmd_create_report_snapshot (9076) ----------
+-- Fourth review N13: a saved report's filters keep the report's own date as "as_of" (the date it normalised: the result's
+-- as-of date, a period report's end, a tax report's year end). 9075/9076 put the raw params after it, so a raw "as_of"
+-- (ignored by a period or tax report, or null) replaced it. The params as given stay in bnx.report_snapshot_result. Changed
+-- line "-- 9090".
+create or replace function bnx.cmd_create_report_snapshot(cred jsonb, cmd jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred); snap uuid := gen_random_uuid(); vnow bigint; v bigint; d date;
+        vis uuid[]; req uuid[]; content_acs uuid[]; proj uuid[]; defv text; code text := cmd->>'report_code';
+        def bnx.report_definition; deps text[]; params jsonb; res jsonb; dig bytea;
+begin
+  perform bnx.require(a, 0);
+  if code is distinct from 'R-BAL' and not coalesce(code ~ '^RP-[0-9]{2}$', false) then
+    perform bnx.fail('REPORT_NOT_IMPLEMENTED', 'P0422', code); end if;
+  select version into vnow from bnx.ledger_state;
+  begin v := coalesce((cmd->>'ledger_version')::bigint, vnow);
+  exception when others then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'ledger_version'); end;
+  if v < 0 or v > vnow then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'ledger_version'); end if;
+  vis := array(select bnx.actor_visible_acs(a));
+  if code = 'R-BAL' then
+    select 'R-BAL/' || max(version) into defv from bnx.report_definition where report_id = 'R-BAL';
+    d := coalesce((cmd->>'as_of')::date, current_date);
+    if cmd ? 'account_currency_ids' then
+      select coalesce(array_agg(x::uuid order by x::uuid), '{}') into req from jsonb_array_elements_text(cmd->'account_currency_ids') x;
+      if not (req <@ vis) then perform bnx.fail('NOT_AVAILABLE', 'P0404'); end if;   -- no oracle on unseen accounts
+    else
+      req := array(select unnest(vis) order by 1);
+    end if;
+    req := array(select x from unnest(req) x where x in (select bnx.pol_scope_filter(a)) order by x);
+    content_acs := array(select ac.id from bnx.account_currency ac order by ac.id);
+    proj := array(select x from unnest(req) x order by x);
+    insert into bnx.report_snapshot(id, report_code, filters_digest, ledger_version, report_definition_version, fx_policy,
+      valuation_cutoff, content_account_currency_ids, content_sha256, projection_actor, projection_account_currency_ids,
+      projection_sha256, canonicalization, projection_channel, projection_connection_id, projection_requested_acs, filters)
+    values (snap, 'R-BAL', bnx.h(jsonb_build_object('as_of', d, 'acs', req)::text), v, defv, '{"mode":"native"}', null,
+      content_acs, bnx.h(bnx.balance_rows(content_acs, d, v)::text), a.member_id, proj,
+      bnx.h(bnx.balance_rows(proj, d, v)::text), 'jsonb-text/rows-sorted-by-account_currency_id',
+      a.channel, a.connection_id, req, jsonb_build_object('as_of', d));
+    perform bnx.audit(a, 'create_report_snapshot', jsonb_build_object('snapshot_id', snap), cmd, v);
+    return jsonb_build_object('snapshot_id', snap, 'ledger_version', v, 'rows', bnx.balance_rows(proj, d, v), 'definition_version', defv,
+                              'projection_sha256', encode(bnx.h(bnx.balance_rows(proj, d, v)::text), 'hex'));
+  end if;
+  -- 9075: an RP report of the catalog, at the ledger version, with its own params; the scope is everything this audience
+  -- sees now (the saved grants); the report's own filters stay in params
+  select * into def from bnx.report_definition where report_id = code order by version desc limit 1;
+  if def.report_id is null then perform bnx.fail('REPORT_NOT_IMPLEMENTED', 'P0422', code); end if;
+  select dd.depends_on into deps from bnx.report_definition_dependency dd where dd.report_id = def.report_id and dd.version = def.version;
+  if deps is null then perform bnx.fail('REPORT_NOT_IMPLEMENTED', 'P0422', code); end if;
+  params := coalesce(cmd->'params', '{}'::jsonb);
+  if jsonb_typeof(params) <> 'object' then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'params'); end if;
+  params := (params - 'ledger_version') || jsonb_build_object('ledger_version', v);
+  if def.query_function = 'bnx.q_report' then params := (params - 'report_code') || jsonb_build_object('report_code', code, 'definition_version', def.version); end if;   -- 9076
+  execute format('select %s($1, $2)', def.query_function::regproc) using cred, params into res;
+  defv := def.report_id || '/' || def.version;
+  begin d := coalesce((res->>'as_of')::date, (params->>'date_to')::date, (params->>'as_of')::date,
+                      case when params ? 'tax_year' then make_date((params->>'tax_year')::int, 12, 31) end, current_date);
+  exception when others then d := current_date; end;
+  proj := array(select x from unnest(vis) x order by x);
+  dig := bnx.h(res::text);
+  insert into bnx.report_snapshot(id, report_code, filters_digest, ledger_version, report_definition_version, fx_policy,
+    valuation_cutoff, content_account_currency_ids, content_sha256, projection_actor, projection_account_currency_ids,
+    projection_sha256, canonicalization, projection_channel, projection_connection_id, projection_requested_acs, filters)
+  values (snap, code, bnx.h(params::text), v, defv,
+    case when 'fx' = any(deps) or params ? 'reporting_currency' then jsonb_build_object('mode', 'converted', 'reporting_currency', coalesce(params->>'reporting_currency', res->>'reporting_currency'))
+         else '{"mode":"native"}'::jsonb end,
+    case when 'price' = any(deps) then d end, proj, dig, a.member_id, proj, dig, 'jsonb-text/report-result',
+    a.channel, a.connection_id, proj, (params - 'ledger_version') || jsonb_build_object('as_of', d));            -- 9090 (N13)
+  insert into bnx.report_snapshot_result values (snap, params, res, dig, deps, v);
+  perform bnx.audit(a, 'create_report_snapshot', jsonb_build_object('snapshot_id', snap, 'report_code', code), cmd, v);
+  return jsonb_build_object('snapshot_id', snap, 'ledger_version', v, 'rows', '[]'::jsonb, 'definition_version', defv,
+                            'report_code', code, 'result', res, 'result_sha256', encode(dig, 'hex'), 'projection_sha256', encode(dig, 'hex'));
+end $$;
 
 select bnx.apply_grants();
 

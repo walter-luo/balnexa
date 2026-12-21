@@ -157,7 +157,7 @@
    },
    "cross stale": {
     "base": "EUR",
-    "date": "2026-03-06",
+    "date": "2026-03-12",
     "quote": "USD"
    },
    "reporting-only currency history": {
@@ -781,6 +781,30 @@
     ]
    },
    {
+    "name": "holiday markers recorded by the Owner",
+    "now": "2026-02-17T22:33:35Z",
+    "missing_marker": [
+     {
+      "base": "EUR",
+      "quote": "CAD",
+      "as_of": "2026-02-17",
+      "source": "Owner holiday note"
+     },
+     {
+      "base": "USD",
+      "quote": "CAD",
+      "as_of": "2026-02-21",
+      "source": "Owner holiday note"
+     },
+     {
+      "base": "USD",
+      "quote": "CAD",
+      "as_of": "2026-02-24",
+      "source": "Owner holiday note"
+     }
+    ]
+   },
+   {
     "name": "typed rates from before this release under the Bank's source name",
     "now": "2026-02-17T22:33:40Z",
     "typed_reference": [
@@ -863,6 +887,28 @@
     "date_only": true
    },
    {
+    "name": "save period report",
+    "now": "2026-02-20T22:00:00Z",
+    "save_report": {
+     "params": {
+      "as_of": "2026-02-12",
+      "date_to": "2026-02-25",
+      "reporting_currency": "CAD"
+     },
+     "report_code": "RP-11"
+    }
+   },
+   {
+    "name": "period report as the earlier release saved it",
+    "now": "2026-02-20T22:01:00Z",
+    "legacy_snapshot": {
+     "from": "save period report",
+     "created_at": "2026-02-20T22:01:00Z",
+     "as_of": "2026-02-12",
+     "with_result": true
+    }
+   },
+   {
     "name": "friday: nothing published",
     "now": "2026-02-20T22:30:00Z",
     "answer": "valet",
@@ -910,6 +956,18 @@
     "answer": "valet"
    },
    {
+    "name": "period report after the outage",
+    "now": "2026-02-25T22:30:20Z",
+    "check": "saved_report",
+    "snapshot": "save period report"
+   },
+   {
+    "name": "period report saved by the earlier release, after the outage",
+    "now": "2026-02-25T22:30:40Z",
+    "check": "saved_report",
+    "snapshot": "period report as the earlier release saved it"
+   },
+   {
     "name": "new reporting currency history",
     "now": "2026-02-25T22:31:00Z",
     "answer": "valet"
@@ -917,6 +975,94 @@
    {
     "name": "up to date",
     "now": "2026-02-25T22:32:00Z",
+    "answer": "valet"
+   },
+   {
+    "name": "thursday",
+    "now": "2026-02-26T22:30:00Z",
+    "answer": "valet"
+   },
+   {
+    "name": "friday: the USD rate late",
+    "now": "2026-02-27T22:30:00Z",
+    "answer": "valet",
+    "late": {
+     "FXUSDCAD": [
+      "2026-02-27"
+     ]
+    }
+   },
+   {
+    "name": "monday: friday left out of the answer",
+    "now": "2026-03-02T22:30:00Z",
+    "answer": "valet",
+    "late": {
+     "FXAUDCAD": [
+      "2026-02-27"
+     ],
+     "FXCHFCAD": [
+      "2026-02-27"
+     ],
+     "FXCNYCAD": [
+      "2026-02-27"
+     ],
+     "FXEURCAD": [
+      "2026-02-27"
+     ],
+     "FXGBPCAD": [
+      "2026-02-27"
+     ],
+     "FXHKDCAD": [
+      "2026-02-27"
+     ],
+     "FXJPYCAD": [
+      "2026-02-27"
+     ],
+     "FXSGDCAD": [
+      "2026-02-27"
+     ],
+     "FXUSDCAD": [
+      "2026-02-27"
+     ]
+    }
+   },
+   {
+    "name": "tuesday: friday still left out",
+    "now": "2026-03-03T22:30:00Z",
+    "answer": "valet",
+    "late": {
+     "FXAUDCAD": [
+      "2026-02-27"
+     ],
+     "FXCHFCAD": [
+      "2026-02-27"
+     ],
+     "FXCNYCAD": [
+      "2026-02-27"
+     ],
+     "FXEURCAD": [
+      "2026-02-27"
+     ],
+     "FXGBPCAD": [
+      "2026-02-27"
+     ],
+     "FXHKDCAD": [
+      "2026-02-27"
+     ],
+     "FXJPYCAD": [
+      "2026-02-27"
+     ],
+     "FXSGDCAD": [
+      "2026-02-27"
+     ],
+     "FXUSDCAD": [
+      "2026-02-27"
+     ]
+    }
+   },
+   {
+    "name": "wednesday: up to date",
+    "now": "2026-03-04T22:30:00Z",
     "answer": "valet"
    }
   ],
@@ -942,7 +1088,14 @@
     "2026-02-20": "1.4752",
     "2026-02-23": "1.4748",
     "2026-02-24": "1.4741",
-    "2026-02-25": "1.4739"
+    "2026-02-25": "1.4739",
+    "2026-02-26": "1.4739",
+    "2026-02-27": "1.4739",
+    "2026-03-02": "1.4739",
+    "2026-03-03": "1.4739",
+    "2026-03-04": "1.4739",
+    "2026-03-05": "1.4739",
+    "2026-03-06": "1.4739"
    },
    "FXGBPCAD": {
     "2026-01-26": "1.8512",
@@ -966,7 +1119,14 @@
     "2026-02-20": "1.8580",
     "2026-02-23": "1.8577",
     "2026-02-24": "1.8585",
-    "2026-02-25": "1.8590"
+    "2026-02-25": "1.8590",
+    "2026-02-26": "1.8590",
+    "2026-02-27": "1.8590",
+    "2026-03-02": "1.8590",
+    "2026-03-03": "1.8590",
+    "2026-03-04": "1.8590",
+    "2026-03-05": "1.8590",
+    "2026-03-06": "1.8590"
    },
    "FXJPYCAD": {
     "2026-01-26": "0.009104",
@@ -990,7 +1150,14 @@
     "2026-02-20": "0.009161",
     "2026-02-23": "0.009155",
     "2026-02-24": "0.009163",
-    "2026-02-25": "0.009170"
+    "2026-02-25": "0.009170",
+    "2026-02-26": "0.009170",
+    "2026-02-27": "0.009170",
+    "2026-03-02": "0.009170",
+    "2026-03-03": "0.009170",
+    "2026-03-04": "0.009170",
+    "2026-03-05": "0.009170",
+    "2026-03-06": "0.009170"
    },
    "FXUSDCAD": {
     "2026-01-26": "1.3591",
@@ -1014,7 +1181,14 @@
     "2026-02-20": "1.3710",
     "2026-02-23": "1.3705",
     "2026-02-24": "1.3712",
-    "2026-02-25": "1.3708"
+    "2026-02-25": "1.3708",
+    "2026-02-26": "1.3708",
+    "2026-02-27": "1.3708",
+    "2026-03-02": "1.3708",
+    "2026-03-03": "1.3708",
+    "2026-03-04": "1.3708",
+    "2026-03-05": "1.3708",
+    "2026-03-06": "1.3708"
    },
    "FXAUDCAD": {
     "2026-01-26": "0.8898",
@@ -1038,7 +1212,14 @@
     "2026-02-20": "0.8905",
     "2026-02-23": "0.8919",
     "2026-02-24": "0.8898",
-    "2026-02-25": "0.8912"
+    "2026-02-25": "0.8912",
+    "2026-02-26": "0.8912",
+    "2026-02-27": "0.8912",
+    "2026-03-02": "0.8912",
+    "2026-03-03": "0.8912",
+    "2026-03-04": "0.8912",
+    "2026-03-05": "0.8912",
+    "2026-03-06": "0.8912"
    },
    "FXCHFCAD": {
     "2026-01-26": "1.5508",
@@ -1062,7 +1243,14 @@
     "2026-02-20": "1.5519",
     "2026-02-23": "1.5541",
     "2026-02-24": "1.5508",
-    "2026-02-25": "1.5530"
+    "2026-02-25": "1.5530",
+    "2026-02-26": "1.5530",
+    "2026-02-27": "1.5530",
+    "2026-03-02": "1.5530",
+    "2026-03-03": "1.5530",
+    "2026-03-04": "1.5530",
+    "2026-03-05": "1.5530",
+    "2026-03-06": "1.5530"
    },
    "FXCNYCAD": {
     "2026-01-26": "0.1889",
@@ -1086,7 +1274,14 @@
     "2026-02-20": "0.1891",
     "2026-02-23": "0.1895",
     "2026-02-24": "0.1889",
-    "2026-02-25": "0.1893"
+    "2026-02-25": "0.1893",
+    "2026-02-26": "0.1893",
+    "2026-02-27": "0.1893",
+    "2026-03-02": "0.1893",
+    "2026-03-03": "0.1893",
+    "2026-03-04": "0.1893",
+    "2026-03-05": "0.1893",
+    "2026-03-06": "0.1893"
    },
    "FXHKDCAD": {
     "2026-01-26": "0.1746",
@@ -1110,7 +1305,14 @@
     "2026-02-20": "0.1747",
     "2026-02-23": "0.1749",
     "2026-02-24": "0.1746",
-    "2026-02-25": "0.1748"
+    "2026-02-25": "0.1748",
+    "2026-02-26": "0.1748",
+    "2026-02-27": "0.1748",
+    "2026-03-02": "0.1748",
+    "2026-03-03": "0.1748",
+    "2026-03-04": "0.1748",
+    "2026-03-05": "0.1748",
+    "2026-03-06": "0.1748"
    },
    "FXSGDCAD": {
     "2026-01-26": "1.0193",
@@ -1134,7 +1336,14 @@
     "2026-02-20": "1.0199",
     "2026-02-23": "1.0211",
     "2026-02-24": "1.0193",
-    "2026-02-25": "1.0205"
+    "2026-02-25": "1.0205",
+    "2026-02-26": "1.0205",
+    "2026-02-27": "1.0205",
+    "2026-03-02": "1.0205",
+    "2026-03-03": "1.0205",
+    "2026-03-04": "1.0205",
+    "2026-03-05": "1.0205",
+    "2026-03-06": "1.0205"
    }
   },
   "unit_names": {
@@ -1164,7 +1373,24 @@
    "JPY",
    "SGD",
    "USD"
-  ]
+  ],
+  "reference_basis": {
+   "a holiday marker stays under a typed rate": {
+    "base": "EUR",
+    "quote": "CAD",
+    "date": "2026-02-17"
+   },
+   "a holiday marker stays under a restored rate": {
+    "base": "USD",
+    "quote": "CAD",
+    "date": "2026-02-21"
+   },
+   "the Bank's later rate replaces a holiday marker": {
+    "base": "USD",
+    "quote": "CAD",
+    "date": "2026-02-24"
+   }
+  }
  },
  "literal": {
   "fx_feed.rates.cross.rate": "1.0782723087",
@@ -1217,7 +1443,17 @@
    "USD 2026-02-23 RUN_REFERENCE_INVALID"
   ],
   "fx_feed.rates.a restored rate without a valid download is not read.rate": "1.371",
-  "fx_feed.rates.a restored rate without a valid download is not read.rate_date": "2026-02-20"
+  "fx_feed.rates.a restored rate without a valid download is not read.rate_date": "2026-02-20",
+  "fx_feed.steps.friday: the USD rate late.run.coverage.FXUSDCAD": "2026-02-26",
+  "fx_feed.steps.monday: friday left out of the answer.run.coverage.FXUSDCAD": "2026-02-26",
+  "fx_feed.steps.tuesday: friday still left out.run.gaps": "1",
+  "fx_feed.steps.tuesday: friday still left out.run.coverage.FXUSDCAD": "2026-03-03",
+  "fx_feed.saved_report.period report after the outage.status": "STALE",
+  "fx_feed.saved_report.period report after the outage.as_of": "2026-02-25",
+  "fx_feed.saved_report.period report saved by the earlier release, after the outage.status": "STALE",
+  "fx_feed.reference_basis.a holiday marker stays under a typed rate.quality": "MISSING",
+  "fx_feed.reference_basis.a holiday marker stays under a restored rate.quality": "MISSING",
+  "fx_feed.reference_basis.the Bank's later rate replaces a holiday marker.rate": "1.3712"
  },
- "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3683 (the revised USD rate) = 1.07827230870...; an inverse is 1 / rate at 10 decimals; typed reference quotes (refused now, or stored before this release) are never read, so the newest Bank rate on or before the date applies; the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series. The rolling outage: daily requests from 2026-02-18 see no publication; coverage stays at 2026-02-17 and the fourth weekday without one (the request of 2026-02-24 after 17:00 Toronto counts 18, 19, 20 and 23 February) fails the run; a timeout on the Friday evening of the outage is the first failure of the streak (the empty answers between do not end it), so the second PUBLICATION_GAP failure is the third in a row and raises the notice. Rates typed before this release under the Bank's source name (USD 2026-02-19 equal to the Bank's, EUR 2026-02-17 at 0.68, USD 2026-02-24 at 1.50) and rows restored without a valid download (USD 2026-02-21 at 1.25, USD 2026-02-23, EUR 2026-02-18) are never the Bank's: the download after the outage records all 53 Bank rates with no revision, and USD on Saturday 2026-02-21 reads Friday's 1.3710. The Friday retry for the late JPY rate gets an empty answer: Friday is a known publication date (USD recorded), so JPY still owes it and its coverage stays at 2026-02-12. A report saved before as-of dates were stored is changed by any later rate, so both such reports are STALE after the Saturday revision."
+ "literal_note": "Worked values computed by hand from the fixture's Valet rates, independently of tests/oracle/br_oracle.py: a cross rate is (base->CAD) / (quote->CAD) rounded once to 10 decimals HALF_EVEN, e.g. EUR->USD on 2026-02-13 = 1.4754 / 1.3683 (the revised USD rate) = 1.07827230870...; an inverse is 1 / rate at 10 decimals; typed reference quotes (refused now, or stored before this release) are never read, so the newest Bank rate on or before the date applies; the weekend and the no-publication day read Friday's rate; JPY history goes back to 2026-01-26 though no JPY journal exists; counts are the fixture's dates per series. The rolling outage: daily requests from 2026-02-18 see no publication; coverage stays at 2026-02-17 and the fourth weekday without one (the request of 2026-02-24 after 17:00 Toronto counts 18, 19, 20 and 23 February) fails the run; a timeout on the Friday evening of the outage is the first failure of the streak (the empty answers between do not end it), so the second PUBLICATION_GAP failure is the third in a row and raises the notice. Rates typed before this release under the Bank's source name (USD 2026-02-19 equal to the Bank's, EUR 2026-02-17 at 0.68, USD 2026-02-24 at 1.50) and rows restored without a valid download (USD 2026-02-21 at 1.25, USD 2026-02-23, EUR 2026-02-18) are never the Bank's: the download after the outage records all 53 Bank rates with no revision, and USD on Saturday 2026-02-21 reads Friday's 1.3710. The Friday retry for the late JPY rate gets an empty answer: Friday is a known publication date (USD recorded), so JPY still owes it and its coverage stays at 2026-02-12. A report saved before as-of dates were stored is changed by any later rate, so both such reports are STALE after the Saturday revision. Fourth review: on Friday 2026-02-27 the Bank's answer has every rate but USD, so USD stays covered to Thursday 2026-02-26; Monday's answer for Friday to Monday leaves Friday out for every series, yet Friday is a known publication date (the Bank's JPY and other rates of that day are stored), so USD still owes it and stays at 2026-02-26 (a calendar of USD dates alone would have moved it to Monday 2026-03-02 with nothing owed); on Tuesday Friday is two weekdays old, so it is a gap (1) and USD is covered to 2026-03-03. A period report (RP-11, as_of 2026-02-12, date_to 2026-02-25) saved during the outage uses its end date: it keeps 2026-02-25 as its as-of date, and the rates of 2026-02-18..25 recorded after the outage make it STALE; the same report stored as the earlier save path stored it (as_of 2026-02-12 in its filters) is judged by its result's date 2026-02-25 and is STALE too. Holiday markers recorded by the Owner (EUR 2026-02-17, USD 2026-02-21, USD 2026-02-24) stand on the reference basis under the typed EUR rate and the restored USD row recorded after them (MISSING); only the Bank's USD rate of 2026-02-24 recorded after the outage replaces its marker (1.3712, the Bank's rate of that date). The Valet data of 2026-02-26..03-06 repeats each series' 2026-02-25 rate, so the stale cross, now read on 2026-03-12 (8 days after 2026-03-04, the last date the scenario records), keeps its rate."
 }

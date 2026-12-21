@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.28"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.29"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -81,6 +81,11 @@ ORACLE_VERSION = "br-oracle/1.28"            # 1.1: dated item legs, transfer si
                                             #       publication date of the calendar (stored or answered), a failure streak
                                             #       ends only at a run that made progress, a report without an as-of date is
                                             #       changed by any later rate (AT-BR-S38)
+                                            # 1.29: fourth review of PR #99: every date with a Bank rate of any series is a
+                                            #       publication date (N12); a saved report keeps its own date (a period
+                                            #       report's end) and is judged by it (N13); a holiday marker on the
+                                            #       reference basis yields only to a newer Bank quote of that date (N14)
+                                            #       (AT-BR-S38)
 ZERO = Decimal("0")
 
 
@@ -2795,6 +2800,8 @@ def _mail_run(fixture, m, files, run, state):
 BOC_SERIES = ("AUD", "BRL", "CNY", "EUR", "HKD", "INR", "IDR", "JPY", "MYR", "MXN", "NZD", "NOK", "PEN", "PLN", "SGD", "ZAR", "KRW",
               "SEK", "CHF", "TWD", "THB", "TRY", "GBP", "USD")   # FX_RATES_DAILY, Bank of Canada (BR §9.1, checked 2026-12-21)
 FEED_REASONS_FETCH = ("FETCH_FAILED", "TIMEOUT", "BODY_TOO_LARGE")
+POINT_REPORTS = ("RP-01", "RP-03", "RP-10", "RP-13", "RP-14", "RP-15", "RP-20")      # BR §7 catalog: the rest are period
+TAX_REPORTS = ("RP-16", "RP-17")                                                     # reports, except the tax-year ones
 
 
 def fx_feed(fixture):
@@ -2813,8 +2820,8 @@ def fx_feed(fixture):
     Only a quote the download recorded is the Bank's: a quote an earlier release let the Owner type, whatever its source
     name, and a restored row that breaks the download rule are never read, counted in the calendar, compared for
     plausibility or taken as already recorded, and the provenance check names every such restored row.
-    The publication calendar is the answer's publication dates (a date with any rate) and the Bank's USD dates already
-    recorded within 14 days of the window. Four weekdays in a row without a publication is an outage (PUBLICATION_GAP),
+    The publication calendar is the answer's publication dates (a date with any rate) and every date with a Bank rate of
+    any series already recorded within 14 days of the window. Four weekdays in a row without a publication is an outage (PUBLICATION_GAP),
     counted from the last publication before the window to the end of the window (the expected date is not counted within
     24 hours of its publication time), so it spans consecutive requests. Coverage advances only to a confirmed date: the
     window's end when it is published, the last counted date when a publication on or after it is known, otherwise only the
@@ -2826,8 +2833,11 @@ def fx_feed(fixture):
     2026-12-21, reference rates only from the Bank): override (that date) > settlement (that date) > for a pair with CAD the
     newest downloaded quote in either orientation, for any other pair the cross through CAD of the newest downloaded quote of
     each leg (STALE after 7 days) > MISSING; a typed reference quote (refused now, or stored before this release) is never
-    read. A saved converted report is FX_CHANGED only by a rate dated on or before its as-of date; a report saved before
-    as-of dates were stored (none) is FX_CHANGED by any later rate (its valuation horizon is unknown)."""
+    read. A saved converted report is FX_CHANGED only by a rate (or a holiday marker) dated on or before its own date: the
+    date the report itself uses (a point report's as-of date, a period report's end date), whatever raw "as_of" its
+    parameters held; a report saved before as-of dates were stored (none) is FX_CHANGED by any later rate (its valuation
+    horizon is unknown). On the reference basis a holiday marker (MISSING) of a pair and date stands unless a newer Bank
+    quote of that pair and date was recorded after it; a typed or restored quote never cancels it."""
     import datetime as dt
     import re
     from decimal import ROUND_HALF_EVEN
@@ -2869,7 +2879,7 @@ def fx_feed(fixture):
     held = set(cur_of.values())
     report_currencies = set()
     claims, runs, coverage, quotes, settlements, overrides, notices = [], [], [], [], [], [], []
-    provenance = []
+    provenance, markers = [], []
     snaps, seq = {}, [0]
 
     def nextv():
@@ -3057,7 +3067,7 @@ def fx_feed(fixture):
                 pub.add(d)
         exp = D(rq["expected_date"])
         last = d1 - day if d1 == exp and grace(now, exp) else d1
-        cal = pub | {q["d"] for q in quotes if q["feed"] and q["b"] == "USD" and d0 - 14 * day <= q["d"] <= d1 + 14 * day}
+        cal = pub | {q["d"] for q in quotes if q["feed"] and d0 - 14 * day <= q["d"] <= d1 + 14 * day}
         prevpub = max((x for x in cal if x < d0), default=None)
         nextpub = min((x for x in cal if x > last), default=None)
         n, d = 0, (prevpub + day if prevpub else d0)
@@ -3159,10 +3169,31 @@ def fx_feed(fixture):
         return reference(b, c, d) or {"rate": None, "quality": "MISSING", "rate_date": None, "source": None}
 
     def snapshot_status(sn):
-        cut = sn["as_of"] or dt.date.max                  # no as-of date: the valuation horizon is unknown
-        later = [q for q in quotes if q["v"] > sn["v"] and q["d"] <= cut] + \
+        cut = sn["horizon"] or dt.date.max                # no date at all: the valuation horizon is unknown
+        later = [q for q in quotes + markers if q["v"] > sn["v"] and q["d"] <= cut] + \
                 [o for o in settlements + overrides if o["v"] > sn["v"] and D(o.get("as_of") or o.get("rate_date")) <= cut]
-        return {"status": "STALE" if later else "CURRENT", "reasons": ["FX_CHANGED"] if later else []}
+        return {"status": "STALE" if later else "CURRENT", "reasons": ["FX_CHANGED"] if later else [],
+                "as_of": iso(sn["as_of"])}
+
+    def own_date(code, prm):
+        """the date a catalog report uses: a point report's as_of, a tax report's year end, a period report's end (date_to,
+        else as_of)"""
+        if code in POINT_REPORTS:
+            return D(prm["as_of"])
+        if code in TAX_REPORTS:
+            return dt.date(int(prm["tax_year"]), 12, 31)
+        return D(prm.get("date_to") or prm["as_of"])
+
+    def basis(b, c, d):
+        """the reference basis of a pair on a date (fx_basis_at): a holiday marker of the pair and date stands unless the
+        Bank recorded a quote of that pair and date after it"""
+        ms = [m for m in markers if {m["b"], m["q"]} == {b, c} and m["d"] == d]
+        if ms:
+            m = max(ms, key=lambda m: m["v"])
+            if not any(q["feed"] and q["b"] == m["b"] and q["q"] == m["q"] and q["d"] == d and q["v"] > m["v"] for q in quotes):
+                return {"rate": None, "quality": "MISSING", "rate_date": None}
+        x = reference(b, c, d)
+        return {k: x[k] for k in ("rate", "quality", "rate_date")} if x else {"rate": None, "quality": "MISSING", "rate_date": None}
 
     out_steps, out_checks = {}, {}
     for step in F["steps"]:
@@ -3172,10 +3203,19 @@ def fx_feed(fixture):
         if "save_report" in step:
             prm = step["save_report"]["params"]
             report_currencies.add(prm["reporting_currency"])
-            snaps[step["name"]] = {"as_of": D(prm["as_of"]), "created": None, "v": seq[0]}
+            d = own_date(step["save_report"]["report_code"], prm)
+            snaps[step["name"]] = {"as_of": d, "horizon": d, "v": seq[0]}
             continue
         if "legacy_snapshot" in step:
-            snaps[step["name"]] = {"as_of": None, "created": ts(step["legacy_snapshot"]["created_at"]).date(), "v": seq[0]}
+            L = step["legacy_snapshot"]
+            if L.get("with_result"):                  # saved by the 9075/9076 path: a raw as_of in the filters, the result's own date
+                snaps[step["name"]] = {"as_of": D(L["as_of"]), "horizon": snaps[L["from"]]["horizon"], "v": seq[0]}
+            else:                                     # saved before 9075: no date stored, no result kept
+                snaps[step["name"]] = {"as_of": None, "horizon": None, "v": seq[0]}
+            continue
+        if "missing_marker" in step:                  # a holiday marker the Owner records (quality MISSING)
+            for m in step["missing_marker"]:
+                markers.append({"b": m["base"], "q": m["quote"], "d": D(m["as_of"]), "v": nextv()})
             continue
         if "settlement" in step:
             settlements.append(dict(step["settlement"], v=nextv()))
@@ -3210,6 +3250,7 @@ def fx_feed(fixture):
         out_steps[step["name"]] = {"due": dd["due"], "reason": dd["reason"], "request": dd["request"], "unsupported": dd["unsupported"],
                                    "run": record(now, dd["claim"], step) if dd["due"] else None}
     rates = {n: rate(q["base"], q["quote"], D(q["date"])) for n, q in F["rates"].items()}
+    bases = {n: basis(q["base"], q["quote"], D(q["date"])) for n, q in F.get("reference_basis", {}).items()}
     positions = {}
     for p in F["positions"]:
         b = Book(fixture)
@@ -3232,7 +3273,8 @@ def fx_feed(fixture):
     for s in sorted({c["series"] for c in coverage}):
         f_, t_ = covered(s)
         cov[s] = {"covered_from": iso(f_), "covered_to": iso(t_)}
-    return {"steps": out_steps, "saved_report": out_checks, "refused": refused, "rates": rates, "positions": positions,
+    return {"steps": out_steps, "saved_report": out_checks, "refused": refused, "rates": rates, "reference_basis": bases,
+            "positions": positions,
             "owner_reference": owner_reference,
             "expected_dates": {s: iso(expected_date(ts(s))) for s in F["expected_dates"]},
             "quotes": sorted(f"{q['b']} {iso(q['d'])} {txt(q['r'])}" for q in quotes if q["feed"]),
