@@ -103,7 +103,11 @@ All of them are also in the released V2.0-R02.
    replacement that posts to Unresolved Funds is refused (`VALIDATION_FAILED`). After every step the Unresolved Funds account
    equals the open items.
 
-For these, 9093 also replaces `bnx.insert_journal`, `bnx.cmd_correct_transaction`, `bnx.clearing_item_journals`,
+6. **Chinese names of report codes (PWA).** 53 codes that reports and saved reports can show (for example `ACCOUNTS_EXCLUDED`,
+   `UNRESOLVED_FUNDS_OPEN`, `LEDGER_CHANGED_IN_SCOPE`) had no Chinese name, so the Chinese view showed the marker for an
+   untranslated value. They are named now, and AT-UI-04 reads the codes from the report functions so that none is missed again.
+
+For defects 3 to 5, 9093 also replaces `bnx.insert_journal`, `bnx.cmd_correct_transaction`, `bnx.clearing_item_journals`,
 `bnx.rpt_journal_visible` and `bnx.rpt_jvis`, and adds `bnx.journal_unresolved_acs` (the accounts of the items a journal
 explains, or whose explanation it reverses). No recorded data is changed by the upgrade.
 

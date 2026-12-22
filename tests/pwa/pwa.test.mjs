@@ -1845,7 +1845,7 @@ test('AT-UI-03b the one-language check fails when it should: a missing translati
   assert.deepEqual(p.errors.filter((e) => !/bnx i18n/.test(e)), []);
 });
 
-test('AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and description, every input field a Chinese label and every listed value a Chinese name', async () => {
+test('AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and description, every input field a Chinese label, every listed value and every report flag or stale reason a Chinese name', async () => {
   const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/pwa/public/app/i18n/zh-Hans.json'), 'utf8'));
   const cat = (await S.call('/api/v1/catalog', { method: 'GET', cookie: owner })).json.entries.filter((e) => e.channels.includes('pwa') && e.risk_class !== 'RC-PUBLIC');
   const words = (s) => s.toLowerCase().split('_').filter(Boolean);
@@ -1864,6 +1864,14 @@ test('AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and d
     }
   }
   assert.ok(cat.length > 100, `catalog entries: ${cat.length}`);
+  // the codes a report or a saved report's status can show (flags, warnings, statuses, reasons), read from the report functions
+  const codes = execFileSync(process.env.BNX_PSQL || 'psql',
+    [`host=${S.info.host} port=${S.info.port} dbname=${S.info.db} user=postgres`, '-v', 'ON_ERROR_STOP=1', '-q', '-At'],
+    { input: `select distinct m[1] from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+        regexp_matches(prosrc, '[^A-Z0-9_.]([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?![A-Za-z0-9_])', 'g') m where nspname = 'bnx' and proname ~
+        '^(rpt_|q_report|q_f[1-7]_|q_rp|q_r[0-9]|q_cashflow|snapshot_status|q_snapshot|q_invest|q_recurr|q_evidence_trace)';\n`, stdio: 'pipe' }).toString().trim().split('\n');
+  assert.ok(codes.includes('LEDGER_CHANGED_IN_SCOPE') && codes.includes('ACCOUNTS_EXCLUDED'), `report codes read: ${codes.length}`);
+  for (const c of codes) if (!zh[`value.${c}`] && !zh[`error.${c}`]) miss.push(`value.${c}`);
   assert.deepEqual([...new Set(miss)], []);
 });
 
