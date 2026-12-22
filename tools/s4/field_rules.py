@@ -151,7 +151,8 @@ RULES = [
     (r"^account_last4$", "LAST4"),
     (r"^(title|label|name|name_en|name_zh|display_name|masked_display|institution|payee|issuer_name|alias)$", "TEXT_SHORT"),
     (r"^(description|note|reason|text|migration_notes)$", "TEXT_LONG"),
-    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last|cost_unknown|grant|recompute|activate)$", "SWITCH"),
+    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last|cost_unknown|grant|recompute|activate|withdraw)$", "SWITCH"),
+    (r"^(first|second)_share$", "PERCENT"),                    # 9094: the shares of a tax-slip split
     (r"^limit$", "LIMIT"),
     (r"^(before_seq|ledger_version|config_version|observation_event_seq|size|page_no|definition_version|interval_days|anchor_day|base_version)$", "COUNT"),
     (r"^(code|institution_code)$", "CODE"),

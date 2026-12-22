@@ -812,6 +812,8 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.fx_reference_pair", "bnx.fx_reference_step", "bnx.trg_fx_quote_feed_run",
     # 9090 after the third review (N8, N9): one Bank-provenance rule for every read of a downloaded rate
     "bnx.fx_bank_quote",
+    # 9094 BR-TAX-2: income by the name on the slip
+    "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.cmd_instruct_tax_slip_split",
 }
 
 

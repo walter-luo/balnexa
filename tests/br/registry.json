@@ -275,7 +275,8 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
-    "two_taxpayers"
+    "two_taxpayers",
+    "slip_name"
    ]
   },
   {

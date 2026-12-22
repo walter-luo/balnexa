@@ -64,12 +64,13 @@
       "slips": [{"account": "CA1", "slip_type": "T5", "currency": "CAD", "amounts": {"interest": "12.00"}}]
     },
     "cra_groups": {
-      "slips": ["bnx.cmd_record_tax_slip", "bnx.q_rp16_tax_income"],
+      "slips": ["bnx.cmd_instruct_tax_slip_split", "bnx.cmd_record_tax_slip", "bnx.q_rp16_tax_income"],
       "tax_package": ["bnx.cmd_create_tax_package", "bnx.cmd_file_tax_document", "bnx.q_tax_documents", "bnx.q_tax_package"],
       "cost_pools": ["bnx.cmd_record_tax_regime", "bnx.q_tax_cost_pools"]
     },
     "probes": [
       {"name": "record_tax_slip", "fn": "cmd_record_tax_slip", "group": "slips", "args": {}, "on": "NOT_FOUND"},
+      {"name": "instruct_tax_slip_split", "fn": "cmd_instruct_tax_slip_split", "group": "slips", "args": {}, "on": "VALIDATION_FAILED"},
       {"name": "rp16_tax_income", "fn": "q_rp16_tax_income", "group": "slips", "args": {"tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
       {"name": "report RP-16", "fn": "q_report", "group": "slips", "args": {"report_code": "RP-16", "tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
       {"name": "tax_documents", "fn": "q_tax_documents", "group": "tax_package", "args": {"tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
