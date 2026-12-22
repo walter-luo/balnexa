@@ -37,6 +37,8 @@ def build(cfg):
     ctx.logos = drive.DriveStore(client, cfg.logos_folder) if client and cfg.logos_folder else None     # WP12 LOGO_ARCHIVE
     ctx.oplog = (oplog.OplogDocs(client, cfg.oplog_folder, cfg.env.get("BNX_DOCS_API", oplog.DOCS_API))     # WP13 OPLOG_APPEND
                  if client and cfg.oplog_folder else None)
+    second = drive.DriveClient.second_from_env(cfg.env) if cfg.second_vault else None                        # 9095 BACKUP_COPY
+    ctx.vault2 = drive.DriveStore(second, cfg.drive2_vault_folder) if second else None
     ctx.neon = neon.NeonClient.from_env(cfg.env)
     return ctx, gw, completer
 

@@ -56,6 +56,24 @@ export const EXEC_SCHEMAS = {
           snapshot_ref: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' }, run_id: UUIDS, reason: { type: 'string', maxLength: 120 } } } },
     },
   },
+  // 9095: the copy on the second Drive; copy is null when only superseded copies were due; wrk_backup_copy_state
+  'BACKUP_COPY/backup_recorded': {
+    type: 'object', additionalProperties: false, required: ['started_at', 'ended_at', 'trash', 'copy'],
+    properties: {
+      started_at: TS, ended_at: TS,
+      trash: { type: 'array', maxItems: 50, items: { type: 'object', additionalProperties: false, required: ['run_id', 'result'],
+        properties: { run_id: UUIDS, result: { enum: ['TRASHED', 'TRASH_FAILED'] }, reason: { type: 'string', maxLength: 120 } } } },
+      copy: { type: ['object', 'null'], additionalProperties: false, required: ['run_id', 'result'],
+        properties: { run_id: UUIDS, result: { enum: ['COPIED', 'COPY_PENDING', 'COPY_FAILED'] }, reason: { type: 'string', maxLength: 120 },
+          object: { type: 'object', additionalProperties: false, required: ['generation', 'remote_sha256'],
+            properties: { generation: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,200}$' }, remote_sha256: HEX } },
+          access: { type: 'object', additionalProperties: false, required: ['ok', 'owner_only', 'link_sharing'],
+            properties: { ok: { type: 'boolean' }, owner_only: { type: 'boolean' }, link_sharing: { type: 'boolean' }, permissions: KIB } },
+          redownload_sha256_equal: { type: 'boolean' },
+          originals: { type: 'object', additionalProperties: false, required: ['listed', 'present', 'copied', 'missing'],
+            properties: { listed: KIB, present: KIB, copied: KIB, missing: KIB } } } },
+    },
+  },
   // 9085: the Drive copy of one logo (BR-PWA-7); the promoter binds it only when Drive's SHA-256 equals the logo's own
   'LOGO_ARCHIVE/backup_recorded': {
     type: 'object', additionalProperties: false, required: ['logo_id', 'result', 'started_at', 'ended_at'],

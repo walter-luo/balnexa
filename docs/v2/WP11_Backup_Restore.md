@@ -5,6 +5,9 @@ fixtures with a local Drive and Neon double. Plan rows: "WP11 | Backup and resto
 is activated: no workflow runs, no Drive, Neon or GitHub credential exists, and no paid service is used. The system is
 single-user (D2, D2a): no member feature is added.
 
+9095 adds a copy on a second Google Drive (job kind `BACKUP_COPY`) and corrects `BACKUP_TRASH_FAILED`:
+`WP11_Second_Drive.md`.
+
 | Part | Requirement | Acceptance |
 |---|---|---|
 | latest-only regime, Neon modes | BR-BKP-1 | AT-BR-S30 `native_only`, `managed` |

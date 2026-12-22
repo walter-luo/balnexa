@@ -820,6 +820,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_transaction_taxpayer", "bnx.rpt_rp16_income_v2",
     # 9094 BR-TAX-2: income by the name on the slip
     "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
+    # 9095 CR-11: the backup on a second Drive
+    "bnx.backup_second_event", "bnx.backup_second_live", "bnx.backup_second_trash_due", "bnx.backup_second_copy_due",
+    "bnx.backup_second_state", "bnx.backup_originals_listed", "bnx.backup_second_order", "bnx.backup_second_refusal",
+    "bnx.wrk_backup_copy_state",
 }
 
 

@@ -27,8 +27,10 @@ import json
 import os
 import shutil
 import tarfile
+import time
 
 from . import agecli
+from .drive import DriveError
 from .hashing import file_digests, sha256_file
 
 MANIFEST_FORMAT = "bnx-backup-manifest/1"
@@ -202,18 +204,32 @@ def untar(src, dst_dir, required, extra=False):
 # ---------------------------------------------------------------------------------------------------------------------
 # BACKUP_MAINT (9084): superseded objects to the trash (Owner 2026-12-17); Neon copies at 0 (NATIVE_ONLY) or 1 (MANAGED)
 # ---------------------------------------------------------------------------------------------------------------------
-def maint(ctx, order):
+def why(e):
+    """a reason code of a failure: our own code, Drive's status and reason, or the type (never a message, a name or a path)"""
+    if isinstance(e, BkpError):
+        return str(e)[:60]
+    if isinstance(e, DriveError):
+        return f"DRIVE_{e.status}_{e.reason}"[:60]
+    return type(e).__name__[:60]
+
+
+def trash_objects(ctx, vault, due):
     from .store import ObjectMissing
-    trash, neon = [], []
-    for t in order.get("trash") or []:
+    out = []
+    for t in due or []:
         ctx.check_stop()
         try:
-            ctx.vault.trash(t["object_name"], t.get("object_generation"))
-            trash.append({"run_id": t["run_id"], "result": "TRASHED"})
+            vault.trash(t["object_name"], t.get("object_generation"))
+            out.append({"run_id": t["run_id"], "result": "TRASHED"})
         except ObjectMissing:
-            trash.append({"run_id": t["run_id"], "result": "TRASHED", "reason": "ABSENT"})     # already gone from the vault
-        except Exception as e:                  # noqa: BLE001 - reported per object; only the type
-            trash.append({"run_id": t["run_id"], "result": "TRASH_FAILED", "reason": type(e).__name__[:60]})
+            out.append({"run_id": t["run_id"], "result": "TRASHED", "reason": "ABSENT"})       # already gone from the vault
+        except Exception as e:                  # noqa: BLE001 - reported per object
+            out.append({"run_id": t["run_id"], "result": "TRASH_FAILED", "reason": why(e)})
+    return out
+
+
+def maint(ctx, order):
+    trash, neon = trash_objects(ctx, ctx.vault, order.get("trash")), []
     nn, client = order.get("neon") or {}, getattr(ctx, "neon", None)
     ref, keep = nn.get("reference") or {}, nn.get("keep")
     if client is None:
@@ -242,6 +258,109 @@ def maint(ctx, order):
         except Exception as e:                  # noqa: BLE001
             neon.append({"op": "CREATE_FAILED", "snapshot_ref": "none", "run_id": ref["run_id"], "reason": type(e).__name__[:60]})
     return trash, neon
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# BACKUP_COPY (9095): the second Drive. The first Drive's backup never waits for it and never fails because of it.
+# ---------------------------------------------------------------------------------------------------------------------
+COPY_BUDGET_S = 600                             # after this the remaining originals wait for the next firing (the lease lasts 20 min)
+
+
+def second(ctx, order):
+    """-> (trash results, copy result or None). Nothing is written before the second vault folder is known to be reachable by its
+    owner only and to belong to another account than the first Drive's."""
+    c = order.get("copy")
+    try:
+        owner = ctx.vault2.folder_owner()
+        if owner is None:
+            raise BkpError("SECOND_NOT_OWNER_ONLY")
+        if _has(ctx.vault, "folder_owner") and ctx.vault.folder_owner() == owner:
+            raise BkpError("SECOND_SAME_ACCOUNT")
+    except Exception as e:                      # noqa: BLE001 - the result of the job, not a crash
+        return ([{"run_id": t["run_id"], "result": "TRASH_FAILED", "reason": why(e)} for t in order.get("trash") or []],
+                c and {"run_id": c["run_id"], "result": "COPY_FAILED", "reason": why(e)})
+    trash = trash_objects(ctx, ctx.vault2, order.get("trash"))
+    if not c:
+        return trash, None
+    try:
+        return trash, {"run_id": c["run_id"], **_copy(ctx, c)}
+    except Exception as e:                      # noqa: BLE001
+        ctx.check_stop()                        # a terminated job reports nothing: its lease expires and the next firing repeats it
+        return trash, {"run_id": c["run_id"], "result": "COPY_FAILED", "reason": why(e)}
+
+
+def _copy(ctx, c):
+    v2, w, name, t0 = ctx.vault2, ctx.workdir, c["object_name"], time.monotonic()
+    try:
+        _, m, _, _ = open_artifact(ctx.vault, name, ctx.config.drill_identity, w, c["object_sha256"])
+    except BkpError as e:                       # CORRUPT_ARTIFACT: digest -> FIRST_DIGEST
+        raise BkpError("FIRST_" + str(e).split(": ")[-1].upper().replace(" ", "_")) from None
+    if m is None or m["run_id"] != c["run_id"]:
+        raise BkpError("FIRST_MANIFEST")
+    listed = [e for e in m["originals"] if e.get("state") != "missing"]
+    n, have = {"listed": len(listed), "present": 0, "copied": 0, "missing": 0}, v2.stats(ORIGINALS_PREFIX)
+    for e in listed:
+        ctx.check_stop()
+        if n["copied"] and time.monotonic() - t0 >= COPY_BUDGET_S:
+            return {"result": "COPY_PENDING"}   # what is already there counts as present at the next firing
+        n[_mirror_original(ctx, e, have.get(e["object"]), w)] += 1
+    ctx.check_stop()
+    meta = _put_verified(v2, name, os.path.join(w, "artifact.age"), w)
+    acc = v2.access(name)
+    if not acc["ok"]:
+        _discard(v2, name, meta["generation"])
+        raise BkpError("SECOND_ACCESS")
+    return {"result": "COPIED", "object": {"generation": str(meta["generation"]), "remote_sha256": c["object_sha256"]}, "access": acc,
+            "redownload_sha256_equal": True, "originals": n}
+
+
+def _mirror_original(ctx, e, cur, workdir):
+    """one encrypted original of the manifest on the second Drive -> present, copied or missing. The proof is the decryption to the
+    original's own SHA-256, so a good copy under the same key is kept even when the first Drive holds other ciphertext, and a
+    damaged original is never written. A provider failure raises: the next firing continues."""
+    from .store import ObjectMissing
+    enc, plain = os.path.join(workdir, "second.age"), os.path.join(workdir, "second.dec")
+
+    def opens(vault):
+        try:
+            vault.get_file(e["object"], enc)
+            agecli.decrypt(enc, plain, ctx.config.drill_identity)
+            return sha256_file(plain) == e["sha256"]
+        except (ObjectMissing, agecli.AgeError):
+            return False
+        finally:
+            if os.path.exists(plain):
+                os.remove(plain)
+    if cur and ((cur["sha256"] and cur["sha256"] == e.get("object_sha256")) or opens(ctx.vault2)):
+        return "present"
+    if not opens(ctx.vault):
+        return "missing"
+    _put_verified(ctx.vault2, e["object"], enc, workdir)
+    return "copied"
+
+
+def _put_verified(vault, name, src, workdir):
+    """upload, download again and compare; another object under the name is not ours to keep and goes to the trash first"""
+    from .store import ObjectExists
+    try:
+        meta = vault.put_file(name, src)
+    except ObjectExists:
+        vault.trash(name, vault.stat(name)["generation"])
+        meta = vault.put_file(name, src)
+    back = os.path.join(workdir, "second.back")
+    vault.get_file(name, back, meta["generation"])
+    if sha256_file(back) != sha256_file(src):
+        _discard(vault, name, meta["generation"])
+        raise BkpError("SECOND_VERIFY")
+    os.remove(back)
+    return meta
+
+
+def _discard(vault, name, generation):
+    try:
+        vault.trash(name, generation)
+    except Exception:                           # noqa: BLE001 - best effort; the same name is replaced by the next attempt
+        pass
 
 
 # ---------------------------------------------------------------------------------------------------------------------

@@ -17,6 +17,7 @@ Base URLs come from the configuration so that tests run against a local double (
 """
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -31,6 +32,7 @@ GOOGLE_EXPORTS = {"application/vnd.google-apps.document": ("text/plain", ".txt")
                   "application/vnd.google-apps.spreadsheet": ("text/csv", ".csv"),
                   "application/vnd.google-apps.presentation": ("text/plain", ".txt")}
 FOLDER = "application/vnd.google-apps.folder"
+UPLOAD_TIME = re.compile(r"[0-9]{10,20}")
 
 
 class DriveError(Exception):
@@ -47,6 +49,20 @@ class DriveClient:
         self._token, self._exp = None, 0
         self.retries, self.backoff = retries, backoff
         self.calls = []                           # (method, path) of every call: tests and the job log (no ids of content)
+
+    @classmethod
+    def second_from_env(cls, env):
+        """the second Drive (9095): an account of its own, so its refresh token is never the first Drive's; the OAuth client and
+        the provider URLs are the first Drive's unless BNX_DRIVE2_* names others"""
+        first, second = (json.load(open(f)) if f else {} for f in (env.get("BNX_DRIVE_OAUTH_FILE"), env.get("BNX_DRIVE2_OAUTH_FILE")))
+        cid = second.get("client_id") or env.get("BNX_DRIVE2_CLIENT_ID") or first.get("client_id") or env.get("BNX_DRIVE_CLIENT_ID")
+        sec = (second.get("client_secret") or env.get("BNX_DRIVE2_CLIENT_SECRET") or first.get("client_secret")
+               or env.get("BNX_DRIVE_CLIENT_SECRET"))
+        rt = second.get("refresh_token") or env.get("BNX_DRIVE2_REFRESH_TOKEN")
+        if not (cid and sec and rt):
+            return None
+        return cls(cid, sec, rt, api=env.get("BNX_DRIVE2_API") or env.get("BNX_DRIVE_API") or API,
+                   token_url=env.get("BNX_DRIVE2_TOKEN_URL") or env.get("BNX_DRIVE_TOKEN_URL") or TOKEN_URL)
 
     @classmethod
     def from_env(cls, env):
@@ -235,6 +251,17 @@ class DriveStore:
         return sorted(f["name"] for f in self.c.list(f"{q_str(self.folder)} in parents and trashed = false")
                       if f["name"].startswith(prefix) and f.get("mimeType") != FOLDER)
 
+    def stats(self, prefix=""):
+        """{name: metadata} of the untrashed objects in one listing"""
+        return {f["name"]: self._meta(f) for f in self.c.list(f"{q_str(self.folder)} in parents and trashed = false")
+                if f["name"].startswith(prefix) and f.get("mimeType") != FOLDER}
+
+    def folder_owner(self):
+        """the permission id of the vault folder's owner (one id per Google account), or None when anyone else can reach the folder"""
+        ps = self.c.permissions(self.folder)
+        only = len(ps) == 1 and ps[0].get("type") == "user" and ps[0].get("role") == "owner"
+        return ps[0].get("id") if only else None
+
     def access(self, name):
         """owner only: exactly one permission (the owner, a user), on the file and on the vault folder; no anyone/domain link"""
         f = self._find(name)
@@ -248,11 +275,32 @@ class DriveStore:
         ok = not link and not others and len(owners) == 1
         return {"ok": ok, "owner_only": not others and len(owners) == 1, "link_sharing": link, "permissions": len({p.get("id") for p in perms})}
 
+    def _gone(self, name):
+        """ObjectMissing only when the vault folder itself is visible: a folder this account cannot see proves nothing"""
+        from .store import ObjectMissing
+        if self.c.get(self.folder).get("trashed"):
+            raise DriveError(404, "VAULT_FOLDER_TRASHED")
+        raise ObjectMissing(name)
+
     def trash(self, name, generation=None):
-        f = self.c.get(generation) if generation else self._find(name)
-        if not f or f.get("name") != name:
-            from .store import ObjectMissing
-            raise ObjectMissing(name)
+        """the object to the Drive trash. A generation is a Drive file id, or the upload time an AI-run backup recorded
+        (airun; digits only), which Drive does not know: that object is found by its name. ObjectMissing: the vault folder is
+        visible and holds no such object. Everything else that prevents the move raises DriveError."""
+        f, by_id = None, bool(generation) and not UPLOAD_TIME.fullmatch(str(generation))
+        if by_id:
+            try:
+                f = self.c.get(generation)
+            except DriveError as e:
+                if e.status != 404:
+                    raise
+        if f is None:
+            f = self._find(name)
+            if f is None:
+                self._gone(name)
+            if by_id:                                       # another file under the same name is not the recorded object
+                raise DriveError(409, "GENERATION_CHANGED")
+        if f.get("name") != name:
+            self._gone(name)
         if f.get("trashed"):
             return {"trashed": True, "generation": f["id"], "already": True}
         self.c.trash(f["id"])

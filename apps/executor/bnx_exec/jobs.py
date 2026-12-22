@@ -307,6 +307,22 @@ def backup_maint(ctx, lease):
     return "backup_recorded", {"started_at": iso(st), "ended_at": iso(now()), "trash": trash, "neon": neon}
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# BACKUP_COPY (9095): the verified reference and its originals, byte for byte, on the second Drive; older copies there to the trash
+# ---------------------------------------------------------------------------------------------------------------------
+def backup_copy(ctx, lease):
+    order = lease.input or {}
+    if not (order.get("trash") or order.get("copy")):
+        raise JobFailed("NOTHING_TO_DO")
+    if getattr(ctx, "vault2", None) is None:
+        raise JobFailed("NO_SECOND_DRIVE")
+    st = now()
+    trash, copy = bkp.second(ctx, order)
+    ctx.log("backup_copy", trashed=sum(1 for t in trash if t["result"] == "TRASHED"), result=(copy or {}).get("result"),
+            reason=(copy or {}).get("reason"), originals=(copy or {}).get("originals"))
+    return "backup_recorded", {"started_at": iso(st), "ended_at": iso(now()), "trash": trash, "copy": copy}
+
+
 def logo_archive(ctx, lease):
     """WP12 (9085): copy one Owner-uploaded header logo into the instance "logos" Drive folder. The work order carries the
     image (at most 1 MiB, type decided by content in the Core); the Core binds the Drive copy only when Drive's SHA-256 equals
@@ -361,7 +377,8 @@ def oplog_append(ctx, lease):
 
 
 JOBS = {"REPORT_RENDER": report_render, "BACKUP": backup, "RESTORE_DRILL": restore_drill, "EVIDENCE_VERIFY": evidence_verify,
-        "BACKUP_MAINT": backup_maint, "LOGO_ARCHIVE": logo_archive, "OPLOG_APPEND": oplog_append}
+        "BACKUP_MAINT": backup_maint, "LOGO_ARCHIVE": logo_archive, "OPLOG_APPEND": oplog_append,
+        "BACKUP_COPY": backup_copy}
 
 from . import docjobs, intjobs  # noqa: E402  (DOC-2 document pipeline; INT-2 shared index)
 JOBS.update(docjobs.JOBS)
