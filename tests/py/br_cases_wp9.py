@@ -114,8 +114,8 @@ class World:
                 raise R.Mismatch(f"coverage statement plan {st}")
             return p
         if t == "fx_quote":
-            return H.cmd(H.owner, "record_fx_quote", base=c["base"], quote=c["quote"], as_of=c["as_of"], rate=c["rate"], quality="REFERENCE",
-                         source="Synthetic reference rate")
+            assert c["quote"] == "CAD", c                                  # CR-10 decision B: reference rates come from the Bank
+            return H.bank_rate(c["base"], c["as_of"], c["rate"])
         if t == "price":
             return H.cmd(H.owner, "record_valuation", instrument_id=self.inst[c["instrument"]], valuation_date=c["date"], price=c["price"],
                          currency="CAD", source="Synthetic price feed")
@@ -335,8 +335,8 @@ class World19:
             H.cmd(H.owner, "record_valuation", instrument_id=self.instrument, valuation_date=p["date"], price=p["price"], currency="CAD",
                   source="Synthetic price feed")
         for q in fx["fx_quotes"]:
-            H.cmd(H.owner, "record_fx_quote", base=q["base"], quote=q["quote"], as_of=q["as_of"], rate=q["rate"], quality="REFERENCE",
-                  source="Synthetic reference rate")
+            assert q["quote"] == "CAD", q                                   # CR-10 decision B: reference rates come from the Bank
+            H.bank_rate(q["base"], q["as_of"], q["rate"])
         self.statements = []
         for s in fx["statements"]:
             a = H.acs[s["account"]]

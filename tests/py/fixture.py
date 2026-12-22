@@ -1,7 +1,8 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
 """Synthetic household fixture built ONLY through production entry points:
-installer step (migrator) -> authn_begin_session (bnx_authn) -> cmd_* (bnx_app). No t.* helpers, no superuser."""
+installer step (migrator) -> authn_begin_session (bnx_authn) -> cmd_* (bnx_app). No t.* helpers, no superuser.
+One documented test seam: Household.bank_rate stores a Bank of Canada reference rate (CR-10 decision B)."""
 import json, secrets, uuid
 import psycopg
 import harness as h
@@ -99,6 +100,30 @@ class Household:
         cx = psycopg.connect(h.dsn(self.server, "bnx_migrator", self.db))
         cx.execute("set role bnx_definer")
         return cx
+
+    def bank_rate(self, base, as_of, rate):
+        """TEST SEAM, not a production entry point. Since CR-10 decision B (Owner, 2026-12-21) a reference rate comes only from
+        the Bank of Canada download (bnx.wrk_record_fx_feed); cmd_record_fx_quote refuses REFERENCE and STALE. Tests that need a
+        reference rate on a fixed date store it here the way wrk_record_fx_feed stores it: one claim, one RECORDED run whose
+        request covers the date, and one quote base -> CAD with no recorder, source 'BoC Valet', naming the run and its series.
+        The run-reference trigger (9090) checks the rows as it does for the Worker. AT-BR-S38 tests the download path itself."""
+        claim, run, series = str(uuid.uuid4()), str(uuid.uuid4()), "FX" + base + "CAD"
+        with self.definer() as cx:
+            at = cx.execute("select (%s::date + time '21:30') at time zone 'UTC'", (as_of,)).fetchone()[0]
+            cx.execute("insert into bnx.fx_feed_claim(claim_id, at, expires_at, reason, request) values "
+                       "(%s, %s, %s + interval '10 minutes', 'BACKFILL', jsonb_build_object('series', jsonb_build_array(%s::text), "
+                       "'start_date', %s::text, 'end_date', %s::text))", (claim, at, at, series, as_of, as_of))
+            v = cx.execute("select bnx.next_version()").fetchone()[0]
+            cx.execute("insert into bnx.fx_feed_run(run_id, claim_id, at, expected_date, series, start_date, end_date, outcome, "
+                       "observations, recorded, latest_date, covered_to, recorded_version) values "
+                       "(%s, %s, %s, %s, array[%s], %s, %s, 'RECORDED', 1, 1, %s, %s, %s)",
+                       (run, claim, at, as_of, series, as_of, as_of, as_of, as_of, v))
+            cx.execute("insert into bnx.fx_quote(id, base, quote, rate, as_of, source, quality, evidence_ref, journal_id, recorded_by, "
+                       "recorded_version) values (gen_random_uuid(), %s, 'CAD', %s, %s, 'BoC Valet', 'REFERENCE', "
+                       "jsonb_build_object('fx_feed_run', %s::uuid, 'series', %s::text), null, null, %s)",
+                       (base, rate, as_of, run, series, v))
+            cx.commit()
+        return {"run_id": run, "ledger_version": v}
 
     def close(self):
         for r in (self.app, self.authn, self.worker):

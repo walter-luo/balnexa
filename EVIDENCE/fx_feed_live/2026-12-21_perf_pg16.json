@@ -1,0 +1,158 @@
+{
+ "run_at": "2026-12-21T21:41:57+00:00",
+ "server": "pg16",
+ "note": "Public Bank of Canada Valet data into a local synthetic database; no household data. Builder measurement, one run on the cloud container, not a benchmark.",
+ "ticks": [
+  {
+   "tick": 1,
+   "reason": "FORWARD",
+   "outcome": "RECORDED",
+   "recorded": 81,
+   "bytes": 10403,
+   "seconds_since_previous": 6.26
+  },
+  {
+   "tick": 2,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2241,
+   "bytes": 176483,
+   "seconds_since_previous": 1.94
+  },
+  {
+   "tick": 3,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2259,
+   "bytes": 177867,
+   "seconds_since_previous": 1.88
+  },
+  {
+   "tick": 4,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2250,
+   "bytes": 177175,
+   "seconds_since_previous": 1.98
+  },
+  {
+   "tick": 5,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2250,
+   "bytes": 177087,
+   "seconds_since_previous": 1.93
+  },
+  {
+   "tick": 6,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2259,
+   "bytes": 177761,
+   "seconds_since_previous": 2.0
+  },
+  {
+   "tick": 7,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2241,
+   "bytes": 176234,
+   "seconds_since_previous": 1.9
+  },
+  {
+   "tick": 8,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 2268,
+   "bytes": 178307,
+   "seconds_since_previous": 2.01
+  },
+  {
+   "tick": 9,
+   "reason": "BACKFILL",
+   "outcome": "RECORDED",
+   "recorded": 1134,
+   "bytes": 91241,
+   "seconds_since_previous": 0.83
+  },
+  {
+   "tick": 10,
+   "reason": "UP_TO_DATE",
+   "outcome": null,
+   "recorded": null,
+   "bytes": null,
+   "seconds_since_previous": 0.0
+  }
+ ],
+ "quotes": 16983,
+ "runs": 9,
+ "reads": [
+  {
+   "label": "Bank quotes only",
+   "reads": 2000,
+   "with_a_rate": 2000,
+   "seconds": 1.917,
+   "ms_per_read": 0.959
+  },
+  {
+   "label": "with 500 newer invalid rows",
+   "reads": 2000,
+   "with_a_rate": 2000,
+   "seconds": 1.853,
+   "ms_per_read": 0.927
+  },
+  {
+   "label": "recent dates (last 60 days) with 500 newer invalid rows",
+   "reads": 2000,
+   "with_a_rate": 2000,
+   "seconds": 3.493,
+   "ms_per_read": 1.746
+  }
+ ],
+ "invalid_rows": 500,
+ "explain_calendar": [
+  "Unique  (cost=547.35..547.36 rows=1 width=4) (actual time=4.430..4.449 rows=23 loops=1)",
+  "  Buffers: shared hit=938",
+  "  ->  Sort  (cost=547.35..547.36 rows=1 width=4) (actual time=4.430..4.437 rows=207 loops=1)",
+  "        Sort Key: as_of",
+  "        Sort Method: quicksort  Memory: 25kB",
+  "        Buffers: shared hit=938",
+  "        ->  Index Scan using fx_quote_pair on fx_quote q  (cost=0.29..547.34 rows=1 width=4) (actual time=0.226..4.410 rows=207 loops=1)",
+  "              Index Cond: ((quote = 'CAD'::bpchar) AND (as_of >= '2026-11-18'::date) AND (as_of <= '2026-12-18'::date))",
+  "              Filter: bnx.fx_bank_quote(q.*)",
+  "              Rows Removed by Filter: 138",
+  "              Buffers: shared hit=938",
+  "Planning:",
+  "  Buffers: shared hit=9",
+  "Planning Time: 0.091 ms",
+  "Execution Time: 4.460 ms"
+ ],
+ "explain_reader": [
+  "Limit  (cost=12.63..12.64 rows=1 width=221) (actual time=0.968..0.970 rows=20 loops=1)",
+  "  Buffers: shared hit=439",
+  "  ->  Sort  (cost=12.63..12.64 rows=1 width=221) (actual time=0.967..0.968 rows=20 loops=1)",
+  "        Sort Key: as_of DESC, recorded_version DESC, ((base <> 'USD'::bpchar)), id DESC",
+  "        Sort Method: top-N heapsort  Memory: 35kB",
+  "        Buffers: shared hit=439",
+  "        ->  Bitmap Heap Scan on fx_quote q2  (cost=8.60..12.62 rows=1 width=221) (actual time=0.156..0.565 rows=1970 loops=1)",
+  "              Recheck Cond: (((base = 'USD'::bpchar) AND (quote = 'CAD'::bpchar) AND (as_of <= '2026-12-18'::date)) OR ((base = 'CAD'::bpchar) AND (quote = 'USD'::bpchar) AND (as_of <= '2026-12-18'::date)))",
+  "              Filter: (quality = 'REFERENCE'::text)",
+  "              Heap Blocks: exact=427",
+  "              Buffers: shared hit=439",
+  "              ->  BitmapOr  (cost=8.60..8.60 rows=1 width=0) (actual time=0.122..0.122 rows=0 loops=1)",
+  "                    Buffers: shared hit=12",
+  "                    ->  Bitmap Index Scan on fx_quote_pair  (cost=0.00..4.30 rows=1 width=0) (actual time=0.120..0.120 rows=1970 loops=1)",
+  "                          Index Cond: ((base = 'USD'::bpchar) AND (quote = 'CAD'::bpchar) AND (as_of <= '2026-12-18'::date))",
+  "                          Buffers: shared hit=10",
+  "                    ->  Bitmap Index Scan on fx_quote_pair  (cost=0.00..4.30 rows=1 width=0) (actual time=0.002..0.002 rows=0 loops=1)",
+  "                          Index Cond: ((base = 'CAD'::bpchar) AND (quote = 'USD'::bpchar) AND (as_of <= '2026-12-18'::date))",
+  "                          Buffers: shared hit=2",
+  "Planning Time: 0.062 ms",
+  "Execution Time: 0.987 ms"
+ ],
+ "rule_over_all_quotes": {
+  "quotes": 16983,
+  "seconds": 0.185
+ },
+ "result": "MEASURED"
+}

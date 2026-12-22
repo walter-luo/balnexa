@@ -42,7 +42,7 @@
     "quality": "REFERENCE",
     "quote": "CAD",
     "rate": "1.36",
-    "source": "Synthetic reference feed"
+    "source": "BoC Valet"
    },
    {
     "as_of": "2025-06-30",
@@ -58,7 +58,7 @@
     "quality": "REFERENCE",
     "quote": "CAD",
     "rate": "1.40",
-    "source": "Synthetic reference feed"
+    "source": "BoC Valet"
    },
    {
     "as_of": "2025-12-24",

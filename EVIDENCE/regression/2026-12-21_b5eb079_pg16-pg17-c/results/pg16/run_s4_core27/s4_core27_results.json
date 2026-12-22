@@ -1,0 +1,30 @@
+{
+ "server": "pg16",
+ "seconds": 17.5,
+ "pass": 3,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-XFER-02",
+   "ref": "ISS-021; 9051 (both accounts of a transfer get statements: the second statement's line names the transfer journal the first statement posted; V-13 ok; the journal is counted once and both rows link to it)",
+   "status": "PASS",
+   "detail": "chequing line matched the card statement's transfer journal; both rows link it; chequing 970, card -70 (counted once)",
+   "seconds": 5.8
+  },
+  {
+   "id": "AT-XFER-03",
+   "ref": "ISS-021; 9051 V-14 (a statement line that would post a transfer into another account inside that account's live statement is held HOLD:COVERED; naming the journal instead is ok; a row of the same account holding the journal still refuses the match)",
+   "status": "PASS",
+   "detail": "the second posting of the transfer held HOLD:COVERED; the card's own later statement may not take the journal again",
+   "seconds": 5.83
+  },
+  {
+   "id": "AT-CORR-02",
+   "ref": "ISS-020, ISS-022; 9051 (correcting a statement line's journal moves the row's link to the replacement; the replacement may carry its own type; a forbidden type is refused; R30 shows no unmatched row)",
+   "status": "PASS",
+   "detail": "row link follows each correction; replacement typed card_repayment (kept by a later correction without a type); R30 clean",
+   "seconds": 5.84
+  }
+ ]
+}

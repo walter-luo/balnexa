@@ -30,7 +30,7 @@
    "base": "USD",
    "quote": "CAD",
    "rate": "1.36",
-   "source": "Synthetic reference feed",
+   "source": "BoC Valet",
    "type": "reference_quote"
   },
   {

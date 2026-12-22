@@ -242,9 +242,8 @@ def restore_drill(ctx, lease):
         pc = restore.post_checks(tgt)
         restored = restore.header_facts(tgt.dsn("bnx_backup"))
         mism = restore.header_compare(tgt.dsn("bnx_backup"), order["header_facts"], restored)
-        if pc["audit_verify"] != 0:
-            why = "AUDIT_VERIFY"
-        elif mism:
+        why = restore.post_check_failure(pc)
+        if why is None and mism:
             why = "HEADER_MISMATCH:" + ",".join(mism[:5])
     except (JobFailed, agecli.AgeError, restore.RestoreError) as e:
         why = str(e)[:120]

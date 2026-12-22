@@ -7,7 +7,8 @@ anything is loaded. The load follows the target's **generated** preamble (``bnx.
 SQL refuses a target that holds any non-seeded row (``RESTORE_TARGET_NOT_EMPTY``) and truncates the seeded tables; the data
 is loaded by ``bnx_migrator`` under ``SET ROLE bnx_definer`` with ``bnx.restore_mode = on`` in one transaction, the audit chain
 in seq order (R-10); tables the preamble lists as never loaded are skipped; ``auth`` rows are loaded by ``bnx_auth``.
-Post-checks: header facts recomputed by ``bnx_backup`` on the target, ``audit_verify() = 0`` and every journal re-asserted.
+Post-checks: header facts recomputed by ``bnx_backup`` on the target, ``audit_verify() = 0``, every journal re-asserted and,
+from schema 9090, no stored FX quote that breaks the download provenance rule (``fx_feed_provenance_problems()`` empty).
 """
 import os
 import re
@@ -135,8 +136,23 @@ def post_checks(target):
         js = [r[0] for r in cx.execute("select id from bnx.journal_entry")]
         for j in js:
             cx.execute("select bnx.assert_journal_complete(%s)", (j,))
+        # 9090 (CR-10 re-review N9): a restore loads fx_quote rows without the trigger that checks a downloaded quote's run;
+        # every stored row that breaks that rule is counted, and a count above zero fails the restore (a schema before 9090
+        # has no such rule: nothing to count)
+        fxp = 0
+        if cx.execute("select to_regprocedure('bnx.fx_feed_provenance_problems()') is not null").fetchone()[0]:
+            fxp = cx.execute("select count(*) from bnx.fx_feed_provenance_problems()").fetchone()[0]
         cx.rollback()
-    return {"audit_verify": av, "journals_asserted": len(js)}
+    return {"audit_verify": av, "journals_asserted": len(js), "fx_provenance_problems": fxp}
+
+
+def post_check_failure(pc):
+    """the reason the post-checks fail a restore or a restore drill (AUDIT_VERIFY, FX_PROVENANCE), or None"""
+    if pc["audit_verify"] != 0:
+        return "AUDIT_VERIFY"
+    if pc["fx_provenance_problems"]:
+        return "FX_PROVENANCE"
+    return None
 
 
 def applied_migrations(target):

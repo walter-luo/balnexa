@@ -1,0 +1,23 @@
+{
+ "server": "pg17",
+ "seconds": 19.5,
+ "pass": 2,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-BKP-COPY-01",
+   "ref": "9053; UA V1.2 \u00a79.3 steps 1-8 in the copy/1 format (COPY inside the exported snapshot; K2 age; Drive round trip; copy check; promoter VERIFIED; lease as ai-runtime)",
+   "status": "PASS",
+   "detail": "copy/1 backup: COPY of every registered schema inside the snapshot of the header facts, K2 age, handed off and returned (Drive round trip), decrypted with the drill identity and checked; lease as ai-runtime; promoter VERIFIED (copy/1 psycopg 3.3.10 libpq 180007, anchor MATCH); only ciphertext handed off; refused: copy check false -> NOT_VERIFIED, no client or naming pg_dump -> TOOL_MAJOR",
+   "seconds": 7.43
+  },
+  {
+   "id": "AT-BKP-COPY-DRILL",
+   "ref": "9053; UA V1.2 \u00a79.3 step 9 (drill of a copy/1 backup: isolated target, generated preamble, header facts equal; a tampered Drive copy fails)",
+   "status": "PASS",
+   "detail": "drill of the copy/1 backup: object from the handoff (Drive), generation and digests checked, drill-identity decrypt, isolated target migrated to the recorded versions, loaded through the generated preamble, header facts equal; promoter PASS (copy/1), run restorable; a tampered Drive copy (same generation) -> FAIL (['age decrypt failed', 'NO_RESTORED_HEADER']); no drill database left",
+   "seconds": 12.08
+  }
+ ]
+}
