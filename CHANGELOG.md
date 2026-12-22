@@ -14,9 +14,10 @@ Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fres
 - **Tax tags (9093; BR-TAX-5).** An expense category can carry a tax tag; the annual tax summary adds up tagged spending per person. Corrects older defects in undoing and correcting Unresolved Funds and in saved reports. `docs/v2/BR_TAX_5_Tax_Tags.md`.
 - **Bank slip income by name (9094; BR-TAX-2).** Income on a bank's tax slip belongs to the person named on it; a split needs the Owner's instruction. `docs/v2/BR_TAX2_Slip_Name.md`.
 - **Scheduled backup (BR-BKP-6).** The backup program sends its own User-Agent; Cloudflare refused Python's default. `docs/v2/WP11_Backup_Restore.md`.
+- **Record ids are not SINs (SIN-UUID-01).** The Worker refused a reply to an AI host when a record id in it happened to hold a SIN-like run of digits, about 1 in 500 random ids. A real SIN is still refused. `docs/v2/SIN_Guard_Record_Ids.md`.
 - **Upgrade tool (BR-OPS-3).** `deploy/upgrade_release.py` upgrades an instance that was installed at a V2 release. V2.0-R02's tool refused it (`FIRST_UPGRADE_UNRECORDED`), and production is such an instance.
 - Migrations 9090–9094. Release string V2.0-R03; Worker range core 0109, extension 9093–9094.
-- **Operator actions** (`docs/v2/WP14_Production_Upgrade_Runbook.md` section 6; none done): sign, tag, verified and drilled backup, PRODUCTION_DEPLOY in the app before the Worker is deployed, a short 503 window, keep `EXEC_AUDIENCE` and `EXEC_JOBS`, set `BNX_FX_FEED = "on"`, move the backup repository to the release commit.
+- **Operator actions** (`docs/v2/WP14_Production_Upgrade_Runbook.md` section 8; none done): sign, tag, verified and drilled backup, PRODUCTION_DEPLOY in the app before the Worker is deployed, a short 503 window, keep `EXEC_AUDIENCE` and `EXEC_JOBS`, set `BNX_FX_FEED = "on"`, move the backup repository to the release commit.
 
 ## V2.0-R02 — 2026-12-19 (release candidate; not tagged, not deployed)
 

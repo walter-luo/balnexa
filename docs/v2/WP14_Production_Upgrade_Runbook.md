@@ -3,7 +3,7 @@
 # Production upgrade runbook: V1.0-R24 → V2.0-R02, clean start, first real intake (WP14)
 
 Sections 0 to 5 describe the in-place upgrade from V1.0-R24. It was not used: production was installed fresh at V2.0-R02 on
-2026-12-21. **For V2.0-R03 use section 6.**
+2026-12-21. **For V2.0-R03 use section 8.**
 
 Status: **Proposed** (2026-12-18; for V2.0-R02 since 2026-12-19, PR86-C01…C05). Nothing here has been done. Every step that touches production needs the Owner's explicit
 authorization first (project rule; BR-RST-2: the archive move, the reset, the production deployment and the first real-data
@@ -160,7 +160,7 @@ restored head and not the upgraded one, the release's Worker the reverse).
 2. The first real batch is read by the AI host and approved by the Owner in the app.
 3. Go-live is recorded in the daily log with the date (BR-RST-3).
 
-## 6. Upgrade of an instance that runs V2.0-R02 (to V2.0-R03: 9089 → 9094)
+## 8. Upgrade of an instance that runs V2.0-R02 (to V2.0-R03: 9089 → 9094)
 
 Status: **Proposed**. Nothing here has been done. The Owner authorizes the window; the reasons are in `V2.0-R03_Release.md`.
 
@@ -174,15 +174,14 @@ Run the tool and the release checks on Linux or WSL (native Windows has no POSIX
 |---|---|---|
 | 1 | Merge, manifest signature, tag `V2.0-R03`; the release gate with target `production` | Owner; Claude runs the gate |
 | 2 | Stop the backup schedule for the window. Take a VERIFIED backup and a PASS restore drill of exactly that backup (one VERIFIED backup per local date: if today's exists, drill that one). No posting, import or setting change after it | Claude, after the Owner's go-ahead |
-| 3 | In the app: record PRODUCTION_DEPLOY for `V2.0-R03`, **twice**. The second is a spare: a failed run uses its authorization, and the app cannot record another while it answers 503 | Owner |
-| 4 | `upgrade_release.py … status`: head 9089, no run, `pre_upgrade_backup` current and drilled, two AVAILABLE authorizations. Stop here if anything differs | Claude |
+| 3 | In the app: record PRODUCTION_DEPLOY for `V2.0-R03`, before step 6: the app cannot record it while it answers 503. The database allows one available authorization, so there is no spare | Owner |
+| 4 | `upgrade_release.py … status`: head 9089, no run, `pre_upgrade_backup` current and drilled, one AVAILABLE authorization. Stop here if anything differs | Claude |
 | 5 | Prepare `wrangler.toml` from the running configuration, not from a fresh render: keep `EXEC_AUDIENCE` and `EXEC_JOBS` (the installer renders neither; without them every backup run gets 401), and add `BNX_FX_FEED = "on"` | Claude |
 | 6 | Deploy the V2.0-R03 Worker. **The quiet window starts**: 503 `BNX_BINDING_MISMATCH` except `/api/v1/health` | Claude |
 | 7 | `python3 deploy/upgrade_release.py --dsn "<migrator DSN>" --release V2.0-R03 --commit <tag commit>` (no `--first-upgrade`). `UPGRADED`, 9089 → 9094. **The quiet window ends** | Claude |
 | 8 | Checks: `status` shows one run COMPLETED (APP); health; `sys.whoami` real; reports answer; `bnx.audit_verify()` = 0; the first Bank of Canada download on the next backstop tick | Claude |
 | 9 | Backup repository: move `BNX_RELEASE_REF` to the release commit and remove the User-Agent wrapper; one manual run; then the schedule on again | Claude, after the Owner's go-ahead |
-| 10 | In the app: withdraw the spare authorization | Owner |
-| 11 | Daily-log entry with the run id and the checks | Claude |
+| 10 | Daily-log entry with the run id and the checks | Claude |
 
 When a step fails:
 
@@ -190,6 +189,6 @@ When a step fails:
   version back; the app serves again. Correct the cause and start at step 2 or 3.
 - **The first migration fails**: the run is closed FAILED at 9089. The same way back.
 - **A later migration fails**: the migrations before it are committed, and neither Worker serves the schema between 9090 and
-  9092. Correct the cause and run the command again (it uses the spare authorization). If the tool then answers
-  `PRE_UPGRADE_BACKUP_STALE`, go back: restore the backup of step 2 into a new database at 9089, or the provider's own history of the
+  9092. The run is closed FAILED and has used the authorization, and the app cannot record a new one while it answers 503. So
+  do not try again on this database. Go back: restore the backup of step 2 into a new database at 9089, or the provider's own history of the
   database to the minute before step 7, bind it, and put the V2.0-R02 Worker back. This needs the Owner's authorization.

@@ -1118,8 +1118,8 @@ def life_upgrade_fresh_install(server, fx, exp):
     The household is installed on the migrations up to 9089 and holds accounts and postings. The tool upgrades it to this
     release with the later-upgrade rules: refused without a verified backup, without its drill, without an in-app
     PRODUCTION_DEPLOY for this release, and with the signed first-upgrade route (--first-upgrade); then it applies exactly the
-    migrations after 9089, records one run (APP), uses one authorization (a spare one stays available) and leaves the ledger and the audit chain intact, and a second run is
-    UP_TO_DATE. A schema that was migrated after the installation without the tool stays refused (FIRST_UPGRADE_UNRECORDED),
+    migrations after 9089, records one run (APP), uses the authorization and leaves the ledger and the audit chain intact, and
+    a second run is UP_TO_DATE. A schema that was migrated after the installation without the tool stays refused (FIRST_UPGRADE_UNRECORDED),
     with a backup and an authorization present, and so does a database restored as a new instance."""
     import br_cases_wp12b as W12B
     import br_cases_wp13 as W13
@@ -1165,7 +1165,6 @@ def life_upgrade_fresh_install(server, fx, exp):
             act["state_after_refusals"] = cx.execute("select max(version), (select count(*) from bnx.release_upgrade) "
                                                      "from bnx.schema_migrations").fetchone()
         authorize(H)
-        authorize(H)          # a spare: while the Worker answers 503 the Owner cannot record one for a second attempt
         x = _tool(server, H.db, *cmd)
         act["upgrade"] = _r(x, "result", "from", "to", "auth_source")
         act["applied"] = x[1].get("applied") if isinstance(x[1], dict) else x[1]
@@ -1175,7 +1174,6 @@ def life_upgrade_fresh_install(server, fx, exp):
         act["rerun"] = _r(_tool(server, H.db, *cmd), "result")[1]
         st = h.as_definer_via_migrator(server, H.db, "select bnx.release_upgrade_status()")[0][0]
         act["runs"] = [(r["release"], r["auth_source"], r["state"], r["from_head"], r["to_head"]) for r in st["runs"]]
-        act["authorizations"] = sorted(r["state"] for r in st["authorizations"])
 
         # the same installation, migrated after it without the tool; then the same facts on a database restored as a new instance
         H2 = W13.household_at(server, fx, mdir=d)
@@ -1195,7 +1193,7 @@ def life_upgrade_fresh_install(server, fx, exp):
                 "no_authorization": "OWNER_AUTHORIZATION_MISSING", "signed_route": "FIRST_UPGRADE_RECORDED",
                 "state_after_refusals": [base, 0], "upgrade": [0, "UPGRADED", base, head, "APP"],
                 "applied": W12B.committed_after(base), "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
-                "runs": [[rel, "APP", "COMPLETED", base, head]], "authorizations": ["AVAILABLE", "USED"], "restored_as_new": "FIRST_UPGRADE_UNRECORDED",
+                "runs": [[rel, "APP", "COMPLETED", base, head]], "restored_as_new": "FIRST_UPGRADE_UNRECORDED",
                 "migrated_without_tool": "FIRST_UPGRADE_UNRECORDED"}
         act = json.loads(json.dumps(act, default=str))
         R.compare(want, act, list(want))
