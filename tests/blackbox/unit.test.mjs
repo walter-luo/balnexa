@@ -639,6 +639,7 @@ test('UT-SIN-RESP-02 the declared places of record ids (R03-09): every place bel
     }
   }
   // composed values: [tool, value at its place, accepted]
+  const sha = `${'a'.repeat(30)}${n}${'b'.repeat(25)}`;   // a SHA-256 with a SIN-like run
   const row = (key, more = {}) => ({ rows: [{ key, ...more }] });
   const ok = [
     ['fin.reports.catalog', row(`income|${U}|interest`)], ['fin.reports.catalog', row(`slip|T5|${U}|MATCHED`)], ['fin.reports.catalog', row(`tagged|medical|${U}|CAD|unassigned`)],
@@ -646,7 +647,9 @@ test('UT-SIN-RESP-02 the declared places of record ids (R03-09): every place bel
     ['fin.reports.catalog', row(U, { drill: { journals: [U, U], acs: [U] } })], ['fin.reports.catalog', { quality: [{ kind: 'price', ref: U }] }],
     ['fin.reports.create_snapshot', { result: row(`income|${U}|interest`) }], ['fin.reports.replay_snapshot', { result: row(`document|${U}`) }],
     ['fin.reports.drill', { drill: { journals: [U] } }], ['fin.intake.plan', { statements: [{ statement_key: `${U}:2026-01-01:2026-01-31` }] }],
-    ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | RESTORE_DRILL | PASS | backup ${U}; 1 s | ref RESTORE_DRILL:${U}` }] }],
+    ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | RESTORE_DRILL | PASS | backup ${U}; 1 s | ref RESTORE_DRILL:${U}` }] }],    ['fin.reports.f2', { evidence_refs: [U] }], ['fin.reports.catalog', { rows: [{ correction_of: U }] }], ['fin.receipts', { receipts: [{ journal_category: U }] }],
+    ['fin.account.proposals', { proposals: [{ match_trace: { signals: [U] } }, { match_trace: { merged_by_member: U } }] }],
+    ['reports.snapshot.artifact', { artifact_ref: `r2:bnx-artifacts/rpt/${U}/${'a'.repeat(64)}.html` }], ['reports.snapshot.artifact', { artifact_ref: `r2:bnx-artifacts/rpt/${U}/${sha}.html` }],
   ];
   for (const [tool, v] of ok) {
     assert.ok(scanJson(v).length > 0, `the sample is one the detector refuses: ${JSON.stringify(v)}`);
@@ -659,6 +662,7 @@ test('UT-SIN-RESP-02 the declared places of record ids (R03-09): every place bel
     ['fin.reports.catalog', row('x', { source: U })], ['fin.reports.catalog', row('x', { payee: `to ${U}` })], ['fin.reports.catalog', { result: row(`income|${U}|interest`) }],
     ['fin.reports.create_snapshot', row(`income|${U}|interest`)], ['fin.reports.catalog', { 'rows[].key': `income|${U}|interest` }], ['fin.reports.catalog', { rows: { key: `income|${U}|interest` } }],
     ['fin.intake.plan', { statements: [{ statement_key: `${U}:2026-01-01:${spaced}` }] }], ['fin.intake.plan', { statements: [{ note: `${U}:2026-01-01:2026-01-31` }] }],
+    ['reports.snapshot.artifact', { artifact_ref: `r2:bnx-artifacts/rpt/${U}/${n}.html` }], ['reports.snapshot.artifact', { artifact_ref: sha }], ['fin.receipts', { receipts: [{ note: U }] }],
     ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | BACKUP | VERIFIED | see ${U} | ref BACKUP:${U}` }] }],
     ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | BACKUP | VERIFIED | ${spaced} | ref BACKUP:${U}` }] }],
   ];

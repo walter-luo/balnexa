@@ -7,7 +7,7 @@
 // that names a record id included, is scanned as text. A place that is missing here fails closed: about 1 in 500 random ids is then
 // refused, as in V2.0-R02.
 //   tool (catalog name) -> { place: form }. Place: the path in the reply, '[]' for every list entry, plain key names only.
-//   Form: anchored; only the capture groups hold record ids, a hit anywhere else in the value is kept.
+//   Form: anchored; only the capture groups hold record ids (and the SHA-256 of an artifact), a hit anywhere else in the value is kept.
 // docs/v2/SIN_Guard_Record_Ids.md. UT-SIN-RESP-01/02 (tests/blackbox/unit.test.mjs).
 const U = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const DAY = '\\d{4}-\\d\\d-\\d\\d';
@@ -31,7 +31,8 @@ const REPORT = {
   '$.rows[].key': ROW_KEY,
   '$.rows[].drill.journals[]': ID, '$.rows[].drill.acs[]': ID, '$.rows[].drill.items[]': ID, '$.rows[].drill.statements[]': ID,
   '$.rows[].drill.documents[]': ID, '$.rows[].drills.income.journals[]': ID, '$.rows[].drills.expense.journals[]': ID,
-  '$.rows[].overlaps[][]': ID, '$.rows[].duplicate_of': ID, '$.rows[].revision_of': ID, '$.quality[].ref': ID,
+  '$.rows[].overlaps[][]': ID, '$.rows[].duplicate_of': ID, '$.rows[].revision_of': ID, '$.rows[].correction_of': ID,
+  '$.quality[].ref': ID,
 };
 const STATEMENT_KEY = form(`(${U}):${DAY}:${DAY}`);
 const BATCH = Object.fromEntries(['$.statements[]', '$.exceptions[]', '$.gaps[]'].flatMap((x) => [
@@ -41,11 +42,13 @@ const JOB_LINE = form(                                                          
   `${DAY} \\d\\d:\\d\\d [A-Za-z_/+-]+ \\| RESTORE_DRILL \\| [A-Z_]+ \\| backup (${U})(?:; ${FACTS})? \\| ref RESTORE_DRILL:(${U})`,
   `${DAY} \\d\\d:\\d\\d [A-Za-z_/+-]+ \\| [A-Z_]+ \\| [A-Z_]+ \\| ${FACTS} \\| ref [A-Z_]+:(${U})`);
 
+const ARTIFACT = form(`r2:bnx-artifacts/rpt/(${U})/([0-9a-f]{64})\\.html`);                    // bnx.artifact_object_name: snapshot, content SHA-256
+
 const EXCEPTIONS = { '$.exceptions[].evidence.items[].statement_opening': ID };
 
 export const RECORD_REFS = Object.freeze({
   'fin.draft.get_for_confirmation': { '$.created_by': ID, '$.superseded_by': ID },
-  'fin.reports.f2': { '$.rows[].correction_of': ID },
+  'fin.reports.f2': { '$.rows[].correction_of': ID, '$.evidence_refs[]': ID },
   'fin.reports.f4': { '$.accounts[].movements[].correction_of': ID },
   'fin.reports.r30': { '$.items[].ref': ID },
   'fin.reports.r31': { '$.evidence_refs[]': ID },
@@ -58,6 +61,9 @@ export const RECORD_REFS = Object.freeze({
   'fin.reconciliation.exceptions': EXCEPTIONS,
   'fin.matching.transfers': { '$.rows[].decisions[].candidates[]': ID },
   'fin.tax.documents': { '$.documents[].revision_of': ID },
+  'fin.account.proposals': { '$.proposals[].match_trace.signals[]': ID, '$.proposals[].match_trace.merged_by_member': ID },
+  'fin.receipts': { '$.receipts[].journal_category': ID },
+  'reports.snapshot.artifact': { '$.artifact_ref': ARTIFACT },
   'fin.intake.plan': { ...BATCH, '$.files[].duplicate_of_batch': ID },
   'fin.intake.batch': { ...BATCH, '$.files[].duplicate_of_batch': ID },
   'fin.mail.record_message': { '$.recorded_in_read': ID },

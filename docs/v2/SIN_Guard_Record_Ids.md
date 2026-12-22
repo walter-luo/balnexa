@@ -31,7 +31,7 @@ the guard. The guard now goes by where a value comes from, not by what it looks 
 
 - `apps/worker/src/record_refs.js` lists, per catalog tool, the places of the reply where the database writes a record id from
   one of its own uuid columns under a key the detector does not know as an id key. Each place has an anchored form. Only the
-  capture groups of the form hold record ids.
+  capture groups of the form hold record ids. One place, the stored snapshot's `artifact_ref`, also holds the file's SHA-256.
 - `scanResponse(v, tool)` (apps/worker/src/sin_detector.js) sets a hit aside only when the value stands at a declared place of
   that tool, the whole value has the declared form, the hit lies wholly inside a captured record id, and it is not a label hit.
   `refuseSin` in apps/worker/src/index.js is its only caller and passes the tool name.
@@ -49,12 +49,14 @@ Still refused:
 ## How the list was collected, and what a gap does
 
 1. Static reading of the database functions reachable from the MCP tools of the catalog, for uuid columns under other keys.
-2. An instrumented copy of the detector recorded, during local test runs (blackbox suites, core suites and acceptance leaves),
-   the path and form of every UUID that stood under a key the detector does not exempt. Every place seen in an MCP tool's reply is
-   on the list, except the two below.
+2. An instrumented copy of the detector recorded, during local test runs, the path and form of every UUID that stood under a key
+   the detector does not exempt: all 57 acceptance leaves, the core suites on PG17 and the blackbox suites. Every place seen in an
+   MCP tool's reply is on the list, except the two below. This run and a second reading added six places the first reading had
+   missed.
 3. UT-SIN-RESP-02 checks the list against the catalog names and the uuid fields of the output schemas.
 
-Left out on purpose: the RP-07 payee row key and the RP-17 missing-slip row key hold source text next to the id.
+Left out on purpose: the RP-07 payee row key and the RP-17 missing-slip row key hold source text next to the id. `pwa.fx_valuation_runs`
+is refused to AI hosts by the database.
 
 The list can still miss a place no test reached. Such a place fails closed: about 1 in 500 random ids there is refused as
 `SIN_CANDIDATE_REFUSED`, as in V2.0-R02, and nothing leaves the Worker. The remedy is one more entry.

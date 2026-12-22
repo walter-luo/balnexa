@@ -233,7 +233,7 @@ const numText = (v) => JSON.stringify(v);
 // ('$.rows[].key'), or null below a key that is not a plain name, so no key can spell another place
 const PLAIN_KEY = /^[a-z][a-z0-9_]*$/;
 const below = (at, k) => (at !== null && PLAIN_KEY.test(k) ? `${at}.${k}` : null);
-const UUID_PART = new RegExp(SPEC.uuid_regex, 'g');
+const REF_PART = new RegExp(`${SPEC.uuid_regex}|(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])`, 'g');   // a record id, or the SHA-256 of an artifact
 // the spans, in code points, of the record ids in a value that has the declared form of its place: only the form's capture groups
 // hold them; [] for every other value
 function refSpans(refs, at, s) {
@@ -241,7 +241,7 @@ function refSpans(refs, at, s) {
   if (!m) return [];
   const cp = (u) => Array.from(s.slice(0, u)).length, out = [];
   for (const g of m.indices.slice(1)) {
-    if (g) for (const x of s.slice(g[0], g[1]).matchAll(UUID_PART)) { const a = cp(g[0] + x.index); out.push([a, a + x[0].length]); }
+    if (g) for (const x of s.slice(g[0], g[1]).matchAll(REF_PART)) { const a = cp(g[0] + x.index); out.push([a, a + x[0].length]); }
   }
   return out;
 }
