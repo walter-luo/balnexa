@@ -615,36 +615,36 @@
   },
   {
    "file": "9090_v2_fx_reference_feed.sql",
-   "min_worker_release": "V2.0-R02",
+   "min_worker_release": "V2.0-R03",
    "sha256": "333d04205d281044ee4eac4ce2419ee9a89b737dd3bbc3b70cfa08d74059e2cf",
    "version": "9090"
   },
   {
    "file": "9091_v2_snapshot_language.sql",
-   "min_worker_release": "V2.0-R02",
+   "min_worker_release": "V2.0-R03",
    "sha256": "56a238e57c5cf9fed9dba91e2fe788ab1f3c523abfe39ed0549f17587fd8b248",
    "version": "9091"
   },
   {
    "file": "9092_v2_clean_start_lock.sql",
-   "min_worker_release": "V2.0-R02",
+   "min_worker_release": "V2.0-R03",
    "sha256": "7b26395075c39ba21b2c2dbda368eabf7b1e79a1c6fa9ecc21d6e6b2df2290ff",
    "version": "9092"
   },
   {
    "file": "9093_v2_category_tax_tags.sql",
-   "min_worker_release": "V2.0-R02",
+   "min_worker_release": "V2.0-R03",
    "sha256": "fe7cdb56fe5385c478a3d29382a2194134c5ed9ad691aa4f2bb97f72ef9e4249",
    "version": "9093"
   },
   {
    "file": "9094_v2_tax_slip_name.sql",
-   "min_worker_release": "V2.0-R02",
+   "min_worker_release": "V2.0-R03",
    "sha256": "c7aa72d487d5e478f66062f41acf6796e96dbbc7e94557f3c0cfbaf34f1ced19",
    "version": "9094"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R02-13fb71174694",
+ "pwa_shell": "bnx-shell-V2.0-R03-13fb71174694",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1096,7 +1096,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "5bf04568f8faeecebd68bdaca2f18d3642fbc8c7a25894d4e854e9c339d671eb"
+    "sha256": "89a4ee69886fb6438b2db623b01b3ca273b38e4392cf2d8636897b8d1d24ef61"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1168,7 +1168,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "e027685b526361a458fff02a6c896f08397b378920466e6f6b46f4fddf462ba6"
+    "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1257,7 +1257,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "ced299aca5120bdc3e0fb2eafb8406c4dba45eb8f074da9fe944b9509ced09be"
+  "sha256": "7e45674a2f3c97e000b001c91d0f38c3c30eb61db1218a3b93744dfcfe3c4ea3"
  },
  "worker": {
   "supports_schema": {
@@ -1270,7 +1270,7 @@
     "9094"
    ]
   },
-  "version": "V2.0-R02",
+  "version": "V2.0-R03",
   "work_kinds": [
    "plan.execute",
    "staging.promote"
