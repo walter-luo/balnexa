@@ -41,6 +41,10 @@ changes, then upgrades:
      FAILED), and bnx.release_upgrade_complete closes the run. A run that stopped half way is resumed by running the same
      command again (the open run is RESUMED, no second authorization is taken).
 
+An instance installed at a release that has the upgrade record (deploy/install_instance.py on an empty database, as production
+was at V2.0-R02) has no run, because nothing was upgraded. Its first upgrade is a later upgrade (step 3) as long as no migration
+was applied after the installation (installed_unchanged); the signed route of step 2 does not apply to it.
+
 UP_TO_DATE is reported only when the schema is at the target and a COMPLETED run of this release to the target exists. A
 schema whose head is not the one the newest ended run recorded (migrations applied without this tool) is refused
 (FIRST_UPGRADE_UNRECORDED, UPGRADE_UNRECORDED): restore the pre-upgrade backup and upgrade with the tool. Deploy order
@@ -196,6 +200,17 @@ def status(cx):
         r = q(cx, "select bnx.release_upgrade_status()")
     cx.rollback()
     return r
+
+
+def installed_unchanged(cx):
+    """whether this instance was installed (deploy/install_instance.py) on the schema head it is at now. The installer applies
+    the migrations and then creates the instance, and records no upgrade run: an instance created by the installer
+    (origin install_v2) at or after its newest migration has never been migrated since, so its first upgrade follows the rules of the
+    later upgrades. A migration applied after the installation without this tool is newer than the instance."""
+    r = q(cx, "select i.origin = 'install_v2' and (select max(m.applied_at) from bnx.schema_migrations m) <= i.created_at "
+              "from bnx.instance_identity i")
+    cx.rollback()
+    return bool(r)
 
 
 def migrate(dsn, mdir, manifest):
@@ -360,13 +375,13 @@ def run(a, out):
                 raise Refused(f"VALIDATION_FAILED: the release does not reach {RECORD_FROM}")
             return first_upgrade(cx, a, now, target, out)
         runs = status(cx)["runs"]
-        if not runs:
+        if not runs and not installed_unchanged(cx):
             raise Refused(f"FIRST_UPGRADE_UNRECORDED: the schema reached {now} without the upgrade tool (no upgrade record); "
                           "restore the pre-upgrade backup and upgrade with the tool")
         if a.first_upgrade:
             raise Refused("FIRST_UPGRADE_RECORDED: later upgrades use the authorization the Owner records in the app")
         open_ = [r for r in runs if r["state"] == "STARTED"]
-        if not open_:
+        if runs and not open_:
             ended = max(runs, key=lambda r: (r["ended_at"] or "", r["started_at"]))
             if ended["schema_head"] != now:
                 raise Refused(f"UPGRADE_UNRECORDED: the schema is at {now}, the newest upgrade run ended at {ended['schema_head']}; "

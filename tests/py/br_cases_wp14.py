@@ -1110,6 +1110,103 @@ def life_upgrade_tool(server, fx, exp):
                 cx.execute(f'drop database if exists "{fresh_db}" with (force)')
 
 
+@R.case("AT-BR-LIFE", "upgrade_fresh_install", "LIFE_lifecycle.json")
+def life_upgrade_fresh_install(server, fx, exp):
+    """BR-OPS-2, BR-OPS-3: the first upgrade of an instance that was INSTALLED at a V2 release (deploy/install_instance.py on an
+    empty database, as production was at V2.0-R02, schema 9089), not upgraded to it. The installer records no upgrade run.
+
+    The household is installed on the migrations up to 9089 and holds accounts and postings. The tool upgrades it to this
+    release with the later-upgrade rules: refused without a verified backup, without its drill, without an in-app
+    PRODUCTION_DEPLOY for this release, and with the signed first-upgrade route (--first-upgrade); then it applies exactly the
+    migrations after 9089, records one run (APP) and leaves the ledger and the audit chain intact, and a second run is
+    UP_TO_DATE. A schema that was migrated after the installation without the tool stays refused (FIRST_UPGRADE_UNRECORDED),
+    with a backup and an authorization present, and so does a database restored as a new instance."""
+    import br_cases_wp12b as W12B
+    import br_cases_wp13 as W13
+    import run_s4_core13 as C13
+    import datetime as dt
+    import psycopg
+    base = "9089"
+    d, tmp, hs = W12B.chain_upto(base), tempfile.mkdtemp(prefix="bnx-fresh-"), []
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
+        import release_sign as RS
+        man = os.path.join(tmp, "manifest.json")
+        shutil.copy(os.path.join(ROOT, "release", "manifest.json"), man)
+        RS.keygen(os.path.join(tmp, "owner.key"), os.path.join(tmp, "release-signing.pub"))
+        RS.sign(os.path.join(tmp, "owner.key"), man)
+        _upgrade_module().TEST_TRUST = lambda release, c: os.path.join(tmp, "release-signing.pub")
+        m = json.load(open(man))
+        rel, head = m["worker"]["version"], m["migrations"][-1]["version"]
+        commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        cmd = ["--release", rel, "--commit", commit, "--manifest", man]
+
+        def backup(H):
+            C13.keys(H)
+            p = C13.backup_payload(H, dt.datetime.now(dt.timezone.utc))
+            C13.promote(H, "BACKUP", "backup_recorded", p)
+            return p["run_id"]
+
+        def authorize(H):
+            with H.definer() as cx:
+                today = cx.execute("select (now() at time zone bnx.instance_tz())::date").fetchone()[0]
+            return H.cmd(H.owner, "record_owner_authorization", action="PRODUCTION_DEPLOY", authorized_on=str(today),
+                         reference="Synthetic release approval", release=rel, note="Synthetic: first upgrade of a fresh installation")
+        H = W13.household_at(server, fx, mdir=d)
+        hs.append(H)
+        before = W13.ledger_state(H)
+        act = {"no_backup": _tool(server, H.db, *cmd)[1]}
+        run = backup(H)
+        act["no_drill"] = _tool(server, H.db, *cmd)[1]
+        C13.drill(H, run)
+        act["no_authorization"] = _tool(server, H.db, *cmd)[1]
+        act["signed_route"] = _tool(server, H.db, *cmd, "--first-upgrade", "--authorization", man)[1]
+        with H.definer() as cx:
+            act["state_after_refusals"] = cx.execute("select max(version), (select count(*) from bnx.release_upgrade) "
+                                                     "from bnx.schema_migrations").fetchone()
+        authorize(H)
+        x = _tool(server, H.db, *cmd)
+        act["upgrade"] = _r(x, "result", "from", "to", "auth_source")
+        act["applied"] = x[1].get("applied") if isinstance(x[1], dict) else x[1]
+        after = W13.ledger_state(H)
+        act["ledger_unchanged"] = (before["fingerprint"], before["ledger_version"]) == (after["fingerprint"], after["ledger_version"])
+        act["chain"] = W13.verify(server, H.db)["verdict"]
+        act["rerun"] = _r(_tool(server, H.db, *cmd), "result")[1]
+        st = h.as_definer_via_migrator(server, H.db, "select bnx.release_upgrade_status()")[0][0]
+        act["runs"] = [(r["release"], r["auth_source"], r["state"], r["from_head"], r["to_head"]) for r in st["runs"]]
+
+        # the same installation, migrated after it without the tool; then the same facts on a database restored as a new instance
+        H2 = W13.household_at(server, fx, mdir=d)
+        hs.append(H2)
+        C13.drill(H2, backup(H2))
+        authorize(H2)
+        with psycopg.connect(h.dsn(server, "postgres", H2.db)) as cx:
+            cx.execute("set session_replication_role = replica")
+            cx.execute("update bnx.instance_identity set origin = 'restore_as_new'")
+            cx.commit()
+            act["restored_as_new"] = _tool(server, H2.db, *cmd)[1]
+            cx.execute("update bnx.instance_identity set origin = 'install_v2'")
+            cx.commit()
+        h.migrate(server, H2.db)
+        act["migrated_without_tool"] = _tool(server, H2.db, *cmd)[1]
+        want = {"no_backup": "PRE_UPGRADE_BACKUP_MISSING", "no_drill": "PRE_UPGRADE_BACKUP_UNVERIFIED",
+                "no_authorization": "OWNER_AUTHORIZATION_MISSING", "signed_route": "FIRST_UPGRADE_RECORDED",
+                "state_after_refusals": [base, 0], "upgrade": [0, "UPGRADED", base, head, "APP"],
+                "applied": W12B.committed_after(base), "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
+                "runs": [[rel, "APP", "COMPLETED", base, head]], "restored_as_new": "FIRST_UPGRADE_UNRECORDED",
+                "migrated_without_tool": "FIRST_UPGRADE_UNRECORDED"}
+        act = json.loads(json.dumps(act, default=str))
+        R.compare(want, act, list(want))
+        return {"expected": want, "actual": act, "negative": {"restored_as_new": "the origin edited in replica mode"},
+                "db": H.db, "schema_version": R.schema_version(server, H.db)}
+    finally:
+        _upgrade_module().TEST_TRUST = None
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+        for x in hs:
+            x.close()
+
+
 def W12B_refused(fn, *a, **kw):
     """(SQLSTATE, error code) of an expected refusal; ('ok', None) when the call succeeded"""
     import psycopg

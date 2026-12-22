@@ -1010,6 +1010,7 @@
     "gates",
     "legacy_mail",
     "upgrade_tool",
+    "upgrade_fresh_install",
     "br_gate",
     "rollback"
    ]
