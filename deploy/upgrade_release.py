@@ -34,25 +34,33 @@ changes, then upgrades:
           PRODUCTION_DEPLOY) and bnx.release_upgrade_complete (COMPLETED at the target head with the audit chain intact);
        d. COMMIT. A refusal or failure at any point rolls everything back: the schema stays at its head, no record and no
           authorization exist, and the same command can be run again.
-  3. later upgrades (the schema has the upgrade record): bnx.release_upgrade_begin consumes an AVAILABLE in-app
-     PRODUCTION_DEPLOY recorded by the Owner for this release on this instance (9089: OWNER_AUTHORIZATION_MISSING otherwise) and
-     requires the latest verified backup, a PASS restore drill of it and business tables unchanged since; then the migrations
-     run with db/tools/run_migrations.py --manifest (it applies only the manifest's files, checked again on the bytes it reads), each in one transaction (a failed migration is rolled back and the run is closed
-     FAILED), and bnx.release_upgrade_complete closes the run. A run that stopped half way is resumed by running the same
-     command again (the open run is RESUMED, no second authorization is taken).
+  3. later upgrades (the schema has the upgrade record): ONE transaction in the same way (R03-02). The business tables are
+     locked first; under the locks bnx.release_upgrade_begin consumes an AVAILABLE in-app PRODUCTION_DEPLOY recorded by the
+     Owner for this release on this instance (9089: OWNER_AUTHORIZATION_MISSING otherwise) and requires the latest verified
+     backup, a PASS restore drill of it and business tables equal to it (PRE_UPGRADE_BACKUP_*); then the pending migrations,
+     bnx.release_upgrade_complete and COMMIT. Until the commit every other session sees the old schema and waits to write; there
+     is no state with some of the migrations. A refusal, a failure or a lost connection rolls everything back: the schema stays
+     at its head, no run is recorded, the authorization stays AVAILABLE and the same command can be run again.
+     A run that an older version of this tool (which committed each migration) left open is not resumed: when nothing was applied
+     since it began it is closed FAILED and a new authorization is needed; when migrations were applied the tool refuses
+     (UPGRADE_INTERRUPTED: restore the pre-upgrade backup).
 
 An instance installed at a release that has the upgrade record (deploy/install_instance.py on an empty database, as production
 was at V2.0-R02) has no run, because nothing was upgraded. Its first upgrade is a later upgrade (step 3) as long as no migration
-was applied after the installation (installed_unchanged); the signed route of step 2 does not apply to it.
+was applied after the installation (installed_unchanged); the signed route of step 2 does not apply to it. Its run records what
+the installation was (installation_facts). These facts and the migration hashes, which must equal the release's files, show that
+the schema is the installed one; they do not show that no other copy of the same database exists. A copy that keeps the identity,
+the backup record and the authorization is the same instance to this tool (same-instance recovery); a database restored as a new
+instance is refused.
 
 UP_TO_DATE is reported only when the schema is at the target and a COMPLETED run of this release to the target exists. A
 schema whose head is not the one the newest ended run recorded (migrations applied without this tool) is refused
 (FIRST_UPGRADE_UNRECORDED, UPGRADE_UNRECORDED): restore the pre-upgrade backup and upgrade with the tool. Deploy order
-(manifest rule R3): the Worker of the release is deployed first; between the first migration and the last, a Worker refuses
-requests whose schema it does not support (fail closed), so the upgrade runs in a quiet window.
+(manifest rule R3): the Worker of the release is deployed first; it refuses requests until the upgrade commits, because it does
+not support the old schema (fail closed), so the upgrade runs in a quiet window.
 
 Usage:
-  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40
+  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40 [--lock-timeout 15s]
   upgrade_release.py --dsn … --release V2.0-R01 --commit SHA40 --first-upgrade --authorization FILE [--lock-timeout 15s]
   upgrade_release.py --dsn … status
 Exit 0 on success or when already at the release, 2 when a step is refused (REFUSED CODE: detail on stderr), 1 on any other
@@ -62,7 +70,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 
 import psycopg
@@ -70,7 +77,6 @@ import psycopg
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MIGRATIONS = os.path.join(ROOT, "db", "migrations")
 MANIFEST = os.path.join(ROOT, "release", "manifest.json")
-RUNNER = os.path.join(ROOT, "db", "tools", "run_migrations.py")
 # Tests only (AT-BR-LIFE upgrade_tool): an in-process function (release, commit) -> public key path that stands in for the
 # production trust anchor with a synthetic key. No command-line option and no environment variable reaches it (PR86-C01).
 TEST_TRUST = None
@@ -115,13 +121,6 @@ def q(cx, sql, args=()):
         d = e.diag
         msg = d.message_primary or str(e)
         raise Refused(f"{msg}: {d.message_detail}" if d.message_detail else msg) from None
-
-
-def call(cx, sql, args=()):
-    """one statement in its own transaction"""
-    r = q(cx, sql, args)
-    cx.commit()
-    return r
 
 
 def sha256(p):
@@ -213,10 +212,14 @@ def installed_unchanged(cx):
     return bool(r)
 
 
-def migrate(dsn, mdir, manifest):
-    p = subprocess.run([sys.executable, RUNNER, "--dsn", dsn, "--dir", mdir, "--manifest", manifest], capture_output=True, text=True)
-    applied = [ln.split()[1] for ln in p.stdout.splitlines() if ln.startswith("apply ")]
-    return p.returncode, applied, (p.stdout + p.stderr).strip().splitlines()[-3:]
+def installation_facts(cx):
+    """what the instance is before its first upgrade, kept in that run's completion detail (R03-11): how and when it was
+    created, its newest migration, and the SHA-256 of its applied migrations (one line "<version> <sha256>" each, by version)"""
+    o, uid, at = cx.execute("select origin, instance_uid::text, created_at from bnx.instance_identity").fetchone()
+    rows = cx.execute("select version, sha256, applied_at from bnx.schema_migrations").fetchall()
+    inv = "\n".join(f"{v} {h}" for v, h, _ in sorted(rows, key=lambda r: r[0].encode()))
+    return {"origin": o, "instance_uid": uid, "created_at": at.isoformat(), "newest_migration_at": max(r[2] for r in rows).isoformat(),
+            "schema_head": max(r[0] for r in rows if r[0] >= "9000"), "inventory_sha256": hashlib.sha256(inv.encode()).hexdigest()}
 
 
 def letters(hexstr):
@@ -295,22 +298,58 @@ def first_upgrade_checks(cx, a):
     return st, ref
 
 
-def first_upgrade(cx, a, now, target, out):
-    """the first upgrade, one transaction: freeze, checks, migrations, record, completion, commit"""
+def close_interrupted(cx, open_, now):
+    """a run an older version of this tool left open: closed FAILED when nothing was applied since it began"""
+    for r in open_:
+        if r["from_head"] != now:
+            raise Refused(f"UPGRADE_INTERRUPTED: the upgrade to {r['release']} began at {r['from_head']} and stopped at {now}; "
+                          "restore the pre-upgrade backup")
+        q(cx, "select bnx.release_upgrade_complete(%s::uuid, 'FAILED', %s::jsonb)",
+          (r["run_id"], json.dumps({"step": "interrupted", "applied": []})))
+
+
+def undo(cx):
+    """roll back -> the schema head after it, or None when the connection is lost (the server rolls back on its own)"""
+    try:
+        cx.rollback()
+        h = head(cx)
+        cx.rollback()
+        return h
+    except (psycopg.Error, Refused):
+        return None
+
+
+def upgrade(cx, a, now, target, out, first, runs=()):
+    """the upgrade, one transaction: freeze, checks, migrations, record, completion, commit. first: the signed route of a schema
+    without the upgrade record, whose record is written after the migrations; otherwise release_upgrade_begin records the run and
+    consumes the in-app authorization before them. Everything is rolled back unless the commit succeeds"""
     try:
         bodies, hashes, names = RM.load(a.dir, expected=a.listed)     # the verified set is the applied set (PR86-C02)
     except RM.Stop as e:
         raise Refused(f"RELEASE_MISMATCH: {str(e)[5:]}") from None
-    applied, step = [], "freeze"
+    applied, step, detail = [], "freeze", {"atomic": True}
+
+    def inject(point):
+        if a.inject_failure == point:
+            raise Injected(point)
     cur = cx.cursor()
     try:
-        cur.execute("select pg_advisory_xact_lock(hashtext('bnx.migrations'))")
         cur.execute("select set_config('lock_timeout', %s, true)", (a.lock_timeout,))
+        cur.execute("select pg_advisory_xact_lock(hashtext('bnx.migrations'))")
         for t in business_tables(cx, a.dir):
             schema, table = t.split(".")
             cur.execute(f'lock table "{schema}"."{table}" in exclusive mode')
         step = "checks"
-        st, ref = first_upgrade_checks(cx, a)
+        if head(cx) != now:
+            raise Refused(f"SCHEMA_HEAD_MISMATCH: the schema left {now} while the upgrade waited: run it again")
+        if first:
+            st, ref = first_upgrade_checks(cx, a)
+        else:
+            if not runs:
+                detail["installation"] = installation_facts(cx)
+            close_interrupted(cx, [r for r in runs if r["state"] == "STARTED"], now)
+            r = q(cx, "select bnx.release_upgrade_begin(%s, %s, %s, %s)", (a.release, a.commit, now, target))
+            inject("after_record")
         step = "plan"
         cur.execute("set local role bnx_definer")
         pending = RM.plan(cur, bodies, hashes, names, lambda m: None)
@@ -322,35 +361,34 @@ def first_upgrade(cx, a, now, target, out):
                 b003 = True
             RM.apply_one(cur, v, bodies[v], hashes[v])
             applied.append(names[v])
-        if a.inject_failure == "after_migrations":
-            raise Injected("after_migrations")
-        step = "record"
+        inject("after_migrations")
         cur.execute("set local role bnx_definer")
-        r = q(cx, "select bnx.release_upgrade_record_first(%s, %s, %s, %s::date, %s, %s::uuid)",
-              (a.release, a.commit, now, st["authorized_on"], ref, st["backup_run_id"]))
-        if a.inject_failure == "after_record":
-            raise Injected("after_record")
+        if first:
+            step = "record"
+            r = q(cx, "select bnx.release_upgrade_record_first(%s, %s, %s, %s::date, %s, %s::uuid)",
+                  (a.release, a.commit, now, st["authorized_on"], ref, st["backup_run_id"]))
+            inject("after_record")
         step = "complete"
         q(cx, "select bnx.release_upgrade_complete(%s::uuid, 'COMPLETED', %s::jsonb)",
-          (r["run_id"], json.dumps({"applied": [x[:4] for x in applied], "atomic": True})))
-        if a.inject_failure == "before_commit":
-            raise Injected("before_commit")
+          (r["run_id"], json.dumps({"applied": [x[:4] for x in applied], **detail})))
+        inject("before_commit")
         step = "commit"
         cx.commit()
     except Refused:
-        raise                                   # q() rolled back
+        undo(cx)
+        raise
     except RM.Stop as e:
-        cx.rollback()
+        undo(cx)
         raise Refused(f"MIGRATION_REFUSED: {str(e)[5:]}") from None
     except (psycopg.Error, RuntimeError, Injected) as e:
-        cx.rollback()
+        at = undo(cx)
         if isinstance(e, psycopg.errors.LockNotAvailable):
             raise Refused(f"PRE_UPGRADE_FREEZE_TIMEOUT: a table could not be locked within {a.lock_timeout} ({step}); another "
                           "session is writing: stop the Worker's writes and run again") from None
         msg = "injected failure (atomicity test)" if isinstance(e, Injected) else f"{type(e).__name__}: {str(e).strip().splitlines()[0][:300]}"
-        out({"result": "FAILED", "release": a.release, "run_id": None, "step": str(e) if isinstance(e, Injected) else step, "error": msg, "schema_head": head(cx),
-             "rolled_back": True, "applied": []})
-        cx.rollback()
+        # a connection lost during the commit leaves the outcome to the server: the status command shows it
+        out({"result": "FAILED", "release": a.release, "run_id": None, "step": str(e) if isinstance(e, Injected) else step, "error": msg,
+             "schema_head": at, "rolled_back": at is not None or step != "commit", "applied": []})
         return 1
     out({"result": "UPGRADED", "release": a.release, "from": now, "to": target, "run_id": r["run_id"],
          "auth_source": r["auth_source"], "auth_id": r["auth_id"], "applied": [x[:4] for x in applied], "atomic": True})
@@ -373,7 +411,7 @@ def run(a, out):
                               "signed authorization of the release candidate (--first-upgrade --authorization FILE)")
             if target < RECORD_FROM:
                 raise Refused(f"VALIDATION_FAILED: the release does not reach {RECORD_FROM}")
-            return first_upgrade(cx, a, now, target, out)
+            return upgrade(cx, a, now, target, out, first=True)
         runs = status(cx)["runs"]
         if not runs and not installed_unchanged(cx):
             raise Refused(f"FIRST_UPGRADE_UNRECORDED: the schema reached {now} without the upgrade tool (no upgrade record); "
@@ -389,26 +427,7 @@ def run(a, out):
             if now == target and any(r["state"] == "COMPLETED" and r["release"] == a.release and r["to_head"] == target for r in runs):
                 out({"result": "UP_TO_DATE", "release": a.release, "schema_head": now, "runs": len(runs)})
                 return 0
-        r = call(cx, "select bnx.release_upgrade_begin(%s, %s, %s, %s)", (a.release, a.commit, now, target))
-        run_id, from_head = r["run_id"], r["from_head"]
-    rc, applied, tail = migrate(a.dsn, a.dir, a.manifest)
-    with connect(a.dsn) as cx:
-        if rc != 0:
-            call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'FAILED', %s::jsonb)",
-                 (run_id, json.dumps({"step": "migrate", "exit": rc, "applied": applied, "schema_head": head(cx)})))
-            out({"result": "FAILED", "release": a.release, "run_id": run_id, "schema_head": call(cx, "select bnx.release_schema_head()"),
-                 "applied": applied, "runner": tail})
-            return 1
-        try:
-            call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'COMPLETED', %s::jsonb)", (run_id, json.dumps({"applied": applied})))
-        except Refused as e:
-            call(cx, "select bnx.release_upgrade_complete(%s::uuid, 'FAILED', %s::jsonb)", (run_id, json.dumps({"step": "complete", "refused": str(e)[:300]})))
-            raise
-        st = status(cx)
-        mine = next(x for x in st["runs"] if x["run_id"] == run_id)
-        out({"result": "UPGRADED", "release": a.release, "from": from_head, "to": st["schema_head"], "run_id": run_id,
-             "auth_source": mine["auth_source"], "auth_id": mine["auth_id"], "applied": applied})
-        return 0
+        return upgrade(cx, a, now, target, out, first=False, runs=runs)
 
 
 def main(argv=None):
@@ -421,8 +440,8 @@ def main(argv=None):
     ap.add_argument("--first-upgrade", action="store_true", help="the first upgrade to a schema with in-app authorizations")
     ap.add_argument("--authorization", help="the Owner's signed PRODUCTION_DEPLOY of this release for this instance and its "
                                             "latest verified backup (tools/s4/release_sign.py authorize)")
-    ap.add_argument("--lock-timeout", default="15s", help="first upgrade: how long to wait for the business-table locks")
-    ap.add_argument("--inject-failure", choices=INJECT, help="first upgrade: fail at this point (atomicity test; everything is rolled back)")
+    ap.add_argument("--lock-timeout", default="15s", help="how long to wait for the business-table locks")
+    ap.add_argument("--inject-failure", choices=INJECT, help="fail at this point (atomicity test; everything is rolled back)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("cmd", nargs="?", choices=["upgrade", "status"], default="upgrade")
     a = ap.parse_args(argv)

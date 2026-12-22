@@ -1232,7 +1232,7 @@
    },
    {
     "path": "deploy/upgrade_release.py",
-    "sha256": "e7d314d42c9825bdac0c3d7603a6ee1801f8d6e7cee8cb7a513733078aad284f"
+    "sha256": "c57c402708efa0a1eba15b3d6bf2db0d291f7a52a01ccb6a22e24e5c5c8683f2"
    },
    {
     "path": "spec/sin-detector/sin_detector_v1.json",
@@ -1257,7 +1257,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "242be89e3658ca37371b8444f3d663f22f75ba8c198012cf75a8f1eabe76a04b"
+  "sha256": "5b59cddaaea032052aa270fd7405004933888882f61827e113eb5c51192a551f"
  },
  "worker": {
   "supports_schema": {

@@ -64,8 +64,8 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   pre-upgrade backup) and its end (COMPLETED with the head reached, or FAILED with a reason).
 - `bnx.release_upgrade_begin` (migrator only): refuses `UPGRADE_IN_PROGRESS`, `SCHEMA_HEAD_MISMATCH`,
   `PRE_UPGRADE_BACKUP_MISSING`, `_UNVERIFIED`, `_STALE` (the latest VERIFIED backup, a PASS drill of it and every business
-  table equal to its header facts), then consumes PRODUCTION_DEPLOY (`OWNER_AUTHORIZATION_MISSING`). A run that stopped
-  half way resumes with the same authorization.
+  table equal to its header facts), then consumes PRODUCTION_DEPLOY (`OWNER_AUTHORIZATION_MISSING`). For a run left open it
+  answers RESUMED without checking again; since V2.0-R03 the tool never relies on that (see below).
 - `bnx.release_upgrade_record_first`: the first upgrade to a schema with 9089 (production is at 9060, which has no in-app
   authorization). The Owner's PRODUCTION_DEPLOY is a statement the Owner signs with the release-signing key
   (`tools/s4/release_sign.py authorize`: release, commit, manifest SHA-256, instance uid, authorized on, valid until);
@@ -77,23 +77,27 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
 - Since V2.0-R03 the tool also upgrades an instance that was installed at a V2 release and so has no upgrade run
   (`V2.0-R03_Release.md`, AT-BR-LIFE `upgrade_fresh_install`).
 - `deploy/upgrade_release.py`: checks the release against `release/manifest.json` (`worker.version`, every migration
-  present with its SHA-256, no extra file), the record and the authorization, applies the migrations one transaction each
-  (db/tools/run_migrations.py), and closes the record; `status` lists runs and authorizations. Refusals exit 2 with
-  `REFUSED CODE: detail`.
+  present with its SHA-256, no extra file), then runs the whole upgrade in one transaction with the business tables locked
+  against writes: the checks, the authorization, the migrations (the rules of db/tools/run_migrations.py), the record and its
+  completion. `status` lists runs and authorizations. Refusals exit 2 with `REFUSED CODE: detail`; a failure exits 1 and leaves
+  nothing. Until V2.0-R02 only the first upgrade worked this way; a later upgrade committed the record, then each migration
+  (review finding R03-02 of V2.0-R03). A run such a tool left open is closed FAILED when nothing was applied since, and
+  refused (`UPGRADE_INTERRUPTED`) otherwise.
 
 AT-BR-LIFE `upgrade_tool`: a household at the production migrations (9060). Refused before anything changes: no
 authorization; one forged after signing, signed by another key, expired, or made for another commit or another instance; a
 backup that is not the latest; a business row edited after the backup with the ledger version unchanged; another release
 (head stays 9060). The first upgrade 9060 → 9089 keeps the ledger fingerprint, the chain verifies, a rerun is UP_TO_DATE.
 Then a next release (a synthetic 9090 in a copy of the migrations): a stale backup is refused; after a new VERIFIED backup
-and PASS drill, no authorization is refused; a broken build fails in its own transaction (FAILED at 9089, nothing applied);
-the next authorization upgrades 9089 → 9090. Three runs, three USED authorizations, the expected audit events.
+and PASS drill, no authorization is refused. Since V2.0-R03: a concurrent writer, a broken build, a lost connection and three
+injected failures each leave the schema at the head, no run and the authorization AVAILABLE; during the upgrade other sessions see
+only the old or the new head and cannot write a business table; a run left open by an older tool is closed FAILED or refused.
 
 AT-BR-LIFE `rollback`: the household at 9060 is dumped (pg_dump custom, data only), upgraded to head, and restored into a
 new database prepared at 9060 (`restore.LocalProvisioner`, `restore.load_dump`); a second load into it is refused
 (`RESTORE_TARGET_NOT_EMPTY`). Fingerprint, ledger version, identity, journals and head equal the pre-upgrade values, the
 chain verifies, the production Worker range (V1.0-R24, extension 9059–9060) serves the restored head and not the upgraded
-one, the release's Worker the reverse.
+one, the release's Worker the reverse. Since V2.0-R03 the same from V2.0-R02 (9089).
 
 ## Part 3: matrices, NOT_TESTED register and BR gate
 
