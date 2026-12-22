@@ -4,6 +4,20 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
+## V2.0-R03 — release candidate; not tagged, not deployed
+
+Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fresh). Issues fixed: none cited; the release names its BR ids. Release note: `docs/v2/V2.0-R03_Release.md`.
+
+- **Daily exchange rates (9090; BR-ACC-7, CR-10).** The Bank of Canada's daily rates are downloaded each business day. A figure converts at the rate of its own date; the reporting currency only chooses the display. `docs/v2/CR10_FX_Reference_Feed.md`.
+- **One language at a time (9091; BR-GEN-2, CR-03).** The app shows Chinese or English, never both, and new report snapshots follow the chosen language. `docs/v2/PWA_One_Display_Language.md`, `docs/v2/Snapshot_Language.md`.
+- **Clean start cannot lose a posting (9092; BR-RST-2, GOLIVE-R02-01).** The reset locks every table it clears before it compares them with the final archive. Also: an account whose id looks like a SIN can be added to an AI connection. `docs/v2/GOLIVE_R02_01_Clean_Start_Lock.md`.
+- **Tax tags (9093; BR-TAX-5).** An expense category can carry a tax tag; the annual tax summary adds up tagged spending per person. Corrects older defects in undoing and correcting Unresolved Funds and in saved reports. `docs/v2/BR_TAX_5_Tax_Tags.md`.
+- **Bank slip income by name (9094; BR-TAX-2).** Income on a bank's tax slip belongs to the person named on it; a split needs the Owner's instruction. `docs/v2/BR_TAX2_Slip_Name.md`.
+- **Scheduled backup (BR-BKP-6).** The backup program sends its own User-Agent; Cloudflare refused Python's default. `docs/v2/WP11_Backup_Restore.md`.
+- **Upgrade tool (BR-OPS-3).** `deploy/upgrade_release.py` upgrades an instance that was installed at a V2 release. V2.0-R02's tool refused it (`FIRST_UPGRADE_UNRECORDED`), and production is such an instance.
+- Migrations 9090–9094. Release string V2.0-R03; Worker range core 0109, extension 9093–9094.
+- **Operator actions** (`docs/v2/WP14_Production_Upgrade_Runbook.md` section 6; none done): sign, tag, verified and drilled backup, PRODUCTION_DEPLOY in the app before the Worker is deployed, a short 503 window, keep `EXEC_AUDIENCE` and `EXEC_JOBS`, set `BNX_FX_FEED = "on"`, move the backup repository to the release commit.
+
 ## V2.0-R02 — 2026-12-19 (release candidate; not tagged, not deployed)
 
 Closure of ChatGPT's closure verification of PR #86 (PR86-C01…C05; `docs/v2/PR86_Closure_Verification_Fixes.md`). Follows V2.0-R01 (`d30bde2`, tagged, never deployed), which it replaces as the candidate for the first production upgrade from V1.0-R24. No migration added: 9061–9089 as in V2.0-R01. Issues fixed: none cited; the release names its BR ids (BR-OPS-2, BR-OPS-3, BR-OPS-4, BR-GEN-7).

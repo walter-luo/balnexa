@@ -74,6 +74,8 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   time only. Before migrating, the tool also applies the business-table rule of later upgrades: every table 9088 classes
   as business must equal the pre-upgrade backup's header facts (review finding, 2026-12-18).
 - `bnx.release_upgrade_complete`: COMPLETED needs the named head and an intact audit chain.
+- Since V2.0-R03 the tool also upgrades an instance that was installed at a V2 release and so has no upgrade run
+  (`V2.0-R03_Release.md`, AT-BR-LIFE `upgrade_fresh_install`).
 - `deploy/upgrade_release.py`: checks the release against `release/manifest.json` (`worker.version`, every migration
   present with its SHA-256, no extra file), the record and the authorization, applies the migrations one transaction each
   (db/tools/run_migrations.py), and closes the record; `status` lists runs and authorizations. Refusals exit 2 with
