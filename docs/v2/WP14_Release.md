@@ -82,7 +82,8 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   completion. `status` lists runs and authorizations. Refusals exit 2 with `REFUSED CODE: detail`; a failure exits 1 and leaves
   nothing. Until V2.0-R02 only the first upgrade worked this way; a later upgrade committed the record, then each migration
   (review finding R03-02 of V2.0-R03). A run such a tool left open is closed FAILED when nothing was applied since, and
-  refused (`UPGRADE_INTERRUPTED`) otherwise.
+  refused (`UPGRADE_INTERRUPTED`) otherwise. A later upgrade needs the Owner's signed statement as well as the in-app
+  authorization, and its backup must be the one the statement names (R03-N03).
 
 AT-BR-LIFE `upgrade_tool`: a household at the production migrations (9060). Refused before anything changes: no
 authorization; one forged after signing, signed by another key, expired, or made for another commit or another instance; a

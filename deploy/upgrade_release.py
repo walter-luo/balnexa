@@ -24,7 +24,9 @@ changes, then upgrades:
      either complete or not there at all:
        a. the business tables (every table the business class of migration 9088 does not mark non-business, read from the
           verified release) are locked IN EXCLUSIVE MODE (reads go on, writes wait; --lock-timeout, then
-          PRE_UPGRADE_FREEZE_TIMEOUT): from here to the commit no other session can change business data;
+          PRE_UPGRADE_FREEZE_TIMEOUT): from here to the commit no other session can change business data. The records of the
+          backups and of their restore drills (BACKUP_RECORDS) are locked with them: a backup being recorded is waited for, and
+          which backup is the latest cannot change until the commit (R03-N03);
        b. under the lock: the statement must verify with the public key and name this release, commit, manifest and instance,
           within its dates (FIRST_UPGRADE_AUTHORIZATION_*); its backup must be the latest VERIFIED backup with a PASS restore
           drill, at the current ledger version, and every business table must equal the backup's header facts
@@ -34,10 +36,13 @@ changes, then upgrades:
           PRODUCTION_DEPLOY) and bnx.release_upgrade_complete (COMPLETED at the target head with the audit chain intact);
        d. COMMIT. A refusal or failure at any point rolls everything back: the schema stays at its head, no record and no
           authorization exist, and the same command can be run again.
-  3. later upgrades (the schema has the upgrade record): ONE transaction in the same way (R03-02). The business tables are
-     locked first; under the locks bnx.release_upgrade_begin consumes an AVAILABLE in-app PRODUCTION_DEPLOY recorded by the
+  3. later upgrades (the schema has the upgrade record): ONE transaction in the same way (R03-02). They need the Owner's
+     signed statement too (--authorization FILE, the file the release gate checked; SIGNED_AUTHORIZATION_REQUIRED). The business
+     tables and the backup records are locked first; under the locks the statement must verify and name this release, commit,
+     manifest and instance, within its dates (SIGNED_AUTHORIZATION_INVALID, _MISMATCH); bnx.release_upgrade_begin consumes an AVAILABLE in-app PRODUCTION_DEPLOY recorded by the
      Owner for this release on this instance (9089: OWNER_AUTHORIZATION_MISSING otherwise) and requires the latest verified
-     backup, a PASS restore drill of it and business tables equal to it (PRE_UPGRADE_BACKUP_*); then the pending migrations,
+     backup, a PASS restore drill of it and business tables equal to it (PRE_UPGRADE_BACKUP_*); that backup must be the one the
+     statement names (PRE_UPGRADE_BACKUP_MISMATCH: a later backup needs a new statement); then the pending migrations,
      bnx.release_upgrade_complete and COMMIT. Until the commit every other session sees the old schema and waits to write; there
      is no state with some of the migrations. A refusal, a failure or a lost connection rolls everything back: the schema stays
      at its head, no run is recorded, the authorization stays AVAILABLE and the same command can be run again.
@@ -60,7 +65,7 @@ schema whose head is not the one the newest ended run recorded (migrations appli
 not support the old schema (fail closed), so the upgrade runs in a quiet window.
 
 Usage:
-  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40 [--lock-timeout 15s]
+  upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40 --authorization FILE [--lock-timeout 15s]
   upgrade_release.py --dsn … --release V2.0-R01 --commit SHA40 --first-upgrade --authorization FILE [--lock-timeout 15s]
   upgrade_release.py --dsn … status
 Exit 0 on success or when already at the release, 2 when a step is refused (REFUSED CODE: detail on stderr), 1 on any other
@@ -84,6 +89,7 @@ RECORD_FROM = "9089"
 CLASSES_FROM = "9088"      # the migration that classes every table as business or not (bnx.clean_start_class)
 CLASS_ROW = re.compile(r"\('([a-z_]+\.[a-z0-9_]+)', '(?:CLEAR|KEEP|PARTIAL)', (true|false),")
 SCHEMAS = ("bnx", "bnx_doc", "bnx_intake", "bnx_tax", "bnx_fed", "bnx_audit")
+BACKUP_RECORDS = ("bnx.backup_run", "bnx.restore_drill")      # the latest verified backup and its drill are read from these
 INJECT = ("after_migrations", "after_record", "before_commit")
 
 sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
@@ -228,20 +234,21 @@ def letters(hexstr):
     return hexstr.translate(str.maketrans("0123456789abcdef", "abcdefghijklmnop"))
 
 
-def first_authorization(cx, a):
-    """-> (statement, reference): the Owner's signed PRODUCTION_DEPLOY of this release candidate for this instance"""
+def signed_authorization(cx, a, code):
+    """-> (statement, reference): the Owner's signed PRODUCTION_DEPLOY of this release candidate for this instance. code: the
+    refusals' prefix, FIRST_UPGRADE_AUTHORIZATION or SIGNED_AUTHORIZATION (a later upgrade)"""
     if not a.authorization:
-        raise Refused("FIRST_UPGRADE_AUTHORIZATION_REQUIRED: --authorization FILE (tools/s4/release_sign.py authorize)")
+        raise Refused(f"{code}_REQUIRED: --authorization FILE (tools/s4/release_sign.py authorize)")
     st, why = release_sign.verify_authorization(a.authorization, a.public)
     if st is None:
-        raise Refused(f"FIRST_UPGRADE_AUTHORIZATION_INVALID: {why}")
+        raise Refused(f"{code}_INVALID: {why}")
     # bnx.instance_tz() arrives with 9087; before it, the same rule on the table it reads
     tz = q(cx, "select coalesce((select f.household_timezone from bnx.financial_policy f order by f.version desc limit 1), 'America/Toronto')")
     today = q(cx, "select (now() at time zone %s)::date", (tz,))
     uid = q(cx, "select instance_uid::text from bnx.instance_identity")
     bad = release_sign.authorization_problems(st, a.release, a.commit, a.manifest, today, uid or "")
     if bad:
-        raise Refused("FIRST_UPGRADE_AUTHORIZATION_MISMATCH: the authorization does not name this " + ", ".join(bad))
+        raise Refused(f"{code}_MISMATCH: the authorization does not name this " + ", ".join(bad))
     doc = json.load(open(a.authorization))
     ref = (f"Owner-signed release authorization for {st['release']}, key {letters(doc['key_id'])}, "
            f"statement {letters(hashlib.sha256(release_sign.canonical(st)).hexdigest()[:16])}")
@@ -278,7 +285,7 @@ def business_tables_stale(cx, b_facts, mdir):
 
 def first_upgrade_checks(cx, a):
     """in the upgrade's transaction, with the business tables locked: the signed authorization, then the backup it names"""
-    st, ref = first_authorization(cx, a)
+    st, ref = signed_authorization(cx, a, "FIRST_UPGRADE_AUTHORIZATION")
     for fn in ("bnx.sin_json_has(jsonb)", "bnx.pan_json_has(jsonb)"):
         if q(cx, f"select to_regprocedure('{fn}') is not null and {fn.split('(')[0]}(to_jsonb(%s::text))", (ref,)):
             raise Refused("VALIDATION_FAILED: reference holds an excluded field")
@@ -321,8 +328,8 @@ def undo(cx):
 
 def upgrade(cx, a, now, target, out, first, runs=()):
     """the upgrade, one transaction: freeze, checks, migrations, record, completion, commit. first: the signed route of a schema
-    without the upgrade record, whose record is written after the migrations; otherwise release_upgrade_begin records the run and
-    consumes the in-app authorization before them. Everything is rolled back unless the commit succeeds"""
+    without the upgrade record, whose record is written after the migrations; otherwise the signed statement is checked,
+    release_upgrade_begin records the run and consumes the in-app authorization before them, and its backup must be the signed one. Everything is rolled back unless the commit succeeds"""
     try:
         bodies, hashes, names = RM.load(a.dir, expected=a.listed)     # the verified set is the applied set (PR86-C02)
     except RM.Stop as e:
@@ -336,7 +343,7 @@ def upgrade(cx, a, now, target, out, first, runs=()):
     try:
         cur.execute("select set_config('lock_timeout', %s, true)", (a.lock_timeout,))
         cur.execute("select pg_advisory_xact_lock(hashtext('bnx.migrations'))")
-        for t in business_tables(cx, a.dir):
+        for t in dict.fromkeys([*business_tables(cx, a.dir), *BACKUP_RECORDS]):
             schema, table = t.split(".")
             cur.execute(f'lock table "{schema}"."{table}" in exclusive mode')
         step = "checks"
@@ -348,7 +355,12 @@ def upgrade(cx, a, now, target, out, first, runs=()):
             if not runs:
                 detail["installation"] = installation_facts(cx)
             close_interrupted(cx, [r for r in runs if r["state"] == "STARTED"], now)
+            st, ref = signed_authorization(cx, a, "SIGNED_AUTHORIZATION")
             r = q(cx, "select bnx.release_upgrade_begin(%s, %s, %s, %s)", (a.release, a.commit, now, target))
+            if r["backup_run_id"] != st["backup_run_id"]:                 # R03-N03: the backup relied on is the one signed for
+                raise Refused("PRE_UPGRADE_BACKUP_MISMATCH: the latest verified backup is not the one the Owner signed for: "
+                              "sign a new authorization for it")
+            detail["signed_authorization"] = ref
             inject("after_record")
         step = "plan"
         cur.execute("set local role bnx_definer")
@@ -417,7 +429,8 @@ def run(a, out):
             raise Refused(f"FIRST_UPGRADE_UNRECORDED: the schema reached {now} without the upgrade tool (no upgrade record); "
                           "restore the pre-upgrade backup and upgrade with the tool")
         if a.first_upgrade:
-            raise Refused("FIRST_UPGRADE_RECORDED: later upgrades use the authorization the Owner records in the app")
+            raise Refused("FIRST_UPGRADE_RECORDED: later upgrades run without --first-upgrade, with the signed statement and the "
+                          "authorization the Owner records in the app")
         open_ = [r for r in runs if r["state"] == "STARTED"]
         if runs and not open_:
             ended = max(runs, key=lambda r: (r["ended_at"] or "", r["started_at"]))
@@ -427,6 +440,9 @@ def run(a, out):
             if now == target and any(r["state"] == "COMPLETED" and r["release"] == a.release and r["to_head"] == target for r in runs):
                 out({"result": "UP_TO_DATE", "release": a.release, "schema_head": now, "runs": len(runs)})
                 return 0
+        if not a.authorization:
+            raise Refused("SIGNED_AUTHORIZATION_REQUIRED: --authorization FILE, the Owner's signed statement the release gate checked "
+                          "(tools/s4/release_sign.py authorize); the authorization recorded in the app is needed as well")
         return upgrade(cx, a, now, target, out, first=False, runs=runs)
 
 

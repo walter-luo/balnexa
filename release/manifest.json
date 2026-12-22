@@ -634,13 +634,13 @@
   {
    "file": "9093_v2_category_tax_tags.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "39d57cc23552813aeaa8ef8d1696ab4fe33717ce31cf3b6c2f5ce7149facc3d1",
+   "sha256": "523f8c277a99b55431434606a9b43d9222835e68adede1007dfb072e6d1f89c4",
    "version": "9093"
   },
   {
    "file": "9094_v2_tax_slip_name.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "3d9e4556521d74e538232467219b6f6b685518bfebe65df085185bca3f6880ae",
+   "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
   },
   {
@@ -650,7 +650,7 @@
    "version": "9095"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-9a86698bd88b",
+ "pwa_shell": "bnx-shell-V2.0-R03-9c9a2f40ed8d",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1038,11 +1038,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "921aaebda7fb4ccd61cde3e082c5867c533067a5aac759a563ee9ef935b10470"
+    "sha256": "9420b82a1e6b77fee0efc220a9255a9ab73b7feb22b16f675ea3b66b662bff2b"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "10af77c2e32aac38b7cc48f6d233ca5a7ce721aa2481721f48c18248ca7ff5c7"
+    "sha256": "9c9505cd7a386950d62b27c5ca1ebd8d9b90da1fe48908176f3bd0e007f4eaf3"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1102,7 +1102,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "44224c398024fb2bae753248618584a2a353f4006c0289dbaf22e9ba0bd680fe"
+    "sha256": "eb65ad400b087506e0d5de5e53d72f8f44c43ef44b142e67592171893aa3d637"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1242,7 +1242,7 @@
    },
    {
     "path": "deploy/upgrade_release.py",
-    "sha256": "c57c402708efa0a1eba15b3d6bf2db0d291f7a52a01ccb6a22e24e5c5c8683f2"
+    "sha256": "8a54dedeaf9779f5e788df51ab5f05e763f2456d13e56a77063ebac7893e81f8"
    },
    {
     "path": "spec/sin-detector/sin_detector_v1.json",
@@ -1267,7 +1267,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "cc3b304cdeecd47085ff5206173ba6df873a9261fd1ab1709a01b74578086c25"
+  "sha256": "e160c2866863978c443a57df10743132c7747e067bdfb152c04817c3470e32c8"
  },
  "worker": {
   "supports_schema": {

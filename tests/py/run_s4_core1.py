@@ -819,7 +819,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.rpt_tagged_spending", "bnx.journal_unresolved_acs", "bnx.install_default_tax_tags", "bnx.cmd_set_category_tax_tag", "bnx.cmd_set_transaction_taxpayer",
     "bnx.q_transaction_taxpayer", "bnx.rpt_rp16_income_v2",
     # 9094 BR-TAX-2: income by the name on the slip
-    "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
+    "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.ai_tax_all", "bnx.snapshot_reasons_for", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
 }
 
 

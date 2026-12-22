@@ -55,11 +55,12 @@ confirmation.
 
 ## 4. The run
 
-`deploy/upgrade_release.py --release <V…> --commit <sha>` as the migrator identity, after the release's Worker is deployed
+`deploy/upgrade_release.py --release <V…> --commit <sha> --authorization <signed statement>` as the migrator identity, after the release's Worker is deployed
 (manifest rule R3: the Gateway refuses requests while the schema is outside its range, so the upgrade runs in a quiet
-window). The tool checks the release against the manifest, records the run and consumes the authorization before the first
-migration, applies the forward migrations each in one transaction, and closes the run COMPLETED only at the target head with
-the audit chain intact (`bnx.release_upgrade_complete`). Then the **post-upgrade accounting checks**: ledger fingerprint and
+window). Since V2.0-R03 the whole run is one transaction: the tool checks the release against the manifest, locks the business
+tables and the backup records, checks that the latest verified backup is the one the Owner's signed statement names, records the run
+and consumes the in-app authorization, applies the forward migrations, and closes the run COMPLETED only at the target head
+with the audit chain intact (`bnx.release_upgrade_complete`). Then the **post-upgrade accounting checks**: ledger fingerprint and
 ledger version equal to the values before the upgrade, journal count unchanged, `config_status` compatible, `audit_verify`
 0, and the 19 reports answer. A failed check stops the release and starts section 5.
 
