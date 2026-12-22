@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # SIN-UUID-01: the reply guard reads record ids as references
 
-Status: Implemented, Builder-tested (PG16 C locally). Work item for the release after V2.0-R02. No migration; the detector
+Status: Implemented, Builder-tested. Work item for the release after V2.0-R02. No migration; the detector
 specification (spec/sin-detector/sin_detector_v1.json, v1.1.3) is unchanged.
 
 ## Defect
@@ -25,33 +25,47 @@ the reply passes with its sealed link (MCP) and 200 (REST).
 
 ## Change
 
-The command guard already treats record ids as references (9089, PR86-F06: `bnx.sin_ids_blanked`,
-`bnx.sin_command_has`). The reply guard now follows the same rule, more narrowly.
+The first version of this change (up to PR #105 head 21933e82) set a run aside inside any UUID-shaped token, wherever it stood. The
+independent review of V2.0-R03 (R03-09) showed that text a person or a document wrote could then carry a UUID-shaped SIN past
+the guard. The guard now goes by where a value comes from, not by what it looks like.
 
-- `scanJson` (apps/worker/src/sin_detector.js) takes an optional sixth argument `ids`. With it, a hit is set aside only when
-  it lies wholly inside a UUID-shaped token that stands on its own (no letter or digit glued to it), in a value or a key, and
-  it is not a label hit.
-- `scanResponse(v)` is `scanJson` with `ids`; `refuseSin` uses it. It is the only caller.
-- Without `ids` the detector is unchanged. The parity corpus (Worker, Executor, database) and every other guard call it so.
+- `apps/worker/src/record_refs.js` lists, per catalog tool, the places of the reply where the database writes a record id from
+  one of its own uuid columns under a key the detector does not know as an id key. Each place has an anchored form. Only the
+  capture groups of the form hold record ids.
+- `scanResponse(v, tool)` (apps/worker/src/sin_detector.js) sets a hit aside only when the value stands at a declared place of
+  that tool, the whole value has the declared form, the hit lies wholly inside a captured record id, and it is not a label hit.
+  `refuseSin` in apps/worker/src/index.js is its only caller and passes the tool name.
+- A tool without an entry, an unknown tool and a place below a key that is not a plain name get no exemption.
+- Without declared places the detector is unchanged. The parity corpus (Worker, Executor, database) and every other guard call
+  it so.
 
 Still refused:
 
-- a SIN or ITN label next to the run inside an id (`SIN <uuid>`, `NAS: <uuid>`), and any id under a labelled key (`sin`,
-  `social_insurance_number`);
-- an id glued to other letters or digits (`ref<uuid>`, `<uuid>7`);
-- a run that reaches outside the id (two digits, a space, then an id that starts with seven digits);
-- a SIN next to an id in the same text (only the run inside the id is set aside);
-- a hex string that is not UUID-shaped (32 hex without dashes, a damaged group), digits only, any other text.
+- a UUID-shaped value in any other place: a note, a description, `state_meaning`, a key, another tool's reply;
+- a declared place whose value is anything but the declared form (`see <uuid>`, `<uuid>7`, `ref<uuid>`);
+- free text inside a composed value, such as the source text in an RP-06 row key: only the ids around it are set aside;
+- a SIN or ITN label next to the run, and any value under a labelled key (`sin`, `social_insurance_number`).
 
-This is narrower than the command guard: that one blanks the whole id before the scan, so a run that reaches outside an id is
-accepted there and refused here.
+## How the list was collected, and what a gap does
+
+1. Static reading of the database functions reachable from the MCP tools of the catalog, for uuid columns under other keys.
+2. An instrumented copy of the detector recorded, during local test runs (blackbox suites, core suites and acceptance leaves),
+   the path and form of every UUID that stood under a key the detector does not exempt. Every place seen in an MCP tool's reply is
+   on the list, except the two below.
+3. UT-SIN-RESP-02 checks the list against the catalog names and the uuid fields of the output schemas.
+
+Left out on purpose: the RP-07 payee row key and the RP-17 missing-slip row key hold source text next to the id.
+
+The list can still miss a place no test reached. Such a place fails closed: about 1 in 500 random ids there is refused as
+`SIN_CANDIDATE_REFUSED`, as in V2.0-R02, and nothing leaves the Worker. The remedy is one more entry.
 
 ## Tests
 
 | Test | Where | What it shows |
 |---|---|---|
-| AT-SIN-RESP-01 | tests/blackbox/api.test.mjs | Real database reply with `created_by` set to the fixed id: refused before, passes after, on MCP and REST. Still refused on both surfaces: a SIN in `state_meaning`, `SIN <id>`, `NAS: <id>`, an id glued to letters. |
-| UT-SIN-RESP-01 | tests/blackbox/unit.test.mjs | The detector reads the fixed id as a SIN under `created_by`, `superseded_by`, in a note, as a key and in an array; the reply guard sets those aside. Twelve cases are still refused, eleven exactly as the detector refuses them. 2,000 deterministic v4 ids: none refused under `created_by` or `superseded_by`. |
+| AT-SIN-RESP-01 | tests/blackbox/api.test.mjs | Real database reply with `created_by` set to the fixed id: passes on MCP and REST. Refused on both surfaces: a SIN in `state_meaning`, the id alone or `see <id>` in `state_meaning`, `SIN <id>`, `NAS: <id>`, an id glued to letters. |
+| UT-SIN-RESP-01 | tests/blackbox/unit.test.mjs | The fixed id passes only at the declared places of the draft tool; the same id in a note, as a key, in another field or in another tool's reply is refused. |
+| UT-SIN-RESP-02 | tests/blackbox/unit.test.mjs | Every entry names a catalog tool, every form is anchored, uuid fields of the output schemas are covered; composed row keys pass, and are refused when a SIN stands in their text part. |
 | AT-SIN-C4 | tests/py/run_s4_core5.py | Unchanged: the Worker guard still refuses SIN and ITN values in a reply. |
 
 ## Open items

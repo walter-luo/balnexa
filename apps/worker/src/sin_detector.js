@@ -5,6 +5,7 @@
 // 'typed'. 'ocr' is refused here (only the Executor performs OCR). Hits are {rule, start, end} in code-point positions of
 // the original text; values are never returned or logged.
 import SPEC from '../../../spec/sin-detector/sin_detector_v1.json' with { type: 'json' };
+import { RECORD_REFS } from './record_refs.js';
 
 export const VERSION = SPEC.version;
 export const MASK = SPEC.mask;
@@ -228,45 +229,48 @@ const hexExempt = (s, hexkey, labelled) =>
 
 const numText = (v) => JSON.stringify(v);
 
-// SIN-UUID-01: the spans, in code points, of the UUID tokens that stand on their own in a string (no letter or digit glued to
-// them): record ids, the same tokens the command guard sets aside (9089 bnx.sin_ids_blanked)
-const UUID_TOKEN = new RegExp(`(?<![0-9A-Za-z])(?:${SPEC.uuid_regex})(?![0-9A-Za-z])`, 'gu');
-function idSpans(s) {
-  const out = [];
-  for (const m of s.matchAll(UUID_TOKEN)) {
-    const a = Array.from(s.slice(0, m.index)).length;
-    out.push([a, a + m[0].length]);
+// SIN-UUID-01, R03-09: the declared place of a reply (record_refs.js) a value stands at. at: the path without list positions
+// ('$.rows[].key'), or null below a key that is not a plain name, so no key can spell another place
+const PLAIN_KEY = /^[a-z][a-z0-9_]*$/;
+const below = (at, k) => (at !== null && PLAIN_KEY.test(k) ? `${at}.${k}` : null);
+const UUID_PART = new RegExp(SPEC.uuid_regex, 'g');
+// the spans, in code points, of the record ids in a value that has the declared form of its place: only the form's capture groups
+// hold them; [] for every other value
+function refSpans(refs, at, s) {
+  const m = refs && at !== null && Object.hasOwn(refs, at) ? refs[at].exec(s) : null;
+  if (!m) return [];
+  const cp = (u) => Array.from(s.slice(0, u)).length, out = [];
+  for (const g of m.indices.slice(1)) {
+    if (g) for (const x of s.slice(g[0], g[1]).matchAll(UUID_PART)) { const a = cp(g[0] + x.index); out.push([a, a + x[0].length]); }
   }
   return out;
 }
-const inId = (spans, h) => h.rule !== 'R_LABEL' && spans.some(([a, b]) => a <= h.start && h.end <= b);
+const inRef = (spans, h) => h.rule !== 'R_LABEL' && spans.some(([a, b]) => a <= h.start && h.end <= b);
 
-// ids (SIN-UUID-01, the Worker's response guard only): a hit lying wholly inside a record id that stands on its own is set aside,
-// unless it is a label hit (a SIN or ITN label next to the run: PR86-F06). A hit that reaches outside the id is kept. Without ids
-// the detector is unchanged (v1.1.3; the parity corpus calls it so).
-export function scanJson(v, origin = 'native', path = '$', labelled = false, hexkey = false, ids = false) {
+// refs (the Worker's response guard only): at the declared places of a tool's reply, a hit wholly inside the record id the database
+// put there is set aside, unless it is a label hit (PR86-F06). Without refs the detector is unchanged (v1.1.3; the parity corpus).
+export function scanJson(v, origin = 'native', path = '$', labelled = false, hexkey = false, refs = null, at = '$') {
   const out = [];
-  if (Array.isArray(v)) v.forEach((x, i) => out.push(...scanJson(x, origin, `${path}[${i}]`, labelled, hexkey, ids)));
+  if (Array.isArray(v)) v.forEach((x, i) => out.push(...scanJson(x, origin, `${path}[${i}]`, labelled, hexkey, refs, at === null ? null : `${at}[]`)));
   else if (v !== null && typeof v === 'object') {
     for (const [k, x] of Object.entries(v)) {
       const p = `${path}.${k}`;
-      const sp = ids ? idSpans(k) : [];
-      for (const h of scan(k, origin)) if (!inId(sp, h)) out.push({ ...h, path: p, part: 'key' });
-      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k), ids));
+      for (const h of scan(k, origin)) out.push({ ...h, path: p, part: 'key' });
+      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k), refs, below(at, k)));
     }
   } else if (typeof v === 'string' || typeof v === 'number') {
     // v1.1.3: an exempt value keeps its label hits (a SIN label inside the value next to a nine-digit sequence)
     const ex = typeof v === 'string' && hexExempt(v, hexkey, labelled);
-    const sp = ids && typeof v === 'string' ? idSpans(v) : [];
+    const sp = typeof v === 'string' ? refSpans(refs, at, v) : [];
     for (const h of scan(typeof v === 'string' ? v : numText(v), origin, labelled)) {
-      if ((!ex || h.rule === 'R_LABEL') && !inId(sp, h)) out.push({ ...h, path, part: 'value' });
+      if ((!ex || h.rule === 'R_LABEL') && !inRef(sp, h)) out.push({ ...h, path, part: 'value' });
     }
   }
   return out;
 }
 
-// the Worker's response guard C4 (MCP and the Business API for AI bearers): record ids are references, as for the command guard
-export const scanResponse = (v) => scanJson(v, 'native', '$', false, false, true);
+// the Worker's response guard C4 (MCP and the Business API for AI bearers) for one tool of the catalog
+export const scanResponse = (v, tool) => scanJson(v, 'native', '$', false, false, Object.hasOwn(RECORD_REFS, tool ?? '') ? RECORD_REFS[tool] : null);
 
 export function maskJson(v, origin = 'native', labelled = false, hexkey = false) {
   if (Array.isArray(v)) return v.map((x) => maskJson(x, origin, labelled, hexkey));

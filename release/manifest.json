@@ -1148,7 +1148,7 @@
    },
    {
     "path": "apps/worker/src/index.js",
-    "sha256": "850a4207480bcd7b89f4dff628d9cb1649c89d63e9f0eff309206ac664cf7465"
+    "sha256": "5f7ee45d22522704833a301bc19dd1f7dca42993a4d6a72c7cd65fe5c3fc33b9"
    },
    {
     "path": "apps/worker/src/jwt.js",
@@ -1167,6 +1167,10 @@
     "sha256": "10e93cc41822a4421b5957b34d208fe317a35e74221378dfca66157bbf97df8f"
    },
    {
+    "path": "apps/worker/src/record_refs.js",
+    "sha256": "1cda6d40d3c8db10180180cca503ebefde5743e83b11984d83ea6ba990c90f52"
+   },
+   {
     "path": "apps/worker/src/release.js",
     "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
    },
@@ -1176,7 +1180,7 @@
    },
    {
     "path": "apps/worker/src/sin_detector.js",
-    "sha256": "5e5dba7f238e6ad7435624d541d82b67fba73a1649ddd886cc0b2965839bade4"
+    "sha256": "5198ddc8512e022bee3be35684d642591020eaa7b8d269621b58e5f632b2001f"
    },
    {
     "path": "apps/worker/wrangler.template.toml",
@@ -1257,7 +1261,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "5b59cddaaea032052aa270fd7405004933888882f61827e113eb5c51192a551f"
+  "sha256": "3a8a5f0a89d4591679f5342b65bff860a4d9e21a9db7596b83d0f253eaf33265"
  },
  "worker": {
   "supports_schema": {

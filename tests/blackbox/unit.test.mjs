@@ -17,7 +17,8 @@ import * as oauth from '../../apps/worker/src/oauth.js';
 import * as card from '../../apps/worker/src/card.js';
 import * as cf from '../../apps/worker/src/cloudflare.js';
 import * as fed from '../../apps/worker/src/federation.js';
-import { scanJson, scanResponse } from '../../apps/worker/src/sin_detector.js';
+import { scanJson, scanResponse, keyExemption } from '../../apps/worker/src/sin_detector.js';
+import { RECORD_REFS } from '../../apps/worker/src/record_refs.js';
 
 test('UT-PRESIGN-01 SigV4 query-string presigning equals the AWS documented example', async () => {
   // AWS S3 API Reference, "Authenticating Requests: Using Query Parameters (AWS Signature Version 4)", worked example 1.
@@ -569,37 +570,99 @@ test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the
 
 // a nine-digit run that passes Mod 10, built at run time so no SIN-shaped value is written in the repository (guard C6)
 const mod10 = (p8) => { let t = 0; for (let i = 0; i < 8; i++) { let d = Number(p8[7 - i]) * (i % 2 ? 1 : 2); t += d > 9 ? d - 9 : d; } return p8 + String((10 - (t % 10)) % 10); };
-test('UT-SIN-RESP-01 response guard (SIN-UUID-01): a run wholly inside a standalone record id is set aside; labels, glued ids, runs reaching outside an id, SINs and digests are still refused', () => {
-  const U = '086e0cd8-81ae-4076-95cb-589870393c43';                       // v4; its last group holds a Luhn-valid run of nine
+const REC = '086e0cd8-81ae-4076-95cb-589870393c43';                       // v4; its last group holds a Luhn-valid run of nine
+const DRAFT = 'fin.draft.get_for_confirmation';
+test('UT-SIN-RESP-01 response guard (SIN-UUID-01, R03-09): only a record reference at its declared place in a tool\'s reply is set aside; the same id in a note, a key, a list, another place or another tool is refused', () => {
+  const U = REC;
   const n = mod10('04645428'), spaced = `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
-  const rules = (h) => [...new Set(h.map((x) => x.rule))].sort();
   // the cause: under a key that is not an id or hash key the detector reads the run as a SIN (v1.1.3, unchanged)
-  for (const v of [{ created_by: U }, { superseded_by: U }, { note: `see ${U}` }, { [U]: 1 }, { members: [U, U.toUpperCase()] }]) {
+  const genuine = [[DRAFT, { created_by: U }], [DRAFT, { superseded_by: U, created_by: U }], ['fin.reports.f2', { rows: [{ correction_of: null }, { correction_of: U }] }],
+    ['fin.reports.f4', { accounts: [{ movements: [{ correction_of: U }] }] }], ['fin.reports.r30', { items: [{ ref: U }, { ref: U }] }]];
+  for (const [tool, v] of genuine) {
     assert.ok(scanJson(v).length > 0, JSON.stringify(v));
-    assert.deepEqual(scanResponse(v), [], JSON.stringify(v));
+    assert.deepEqual(scanResponse(v, tool), [], `${tool} ${JSON.stringify(v)}`);
   }
-  assert.deepEqual(scanResponse({ plan: { created_by: U, items: [{ payload: { description: `Refund (${U}).` } }] } }), []);
-  // still refused
+  // refused, exactly as the detector itself reads it: shape is not provenance
   const kept = {
-    sinLabel: { note: `SIN ${U}` }, nasLabel: { note: `NAS: ${U}` }, labelledKey: { sin: U }, labelledKey2: { social_insurance_number: U },
-    gluedBefore: { note: `ref${U}` }, gluedAfter: { note: `${U}7` }, reachesOutside: { note: `${n.slice(0, 2)} ${n.slice(2)}a-1234-4abc-8def-0123456789ab` },
-    sinBeside: { note: `${U} ${spaced}` }, sinAlone: { created_by: spaced }, digitsOnly: { created_by: n },
-    notUuid: { created_by: U.replace(/-/g, '') }, notUuidShape: { created_by: `x${U.slice(1)}` },
+    note: { note: `see ${U}` }, noteAlone: { note: U }, description: { items: [{ payload: { description: `Refund (${U}).` } }] }, objectKey: { [U]: 1 },
+    unknownKey: { made_by: U }, list: { members: [U] }, listAtScalar: { created_by: [U] }, elsewhere: { plan: { created_by: U } }, inRow: { items: [{ created_by: U }] },
+    sinLabel: { created_by: `SIN ${U}` }, nasLabel: { created_by: `NAS: ${U}` }, labelledKey: { sin: U }, labelledKey2: { social_insurance_number: U },
+    textBefore: { created_by: `by ${U}` }, textAfter: { created_by: `${U} approved` }, gluedBefore: { created_by: `ref${U}` }, gluedAfter: { created_by: `${U}7` },
+    twoIds: { created_by: `${U} ${U}` }, upperCase: { created_by: U.toUpperCase() }, lineBreak: { created_by: `${U}\n` }, sinBeside: { created_by: `${U} ${spaced}` },
+    sinAlone: { created_by: spaced }, digitsOnly: { created_by: n }, notUuid: { created_by: U.replace(/-/g, '') }, notUuidShape: { created_by: `x${U.slice(1)}` },
   };
   for (const [k, v] of Object.entries(kept)) {
-    assert.ok(scanResponse(v).length > 0, k);
-    if (k !== 'sinBeside') assert.deepEqual(scanResponse(v), scanJson(v), `${k}: the response guard is the detector itself outside a record id`);
+    assert.ok(scanResponse(v, DRAFT).length > 0, k);
+    assert.deepEqual(scanResponse(v, DRAFT), scanJson(v), `${k}: outside a declared place the response guard is the detector itself`);
   }
-  // beside an id: the SIN after it is refused, the run inside it is set aside
-  assert.deepEqual(scanResponse(kept.sinBeside).map((h) => [h.rule, h.start, h.end]), [['R_MOD10', 37, 48]]);
-  assert.deepEqual(rules(scanResponse(kept.sinLabel)), ['R_LABEL']);
-  // 2,000 deterministic v4 UUIDs (digits of SHA-256): every one read as a SIN under created_by by the detector is set aside
+  // another tool, an unknown tool and no tool at all: nothing is set aside
+  for (const tool of ['fin.ledger.accounts', 'no.such.tool', '__proto__', 'constructor', undefined]) assert.deepEqual(scanResponse({ created_by: U }, tool), scanJson({ created_by: U }), String(tool));
+  // a genuine reference beside a SIN: only the SIN is reported
+  assert.deepEqual(scanResponse({ created_by: U, state_meaning: `Refund ${spaced}` }, DRAFT).map((h) => [h.rule, h.path]), [['R_MOD10', '$.state_meaning']]);
+  // 2,000 deterministic v4 UUIDs (digits of SHA-256): every one read as a SIN under created_by by the detector is set aside there
   let hit = 0;
   for (let i = 0; i < 2000; i++) {
     const h = crypto.createHash('sha256').update(`sin-uuid-${i}`).digest('hex');
     const u = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
     if (scanJson({ created_by: u }).length) hit++;
-    assert.deepEqual(scanResponse({ created_by: u, superseded_by: u }), [], u);
+    assert.deepEqual(scanResponse({ created_by: u, superseded_by: u }, DRAFT), [], u);
   }
   assert.ok(hit > 0, 'the sample holds ids the detector alone refuses');
+});
+
+test('UT-SIN-RESP-02 the declared places of record ids (R03-09): every place belongs to a tool AI hosts can call, every uuid the published output schemas name is covered, and a composed value sets aside only its id parts', () => {
+  const U = REC;
+  const n = mod10('04645428'), spaced = `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
+  // the catalog as the migrations publish it: the last comment of each function
+  const cat = new Map();
+  const dir = new URL('../../db/migrations/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
+    for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/comment on function bnx\.([a-z0-9_]+)\(jsonb, jsonb\) is \$c\$(\{.*?\})\$c\$/gs)) cat.set(m[1], JSON.parse(m[2]));
+  }
+  const tools = new Map([...cat.values()].filter((e) => e.channels.includes('mcp')).map((e) => [e.name, e]));
+  assert.ok(tools.size > 80, String(tools.size));
+  assert.deepEqual(Object.keys(RECORD_REFS).filter((t) => !tools.has(t)), [], 'places of a tool AI hosts cannot call');
+  const missing = [];
+  const walk = (tool, sc, at, key) => {
+    if (!sc || typeof sc !== 'object') return;
+    if (sc.format === 'uuid' && !keyExemption(key) && !RECORD_REFS[tool]?.[at]) missing.push(`${tool} ${at}`);
+    for (const [k, x] of Object.entries(sc.properties ?? {})) walk(tool, x, `${at}.${k}`, k);
+    if (sc.items) walk(tool, sc.items, `${at}[]`, key);
+  };
+  for (const [name, e] of tools) walk(name, e.output_schema, '$', '$');
+  assert.deepEqual(missing, []);
+  for (const [tool, places] of Object.entries(RECORD_REFS)) {
+    for (const [at, re] of Object.entries(places)) {
+      assert.match(at, /^\$(?:\.[a-z][a-z0-9_]*|\[\])+$/, `${tool} ${at}`);
+      assert.ok(re.source.startsWith('^(?:') && re.source.endsWith(')$'), `${tool} ${at}: anchored`);
+      for (const x of [spaced, `see ${U}`, `${U} ${spaced}`, `SIN ${U}`]) assert.ok(!re.test(x), `${tool} ${at}: ${x === spaced ? 'a SIN' : 'text'} has the form`);
+    }
+  }
+  // composed values: [tool, value at its place, accepted]
+  const row = (key, more = {}) => ({ rows: [{ key, ...more }] });
+  const ok = [
+    ['fin.reports.catalog', row(`income|${U}|interest`)], ['fin.reports.catalog', row(`slip|T5|${U}|MATCHED`)], ['fin.reports.catalog', row(`tagged|medical|${U}|CAD|unassigned`)],
+    ['fin.reports.catalog', row(`2026-01|CAD|${U}`)], ['fin.reports.catalog', row(`all|CAD|${U}|工资 | Salary|{${U},${U}}`)], ['fin.reports.catalog', row(`${U}|${U}`)],
+    ['fin.reports.catalog', row(U, { drill: { journals: [U, U], acs: [U] } })], ['fin.reports.catalog', { quality: [{ kind: 'price', ref: U }] }],
+    ['fin.reports.create_snapshot', { result: row(`income|${U}|interest`) }], ['fin.reports.replay_snapshot', { result: row(`document|${U}`) }],
+    ['fin.reports.drill', { drill: { journals: [U] } }], ['fin.intake.plan', { statements: [{ statement_key: `${U}:2026-01-01:2026-01-31` }] }],
+    ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | RESTORE_DRILL | PASS | backup ${U}; 1 s | ref RESTORE_DRILL:${U}` }] }],
+  ];
+  for (const [tool, v] of ok) {
+    assert.ok(scanJson(v).length > 0, `the sample is one the detector refuses: ${JSON.stringify(v)}`);
+    assert.deepEqual(scanResponse(v, tool), [], `${tool} ${JSON.stringify(v)}`);
+  }
+  // the same ids outside their part, or text with the look of the value
+  const refused = [
+    ['fin.reports.catalog', row(`all|CAD|payee|${U}`)], ['fin.reports.catalog', row(`all|CAD|${U}|refund ${U}|{${U}}`)], ['fin.reports.catalog', row(`all|CAD|${U}|${spaced}|{${U}}`)],
+    ['fin.reports.catalog', row(`missing|expected|T5|${U}|x`)], ['fin.reports.catalog', row(`income|${U}|SIN ${n}`)], ['fin.reports.catalog', row(`note|${U}`)],
+    ['fin.reports.catalog', row('x', { source: U })], ['fin.reports.catalog', row('x', { payee: `to ${U}` })], ['fin.reports.catalog', { result: row(`income|${U}|interest`) }],
+    ['fin.reports.create_snapshot', row(`income|${U}|interest`)], ['fin.reports.catalog', { 'rows[].key': `income|${U}|interest` }], ['fin.reports.catalog', { rows: { key: `income|${U}|interest` } }],
+    ['fin.intake.plan', { statements: [{ statement_key: `${U}:2026-01-01:${spaced}` }] }], ['fin.intake.plan', { statements: [{ note: `${U}:2026-01-01:2026-01-31` }] }],
+    ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | BACKUP | VERIFIED | see ${U} | ref BACKUP:${U}` }] }],
+    ['sys.oplog.lines', { lines: [{ line: `2026-12-31 23:30 America/Toronto | BACKUP | VERIFIED | ${spaced} | ref BACKUP:${U}` }] }],
+  ];
+  for (const [tool, v] of refused) assert.ok(scanResponse(v, tool).length > 0, `${tool} ${JSON.stringify(v)}`);
+  // positions are code points: astral characters before the holders do not shift the id parts
+  assert.deepEqual(scanResponse(row(`all|CAD|${U}|\u{1F3E0}\u{1F3E0}|{${U}}`), 'fin.reports.catalog'), []);
 });

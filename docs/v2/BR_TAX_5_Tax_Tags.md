@@ -57,8 +57,9 @@ never overwritten. A category the household created itself is never tagged by de
   date count for nobody.
 - Spending that counts for another person is not shown in this person's report. It is visible in that person's report.
 - Native currency; no conversion and no totals across currencies.
-- The reader's grants bound the report and the drill-down. The completeness part covers every account in the report's
-  filters, not only those with a tax allocation.
+- The reader's grants bound the report and the drill-down. The completeness part, the taxable
+  documents and the drill-down cover every account in the report's filters, not only those with a tax allocation of the
+  person, and the report states that scope (`scope_account_currency_ids`, R03-05).
 
 ## Design (migration 9093, expand-only)
 
@@ -75,7 +76,8 @@ never overwritten. A category the household created itself is never tagged by de
 | `bnx.rpt_b17`, `bnx.q_report` | RP-17 definition version 2: rows `tagged_spending`, totals, flag. Version 1 is unchanged |
 | `bnx.snapshot_status_reasons` | Reason `TAX_TAG_CHANGED`; the ledger checks of a tag report also use the transaction date |
 
-A report saved under definition version 1 recomputes to the same bytes and says `DEFINITION_CHANGED`. The Worker accepts
+A report saved under definition version 1 recomputes to the same bytes and says `DEFINITION_CHANGED`: its income part uses
+`bnx.rpt_rp16_income_v2`, a copy of the income function released in V2.0-R02, which 9094 does not touch (R03-06). The Worker accepts
 schema 9090 to 9093 (`release.js`, rule R1 of the release manifest: the newest migration and the one before it).
 
 ## Older defects found and corrected here

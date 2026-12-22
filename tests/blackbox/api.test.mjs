@@ -918,12 +918,13 @@ test('AT-SIN-RESP-01 a record id is not a SIN on the way back: a draft whose cre
   assert.ok(!g.isError, JSON.stringify(g.content));
   assert.deepEqual([g.content.length, g.structuredContent.created_by], [2, U]);
   assert.deepEqual([rest.status, rest.json.created_by], [200, U], rest.text);
-  // still refused on both surfaces: a SIN outside a record id; a SIN label next to the run inside one; a run glued to other text
+  // still refused on both surfaces: a SIN outside a record id; a SIN label next to the run inside one; a run glued to other text; the
+  // same id in a text or anywhere else than its declared place (R03-09)
   // a nine-digit run that passes Mod 10, built at run time so no SIN-shaped value is written in the repository (guard C6)
   let t = 0; const p8 = '04645428';
   for (let i = 0; i < 8; i++) { const d = Number(p8[7 - i]) * (i % 2 ? 1 : 2); t += d > 9 ? d - 9 : d; }
   const n = p8 + String((10 - (t % 10)) % 10);
-  for (const meaning of [`Refund ${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`, `SIN ${U}`, `NAS: ${U}`, `ref${U}`]) {
+  for (const meaning of [`Refund ${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`, `SIN ${U}`, `NAS: ${U}`, `ref${U}`, `see ${U}`, U]) {
     const [x, y] = await reads({ state_meaning: meaning });
     assert.deepEqual([x.isError, x.content[0].text, y.status, y.json && y.json.error], [true, 'SIN_CANDIDATE_REFUSED', 422, 'SIN_CANDIDATE_REFUSED'], meaning);
   }
