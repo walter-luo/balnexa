@@ -13,17 +13,26 @@
 --       amended or instructed slip never becomes the duplicate of a later copy.
 --   NEW bnx.tax_slip_owners(account, year, currency, character, ledger amount, v): who the income belongs to, or why that is
 --       not known: SLIP_NAMES_SEVERAL (two names, no instruction), SLIP_DIFFERENCE (separate slips of several persons that
---       do not add up to the ledger), SLIP_CHARACTER_MISSING (the slips of several persons do not show this character).
+--       do not add up to the ledger), SLIP_OVERLAP_UNKNOWN (they add up only if several forms of a person show separate income,
+--       which no slip says), SLIP_CHARACTER_MISSING (the slips of several persons do not show this character).
 --   MODIFY cmd_record_tax_slip (9082): other_named_party_id; the names must be the persons the slip's document was filed to
---       (SLIP_NAMES_DIFFER); an amended slip keeps the second name and, for the same persons, the instruction; it may
+--       (SLIP_NAMES_DIFFER) and are persons; an amended slip keeps the second name and, for the same persons, the instruction; it may
 --       correct the taxpayer; a slip already superseded cannot be superseded again.
 --   NEW cmd_instruct_tax_slip_split (tier 3, app only): the Owner's instruction for one slip, or its withdrawal.
 --   MODIFY q_rp16_tax_income (9082): the attribution above; attribution_basis per taxable row and slip (SLIP_NAME,
 --       SPLIT_INSTRUCTION, RECORDED_SHARE, AWAITING_INSTRUCTION); a slip is compared with the account's income of its
 --       currency less the other persons' slips of the same class, not with a recorded share; MISSING_EVIDENCE is raised for
 --       an account-year without any slip.
---       Slips are told apart by the persons named, account, slip class, jurisdiction and currency. An AI connection reads a slip
---       only of a person named on it, and no amount of a slip that also names somebody it was not consented to.
+--       Slips are told apart by the persons named, account, slip class, jurisdiction and currency. A slip that differs from the
+--       ledger although it and the account's other forms together may show the whole income is OVERLAP_UNKNOWN, not a MISMATCH.
+--   AI connections (BR-MEM-4). NEW bnx.ai_tax_all(actor): the reader is the app, or the connection is consented to every person
+--       of the household. Any other connection reads its persons' own income and the slips that name them; nothing in its replies
+--       depends on a slip that names only somebody else: no attribution basis, no comparison of a slip with the ledger (PARTIAL_SCOPE),
+--       MISSING_EVIDENCE from the slips it reads, and one neutral line OUTSIDE_CONSENT per account and character for the income
+--       that is not its persons' (somebody else's or not decided).
+--   MODIFY bnx.snapshot_decision (9009): an AI connection reads a saved RP-16, RP-17 or RP-18 only when it saved it itself, a tax
+--       report of an older definition only when it is consented to every person. MODIFY q_snapshot_status (9013), q_snapshot_list
+--       (9075): NEW bnx.snapshot_reasons_for(actor, snapshot): for such a connection the coverage reason does not tell of slips.
 --   MODIFY rpt_b16 (9076): RP-16 of the report catalog gives the figures of q_rp16_tax_income, income nobody is recorded for
 --       included; its completeness covers the taxpayer's accounts of the whole year (NEW bnx.rpt_tax_scope).
 --   MODIFY report definition: RP-16 version 3 (saved version 2 reports show DEFINITION_CHANGED). NEW bnx.rpt_b16_v2 keeps
@@ -60,12 +69,19 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     from cur c window w as (partition by c.nm, c.account_id, c.jurisdiction, c.slip_type, c.currency order by c.root_v, c.root_id, c.id)
 $$;
 
+-- the reader may read the tax facts of every person of the household: the app, or an AI connection consented to all of them
+create function bnx.ai_tax_all(a bnx.actor) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select a.channel is distinct from 'mcp'
+      or not exists (select 1 from bnx.party p where p.kind = 'person' and not p.id::text = any(coalesce(bnx.ai_subset_values(a, 'taxpayer'), '{}')))
+$$;
+
 -- who the taxable income of one account, currency and tax character of a year belongs to. {"basis", "owners": [{party_id, w}],
 -- "total"} (each owner's part is w / total), or {"reason"}; "by_amount" when several persons' slip amounts decided; "named":
 -- the persons on the slips. Basis RECORDED_SHARE: no slip for the account and year.
 create function bnx.tax_slip_owners(p_account uuid, p_year int, p_cur text, p_ch text, p_ledger numeric, p_v bigint) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
-declare _all jsonb; _s jsonb; _named jsonb; _w jsonb; _total numeric; _by boolean := false;
+declare _all jsonb; _s jsonb; _named jsonb; _w jsonb; _total numeric; _most numeric; _by boolean := false;
 begin
   select jsonb_agg(jsonb_build_object('owners', x.owners, 'split', x.split is not null, 'type', x.jurisdiction || '|' || x.slip_type,
                                       'amt', case when x.currency = p_cur then x.amounts->>p_ch end))
@@ -82,15 +98,17 @@ begin
   elsif _s is null then
     return jsonb_build_object('reason', 'SLIP_CHARACTER_MISSING', 'named', _named);
   else
-    -- separate slips of several persons: each person's own amount, once when two forms show the same income (a T5 and its RL3,
-    -- a federal and a provincial copy)
-    select jsonb_agg(jsonb_build_object('party_id', z.p, 'w', z.a::text) order by z.p), sum(z.a) into _w, _total
-      from (select y.p, max(y.a) a
+    -- separate slips of several persons. Two forms of a person may show the same income (a T5 and its RL3, a federal and a
+    -- provincial copy) or separate income, and no slip says which: a person has at least the largest form and at most all forms
+    -- together. The largest ones add up to the ledger: these are the amounts. The ledger lies between: not known
+    select jsonb_agg(jsonb_build_object('party_id', z.p, 'w', z.a::text) order by z.p), sum(z.a), sum(z.b) into _w, _total, _most
+      from (select y.p, max(y.a) a, sum(y.a) b
               from (select o->>'party_id' p, e->>'type' ty, sum((e->>'amt')::numeric * (o->>'share')::numeric / 100) a
                       from jsonb_array_elements(_s) e, jsonb_array_elements(e->'owners') o group by 1, 2) y group by 1) z;
     _by := true;
     if _total = 0 or bnx.r28_round(p_ledger, 4, 'HALF_EVEN') <> _total then
-      return jsonb_build_object('reason', 'SLIP_DIFFERENCE', 'named', _named, 'by_amount', true); end if;
+      return jsonb_build_object('reason', case when bnx.r28_round(p_ledger, 4, 'HALF_EVEN') > _total and bnx.r28_round(p_ledger, 4, 'HALF_EVEN') <= _most
+                                               then 'SLIP_OVERLAP_UNKNOWN' else 'SLIP_DIFFERENCE' end, 'named', _named, 'by_amount', true); end if;
   end if;
   return jsonb_build_object('basis', case when exists (select 1 from jsonb_array_elements(coalesce(_s, _all)) e where (e->>'split')::boolean)
                                           then 'SPLIT_INSTRUCTION' else 'SLIP_NAME' end,
@@ -118,7 +136,7 @@ begin
   if not exists (select 1 from bnx.account x where x.id = _acc) then perform bnx.fail('NOT_FOUND', 'P0404'); end if;
   _cur := cmd->>'currency';
   select minor_units into _mu from bnx.currency where code = _cur;
-  if _p is null or not exists (select 1 from bnx.party where id = _p) or _y is null or _y < 1990 or _y > 2100 or _mu is null
+  if _p is null or not exists (select 1 from bnx.party where id = _p and kind = 'person') or _y is null or _y < 1990 or _y > 2100 or _mu is null
      or coalesce(cmd->>'jurisdiction', 'CA') !~ '^[A-Z]{2}(-[A-Z0-9]{1,3})?$' or coalesce(cmd->>'slip_type', '') !~ '^[A-Z0-9_]{1,40}$'
      or jsonb_typeof(cmd->'amounts') is distinct from 'object' or cmd->'amounts' = '{}'::jsonb
      or (cmd ? 'explained' and jsonb_typeof(cmd->'explained') <> 'object')
@@ -130,7 +148,7 @@ begin
   end if;
   -- 9094: the persons named on the slip. An amended slip that does not say otherwise keeps the second name.
   if not cmd ? 'other_named_party_id' and _sup.other_named_party_id <> _p then _oth := _sup.other_named_party_id; end if;
-  if _oth is not null and (_oth = _p or not exists (select 1 from bnx.party where id = _oth)) then
+  if _oth is not null and (_oth = _p or not exists (select 1 from bnx.party where id = _oth and kind = 'person')) then
     perform bnx.fail('VALIDATION_FAILED', 'P0422', 'other_named_party_id'); end if;
   for _k, _x in select key, value from jsonb_each_text(cmd->'amounts') loop
     if _k not in ('interest','eligible_dividend','other_dividend','foreign_income','capital_gain_distribution','other_income',
@@ -188,9 +206,9 @@ begin
       perform bnx.fail('VALIDATION_FAILED', 'P0422', 'withdraw: no persons, shares or reason'); end if;
   else
     _s1 := bnx.fin_dec(cmd->>'first_share', 2, 3); _s2 := bnx.fin_dec(cmd->>'second_share', 2, 3);
-    if _p1 is null or not exists (select 1 from bnx.party where id = _p1) or coalesce(_s1, 0) <= 0
+    if _p1 is null or not exists (select 1 from bnx.party where id = _p1 and kind = 'person') or coalesce(_s1, 0) <= 0
        or (_p2 is null) <> (cmd->>'second_share' is null) or _p2 = _p1
-       or (_p2 is not null and (not exists (select 1 from bnx.party where id = _p2) or coalesce(_s2, 0) <= 0))
+       or (_p2 is not null and (not exists (select 1 from bnx.party where id = _p2 and kind = 'person') or coalesce(_s2, 0) <= 0))
        or _s1 + coalesce(_s2, 0) <> 100 then
       perform bnx.fail('VALIDATION_FAILED', 'P0422', 'persons and shares: one person at 100, or two persons whose shares total 100'); end if;
     _why := bnx.gov_text(cmd->'reason', 'reason', 500, true);
@@ -223,7 +241,7 @@ declare a bnx.actor := bnx.resolve_actor(cred); v bigint; _y int; _d0 date; _d1 
         warn text[] := '{}'; _items jsonb; _slips jsonb := '[]'; s record; _chars text[]; _c text; _l numeric; _sl numeric;
         _diff jsonb; _unexpl boolean; _st text; _regime text; _out jsonb;
         _set uuid[];                                                                                    -- 9080
-        _led jsonb; _oth jsonb; _veil boolean; _part boolean; _names uuid[];                                            -- 9094
+        _led jsonb; _peers jsonb; _sub boolean; _gross numeric; _forms jsonb; _over boolean; _ov boolean;                  -- 9094
 begin
   perform bnx.require(a, 0);
   perform bnx.cra_require('slips');                                                                                   -- 9082
@@ -235,8 +253,11 @@ begin
   _set := case when _who is not null then array[_who] end;                                       -- 9080
   if a.channel = 'mcp' then                                                                        -- 9080
     _set := bnx.ai_taxpayer_set(a, _who);                                                          -- 9080
-    if _who is null then warn := array_append(warn, 'CONSENT_SUBSET'::text); end if;               -- 9080
+    if _who is not null then _set := array[_who]; end if;                                          -- 9094: the named one only, as in the app
   end if;                                                                                          -- 9080
+  -- 9094: a connection that is not consented to every person: nothing in the reply may depend on a slip in another name
+  _sub := not bnx.ai_tax_all(a);
+  if _sub or (a.channel = 'mcp' and _who is null) then warn := array_append(warn, 'CONSENT_SUBSET'::text); end if;
   _rc := coalesce(q->>'reporting_currency', 'CAD');
   select minor_units into _rmu from bnx.currency where code = _rc;
   if _rmu is null then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'reporting_currency'); end if;
@@ -319,9 +340,25 @@ begin
                from cl2 cls where cls.bucket in ('taxable','roc') and cls.basis = 'RECORDED_SHARE' and coalesce(cls.alloc, 0) < 100
              union all
              select cls.bucket, cls.jid, cls.dt, cls.acid, cls.account_id, cls.ch, cls.cur, null, cls.amt, cls.wh, cls.src, cls.src_id, null, null
-               from cls where cls.bucket not in ('taxable','roc'))
+               from cls where cls.bucket not in ('taxable','roc')),
+       -- 9094: for such a connection, per account, currency and character: its persons' own part, and the rest in one neutral line
+       -- when the account concerns them (own income, a recorded tax share of theirs or of nobody at a date, a slip that names them)
+       sb as (select c.*, coalesce((select sum(r.amt) from r where r.bucket = 'taxable' and r.src = c.src and r.src_id = c.src_id
+                                       and r.ch = c.ch and r.party_id = any(_set)), 0) mine
+                from cls c where _sub and c.bucket = 'taxable'),
+       sg as (select account_id, cur, ch from sb group by 1, 2, 3
+              having sum(amt) > sum(mine)
+                 and (sum(mine) > 0
+                      or bool_or(exists (select 1 from bnx.ownership_at(sb.account_id, sb.dt, v) ow where ow.kind = 'tax_allocation' and ow.party_id = any(_set))
+                                 or not exists (select 1 from bnx.ownership_at(sb.account_id, sb.dt, v) ow where ow.kind = 'tax_allocation'))
+                      or exists (select 1 from bnx.tax_slips_at(_y, v) x where x.account_id = sb.account_id and x.named && _set))),
+       r2 as (select r.* from r where not _sub or not (r.bucket like 'unresolved:%' and r.ch <> 'return_of_capital')
+              union all
+              select 'unresolved:OUTSIDE_CONSENT', sb.jid, sb.dt, sb.acid, sb.account_id, sb.ch, sb.cur, null, sb.amt - sb.mine, 0, sb.src, sb.src_id, null, null
+                from sb join sg on sg.account_id = sb.account_id and sg.cur = sb.cur and sg.ch = sb.ch)
   select coalesce(jsonb_agg(jsonb_build_object('bucket', r.bucket, 'jid', r.jid, 'dt', r.dt, 'acid', r.acid, 'account_id', r.account_id,
-                  'ch', r.ch, 'cur', r.cur, 'party_id', r.party_id, 'amt', r.amt, 'wh', r.wh, 'src', r.src, 'src_id', r.src_id, 'basis', r.basis,
+                  'ch', r.ch, 'cur', r.cur, 'party_id', r.party_id, 'amt', r.amt, 'wh', r.wh, 'src', r.src, 'src_id', r.src_id,
+                  'basis', case when not _sub then r.basis end,                                                      -- 9094
                   'rate', f.x->>'rate', 'rq', f.x->>'quality',
                   'conv', bnx.fx_convert(r.amt, (f.x->>'rate')::numeric, _rc), 'conv_wh', bnx.fx_convert(r.wh, (f.x->>'rate')::numeric, _rc))), '[]'),
          -- 9094: the account's own income of the year, whoever it belongs to: what a slip is compared with
@@ -330,8 +367,8 @@ begin
                          sum(case when bucket = 'taxable' then wh else 0 end) wh
                     from cls where bucket in ('taxable','roc') group by 1, 2, 3) l)
     into _items, _led
-    from r cross join lateral (select bnx.fx_basis_at(r.cur, _rc, r.dt, v, 'tax') x) f
-   where _set is null or r.party_id = any(_set)                                                    -- 9080
+    from r2 r cross join lateral (select bnx.fx_basis_at(r.cur, _rc, r.dt, v, 'tax') x) f             -- 9094: r2
+   where _set is null or r.party_id = any(_set) or r.bucket = 'unresolved:OUTSIDE_CONSENT'          -- 9080, 9094
       or (r.party_id is null and r.named is not null                                              -- 9094
           and exists (select 1 from jsonb_array_elements_text(r.named) n where n::uuid = any(_set)))  -- 9094
       or (r.party_id is null and r.named is null and (r.account_id is null                        -- 9094
@@ -341,23 +378,27 @@ begin
   if exists (select 1 from jsonb_array_elements(_items) e where e->>'rate' is null and e->>'bucket' = 'taxable') then
     warn := array_append(warn, 'FX_MISSING'::text); end if;
   if exists (select 1 from jsonb_array_elements(_items) e where e->>'bucket' like 'review:%') then warn := array_append(warn, 'REVIEW_REQUIRED'::text); end if;
-  if exists (select 1 from jsonb_array_elements(_items) e where e->>'bucket' like 'unresolved:%') then warn := array_append(warn, 'ATTRIBUTION_UNRESOLVED'::text); end if;
+  if exists (select 1 from jsonb_array_elements(_items) e where e->>'bucket' like 'unresolved:%' and e->>'bucket' <> 'unresolved:OUTSIDE_CONSENT') then
+    warn := array_append(warn, 'ATTRIBUTION_UNRESOLVED'::text); end if;
+  if exists (select 1 from jsonb_array_elements(_items) e where e->>'bucket' = 'unresolved:OUTSIDE_CONSENT') then
+    warn := array_append(warn, 'INCOME_OUTSIDE_CONSENT'::text); end if;                                         -- 9094
 
   -- slips of the year on fully visible accounts: the first slip of a taxpayer, account and type is reconciled, a later
   -- one that does not supersede it is a DUPLICATE; amended slips replace the slip they supersede
   for s in
     select sl.* from bnx.tax_slips_at(_y, v) sl                                                          -- 9094
      where not exists (select 1 from bnx.account_currency ac where ac.account_id = sl.account_id and not ac.id = any(vis))
-       -- an AI connection reads the slip of a person named on it only: income a split gives to somebody else is that person's
-       -- taxable income, the slip itself is not theirs
-       and (_set is null or sl.named && _set or (a.channel is distinct from 'mcp'
+       -- a connection not consented to every person reads the slip of a person named on it only: income a split gives to somebody
+       -- else is that person's taxable income, the slip itself is not theirs
+       and (_set is null or sl.named && _set or (not _sub
             and exists (select 1 from jsonb_array_elements(sl.split) o where (o->>'party_id')::uuid = any(_set))))
     order by sl.named, sl.account_id, sl.slip_type, sl.jurisdiction, sl.currency, sl.rn
   loop
-    -- 9094: an AI connection reads only the names it was consented to
-    if a.channel = 'mcp' and not s.taxpayer_party_id = any(_set) then
-      s.taxpayer_party_id := (select n from unnest(s.named) n where n = any(_set) limit 1); end if;
-    _names := case when a.channel = 'mcp' then array(select n from unnest(s.named) n where n = any(_set)) else s.named end;
+    -- 9094: such a connection reads only the names it was consented to
+    if _sub then
+      s.named := array(select n from unnest(s.named) n where n = any(_set));
+      if not s.taxpayer_party_id = any(_set) then s.taxpayer_party_id := s.named[1]; end if;
+    end if;
     if s.rn > 1 then
       _slips := _slips || jsonb_build_array(jsonb_build_object('slip_id', s.id, 'taxpayer_party_id', s.taxpayer_party_id, 'account_id', s.account_id,
                   'slip_type', s.slip_type, 'jurisdiction', s.jurisdiction, 'currency', s.currency, 'status', 'DUPLICATE', 'duplicate_of', s.first_id, 'differences', '[]'::jsonb));
@@ -373,41 +414,42 @@ begin
                   'slip_type', s.slip_type, 'jurisdiction', s.jurisdiction, 'currency', s.currency, 'status', 'PARTIAL_SCOPE', 'differences', '[]'::jsonb));
       continue;
     end if;
-    -- 9094: the slip is compared with the account's income of its currency less the slips of the same class in other names
-    select coalesce(jsonb_agg(x.amounts), '[]'), coalesce(bool_or(a.channel = 'mcp' and not x.named <@ _set), false) into _oth, _veil
-      from bnx.tax_slips_at(_y, v) x
-     where x.rn = 1 and x.id <> s.id and x.account_id = s.account_id and x.jurisdiction = s.jurisdiction and x.slip_type = s.slip_type
-       and x.currency = s.currency;
-    -- a slip that also names somebody the connection was not consented to: that it differs, and in which character, no more
-    _part := a.channel = 'mcp' and not s.named <@ _set;
-    _chars := array(select distinct k from (select jsonb_object_keys(s.amounts) k
-                                             union select e->>'ch' from jsonb_array_elements(_led) e
-                                              where (e->>'account_id')::uuid = s.account_id and e->>'cur' = s.currency
-                                             union select 'withholding' from jsonb_array_elements(_led) e
-                                              where (e->>'account_id')::uuid = s.account_id and e->>'cur' = s.currency and (e->>'wh')::numeric > 0) z order by 1);
-    _diff := '[]'; _unexpl := false;
-    foreach _c in array _chars loop
-      select coalesce(sum(case when _c = 'withholding' then (e->>'wh')::numeric when e->>'ch' = _c then (e->>'amt')::numeric else 0 end), 0)
-             - coalesce((select sum((o->>_c)::numeric) from jsonb_array_elements(_oth) o), 0) into _l
-        from jsonb_array_elements(_led) e where (e->>'account_id')::uuid = s.account_id and e->>'cur' = s.currency;
-      _sl := coalesce((s.amounts->>_c)::numeric, 0);
-      if bnx.r28_round(_l, 4, 'HALF_EVEN') <> _sl then
-        -- the ledger side would show another person's slip to an AI connection not consented to that person
-        _diff := _diff || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('tax_character', _c,
-                   'ledger', case when not _veil and not coalesce(_part, false) then bnx.fin_money(_l, 4) end,
-                   'slip', case when not coalesce(_part, false) then bnx.fin_money(_sl, 4) end,
-                   'explained', case when not coalesce(_part, false) then s.explained->>_c end)));
-        if not coalesce(s.explained ? _c, false) then _unexpl := true; end if;
-      end if;
-    end loop;
+    _diff := '[]'; _unexpl := false; _over := false;
+    if not _sub then                                                                                                     -- 9094
+      -- 9094: the slip is compared with the account's income of its currency less the other slips of the same class
+      select coalesce(jsonb_agg(jsonb_build_object('form', x.jurisdiction || '|' || x.slip_type, 'amounts', x.amounts)), '[]') into _peers
+        from bnx.tax_slips_at(_y, v) x where x.rn = 1 and x.account_id = s.account_id and x.currency = s.currency;
+      _chars := array(select distinct k from (select jsonb_object_keys(s.amounts) k
+                                               union select e->>'ch' from jsonb_array_elements(_led) e
+                                                where (e->>'account_id')::uuid = s.account_id and e->>'cur' = s.currency
+                                               union select 'withholding' from jsonb_array_elements(_led) e
+                                                where (e->>'account_id')::uuid = s.account_id and e->>'cur' = s.currency and (e->>'wh')::numeric > 0) z order by 1);
+      foreach _c in array _chars loop
+        select bnx.r28_round(coalesce(sum(case when _c = 'withholding' then (e->>'wh')::numeric when e->>'ch' = _c then (e->>'amt')::numeric else 0 end), 0), 4, 'HALF_EVEN')
+          into _gross from jsonb_array_elements(_led) e where (e->>'account_id')::uuid = s.account_id and e->>'cur' = s.currency;
+        -- each form's total of the character on this account
+        select coalesce(jsonb_object_agg(z.form, z.t), '{}') into _forms
+          from (select e->>'form' form, sum((e->'amounts'->>_c)::numeric) t from jsonb_array_elements(_peers) e where e->'amounts' ? _c group by 1) z;
+        _sl := coalesce((s.amounts->>_c)::numeric, 0);
+        _l := _gross - coalesce((_forms->>(s.jurisdiction || '|' || s.slip_type))::numeric, 0) + _sl;
+        if _l <> _sl then
+          -- no form shows the whole income and all of them together may: whether they overlap is not known
+          select s.amounts ? _c and coalesce(max(z.value::numeric) < _gross and sum(z.value::numeric) >= _gross, false) into _ov from jsonb_each_text(_forms) z;
+          _diff := _diff || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('tax_character', _c, 'ledger', bnx.fin_money(_l, 4),
+                     'slip', bnx.fin_money(_sl, 4), 'explained', s.explained->>_c, 'overlap', case when _ov then 'UNKNOWN' end)));
+          if coalesce(s.explained ? _c, false) then null; elsif _ov then _over := true; else _unexpl := true; end if;
+        end if;
+      end loop;
+    end if;
     _st := case when _regime is not null and _regime <> 'taxable' then 'NOT_APPLICABLE'
                 when s.discovery_id is null and s.evidence_ref is null then 'UNVERIFIED'
-                when _diff = '[]'::jsonb then 'MATCHED' when not _unexpl then 'EXPLAINED_DIFFERENCE' else 'MISMATCH' end;
+                when _sub then 'PARTIAL_SCOPE'                                                                       -- 9094
+                when _diff = '[]'::jsonb then 'MATCHED' when _unexpl then 'MISMATCH' when _over then 'OVERLAP_UNKNOWN' else 'EXPLAINED_DIFFERENCE' end;
     _slips := _slips || jsonb_build_array(jsonb_build_object('slip_id', s.id, 'taxpayer_party_id', s.taxpayer_party_id, 'account_id', s.account_id,
                 'slip_type', s.slip_type, 'jurisdiction', s.jurisdiction, 'currency', s.currency, 'status', _st, 'differences', _diff, 'supersedes_slip_id', s.supersedes_slip_id,
-                'named_party_ids', to_jsonb(_names), 'attribution_basis',                                                     -- 9094
+                'named_party_ids', to_jsonb(s.named), 'attribution_basis',                                                     -- 9094
                 case when s.split is not null then 'SPLIT_INSTRUCTION' when s.owners is null then 'AWAITING_INSTRUCTION' else 'SLIP_NAME' end,
-                'split', (select jsonb_agg(o) from jsonb_array_elements(s.split) o where a.channel <> 'mcp' or (o->>'party_id')::uuid = any(_set))));
+                'split', (select jsonb_agg(o) from jsonb_array_elements(s.split) o where not _sub or (o->>'party_id')::uuid = any(_set))));
   end loop;
   -- expected but missing: taxable income of a taxpayer on an account with no slip of the year (no threshold assumed); 9094: a
   -- slip in any name is the account's slip, since its name or the Owner's instruction decided the taxpayer
@@ -417,8 +459,8 @@ begin
     into _slips
     from (select (e->>'party_id')::uuid party_id, (e->>'account_id')::uuid account_id, e->>'cur' cur, sum((e->>'amt')::numeric) amt
             from jsonb_array_elements(_items) e where e->>'bucket' = 'taxable' group by 1, 2, 3) m
-   where not exists (select 1 from bnx.tax_slip x where x.tax_year = _y and x.recorded_version <= v and x.account_id = m.account_id);
-  if exists (select 1 from jsonb_array_elements(_slips) e where e->>'status' in ('MISSING_EVIDENCE','MISMATCH','DUPLICATE','UNVERIFIED')) then
+   where not exists (select 1 from bnx.tax_slips_at(_y, v) x where x.account_id = m.account_id and (not _sub or x.named && _set));
+  if exists (select 1 from jsonb_array_elements(_slips) e where e->>'status' in ('MISSING_EVIDENCE','MISMATCH','OVERLAP_UNKNOWN','DUPLICATE','UNVERIFIED')) then
     warn := array_append(warn, 'SLIP_RECONCILIATION_OPEN'::text); end if;
 
   with it as (select * from jsonb_to_recordset(_items) as x(bucket text, jid uuid, dt date, acid uuid, account_id uuid, ch text, cur text,
@@ -428,7 +470,10 @@ begin
     'taxable', (select coalesce(jsonb_agg(jsonb_build_object('taxpayer_party_id', t.party_id, 'account_currency_id', t.acid, 'currency', t.cur,
                      'tax_character', t.ch, 'amount', bnx.fin_money(t.amt, 4), 'withholding', bnx.fin_money(t.wh, 4),
                      'amount_reporting', bnx.fin_money(t.conv, _rmu), 'withholding_reporting', bnx.fin_money(t.conv_wh, _rmu),
-                     'fx_basis', 'tax', 'fx_quality', t.rq, 'attribution_basis', t.basis, 'journal_ids', t.jids) order by t.party_id, t.acid, t.ch), '[]')
+                     'fx_basis', 'tax', 'fx_quality', t.rq, 'attribution_basis', t.basis,
+                     -- 9094: all journals of the account's character for such a connection: which are its persons' tells how it was decided
+                     'journal_ids', case when _sub then (select jsonb_agg(distinct i.jid) from it i where i.acid = t.acid and i.ch = t.ch
+                                                            and (i.bucket = 'taxable' or i.bucket = 'unresolved:OUTSIDE_CONSENT')) else t.jids end) order by t.party_id, t.acid, t.ch), '[]')
                   from (select party_id, acid, cur, ch, sum(amt) amt, sum(wh) wh, min(basis) basis,
                                case when bool_and(conv is not null) then sum(conv) end conv, case when bool_and(conv is not null) then sum(conv_wh) end conv_wh,
                                case when bool_or(rate is null) then 'MISSING' else min(rq) end rq, jsonb_agg(distinct jid) jids
@@ -460,10 +505,11 @@ end $function$;
 
 -- ---------- NEW bnx.rpt_tax_scope: the accounts of a scope that concern a taxpayer in a year ----------
 -- a tax share recorded for them on any day of the year, or a slip of the year that names them or gives them a share
-create function bnx.rpt_tax_scope(p_sc uuid[], p_tp uuid, p_year int, p_v bigint) returns uuid[]
+-- (p_split false, for an AI connection not consented to every person: only slips that name them)
+create function bnx.rpt_tax_scope(p_sc uuid[], p_tp uuid, p_year int, p_v bigint, p_split boolean) returns uuid[]
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   with s as (select distinct t.account_id from bnx.tax_slips_at(p_year, p_v) t
-              where p_tp = any(t.named) or exists (select 1 from jsonb_array_elements(t.split) o where (o->>'party_id')::uuid = p_tp))
+              where p_tp = any(t.named) or p_split and exists (select 1 from jsonb_array_elements(t.split) o where (o->>'party_id')::uuid = p_tp))
   select coalesce(array_agg(ac.id order by ac.id), '{}')
     from unnest(p_sc) x join bnx.account_currency ac on ac.id = x
    where ac.account_id in (select s.account_id from s)
@@ -510,7 +556,7 @@ begin
   wsc := bnx.rpt_scope(vis, coalesce(p->'account_filters', '{}'), d, v);
   r := bnx.rpt_call('bnx.q_rp16_tax_income', cred, jsonb_build_object('tax_year', ty, 'taxpayer_party_id', p->>'taxpayer',
          'reporting_currency', coalesce(p->>'rc', 'CAD'), 'ledger_version', v), wsc);
-  acs := array(select x from unnest(bnx.rpt_tax_scope(wsc, (p->>'taxpayer')::uuid, ty, v)) x
+  acs := array(select x from unnest(bnx.rpt_tax_scope(wsc, (p->>'taxpayer')::uuid, ty, v, bnx.ai_tax_all(a))) x
                union
                select (e->>'account_currency_id')::uuid
                  from jsonb_array_elements((r->'taxable') || (r->'return_of_capital') || (r->'outside') || (r->'review') || (r->'unresolved')) e
@@ -531,6 +577,93 @@ begin
     'acs', to_jsonb(acs), 'scope', to_jsonb(acs),
     'reporting', jsonb_build_object('currency', r->>'reporting_currency'),
     'basis', r->>'basis');
+end $$;
+
+-- ---------- saved reports and AI connections (BR-MEM-4) ----------
+create or replace function bnx.snapshot_decision(a bnx.actor, p_snapshot uuid) returns text
+language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare s bnx.report_snapshot; vis uuid[]; c record;
+begin
+  select * into s from bnx.report_snapshot where id = p_snapshot;
+  if s.id is null or s.projection_actor is distinct from a.member_id then return 'NOT_AVAILABLE'; end if;
+  if a.channel = 'mcp' and s.projection_connection_id is not null and s.projection_connection_id <> a.connection_id then
+    return 'NOT_AVAILABLE';
+  end if;
+  -- 9094: a tax report shows what its reader was consented to when it was saved: the app's is the household's. RP-18 lists the
+  -- saved reports themselves. A tax report of an older definition followed other rules of consent.
+  if a.channel = 'mcp' and s.report_code in ('RP-16', 'RP-17', 'RP-18') then
+    if s.projection_connection_id is distinct from a.connection_id then return 'NOT_AVAILABLE'; end if;
+    if s.report_code <> 'RP-18' and not bnx.ai_tax_all(a)
+       and split_part(s.report_definition_version, '/', 2)::int < (case s.report_code when 'RP-16' then 3 else 2 end) then return 'NOT_AVAILABLE'; end if;
+  end if;
+  if not exists (select 1 from bnx.member m where m.id = a.member_id and m.state = 'active') then return 'ACCESS_REVOKED'; end if;
+  if a.channel = 'mcp' then
+    select * into c from bnx.ai_connection where id = a.connection_id;
+    if c.id is null or c.revoked_at is not null
+       or not (case when c.legacy then 'read' = any(c.scopes) else c.scopes && array['reports.read','finance.read'] end) then
+      return 'ACCESS_REVOKED';
+    end if;
+    if c.legacy and s.report_code not in ('R-BAL','F1') then return 'NOT_AVAILABLE'; end if;
+  end if;
+  vis := array(select bnx.actor_visible_acs(a));
+  if s.projection_requested_acs is null or not (s.projection_requested_acs <@ vis)
+     or not (s.projection_account_currency_ids <@ vis) then
+    return 'ACCESS_REVOKED';
+  end if;
+  return 'ok';
+end $$;
+
+-- why a saved report is stale, for this reader. A later tax slip is a coverage reason of every report that covers its account
+-- (9075); a connection not consented to every person is not told of it: its tax reports are marked after any later record
+-- (over-marking is allowed), the other reports, which no slip changes, only for a statement.
+create function bnx.snapshot_reasons_for(a bnx.actor, s bnx.report_snapshot) returns text[]
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare why text[] := bnx.snapshot_status_reasons(s); sr bnx.report_snapshot_result; vnow bigint;
+begin
+  if bnx.ai_tax_all(a) then return why; end if;
+  why := array_remove(why, 'COVERAGE_CHANGED');
+  select * into sr from bnx.report_snapshot_result where snapshot_id = s.id;
+  if sr.snapshot_id is null or not 'coverage' = any(sr.depends_on) then return why; end if;
+  select version into vnow from bnx.ledger_state;
+  if (s.report_code in ('RP-16', 'RP-17') and vnow > s.ledger_version)
+     or exists (select 1 from bnx.statement_period_at(vnow) sp where sp.account_currency_id = any(s.projection_account_currency_ids)
+                   and sp.last_event_version > s.ledger_version
+                   and sp.period_start <= coalesce((sr.result->>'as_of')::date, (s.filters->>'as_of')::date)) then
+    why := array_append(why, 'COVERAGE_CHANGED'); end if;
+  return why;
+end $$;
+
+create or replace function bnx.q_snapshot_status(cred jsonb, q jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred); sid uuid; dec text; s bnx.report_snapshot; why text[];
+begin
+  perform bnx.require(a, 0);
+  begin sid := (q->>'snapshot_id')::uuid; exception when others then sid := null; end;
+  dec := bnx.snapshot_decision(a, sid);
+  if dec = 'NOT_AVAILABLE' then perform bnx.fail('NOT_AVAILABLE', 'P0404'); end if;
+  if dec = 'ACCESS_REVOKED' then
+    return jsonb_build_object('snapshot_id', sid, 'status', 'ACCESS_REVOKED');                -- nothing else is disclosed
+  end if;
+  select * into s from bnx.report_snapshot where id = sid;
+  why := bnx.snapshot_reasons_for(a, s);                                                                                -- 9094
+  return jsonb_build_object('snapshot_id', sid, 'status', case when cardinality(why) = 0 then 'CURRENT' else 'STALE' end, 'reasons', to_jsonb(why),
+    'ledger_version', s.ledger_version, 'current_ledger_version', (select version from bnx.ledger_state),
+    'definition_version', s.report_definition_version);
+end $$;
+
+create or replace function bnx.q_snapshot_list(cred jsonb, q jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred);
+begin
+  perform bnx.require(a, 0);
+  return jsonb_build_object('snapshots', coalesce((select jsonb_agg(
+           case when bnx.snapshot_decision(a, s.id) = 'ACCESS_REVOKED' then jsonb_build_object('snapshot_id', s.id, 'status', 'ACCESS_REVOKED')   -- 9075
+                else jsonb_build_object('snapshot_id', s.id, 'report_code', s.report_code,
+                       'definition_version', s.report_definition_version, 'ledger_version', s.ledger_version, 'as_of', s.filters->>'as_of',
+                       'status', case when cardinality(bnx.snapshot_reasons_for(a, s)) = 0 then 'CURRENT' else 'STALE' end) end                  -- 9094
+           order by s.created_at, s.id)
+      from bnx.report_snapshot s where bnx.snapshot_decision(a, s.id) <> 'NOT_AVAILABLE'
+       and (q->>'report_code' is null or (s.report_code = q->>'report_code' and bnx.snapshot_decision(a, s.id) = 'ok'))), '[]'));
 end $$;
 
 insert into bnx.function_scope(function_name, scope, legacy_read, legacy_propose, needs_ac_subset, note) values

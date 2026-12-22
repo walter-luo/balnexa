@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.33"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -98,6 +98,9 @@ ORACLE_VERSION = "br-oracle/1.33"            # 1.1: dated item legs, transfer si
                                             #       catalog answers for the whole year whatever the tax share at its end; what
                                             #       an AI host sees of a slip that names somebody else (AT-BR-S10 slip_scope);
                                             #       the scope of the tax reports is the accounts they read (AT-BR-S19)
+                                            # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
+                                            #       names only somebody else; several forms of a person that may overlap leave the
+                                            #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
 ZERO = Decimal("0")
 
 
@@ -345,6 +348,8 @@ def expected(fixture):
         out["slip_names"] = slip_names(fixture)
     if "slip_scope" in fixture:
         out["slip_scope"] = slip_scope(fixture)
+    if "slip_consent" in fixture:
+        out["slip_consent"] = slip_consent(fixture)
     if "tax_filing" in fixture:
         out["tax_filing"] = tax_filing(fixture)
     if "saved_reports" in fixture:
@@ -1105,7 +1110,7 @@ def _slip_owners(slips, acc, ccy, ch, ledger, hidden=False):
     None: no slip for the account. Else (basis or reason, {person: fraction}): the slips that show the character decide
     (none does: every slip of the account); a slip's income is its instruction's, else its one named person's; two names
     without an instruction wait; separate slips of several persons give each their own amount only when these add up to
-    the ledger. Two classes that show the same income count once per person."""
+    the ledger. Two classes that show the same income count once per person; that they show separate income is not known."""
     mine = [s for s in slips if s["account"] == acc and not s["duplicate"]]
     if not mine:
         return None
@@ -1127,7 +1132,7 @@ def _slip_owners(slips, acc, ccy, ch, ledger, hidden=False):
             per[q][s["slip_type"]] += s["amounts"][ch] * x / 100
     part = {q: max(t.values()) for q, t in per.items()}
     if sum(part.values()) != ledger or not ledger:
-        return "SLIP_DIFFERENCE", {}
+        return "SLIP_OVERLAP_UNKNOWN" if sum(part.values()) < ledger <= sum(sum(t.values()) for t in per.values()) else "SLIP_DIFFERENCE", {}
     return basis, {q: x / ledger for q, x in part.items() if x}
 
 
@@ -1136,7 +1141,9 @@ def slip_names(fixture):
     are recorded, instructed, withdrawn and amended step by step. At every checkpoint, for the full view and for one
     taxpayer: taxable income per person and account with its basis, what stays unresolved and why, and each slip's
     status against the account's income less the other persons' slips of the same class. A person sees an unresolved amount
-    only when a slip of the account names them, or, without a slip, when a tax share is recorded for them or for nobody."""
+    only when a slip of the account names them, or, without a slip, when a tax share is recorded for them or for nobody.
+    "<checkpoint>_ai" is what an AI host consented to that person only reads (1.34): the person's own income without its
+    basis, the slips that name the person without a comparison, and in one neutral line the rest of an account that concerns them."""
     sn = fixture["slip_names"]
     led = defaultdict(lambda: ZERO)
     for i in sn["income"]:
@@ -1176,6 +1183,18 @@ def slip_names(fixture):
         full = {"taxable": taxable, "basis": basis, "unresolved": unresolved, "slips": status, "attribution": wait, "missing": missing}
         who = cp.get("taxpayer")
         if who:
+            own = {k: x for k, x in taxable.items() if k.startswith(who + "|")}
+            named = [s for s in slips if who in s["names"]]
+            at = {s["account"] for s in named}
+            rest = {(acc, ch): amt - sum((o[1].get(who, ZERO) * amt for o in [_slip_owners(slips, acc, "CAD", ch, amt) or
+                                          ("", {q: D(x) / 100 for q, x in sn["allocations"].get(acc, {}).items()})]), ZERO) for (acc, ch), amt in led.items()}
+            out[cp["name"] + "_ai"] = {
+                "taxable": dict(sorted(own.items())), "basis": {k: None for k in sorted(own)},
+                "unresolved": {f"{acc}|OUTSIDE_CONSENT|{ch}": m(x) for (acc, ch), x in sorted(rest.items())
+                               if x and (f"{who}|{acc}|{ch}" in own or acc in at or who in sn["allocations"].get(acc, {who: 0}))},
+                "slips": {s["name"]: "DUPLICATE" if s["duplicate"] else "PARTIAL_SCOPE" for s in sorted(named, key=lambda s: s["name"])},
+                "attribution": {k: x for k, x in sorted(wait.items()) if k in {s["name"] for s in named}},
+                "missing": sorted({"|".join(k.split("|")[:2]) for k in own if k.split("|")[1] not in at})}
             mine = {s["name"] for s in slips if who in s["names"] or who in (s["split"] or {})}
             full = {"taxable": {k: x for k, x in taxable.items() if k.startswith(who + "|")}, "basis": {k: x for k, x in basis.items() if k.startswith(who + "|")},
                     "unresolved": {k: x for k, x in unresolved.items() if seen_by[k.split("|")[0]] is None or who in seen_by[k.split("|")[0]]},
@@ -1186,12 +1205,14 @@ def slip_names(fixture):
 
 
 def slip_scope(fixture):
-    """AT-BR-S10 slip_scope (BR-TAX-2, 1.33; review findings R03-04, R03-05, R03-07). One year of dated income on accounts whose
+    """AT-BR-S10 slip_scope (BR-TAX-2, 1.34; review findings R03-04, R03-05, R03-07, R03-N02, R03-N04). One year of dated income on accounts whose
     recorded tax shares change during the year, one of them in two currencies, and slips told apart by the persons named,
     account, class, currency and jurisdiction. Written from the requirement on its own, without the functions above.
-    Per reader (the Owner for one taxpayer, or an AI host consented to that taxpayer): whose taxable income it is and why,
+    Per reader (the Owner for one taxpayer, or an AI host consented to that taxpayer only): whose taxable income it is and why,
     what stays unresolved, the status of the slips shown, how much of a slip's difference is shown, the slips a tax summary
-    expects and the accounts the reports cover."""
+    expects and the accounts the reports cover. What the AI host reads follows from the taxpayer's own income, the recorded
+    tax shares and the slips that name the taxpayer, and from nothing else: no basis, no comparison, and one neutral line
+    for income that is not its taxpayer's."""
     sp = fixture["slip_scope"]
     m = lambda x: f"{x.quantize(D('0.01'))}"  # noqa: E731
     ac = lambda a, c: a if c == fixture["accounts"][a]["currency"] else f"{a}/{c}"  # noqa: E731
@@ -1232,8 +1253,13 @@ def slip_scope(fixture):
         for s, v in by:
             for q, x in v.items():
                 forms[q][s["form"]] += s["amounts"][ch] * x / 100
+        # each slip is true, but two forms of a person may show the same income or separate income: the person has at least
+        # the largest form and at most all forms together
         parts = {q: max(f.values()) for q, f in forms.items()}
-        return (basis, parts) if sum(parts.values()) == amt else "SLIP_DIFFERENCE"
+        if sum(parts.values()) == amt:
+            return basis, parts
+        most = sum((x for f in forms.values() for x in f.values()), ZERO)
+        return "SLIP_OVERLAP_UNKNOWN" if sum(parts.values()) < amt <= most else "SLIP_DIFFERENCE"
 
     def read(who, ai):
         taxable, basis, unresolved = defaultdict(lambda: ZERO), {}, defaultdict(lambda: ZERO)
@@ -1258,6 +1284,14 @@ def slip_scope(fixture):
                         unresolved[f"{k}|TAX_ALLOCATION_UNKNOWN|{ch}"] += D(i["amount"])
                     elif who in sh and sum(sh.values()) < 100:
                         unresolved[f"{k}|UNALLOCATED_SHARE|{ch}"] += D(i["amount"]) * (100 - sum(sh.values())) / 100
+        if ai:                                                             # nothing that depends on a slip in another name
+            unresolved, basis = defaultdict(lambda: ZERO), {k: None for k in taxable}
+            for (acc, cur, ch), amt in ledger.items():
+                k = f"{ac(acc, cur)}|{ch}"
+                days = [recorded(acc, i["date"]) for i in sp["income"] if (i["account"], i["currency"], i["character"]) == (acc, cur, ch)]
+                concerned = taxable.get(k) or any(not d or d.get(who) for d in days) or any(who in s["names"] for s in first if s["account"] == acc)
+                if concerned and amt > taxable.get(k, ZERO):
+                    unresolved[f"{ac(acc, cur)}|OUTSIDE_CONSENT|{ch}"] = amt - taxable.get(k, ZERO)
         status, shows = {}, {}
         for s in slips:
             if who not in s["names"] and (ai or who not in (s["split"] or {})):
@@ -1265,23 +1299,34 @@ def slip_scope(fixture):
             if s["duplicate"]:
                 status[s["name"]] = "DUPLICATE"
                 continue
+            if ai:
+                status[s["name"]] = "PARTIAL_SCOPE"
+                continue
             peers = [x for x in first if x is not s and (x["account"], x["currency"], x["form"]) == (s["account"], s["currency"], s["form"])]
             chars = set(s["amounts"]) | {c for a, cu, c in ledger if (a, cu) == (s["account"], s["currency"])}
             diff = [c for c in chars if ledger.get((s["account"], s["currency"], c), ZERO) - sum((x["amounts"].get(c, ZERO) for x in peers), ZERO)
                     != s["amounts"].get(c, ZERO)]
-            status[s["name"]] = "MATCHED" if not diff else "EXPLAINED_DIFFERENCE" if all(c in s["explained"] for c in diff) else "MISMATCH"
+            overlap = set()                                                # no form shows the whole income, together they may
             for c in diff:
-                own_only, peers_only = s["names"] <= {who}, all(x["names"] <= {who} for x in peers)
-                shows[f"{s['name']}|{c}"] = sorted(["tax_character"] + (["slip"] if own_only or not ai else [])
-                                                   + (["ledger"] if own_only and peers_only or not ai else [])
-                                                   + (["explained"] if c in s["explained"] and (own_only or not ai) else []))
-        missing = sorted({k.split("|")[0] for k, b in basis.items() if b == "RECORDED_SHARE"})
+                by_form = defaultdict(lambda: ZERO)
+                for x in first:
+                    if (x["account"], x["currency"]) == (s["account"], s["currency"]) and c in x["amounts"]:
+                        by_form[x["form"]] += x["amounts"][c]
+                if c in s["amounts"] and max(by_form.values()) < ledger.get((s["account"], s["currency"], c), ZERO) <= sum(by_form.values()):
+                    overlap.add(c)
+            left = [c for c in diff if c not in s["explained"]]
+            status[s["name"]] = "MATCHED" if not diff else "EXPLAINED_DIFFERENCE" if not left else "MISMATCH" if set(left) - overlap else "OVERLAP_UNKNOWN"
+            for c in diff:
+                shows[f"{s['name']}|{c}"] = sorted(["tax_character", "slip", "ledger"] + (["explained"] if c in s["explained"] else [])
+                                                   + (["overlap"] if c in overlap else []))
+        missing = sorted({k.split("|")[0] for k, b in basis.items() if b == "RECORDED_SHARE"}) if not ai else sorted(
+            {k.split("|")[0] for k, x in taxable.items() if x and not any(who in s["names"] and s["account"] == k.split("|")[0].split("/")[0] for s in first)})
         filed = {d["account"] for d in sp["documents"] if d["taxpayer"] == who}
         yr = str(sp["tax_year"])
         related = {a for a, ps in sp["tax_shares"].items() for p in ps if p["party"] == who and p["from"] <= f"{yr}-12-31" and p.get("to", "9999") >= f"{yr}-01-01"}
-        related |= {s["account"] for s in slips if who in s["names"] or who in (s["split"] or {})}
+        related |= {s["account"] for s in slips if who in s["names"] or (who in (s["split"] or {}) and not ai)}
         currencies = {a: x.get("currencies", [x["currency"]]) for a, x in fixture["accounts"].items()}
-        covers = {ac(a, c) for a in related for c in currencies[a]} | {k.split("|")[0] for k in unresolved}
+        covers = {ac(a, c) for a in related for c in currencies[a]} | {k.split("|")[0] for k in unresolved} | {k.split("|")[0] for k in taxable}
         return {"taxable": {k: m(v) for k, v in sorted(taxable.items())}, "basis": dict(sorted(basis.items())),
                 "unresolved": {k: m(v) for k, v in sorted(unresolved.items())}, "slips": dict(sorted(status.items())),
                 "shows": dict(sorted(shows.items())), "missing": missing, "summary_missing": [a for a in missing if a not in filed],
@@ -1289,6 +1334,23 @@ def slip_scope(fixture):
                 "documents": sorted(d["name"] for d in sp["documents"] if d["taxpayer"] == who)}
 
     return {**{q: read(q, False) for q in sp["parties"]}, "ai": read(sp["ai_viewer"], True)}
+
+
+def slip_consent(fixture):
+    """AT-BR-S10 slip_consent (BR-MEM-4, 1.34; review findings R03-N01, R03-N02). Slips in another person's name are recorded or
+    amended one after the other; none changes the income of the taxpayer an AI host is consented to. Per step, that AI host's
+    view after it (slip_scope above); "same" says that the step leaves the view as it was. "compared": the taxpayer's slips after the
+    last step as the Owner, or an AI host consented to every person, reads them."""
+    sc = fixture["slip_consent"]
+    cur, out, last = list(sc["slips"]), {}, None
+    for st in [{"name": "start", "slip": None}] + sc["steps"]:
+        if st["slip"]:
+            cur = [x for x in cur if x["name"] != st["slip"].get("amends")] + [st["slip"]]
+        view = slip_scope({**fixture, "slip_scope": {**sc, "slips": cur}})["ai"]
+        out[st["name"]] = {"view": view, "same": last is None or last == view}
+        last = view
+    out["compared"] = slip_scope({**fixture, "slip_scope": {**sc, "slips": cur}})[sc["ai_viewer"]]["slips"]
+    return out
 
 
 def tax_income(fixture, visible=None, year=None):

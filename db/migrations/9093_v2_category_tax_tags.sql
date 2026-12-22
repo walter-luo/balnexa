@@ -23,7 +23,8 @@
 --       the flag TAG_TAXPAYER_UNASSIGNED, and reads the documents and the expected slips of every account in the filters: they
 --       are already the taxpayer's, whatever tax share is recorded for the account on 31 December.
 --       Version 1 is unchanged, so a report saved before recomputes to the same bytes; for this NEW bnx.rpt_rp16_income_v2
---       keeps the tax income query of 9082 as it was released (saved RP-17/1 and RP-16/2 use it).
+--       keeps the tax income query of 9082 as it was released (saved RP-17/1 and RP-16/2 use it). An older definition version is
+--       only for replaying a saved report: a live request for one is refused (VALIDATION_FAILED, R03-N01).
 --       scope_account_currency_ids of these definitions names every account they read; older ones are unchanged.
 --   MODIFY bnx.q_report_drill (9080): a drill key with any_taxpayer true (rows of a tax report) is not narrowed to the accounts
 --       with a tax allocation of the taxpayer; the reader's own accounts still bound it.
@@ -465,6 +466,11 @@ begin
     select * into def from bnx.report_definition where report_id = code order by version desc limit 1;
   end if;
   if def.report_id is null or def.query_function <> 'bnx.q_report' then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'report_code'); end if;
+  -- 9093: an older definition answers only the recompute of a saved report (bnx.q_replay_snapshot, which checks the reader's
+  -- access first and sets this label); its rules are not today's, consent included, so it is not a way to ask anew
+  if exists (select 1 from bnx.report_definition x where x.report_id = code and x.version > def.version)
+     and coalesce(current_setting('bnx.rpt_pv_reasons', true), '') not like 'R:%' then
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'definition_version: an older definition is only for saved reports'); end if;
   kind := case when code in ('RP-01', 'RP-03', 'RP-10', 'RP-13', 'RP-14', 'RP-15', 'RP-20') then 'point'
                when code in ('RP-16', 'RP-17') then 'tax' else 'period' end;
   f := bnx.rpt_filters(q);

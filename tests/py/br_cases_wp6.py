@@ -342,6 +342,12 @@ def _slip_view(H, cred, names, slip_name, year, **q):
     return out, r
 
 
+def _persons(H):
+    """Every person of the household, the Owner included (create_party made the taxpayers)."""
+    with H.definer() as cx:
+        return [str(x[0]) for x in cx.execute("select id from bnx.party where kind = 'person' order by id")]
+
+
 @R.case("AT-BR-S10", "slip_name", "S10_slip_name.json")
 def s10_slip_name(server, fx, exp):
     """Owner decision 2026-12-22: the bank's slip says whose income it is; joint ownership and recorded tax shares do not
@@ -436,11 +442,10 @@ def s10_slip_name(server, fx, exp):
         # an AI host that sees every account but is consented to P1 only: P1's view, and no trace of P2 on a slip
         _, bearer = tax_ai(H, [a["account_currency_id"] for a in H.acs.values()], [party["P1"]])
         ai, rai = _slip_view(H, bearer, names, slip_name, y)
-        for k in e["final_P1"]:
-            act[f"ai.{k}"] = ai[k]; want[f"ai.{k}"] = e["final_P1"][k]
+        for k in e["final_P1_ai"]:
+            act[f"ai.{k}"] = ai[k]; want[f"ai.{k}"] = e["final_P1_ai"][k]
         act["ai.names_P2"] = party["P2"] in str(rai); want["ai.names_P2"] = False
-        act["ai.veiled_differences"] = sorted({names[s["account_id"]] for s in rai["slips"] for d in s["differences"] if "ledger" not in d})
-        want["ai.veiled_differences"] = ["G", "J2"]        # the ledger side of G would show P2's slip; J2's slip names P2 too
+        act["ai.differences"] = [s["differences"] for s in rai["slips"] if s["differences"]]; want["ai.differences"] = []
 
         # the names on a filed document are the names of its slip
         jd = C5.discover(H, "synthetic-joint-t5", name="T5 joint.pdf", module="TAX")
@@ -505,50 +510,87 @@ def _shows(slips, slip_name):
     return {f"{slip_name[x['slip_id']]}|{d['tax_character']}": sorted(d) for x in slips if x.get("slip_id") for d in x["differences"]}
 
 
+def _scope_world(H, fx, sp):
+    """The household of a slip_scope block: persons, dated tax shares, regimes and income. -> (party, names, acc_id, jid)"""
+    party, names, _ = _setup_tax_world(H, dict(sp, allocations={}))
+    acc_id = {}
+    with H.definer() as cx:
+        for n in fx["accounts"]:
+            acc_id[n] = str(cx.execute("select account_id from bnx.account_currency where id = %s", (H.acs[n]["account_currency_id"],)).fetchone()[0])
+    for n, ps in sorted(sp["tax_shares"].items()):
+        ev = []
+        for x in ps:
+            ev.append({"party_id": party[x["party"]], "kind": "tax_allocation", "event": "set", "share": x["share"], "effective_from": x["from"]})
+            if x.get("to"):
+                ev.append({"party_id": party[x["party"]], "kind": "tax_allocation", "event": "ended",
+                           "effective_from": str(date.fromisoformat(x["to"]) + timedelta(days=1))})
+        H.cmd(H.owner, "record_ownership", account_id=acc_id[n], evidence_kind="document", events=ev)
+    jid = {}
+    for i in sp["income"]:
+        k = i["account"] if i["currency"] == fx["accounts"][i["account"]]["currency"] else f"{i['account']}/{i['currency']}"
+        cat = W2.category(H, "income", f"Interest {k}", i["currency"])
+        j = W2.post(H, "interest_income", i["date"], [W2.line(H, H.acs[k]["ledger_account_id"], i["currency"], i["amount"]),
+                                                      W2.line(H, cat, i["currency"], -Decimal(i["amount"]))], "Synthetic interest")["journal_id"]
+        jid.setdefault(k, {})[i["date"]] = j
+    return party, names, acc_id, jid
+
+
+def _scope_slip(H, sp, party, acc_id, slip_name, x):
+    """Record one slip of the fixture (an amended one when it says so) and the Owner's instruction for it."""
+    kw = {"other_named_party_id": party[x["named"][1]]} if len(x["named"]) == 2 else {}
+    if x.get("amends"):
+        kw["supersedes_slip_id"] = next(i for i, n in slip_name.items() if n == x["amends"])
+    r = H.cmd(H.owner, "record_tax_slip", taxpayer_party_id=party[x["named"][0]], tax_year=sp["tax_year"], slip_type=x["slip_type"],
+              account_id=acc_id[x["account"]], currency=x.get("currency", "CAD"), jurisdiction=x.get("jurisdiction", "CA"), amounts=x["amounts"],
+              evidence_ref={"doc": f"synthetic-slip-{x['name']}"}, **kw, **({"explained": x["explained"]} if x.get("explained") else {}))
+    if x.get("split"):
+        sh = sorted(x["split"].items())
+        two = {"second_party_id": party[sh[1][0]], "second_share": sh[1][1]} if len(sh) == 2 else {}
+        r = H.cmd(H.owner, "instruct_tax_slip_split", slip_id=r["slip_id"], first_party_id=party[sh[0][0]], first_share=sh[0][1],
+                  reason="Synthetic instruction of the Owner", **two)
+    slip_name[r["slip_id"]] = x["name"]
+
+
+def _scope_read(H, fx, cred, who, y, party, names, acc_id, slip_name):
+    """The direct query and the catalog's RP-16 for one taxpayer in the shape of br_oracle.slip_scope(), and both raw replies."""
+    q = dict(tax_year=y, taxpayer_party_id=party[who])
+    mine = lambda m: {k.split("|", 1)[1]: v for k, v in m.items() if k.startswith(who + "|")}                           # noqa: E731
+    d, raw = _slip_view(H, cred, names, slip_name, y, taxpayer_party_id=party[who])
+    miss = {x["account_id"] for x in raw["slips"] if x["status"] == "MISSING_EVIDENCE"}
+    got = {"query": {"taxable": mine(d["taxable"]), "basis": mine(d["basis"]), "unresolved": d["unresolved"], "slips": d["slips"],
+                     "shows": _shows(raw["slips"], slip_name), "missing": sorted(n for n in fx["accounts"] if acc_id[n] in miss)}}
+    rp = H.q(cred, "report", report_code="RP-16", **q)
+    rows = [x for x in rp["rows"] if x["row_kind"] == "income"]
+    srow = [x for x in rp["rows"] if x["row_kind"] == "slip"]
+    got["catalog"] = {"taxable": {f"{names[x['account_currency_id']]}|{x['tax_character']}": _m(x["amount"]) for x in rows},
+                      "basis": {f"{names[x['account_currency_id']]}|{x['tax_character']}": x["attribution_basis"] for x in rows},
+                      "unresolved": {f"{names[x['account_currency_id']]}|{x['reason']}|{x['tax_character']}": _m(x["amount"]) for x in rp["extras"]["unresolved"]},
+                      "slips": {slip_name[x["slip_id"]]: x["status"] for x in srow if x.get("slip_id")}, "shows": _shows(srow, slip_name),
+                      "missing": sorted(n for n in fx["accounts"] if acc_id[n] in {x["account_id"] for x in srow if x["status"] == "MISSING_EVIDENCE"}),
+                      "covers": sorted(names[x] for x in rp["scope_account_currency_ids"])}
+    return {a: {k: dict(sorted(v.items())) if isinstance(v, dict) else v for k, v in b.items()} for a, b in got.items()}, raw, rp
+
+
 @R.case("AT-BR-S10", "slip_scope", "S10_slip_scope.json")
 def s10_slip_scope(server, fx, exp):
-    """Independent review of PR #105 (R03-04, R03-05, R03-07). M is one account in CAD and USD: a CAD slip of P1 and USD slips of
-    P1 and P2 are three slips, not duplicates; J has a federal and a provincial copy of each person's slip: each reconciles and
-    the income counts once; C has a real copy. T's tax share passes from P1 to P2 in July, E's ends in June and N never had one:
-    the report catalog gives each person the same figures as the direct query, what nobody is recorded for is listed for both,
-    the completeness covers the accounts read, and every row opens its journal. RP-17 shows the slip document of an account
-    without a recorded share. An AI host consented to P1 reads P1's half of V but not V's slip, which names only P2, and of W,
-    which names both, the status without any amount. Expected: br_oracle.slip_scope()."""
+    """Independent reviews of PR #105 (R03-04, R03-05, R03-07, R03-N02, R03-N04). M is one account in CAD and USD: a CAD slip of
+    P1 and USD slips of P1 and P2 are three slips, not duplicates; J has a federal and a provincial copy of each person's slip:
+    each reconciles and the income counts once; C has a real copy. O has two forms of P1 for different amounts that may show
+    separate income (25, 35 and P2's 40 are the ledger's 100): not decided and not called a mismatch, until, as on R, the
+    Owner instructs the shares; X's forms do not reach the ledger whatever they show: a mismatch. T's tax share passes from P1
+    to P2 in July, E's ends in June and N never had one: the report catalog gives each person the same figures as the direct
+    query, what nobody is recorded for is listed for both, the completeness covers the accounts read, and every row opens its
+    journal. RP-17 shows the slip document of an account without a recorded share. An AI host consented to P1 reads P1's
+    income, V's half included, the slips that name P1 without a comparison, and one neutral line for the rest. Expected:
+    br_oracle.slip_scope()."""
     sp, e = fx["slip_scope"], exp["slip_scope"]
     y = sp["tax_year"]
     H = W2.world(server, fx)
     try:
-        party, names, _ = _setup_tax_world(H, dict(sp, allocations={}))
-        acc_id = {}
-        with H.definer() as cx:
-            for n in fx["accounts"]:
-                acc_id[n] = str(cx.execute("select account_id from bnx.account_currency where id = %s", (H.acs[n]["account_currency_id"],)).fetchone()[0])
-        for n, ps in sorted(sp["tax_shares"].items()):
-            ev = []
-            for x in ps:
-                ev.append({"party_id": party[x["party"]], "kind": "tax_allocation", "event": "set", "share": x["share"], "effective_from": x["from"]})
-                if x.get("to"):
-                    ev.append({"party_id": party[x["party"]], "kind": "tax_allocation", "event": "ended",
-                               "effective_from": str(date.fromisoformat(x["to"]) + timedelta(days=1))})
-            H.cmd(H.owner, "record_ownership", account_id=acc_id[n], evidence_kind="document", events=ev)
-        jid = {}
-        for i in sp["income"]:
-            k = i["account"] if i["currency"] == fx["accounts"][i["account"]]["currency"] else f"{i['account']}/{i['currency']}"
-            cat = W2.category(H, "income", f"Interest {k}", i["currency"])
-            j = W2.post(H, "interest_income", i["date"], [W2.line(H, H.acs[k]["ledger_account_id"], i["currency"], i["amount"]),
-                                                          W2.line(H, cat, i["currency"], -Decimal(i["amount"]))], "Synthetic interest")["journal_id"]
-            jid.setdefault(k, {})[i["date"]] = j
+        party, names, acc_id, jid = _scope_world(H, fx, sp)
         slip_name = {}
         for x in sp["slips"]:
-            kw = {"other_named_party_id": party[x["named"][1]]} if len(x["named"]) == 2 else {}
-            r = H.cmd(H.owner, "record_tax_slip", taxpayer_party_id=party[x["named"][0]], tax_year=y, slip_type=x["slip_type"], account_id=acc_id[x["account"]],
-                      currency=x.get("currency", "CAD"), jurisdiction=x.get("jurisdiction", "CA"), amounts=x["amounts"],
-                      evidence_ref={"doc": f"synthetic-slip-{x['name']}"}, **kw, **({"explained": x["explained"]} if x.get("explained") else {}))
-            if x.get("split"):
-                a, b = sorted(x["split"].items())
-                r = H.cmd(H.owner, "instruct_tax_slip_split", slip_id=r["slip_id"], first_party_id=party[a[0]], first_share=a[1],
-                          second_party_id=party[b[0]], second_share=b[1], reason="Synthetic instruction of the Owner")
-            slip_name[r["slip_id"]] = x["name"]
+            _scope_slip(H, sp, party, acc_id, slip_name, x)
         doc = {}
         for d in sp["documents"]:
             doc[H.cmd(H.owner, "file_tax_document", doc_class=d["doc_class"], taxpayer_party_id=party[d["taxpayer"]], tax_year=y, account_id=acc_id[d["account"]],
@@ -559,27 +601,15 @@ def s10_slip_scope(server, fx, exp):
         for reader in ("P1", "P2", "ai"):
             who = sp["ai_viewer"] if reader == "ai" else reader
             cred, w, q = (bearer if reader == "ai" else H.owner), e[reader], dict(tax_year=y, taxpayer_party_id=party[who])
-            mine = lambda m: {k.split("|", 1)[1]: v for k, v in m.items() if k.startswith(who + "|")}                   # noqa: E731
-            d, raw = _slip_view(H, cred, names, slip_name, y, taxpayer_party_id=party[who])
-            got = {"taxable": mine(d["taxable"]), "basis": mine(d["basis"]), "unresolved": d["unresolved"], "slips": d["slips"],
-                   "shows": _shows(raw["slips"], slip_name), "missing": sorted({x["account_id"] for x in raw["slips"] if x["status"] == "MISSING_EVIDENCE"})}
-            got["missing"] = sorted(n for n in fx["accounts"] if acc_id[n] in got["missing"])
-            for k in got:
-                act[f"{reader}.query.{k}"] = dict(sorted(got[k].items())) if isinstance(got[k], dict) else got[k]; want[f"{reader}.query.{k}"] = w[k]
             # the same figures from the report catalog, whatever the recorded tax shares are on 31 December
-            rp = H.q(cred, "report", report_code="RP-16", **q)
+            got, raw, rp = _scope_read(H, fx, cred, who, y, party, names, acc_id, slip_name)
+            for part, m in got.items():
+                for k, v in m.items():
+                    act[f"{reader}.{part}.{k}"], want[f"{reader}.{part}.{k}"] = v, w[k]
             rows = [x for x in rp["rows"] if x["row_kind"] == "income"]
-            srow = [x for x in rp["rows"] if x["row_kind"] == "slip"]
-            cat = {"taxable": {f"{names[x['account_currency_id']]}|{x['tax_character']}": _m(x["amount"]) for x in rows},
-                   "basis": {f"{names[x['account_currency_id']]}|{x['tax_character']}": x["attribution_basis"] for x in rows},
-                   "unresolved": {f"{names[x['account_currency_id']]}|{x['reason']}|{x['tax_character']}": _m(x["amount"]) for x in rp["extras"]["unresolved"]},
-                   "slips": {slip_name[x["slip_id"]]: x["status"] for x in srow if x.get("slip_id")}, "shows": _shows(srow, slip_name),
-                   "missing": sorted(n for n in fx["accounts"] if acc_id[n] in {x["account_id"] for x in srow if x["status"] == "MISSING_EVIDENCE"}),
-                   "covers": sorted(names[x] for x in rp["scope_account_currency_ids"])}
-            for k in cat:
-                act[f"{reader}.catalog.{k}"] = dict(sorted(cat[k].items())) if isinstance(cat[k], dict) else cat[k]; want[f"{reader}.catalog.{k}"] = w[k]
             opened = {f"{names[x['account_currency_id']]}|{x['tax_character']}":
                       sorted(z["journal_id"] for z in H.q(cred, "report_drill", drill=x["drill"], date_to=f"{y}-12-31", taxpayer_party_id=party[who])["journals"]) for x in rows}
+            # an AI host opens the account's income of the year: which journals are its taxpayer's would tell how it was attributed
             shown = {k: sorted(j for dt, j in jid[k.split("|")[0]].items() if b != "RECORDED_SHARE" or any(
                          p["party"] == who and p["from"] <= dt <= p.get("to", "9999") for p in sp["tax_shares"].get(k.split("|")[0], [])))
                      for k, b in w["basis"].items()}
@@ -594,8 +624,110 @@ def s10_slip_scope(server, fx, exp):
             if reader == "ai":
                 other = next(p for p in party if p != who)
                 act["ai.names_the_other_person"] = [party[other] in str(x) for x in (raw, rp, r7)]; want["ai.names_the_other_person"] = [False] * 3
-                act["ai.slip_amounts_of_W"] = ["190" in str(x) for x in (raw["slips"], srow)]; want["ai.slip_amounts_of_W"] = [False] * 2
+                act["ai.slip_amounts_of_W"] = ["190." in str(x) for x in (raw["slips"], [x for x in rp["rows"] if x["row_kind"] == "slip"])]   # "190." never matches a record id
+                want["ai.slip_amounts_of_W"] = [False] * 2
         neg = {"AI connection asks for the person not consented": C1.expect_err(H.q, "", bearer, "rp16_tax_income", tax_year=y, taxpayer_party_id=party["P2"])}
+        R.compare(want, act, sorted(want))
+        return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+def _no_version(x):
+    """A reply without the ledger version, which moves with every record of the household."""
+    if isinstance(x, dict):
+        return {k: _no_version(v) for k, v in x.items() if k not in ("ledger_version", "current_ledger_version")}
+    return [_no_version(v) for v in x] if isinstance(x, list) else x
+
+
+@R.case("AT-BR-S10", "slip_consent", "S10_slip_consent.json")
+def s10_slip_consent(server, fx, exp):
+    """Closure review of PR #105 (R03-N01, R03-N02; BR-MEM-4). An AI host is consented to P1 only. Slips that name P2 alone
+    are recorded or amended one by one, none of which changes P1's income: another character or class than P1's slip,
+    amounts that still do not add up, income nobody was recorded for, income of P2, a split that gives P1 what the recorded
+    share gave, another currency, another jurisdiction, a slip beside one in both names, a split over other dates and a split of
+    an account without income. After each, every reply the AI host can read (the tax income query with and without the taxpayer,
+    RP-16, RP-17, the status and list of saved reports) is the same as before, ledger version aside, and is what the oracle derives
+    from P1's own records. An older report definition is refused outside a replay, for the app too. An AI host replays a tax report
+    only when its own connection saved it; a report the app saved for P2 or P1 is not there for it. With every
+    person of the household consented the comparison is complete; when another person joins the household it is withheld again."""
+    sc, e = fx["slip_consent"], exp["slip_consent"]
+    y = sc["tax_year"]
+    H = W2.world(server, fx)
+    try:
+        party, names, acc_id, _ = _scope_world(H, fx, sc)
+        slip_name = {}
+        for x in sc["slips"]:
+            _scope_slip(H, sc, party, acc_id, slip_name, x)
+        who, acs = sc["ai_viewer"], [a["account_currency_id"] for a in H.acs.values()]
+        C3.client(H, cid="host-r")
+
+        def host(persons):
+            r, v = C3.consent(H, ["finance.read", "tax.read", "reports.read"], acs=acs, cid="host-r", taxpayer_ids=persons,
+                              document_classes=["T5"])
+            return {"kind": "bearer", "secret": C3.token(H, r, v, cid="host-r")["access_token"]}
+
+        ai, every = host([party[who]]), host(_persons(H))
+        prm = {"tax_year": y, "taxpayer_party_id": party[who]}
+        spend = {"date_from": f"{y}-01-01", "date_to": f"{y}-12-31"}
+        saved = {(o, c, p): H.cmd(cred, "create_report_snapshot", report_code=c, params=spend if p == "-" else dict(prm, taxpayer_party_id=party[p]))["snapshot_id"]
+                 for o, cred in (("ai", ai), ("app", H.owner)) for c, ps in (("RP-05", "-"), ("RP-16", who), ("RP-17", who), ("RP-16", "P2"))
+                 for p in [ps] if o == "app" or p != "P2"}
+
+        def everything():
+            t = {"query": H.q(ai, "rp16_tax_income", **prm), "query_all": H.q(ai, "rp16_tax_income", tax_year=y),
+                 "RP-16": H.q(ai, "report", report_code="RP-16", **prm), "RP-17": H.q(ai, "report", report_code="RP-17", **prm),
+                 "RP-18": H.q(ai, "report", report_code="RP-18", **spend), "list": H.q(ai, "snapshot_list")}
+            t.update({f"status {o} {c}": H.q(ai, "snapshot_status", snapshot_id=i) for (o, c, _), i in saved.items() if o == "ai" or c == "RP-05"})
+            return {k: _no_version(v) for k, v in t.items()}
+
+        act, want, n = {}, {}, 0
+        for st in [{"name": "start", "slip": None}] + sc["steps"]:
+            n += 1                                                         # the ledger version moves before every reading
+            H.cmd(H.owner, "record_party_alias", party_id=party["P2"], alias=f"Synthetic Alias {n}")
+            before = everything()
+            if st["slip"]:
+                _scope_slip(H, sc, party, acc_id, slip_name, st["slip"])
+            after = everything()
+            act[f"{st['name']}.same"], want[f"{st['name']}.same"] = [k for k in before if before[k] != after[k]], [] if e[st["name"]]["same"] else ["?"]
+            got, raw, rp = _scope_read(H, fx, ai, who, y, party, names, acc_id, slip_name)
+            for part, m in got.items():
+                for k, v in m.items():
+                    act[f"{st['name']}.{part}.{k}"], want[f"{st['name']}.{part}.{k}"] = v, e[st["name"]]["view"][k]
+            act[f"{st['name']}.names_the_other_person"], want[f"{st['name']}.names_the_other_person"] = party["P2"] in str(after), False
+
+        st = lambda cred, k: H.q(cred, "snapshot_status", snapshot_id=saved[k])                                        # noqa: E731
+        act["status.other_reports"] = [st(ai, ("ai", "RP-05", "-"))["reasons"], st(ai, ("app", "RP-05", "-"))["reasons"]]; want["status.other_reports"] = [[], []]
+        # over-marked: any later record may be tax evidence the host may not be told about
+        act["status.tax_reports"] = ["COVERAGE_CHANGED" in st(ai, ("ai", c, who))["reasons"] for c in ("RP-16", "RP-17")]; want["status.tax_reports"] = [True, True]
+        act["status.owner"] = ["COVERAGE_CHANGED" in st(H.owner, ("app", "RP-16", p))["reasons"] for p in ("P1", "P2")]; want["status.owner"] = [True, True]
+        rp = H.q(ai, "replay_snapshot", snapshot_id=saved[("ai", "RP-16", who)], recompute=True)
+        act["replay.own"] = [rp["projection_digest_verified"], rp["recompute_matches"]]; want["replay.own"] = [True, True]
+        listed = {x["snapshot_id"] for x in H.q(ai, "snapshot_list")["snapshots"]}
+        act["list"] = sorted(" ".join(k) for k, i in saved.items() if i in listed); want["list"] = ["ai RP-05 -", "ai RP-16 P1", "ai RP-17 P1", "app RP-05 -"]
+        full = H.q(every, "rp16_tax_income", **prm)
+        act["every.compared"] = dict(sorted((slip_name[s["slip_id"]], s["status"]) for s in full["slips"] if s.get("slip_id")))
+        want["every.compared"] = dict(sorted(e["compared"].items()))
+        act["every.one_taxpayer"] = sorted({names[t["taxpayer_party_id"]] for t in full["taxable"]}); want["every.one_taxpayer"] = [who]
+        act["every.compares"] = {"MATCHED", "MISMATCH"} <= set(act["every.compared"].values()); want["every.compares"] = True
+        act["every.like_the_app"] = {(s["slip_id"], s["status"], str(s["differences"])) for s in full["slips"] if s.get("slip_id")} == {
+            (s["slip_id"], s["status"], str(s["differences"])) for s in H.q(H.owner, "rp16_tax_income", **prm)["slips"] if s.get("slip_id")}
+        want["every.like_the_app"] = True
+        R.compare(want, act, sorted(want))
+
+        neg = {}
+        for label, cred in (("AI host", ai), ("AI host with every person", every), ("app", H.owner)):
+            for c, v in (("RP-16", 2), ("RP-17", 1)):
+                neg[f"{label}: {c} by definition {v}"] = C1.expect_err(H.q, "VALIDATION_FAILED", cred, "report", report_code=c, definition_version=v, **prm)
+        for k in (("app", "RP-16", "P1"), ("app", "RP-16", "P2"), ("app", "RP-17", "P1")):
+            for t in ("replay_snapshot", "snapshot_status", "snapshot_artifact"):
+                neg[f"AI host: {t} of {' '.join(k)}"] = C1.expect_err(H.q, "NOT_AVAILABLE", ai, t, snapshot_id=saved[k])
+        org = H.cmd(H.owner, "create_party", kind="organization", display_name="Synthetic Company")["party_id"]
+        neg["a slip in an organization's name"] = C1.expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "record_tax_slip", taxpayer_party_id=org, tax_year=y,
+                                                                slip_type="T5", account_id=acc_id["A"], currency="CAD", amounts={"interest": "1.00"})
+        H.cmd(H.owner, "create_party", kind="person", display_name="Synthetic Taxpayer Three")
+        act["every.after_a_new_person"] = sorted({s["status"] for s in H.q(every, "rp16_tax_income", **prm)["slips"] if s.get("slip_id")})
+        want["every.after_a_new_person"] = ["PARTIAL_SCOPE"]
         R.compare(want, act, sorted(want))
         return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
     finally:
@@ -609,7 +741,9 @@ def s10_replay_9089(server, fx, exp):
     the new rules give other figures, so a saved version-2 tax income report or version-1 tax summary recomputes to its own
     bytes only when the rules of its version still run. All 19 reports are saved, the tax reports for both persons; every
     one shows its stored bytes, recomputes to them and, where the definition changed, says so. RP-18 lists the saved reports
-    themselves with today's status, so only its stored bytes are compared. A new report follows the slip."""
+    themselves with today's status, so only its stored bytes are compared. A new report follows the slip. An AI host consented to
+    P1 only does not replay the tax reports its own connection saved under the old rules (R03-N01): those rules gave more than its consent
+    covers today; its other reports stay, and a host consented to every person replays all of them."""
     y, db = fx["slip_scope"]["tax_year"], "bnx_br_s10up_" + uuid.uuid4().hex[:8]
     H = W12B.household_on(server, db, W12B.chain_upto("9089"))
     try:
@@ -632,6 +766,16 @@ def s10_replay_9089(server, fx, exp):
             if named:
                 H.cmd(H.owner, "record_tax_slip", taxpayer_party_id=party[named], tax_year=y, slip_type="T5", account_id=acc, currency="CAD",
                       amounts={"interest": amount}, evidence_ref={"doc": f"synthetic-slip-{n}"})
+        C3.client(H, cid="host-r")
+        with H.definer() as cx:
+            acs = [str(x[0]) for x in cx.execute("select id from bnx.account_currency")]
+        host = {}
+        for label, persons in (("one", [party["P1"]]), ("every", _persons(H))):
+            r, ver = C3.consent(H, ["finance.read", "tax.read", "reports.read"], acs=acs, cid="host-r", taxpayer_ids=persons,
+                                document_classes=["T5"])
+            host[label] = {"kind": "bearer", "secret": C3.token(H, r, ver, cid="host-r")["access_token"]}
+        kept = {(k, c): H.cmd(cred, "create_report_snapshot", report_code=c, params={"tax_year": y, "taxpayer_party_id": party["P1"]} if c != "RP-05"
+                              else {"date_from": f"{y}-01-01", "date_to": f"{y}-12-31"})["snapshot_id"] for k, cred in host.items() for c in ("RP-05", "RP-16", "RP-17")}
         saved = {}
         for code in S08.REPORTS19:
             for p in (("P1", "P2") if code in ("RP-16", "RP-17") else ("-",)):
@@ -650,8 +794,18 @@ def s10_replay_9089(server, fx, exp):
         for p, old, new in (("P1", {"A": "70.00", "B": "40.00", "C": "7.00"}, {"A": "100.00", "C": "7.00"}), ("P2", {"A": "30.00"}, {"B": "40.00"})):
             act[f"saved.{p}"], want[f"saved.{p}"] = inc(saved[f"RP-16|{p}"]["result"]), old
             act[f"now.{p}"], want[f"now.{p}"] = inc(H.q(H.owner, "report", report_code="RP-16", tax_year=y, taxpayer_party_id=party[p])), new
+        neg = {}
+        for (k, c), i in sorted(kept.items()):
+            if k == "one" and c != "RP-05":
+                neg[f"AI host of P1: {c} saved under the old rules"] = C1.expect_err(H.q, "NOT_AVAILABLE", host[k], "replay_snapshot", snapshot_id=i)
+            else:
+                rp = H.q(host[k], "replay_snapshot", snapshot_id=i, recompute=True)
+                act[f"host.{k}.{c}"], want[f"host.{k}.{c}"] = [rp["projection_digest_verified"], rp["recompute_matches"]], [True, True]
+        for p in ("P1", "P2"):
+            neg[f"AI host of P1: RP-16 of {p} saved by the app"] = C1.expect_err(H.q, "NOT_AVAILABLE", host["one"], "replay_snapshot",
+                                                                                snapshot_id=saved[f"RP-16|{p}"]["snapshot_id"])
         R.compare(want, act, sorted(want))
-        return {"expected": want, "actual": act, "negative": {}, "db": db, "schema_version": R.schema_version(server, db)}
+        return {"expected": want, "actual": act, "negative": neg, "db": db, "schema_version": R.schema_version(server, db)}
     finally:
         H.close()
 

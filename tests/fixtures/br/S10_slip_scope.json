@@ -29,6 +29,16 @@
    "institution": "Synthetic Bank 5",
    "kind": "bank_deposit"
   },
+  "O": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 9",
+   "kind": "bank_deposit"
+  },
+  "R": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 10",
+   "kind": "bank_deposit"
+  },
   "T": {
    "currency": "CAD",
    "institution": "Synthetic Bank 6",
@@ -43,32 +53,47 @@
    "currency": "CAD",
    "institution": "Synthetic Bank 8",
    "kind": "bank_deposit"
+  },
+  "X": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 11",
+   "kind": "bank_deposit"
   }
  },
  "as_of": "2025-12-31",
  "baselines": {},
- "description": "AT-BR-S10 slip_scope (independent review of PR #105, findings R03-04, R03-05, R03-07): slips of one account in two currencies and for two jurisdictions; tax shares that change or end during the year; a slip whose split gives income to a person it does not name, read by an AI host.",
+ "description": "AT-BR-S10 slip_scope (independent reviews of PR #105, findings R03-04, R03-05, R03-07, R03-N02, R03-N04): slips of one account in two currencies and for two jurisdictions, copies and separate forms of one person; tax shares that change or end during the year; a slip whose split gives income to a person it does not name, read by an AI host.",
  "events": [],
  "literal": {
   "slip_scope.P1.slips.C2": "DUPLICATE",
   "slip_scope.P1.slips.J3": "MATCHED",
   "slip_scope.P1.slips.M2": "MATCHED",
+  "slip_scope.P1.slips.O1": "OVERLAP_UNKNOWN",
+  "slip_scope.P1.slips.O2": "OVERLAP_UNKNOWN",
   "slip_scope.P1.slips.V1": "MISMATCH",
+  "slip_scope.P1.slips.X1": "MISMATCH",
   "slip_scope.P1.taxable.C|interest": "80.00",
   "slip_scope.P1.taxable.E|interest": "11.00",
   "slip_scope.P1.taxable.M/USD|interest": "60.00",
   "slip_scope.P1.taxable.M|interest": "30.00",
+  "slip_scope.P1.taxable.R|interest": "60.00",
   "slip_scope.P1.taxable.T|interest": "10.00",
   "slip_scope.P1.unresolved.E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+  "slip_scope.P1.unresolved.O|SLIP_OVERLAP_UNKNOWN|interest": "100.00",
+  "slip_scope.P1.unresolved.X|SLIP_DIFFERENCE|interest": "200.00",
+  "slip_scope.P2.slips.O3": "OVERLAP_UNKNOWN",
   "slip_scope.P2.taxable.J|interest": "40.00",
   "slip_scope.P2.taxable.M/USD|interest": "40.00",
+  "slip_scope.P2.taxable.R|interest": "40.00",
   "slip_scope.P2.taxable.T|interest": "20.00",
   "slip_scope.P2.unresolved.E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
   "slip_scope.P2.unresolved.N|TAX_ALLOCATION_UNKNOWN|interest": "5.00",
-  "slip_scope.ai.basis.V|interest": "SPLIT_INSTRUCTION",
-  "slip_scope.ai.shows.W1|interest": "['tax_character']",
-  "slip_scope.ai.slips.W1": "EXPLAINED_DIFFERENCE",
-  "slip_scope.ai.taxable.V|interest": "50.00"
+  "slip_scope.ai.basis.V|interest": "None",
+  "slip_scope.ai.slips.O1": "PARTIAL_SCOPE",
+  "slip_scope.ai.slips.W1": "PARTIAL_SCOPE",
+  "slip_scope.ai.taxable.V|interest": "50.00",
+  "slip_scope.ai.unresolved.M/USD|OUTSIDE_CONSENT|interest": "40.00",
+  "slip_scope.ai.unresolved.O|OUTSIDE_CONSENT|interest": "100.00"
  },
  "slip_scope": {
   "ai_viewer": "P1",
@@ -164,6 +189,27 @@
     "character": "interest",
     "currency": "CAD",
     "date": "2025-12-31"
+   },
+   {
+    "account": "O",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "R",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "X",
+    "amount": "200.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
    }
   ],
   "instruments": {},
@@ -177,9 +223,12 @@
    "J": "taxable",
    "M": "taxable",
    "N": "taxable",
+   "O": "taxable",
+   "R": "taxable",
    "T": "taxable",
    "V": "taxable",
-   "W": "taxable"
+   "W": "taxable",
+   "X": "taxable"
   },
   "slips": [
    {
@@ -318,6 +367,120 @@
      "P1": "50",
      "P2": "50"
     }
+   },
+   {
+    "account": "O",
+    "amounts": {
+     "interest": "25.00"
+    },
+    "name": "O1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "O",
+    "amounts": {
+     "interest": "35.00"
+    },
+    "jurisdiction": "CA-QC",
+    "name": "O2",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "O",
+    "amounts": {
+     "interest": "40.00"
+    },
+    "name": "O3",
+    "named": [
+     "P2"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "R",
+    "amounts": {
+     "interest": "25.00"
+    },
+    "name": "R1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5",
+    "split": {
+     "P1": "60",
+     "P2": "40"
+    }
+   },
+   {
+    "account": "R",
+    "amounts": {
+     "interest": "35.00"
+    },
+    "jurisdiction": "CA-QC",
+    "name": "R2",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5",
+    "split": {
+     "P1": "60",
+     "P2": "40"
+    }
+   },
+   {
+    "account": "R",
+    "amounts": {
+     "interest": "40.00"
+    },
+    "name": "R3",
+    "named": [
+     "P2"
+    ],
+    "slip_type": "T5",
+    "split": {
+     "P1": "60",
+     "P2": "40"
+    }
+   },
+   {
+    "account": "X",
+    "amounts": {
+     "interest": "25.00"
+    },
+    "name": "X1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "X",
+    "amounts": {
+     "interest": "35.00"
+    },
+    "jurisdiction": "CA-QC",
+    "name": "X2",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "X",
+    "amounts": {
+     "interest": "40.00"
+    },
+    "name": "X3",
+    "named": [
+     "P2"
+    ],
+    "slip_type": "T5"
    }
   ],
   "tax_shares": {

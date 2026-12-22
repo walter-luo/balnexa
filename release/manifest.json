@@ -634,17 +634,17 @@
   {
    "file": "9093_v2_category_tax_tags.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "39d57cc23552813aeaa8ef8d1696ab4fe33717ce31cf3b6c2f5ce7149facc3d1",
+   "sha256": "523f8c277a99b55431434606a9b43d9222835e68adede1007dfb072e6d1f89c4",
    "version": "9093"
   },
   {
    "file": "9094_v2_tax_slip_name.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "3d9e4556521d74e538232467219b6f6b685518bfebe65df085185bca3f6880ae",
+   "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-e13f2621f99d",
+ "pwa_shell": "bnx-shell-V2.0-R03-b88b4d1e853e",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1032,11 +1032,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "aa187603cec4c559ed8fce2d314da6e429d5b1b313bfbb3fefb2ebc46a706944"
+    "sha256": "82264b5e4976abf9f709846dc81eb4d41aba63c3128888c08fafc9358456cc71"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "616ce1337e3c5f7e44b96158eff827cd9d4c892d283a8cf612979d046ff7f97c"
+    "sha256": "1f828b4c897d31b8525d43f07a6e0e55a792a0b7b48458650eac10b96fa6fd5c"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1096,7 +1096,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "2bbca59e8b43829d2518d2acc66cac8394dcf646c7403dbf73dee62aae3b3c20"
+    "sha256": "54481be0340662c1bdf60688108e979ef9cc100fcdcd7243d4626955f8ed8583"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1236,7 +1236,7 @@
    },
    {
     "path": "deploy/upgrade_release.py",
-    "sha256": "c57c402708efa0a1eba15b3d6bf2db0d291f7a52a01ccb6a22e24e5c5c8683f2"
+    "sha256": "8a54dedeaf9779f5e788df51ab5f05e763f2456d13e56a77063ebac7893e81f8"
    },
    {
     "path": "spec/sin-detector/sin_detector_v1.json",
@@ -1261,7 +1261,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "5f16c8b715b0491e5fe056d6fc78b4a3c3700e1dc15243188fb7d2a066f8f96d"
+  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
  },
  "worker": {
   "supports_schema": {

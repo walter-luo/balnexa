@@ -1,7 +1,8 @@
 # BR-TAX-2: income by the name on the slip (9094)
 
 Status: Builder-tested; see `EVIDENCE/regression/` for the full regression of the branch. Part of V2.0-R03 (PR #105). The first
-independent review asked for changes (R03-04 to R03-08); they are in this version and wait for the re-review. Not merged, not
+independent review asked for changes (R03-04 to R03-08), its closure review for more (R03-07, R03-N01, R03-N02, R03-N04); they
+are in this version and wait for the re-review. Not merged, not
 deployed.
 
 ## Owner decision
@@ -18,18 +19,24 @@ instruction. Recorded in BR §12.4.
 | two names, no instruction | unresolved | `SLIP_NAMES_SEVERAL` (the slip: `AWAITING_INSTRUCTION`) |
 | any slip with the Owner's instruction | the instructed person or shares | `SPLIT_INSTRUCTION` |
 | separate slips of several persons that add up to the ledger | each person's own slip amount | `SLIP_NAME` |
-| separate slips that do not add up | unresolved | `SLIP_DIFFERENCE` |
+| the same, but only if several forms of one person show separate income | unresolved | `SLIP_OVERLAP_UNKNOWN` |
+| separate slips that do not add up in either reading | unresolved | `SLIP_DIFFERENCE` |
 | slips of several persons, none shows this character | unresolved | `SLIP_CHARACTER_MISSING` |
 | no slip | the recorded tax allocation, as before | `RECORDED_SHARE` |
 | no slip and no allocation | unresolved | `TAX_ALLOCATION_UNKNOWN` |
 
 - The amount always comes from the ledger. A slip that differs is a `MISMATCH`; it never adds or removes income.
-- Two slip classes that show the same income (T5 and RL3) count once per person.
+- Two forms of one person (T5 and RL3, a federal and a provincial slip) may show the same income or separate income. No slip
+  says which, so a person has at least the largest form and at most all forms together. When the largest forms of all persons add
+  up to the ledger, these are the amounts. When the ledger lies above that and within the sum of all forms, the
+  income waits (`SLIP_OVERLAP_UNKNOWN`). The Owner decides it with the split instruction: the same shares on every slip.
 - Slips are told apart by the persons named, the account, the slip class, the jurisdiction and the currency. A second slip
   equal in all five is a `DUPLICATE`: it stays listed and counts once. When a bank really issues two slips of that kind, the
   amounts are summed in one slip that supersedes the first.
 - A slip is compared with the account's income of its currency less the other persons' slips of the same class. Until 9094
   it was compared with the taxpayer's recorded share.
+- When no form shows the account's whole income and all forms together may, the slip is `OVERLAP_UNKNOWN`, not a `MISMATCH`; the
+  difference carries `"overlap": "UNKNOWN"`. It keeps the reconciliation open until the Owner explains the difference.
 - Returns of capital, cost pools and ownership views still use the recorded tax allocation and ownership.
 - A reader who does not see every journal of an account gets `SLIP_PARTIAL_SCOPE` where slip amounts would decide.
 
@@ -39,24 +46,42 @@ instruction. Recorded in BR §12.4.
 |---|---|---|
 | `bnx.tax_slip` | modified (9072) | `other_named_party_id`, `split` (one or two persons, shares total 100), `split_reason` |
 | `bnx.tax_slips_at`, `bnx.tax_slip_owners` | new helpers | current slips with names, owners and duplicate numbering; whose income, or why it is not known |
-| `cmd_record_tax_slip` | modified (9082) | the second name; `SLIP_NAMES_DIFFER` when the names are not exactly the persons the slip's document is filed to, and also while the document is unfiled or its filing is held; an amended slip keeps the second name and, for the same persons, the instruction; a slip is superseded once; an amended slip may change the person |
+| `cmd_record_tax_slip` | modified (9082) | the second name; the persons must be persons, not organizations; `SLIP_NAMES_DIFFER` when the names are not exactly the persons the slip's document is filed to, and also while the document is unfiled or its filing is held; an amended slip keeps the second name and, for the same persons, the instruction; a slip is superseded once; an amended slip may change the person |
 | `cmd_instruct_tax_slip_split` | new, tier 3, app only, CRA group `slips` | the instruction with its reason, or `withdraw`. Each is a new row that supersedes the slip with the same amounts, so earlier answers replay |
 | `q_rp16_tax_income` | modified (9082) | the rule above; `attribution_basis`, `named_party_ids`, `split`; what an AI connection reads is below |
 | `bnx.rpt_b16` | modified (9076) | gives the figures of `q_rp16_tax_income` for the accounts of the report's filters. The person is not an account filter: an account whose slip names the person is covered even if nothing records a share for them, and income nobody is recorded for is listed under `unresolved` |
 | `bnx.rpt_tax_scope` | new helper | the accounts whose documents the person's report expects: a tax allocation in the year, or a slip naming the person |
+| `bnx.ai_tax_all` | new helper | the reader is the app, or the AI connection is consented to every person of the household |
+| `bnx.snapshot_decision` (9009), `q_snapshot_status` (9013), `q_snapshot_list` (9075), `bnx.snapshot_reasons_for` | modified, new helper | what an AI connection reads of saved reports, see below |
+| `bnx.q_report` (9093) | modified | an older definition version answers only the replay of a saved report |
 | `bnx.rpt_rp16_income_v2` (9093), `bnx.rpt_b16_v2` | new, frozen | the income rule and report body released in V2.0-R02. Saved RP-16/2 and RP-17/1 reports use them, so a saved report recomputes to its own bytes after the upgrade |
 | report definition RP-16 | version 3; it states the accounts it covers (`scope_account_currency_ids`) | saved RP-16 reports show `DEFINITION_CHANGED`; a slip or instruction recorded later shows `COVERAGE_CHANGED` |
 
 ### What an AI connection reads
 
-An AI connection is consented to some of the household's persons. Of the slips it reads only those that name such a person.
-Where a slip also names somebody else, the slip's amounts, the ledger amount it is compared with and the recorded
-explanation are left out (null), because together they would show the other person's figures. A slip that names no consented person is not listed or counted. A consented person's own income stays complete.
+The rule (BR-MEM-4): what a connection reads must not change when a slip that names only somebody else is recorded, amended,
+split or withdrawn, unless a consented person's own income changes with it.
+
+| | Consented to every person (`bnx.ai_tax_all`) | Consented to some persons |
+|---|---|---|
+| Own taxable income | as in the app | as in the app; no `attribution_basis`, and the journals of the account's character, not of the person |
+| Income of the account that is not theirs | as in the app | one neutral line `OUTSIDE_CONSENT` per account, currency and character, with the flag `INCOME_OUTSIDE_CONSENT`. It covers income of somebody else and income nobody was given yet, and does not say which. Shown only when the account concerns the person: own income, a recorded tax share of theirs or of nobody, or a slip that names them |
+| Slips | as in the app | those that name a consented person, without the other name. Not compared with the ledger (`PARTIAL_SCOPE`, no differences), because the comparison would show the other slips |
+| `MISSING_EVIDENCE` | no slip of the account | no slip of the account that names them |
+| Accounts the report covers | tax share, slip or split | tax share or slip; not a split on somebody else's slip |
+| Saved RP-16, RP-17, RP-18 | those this connection saved | the same; RP-16 and RP-17 only of the current rules (RP-16 version 3, RP-17 version 2) |
+| Status of saved reports | as in the app | `COVERAGE_CHANGED` of a tax report after any later record, of another report only for a statement |
+
+A tax report the app saved belongs to the household's view and is `NOT_AVAILABLE` to every AI connection. An older definition
+version (RP-16/2, RP-17/1) followed other rules of consent: a live request for one is refused for everybody.
+"Every person" counts all persons of the household, the Owner included. A person added later takes a connection back to the
+second column until the Owner approves a new consent. With the taxpayer named, a connection reads that taxpayer only.
 
 ### Saved RP-16 reports of V2.0-R02
 
 V2.0-R02 saves RP-16 as version 2 and RP-17 as version 1. Both recompute byte for byte after the upgrade, under their own
-version, and show `DEFINITION_CHANGED`. Version 1 of RP-16 was never the current version of a released database, so no
+version, and show `DEFINITION_CHANGED`. An AI connection consented to every person replays its own; one consented to some persons gets
+`NOT_AVAILABLE`. Version 1 of RP-16 was never the current version of a released database, so no
 installed instance holds such a snapshot.
 
 App: task "Split the income of a tax slip" (拆分税单收入), one language at a time.
@@ -67,11 +92,13 @@ AT-BR-S10 `slip_name` (fixture `tests/fixtures/br/S10_slip_name.json`, oracle `b
 read at eight checkpoints for the household and per person, at an earlier ledger version, through the report catalog and by an
 AI host consented to one of the two persons; 24 refusals. AT-BR-S10 `two_taxpayers` and AT-BR-S27 give the same figures as before.
 
-AT-BR-S10 `slip_scope` (fixture `S10_slip_scope.json`, oracle `br-oracle/1.33` `slip_scope()`, written apart from
+AT-BR-S10 `slip_scope` (fixture `S10_slip_scope.json`, oracle `br-oracle/1.34` `slip_scope()`, written apart from
 `slip_names()`, with hand-worked literals): one account with CAD and USD slips of two persons, federal and Quebec slips, an
 account whose slip names a person without a recorded share, income nobody is recorded for, and slips that name a person the AI
 host is not consented to; read by both persons and by the AI host, directly and through the report catalog, with the
-completeness lists. AT-BR-S10 `replay_9089`: reports saved on a V2.0-R02 database (RP-01 to RP-18, both persons), the upgrade,
+completeness lists, and two forms of one person that are separate income, may overlap, or differ in either reading.
+AT-BR-S10 `slip_consent` (fixture `S10_slip_consent.json`, oracle `slip_consent()`): slips in the other person's name are recorded
+and amended one by one; after each, every reply the AI host can read is the same as before. AT-BR-S10 `replay_9089`: reports saved on a V2.0-R02 database (RP-01 to RP-18, both persons), the upgrade,
 new slips, then every saved report is replayed; RP-16 and RP-17 recompute to the saved digest.
 
 ## CRA rules, read 2026-12-22
@@ -90,3 +117,4 @@ new slips, then every saved report is replayed; RP-16 and RP-17 recompute to the
 2. An amended slip keeps the second name when none is given. To give the whole income to one person, instruct 100 for them.
 3. An instruction belongs to one slip. Next year's slip starts without one.
 4. `q_citation_check` knows a two-name slip by its first person only (unchanged).
+5. The shares of a household whose slips may overlap are not proposed; the Owner instructs them.
