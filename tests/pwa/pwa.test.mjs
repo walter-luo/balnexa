@@ -599,7 +599,9 @@ test('AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes an
   const extra = await p.getAttribute('details.add-accounts input[type=checkbox] >> nth=0', 'value');
   await p.check('details.add-accounts input[type=checkbox] >> nth=0');
   await p.click('details.add-accounts button');
-  await p.waitForFunction(() => /may now use 1 more account/.test(document.querySelector('#status').textContent));
+  // the first answer shown decides: a refusal is reported with its text instead of waiting for the success line until the timeout
+  await p.waitForFunction(() => /^status (ok|error)$/.test(document.querySelector('#status').className));
+  assert.match(await statusText(p), /may now use 1 more account/);
   const bal2 = (await (await mcp('tools/call', { name: 'fin_balances_as_of', arguments: { as_of: '2026-12-31' } })).json()).result.structuredContent;
   assert.deepEqual(bal2.balances.map((x) => x.account_currency_id).sort(), [ac.account_currency_id, extra].sort(), 'the added account too');
   await p.waitForSelector('button[data-connection]');

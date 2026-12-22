@@ -5,6 +5,7 @@
 docs/s4/S4_9049_Implementation_Notes.md). Synthetic data only.
 Usage: run_s4_core25.py --server pg16|pg17 [--only PREFIX] [--evidence DIR]"""
 import argparse, json, os, sys, time, traceback
+import psycopg
 import harness as h
 import run_s4_core1 as C1
 import run_s4_core3 as C3
@@ -161,6 +162,47 @@ def t_grant(server, ev):
     check(cash not in before and cash in after and cad in after, f"before {before} after {after}")
     check(g["added"] == [cash] and set(listed["account_currency_ids"]) == {cad, cash}, f"grant {g} listed {listed}")
     return "cash wallet added (cad already there); AI sees it; invisible, AI caller and revoked refused"
+
+
+@test("AT-GRANT-02", "9092 (an account-currency whose UUID holds a Luhn-valid 9-digit run can be added to an AI connection: the "
+                     "audit subject names the added accounts under an id key, where the SIN guard's UUID exemption applies)")
+def t_grant_sin(server, ev):
+    from run_s4_core23 import luhn_uuid
+    H = C20.household(server, "bnx_c25gs")
+    cad = H.cad["account_currency_id"]
+    r = H.cmd(H.owner, "create_account", kind="cash", label="Synthetic wallet", currencies=["CAD"])
+    cash = r["account_currencies"][0]["account_currency_id"]
+    gen = luhn_uuid()                   # made at run time; the UUID is neither written to the evidence nor printed
+    for _ in range(200):
+        u = next(gen)
+        if C4.one(H, "select bnx.sin_json_has(jsonb_build_object('added', jsonb_build_array(%s::text))), "
+                     "bnx.sin_json_has(jsonb_build_object('added_account_currency_ids', jsonb_build_array(%s::text)))", (u, u)) == (True, False):
+            break
+    else:
+        raise AssertionError("no test UUID found")
+    # give the wallet that id: the row and every reference to it, in one transaction without triggers
+    with psycopg.connect(h.dsn(H.server, "postgres", H.db)) as cx:
+        refs = cx.execute("select c.conrelid::regclass::text, a.attname from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid "
+                          "and a.attnum = c.conkey[1] where c.contype = 'f' and c.confrelid = 'bnx.account_currency'::regclass "
+                          "and cardinality(c.conkey) = 1").fetchall()
+        cx.execute("set local session_replication_role = replica")
+        cx.execute("update bnx.account_currency set id = %s where id = %s", (u, cash))
+        moved = sum(cx.execute(f"update {t} set {c} = %s where {c} = %s", (u, cash)).rowcount for t, c in refs)
+        cx.commit()
+    cid, B = ai(H, [cad])
+    g = H.cmd(H.owner, "grant_ai_connection_accounts", connection_id=cid, account_currency_ids=[u])
+    seen = u in [a["account_currency_id"] for a in H.q(B, "ledger_accounts")["accounts"]]
+    keys, same = C4.one(H, "select (select array_agg(k order by k) from jsonb_object_keys(subject) k), "
+                           "subject->'added_account_currency_ids' = jsonb_build_array(%s::text) from bnx_audit.audit_event "
+                           "where command = 'grant_ai_connection_accounts' order by seq desc limit 1", (u,))
+    guarded = expect_err(H.cmd, "SIN_CANDIDATE", H.owner, "grant_ai_connection_accounts", connection_id=cid, account_currency_ids=[u],
+                         note=u.split("-")[-1][:9])
+    H.close()
+    out = {"added": g["added"] == [u], "seen by the AI": seen, "audit subject keys": keys, "audit names the account": same,
+           "references moved": moved, "a SIN-shaped free value": guarded}
+    json.dump(out, open(os.path.join(ev, "AT-GRANT-02.json"), "w"), indent=1, default=str)
+    check(out["added"] and seen and same and keys == ["added_account_currency_ids", "connection_id"], f"{out}")
+    return f"account added and seen by the AI; audit subject keys {keys}; a SIN-shaped free value still refused ({guarded})"
 
 
 @test("AT-ACP-SIN-01", "F-SIN-3; 9049 (an account proposal whose UUID holds a Luhn-valid 9-digit run is approved: the keys of "
