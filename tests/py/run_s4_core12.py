@@ -332,8 +332,8 @@ def t_cat(server, ev):
     # the 12 definitions of 9013 stay exactly as they are; BR V2.0 adds the RP-xx definitions (9062 RP-01, 9063 RP-15, 9064 RP-13,
     # 9075 RP-10 and RP-16); 9076 puts the whole catalog RP-01..RP-18 on bnx.q_report (a new version where one existed);
     # 9077 adds the optional R34 correlation view (R34/1); 9078 adds RP-20/1 (V2.1 CR-07 recurring charges);
-    # 9093 adds RP-17/2 (BR-TAX-5 tagged spending)
-    v2 = sorted(["RP-01/1", "RP-10/1", "RP-13/1", "RP-15/1", "RP-16/1"] + ["RP-01/2", "RP-10/2", "RP-13/2", "RP-15/2", "RP-16/2", "RP-17/2"] +
+    # 9093 adds RP-17/2 (BR-TAX-5 tagged spending); 9094 adds RP-16/3
+    v2 = sorted(["RP-01/1", "RP-10/1", "RP-13/1", "RP-15/1", "RP-16/1"] + ["RP-01/2", "RP-10/2", "RP-13/2", "RP-15/2", "RP-16/2", "RP-16/3", "RP-17/2"] +
                 [f"RP-{n:02d}/1" for n in range(1, 19) if n not in (1, 10, 13, 15, 16)] + ["RP-20/1"])
     check(defs == ["F1/1", "F2/1", "F3/1", "F4/1", "F5/1", "F6/1", "F7/1", "R-BAL/1", "R09/1", "R28/1", "R30/1", "R31/1", "R34/1"] + v2 and fs == 13,
           f"{defs} {fs}")

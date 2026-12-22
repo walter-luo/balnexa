@@ -818,6 +818,8 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.tax_tag", "bnx.category_tax_tag_event", "bnx.journal_taxpayer_event", "bnx.category_tax_tag_at", "bnx.journal_taxpayer_at",
     "bnx.rpt_tagged_spending", "bnx.journal_unresolved_acs", "bnx.install_default_tax_tags", "bnx.cmd_set_category_tax_tag", "bnx.cmd_set_transaction_taxpayer",
     "bnx.q_transaction_taxpayer",
+    # 9094 BR-TAX-2: income by the name on the slip
+    "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.cmd_instruct_tax_slip_split",
 }
 
 

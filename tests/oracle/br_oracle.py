@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.31"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.32"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -91,6 +91,9 @@ ORACLE_VERSION = "br-oracle/1.31"            # 1.1: dated item legs, transfer si
                                             # 1.31: Unresolved Funds explained into a category, or such an explanation undone,
                                             #       makes a saved report stale (AT-BR-S28, S39); an undone explanation nets to
                                             #       zero in tagged spending (AT-BR-S39)
+                                            # 1.32: Owner decision 2026-12-22 on BR-TAX-2: income of an account and year with a
+                                            #       slip belongs to the person the slip names; a slip in two names waits for
+                                            #       the Owner's split; the recorded shares apply only without a slip (AT-BR-S10)
 ZERO = Decimal("0")
 
 
@@ -334,6 +337,8 @@ def expected(fixture):
             out["tax_documents"] = tax_documents(fixture)
             if fixture["tax_income"].get("ai_view"):
                 out["tax_documents_ai"] = tax_documents(fixture, fixture["tax_income"]["ai_view"])
+    if "slip_names" in fixture:
+        out["slip_names"] = slip_names(fixture)
     if "tax_filing" in fixture:
         out["tax_filing"] = tax_filing(fixture)
     if "saved_reports" in fixture:
@@ -1065,15 +1070,125 @@ def ownership_view(fixture, visible=None):
             "eliminated_accounts": sorted(elim)}
 
 
+def _slip_state(steps):
+    """The current tax slips after a list of steps, in the order they were first recorded (BR-TAX-2, 1.30): record; amend
+    (new amounts, and new names when given: the instruction stays only for the same persons); instruct (shares); withdraw."""
+    cur = {}
+    for st in steps:
+        do = st.get("do", "record")
+        if do == "record":
+            cur[st["name"]] = {"account": st["account"], "slip_type": st["slip_type"], "names": sorted([st.get("taxpayer", "P1")] + st.get("others", [])),
+                               "amounts": {c: D(x) for c, x in st["amounts"].items()}, "currency": st.get("currency"), "split": None}
+            continue
+        sl = cur[st["slip"]]
+        if do == "amend":
+            names = sorted([st["taxpayer"]] + st.get("others", [])) if "taxpayer" in st else sl["names"]
+            sl.update(amounts={c: D(x) for c, x in st["amounts"].items()}, split=sl["split"] if names == sl["names"] else None, names=names)
+        else:
+            sl["split"] = {q: D(x) for q, x in st["shares"].items()} if do == "instruct" else None
+    first, out = set(), []
+    for n, sl in cur.items():
+        key = (sl["account"], sl["slip_type"], tuple(sl["names"]))
+        out.append(dict(sl, name=n, duplicate=key in first))
+        first.add(key)
+    return out
+
+
+def _slip_owners(slips, acc, ccy, ch, ledger, hidden=False):
+    """BR-TAX-2 (Owner, 2026-12-22): whose taxable income of one account, currency and character it is, from the year's slips.
+    None: no slip for the account. Else (basis or reason, {person: fraction}): the slips that show the character decide
+    (none does: every slip of the account); a slip's income is its instruction's, else its one named person's; two names
+    without an instruction wait; separate slips of several persons give each their own amount only when these add up to
+    the ledger. Two classes that show the same income count once per person."""
+    mine = [s for s in slips if s["account"] == acc and not s["duplicate"]]
+    if not mine:
+        return None
+    shown = [s for s in mine if ch in s["amounts"] and (s["currency"] or ccy) == ccy]
+    use = shown or mine
+    vec = [s["split"] or ({s["names"][0]: D(100)} if len(s["names"]) == 1 else None) for s in use]
+    if None in vec:
+        return "SLIP_NAMES_SEVERAL", {}
+    basis = "SPLIT_INSTRUCTION" if any(s["split"] for s in use) else "SLIP_NAME"
+    if all(v == vec[0] for v in vec):
+        return basis, {q: x / 100 for q, x in vec[0].items()}
+    if not shown:
+        return "SLIP_CHARACTER_MISSING", {}
+    if hidden:
+        return "SLIP_PARTIAL_SCOPE", {}
+    per = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for s, v in zip(use, vec):
+        for q, x in v.items():
+            per[q][s["slip_type"]] += s["amounts"][ch] * x / 100
+    part = {q: max(t.values()) for q, t in per.items()}
+    if sum(part.values()) != ledger or not ledger:
+        return "SLIP_DIFFERENCE", {}
+    return basis, {q: x / ledger for q, x in part.items() if x}
+
+
+def slip_names(fixture):
+    """AT-BR-S10 slip_name (BR-TAX-2, 1.30): interest and dividends of one year on accounts with recorded tax shares; the slips
+    are recorded, instructed, withdrawn and amended step by step. At every checkpoint, for the full view and for one
+    taxpayer: taxable income per person and account with its basis, what stays unresolved and why, and each slip's
+    status against the account's income less the other persons' slips of the same class. A person sees an unresolved amount
+    only when a slip of the account names them, or, without a slip, when a tax share is recorded for them or for nobody."""
+    sn = fixture["slip_names"]
+    led = defaultdict(lambda: ZERO)
+    for i in sn["income"]:
+        led[(i["account"], i["character"])] += D(i["amount"])
+    m = lambda x: f"{x.quantize(D('0.01'))}"  # noqa: E731
+    out = {}
+    for cp in sn["checkpoints"]:
+        slips = _slip_state(sn["steps"][:cp["after"]])
+        taxable, unresolved, basis, seen_by = {}, {}, {}, {}
+        for (acc, ch), amt in sorted(led.items()):
+            o = _slip_owners(slips, acc, "CAD", ch, amt)
+            if o is None:
+                sh = {q: D(x) / 100 for q, x in sn["allocations"].get(acc, {}).items()}
+                if not sh:
+                    unresolved[f"{acc}|TAX_ALLOCATION_UNKNOWN|{ch}"], seen_by[acc] = m(amt), None
+                o = ("RECORDED_SHARE", sh)
+            elif not o[1]:
+                unresolved[f"{acc}|{o[0]}|{ch}"] = m(amt)
+                seen_by[acc] = {q for s in slips if s["account"] == acc and not s["duplicate"] for q in s["names"]}
+            for q, f in o[1].items():
+                taxable[f"{q}|{acc}|{ch}"], basis[f"{q}|{acc}|{ch}"] = m(amt * f), o[0]
+        status, wait = {}, {}
+        for s in slips:
+            k = f"{s['name']}"
+            if s["duplicate"]:
+                status[k] = "DUPLICATE"
+                continue
+            other = defaultdict(lambda: ZERO)
+            for x in slips:
+                if x is not s and not x["duplicate"] and (x["account"], x["slip_type"]) == (s["account"], s["slip_type"]):
+                    for c, v in x["amounts"].items():
+                        other[c] += v
+            chars = set(s["amounts"]) | {c for a, c in led if a == s["account"]}
+            status[k] = "MATCHED" if all(led.get((s["account"], c), ZERO) - other[c] == s["amounts"].get(c, ZERO) for c in chars) else "MISMATCH"
+            wait[k] = "SPLIT_INSTRUCTION" if s["split"] else "SLIP_NAME" if len(s["names"]) == 1 else "AWAITING_INSTRUCTION"
+        missing = sorted({"|".join(k.split("|")[:2]) for k, b in basis.items() if b == "RECORDED_SHARE"})
+        full = {"taxable": taxable, "basis": basis, "unresolved": unresolved, "slips": status, "attribution": wait, "missing": missing}
+        who = cp.get("taxpayer")
+        if who:
+            mine = {s["name"] for s in slips if who in s["names"] or who in (s["split"] or {})}
+            full = {"taxable": {k: x for k, x in taxable.items() if k.startswith(who + "|")}, "basis": {k: x for k, x in basis.items() if k.startswith(who + "|")},
+                    "unresolved": {k: x for k, x in unresolved.items() if seen_by[k.split("|")[0]] is None or who in seen_by[k.split("|")[0]]},
+                    "slips": {k: x for k, x in status.items() if k in mine}, "attribution": {k: x for k, x in wait.items() if k in mine},
+                    "missing": [k for k in missing if k.startswith(who + "|")]}
+        out[cp["name"]] = {k: dict(sorted(v.items())) if isinstance(v, dict) else v for k, v in full.items()}
+    return out
+
+
 def tax_income(fixture, visible=None, year=None):
     """BR-TAX-1, BR-TAX-2, BR-TAX-3, BR-INV-2 (AT-BR-S27, AT-BR-S10). Income items of a calendar tax year (recorded
     distributions; interest journals): a return of capital is not income and reduces the taxpayer's average-cost pool
     (a pool turning negative is flagged ACB_NEGATIVE, not reset); an unknown character goes to review; a registered regime
-    keeps the income outside taxable income (it stays in the economic view); taxable income is attributed by the tax
-    allocation recorded for the item's date only: none is unresolved, a part not allocated stays unresolved, never split.
+    keeps the income outside taxable income (it stays in the economic view); taxable income of an account and year with a slip
+    is attributed by the slip (_slip_owners, 1.30), otherwise, like a return of capital always, by the tax allocation
+    recorded for the item's date only: none is unresolved, a part not allocated stays unresolved, never split.
     Foreign amounts are converted on the tax basis of the item's date, per taxpayer share, half-even to the cent. A slip
-    is compared with the ledger by character and never adds income; a second slip of the same taxpayer, account and class
-    that does not supersede is DUPLICATE; taxable income on an account with no slip is MISSING_EVIDENCE. As in every
+    is compared with the account's income by character less the slips of the same class in other names, and never adds
+    income; a second slip of the same persons, account and class that does not supersede is DUPLICATE; taxable income on an account with no slip is MISSING_EVIDENCE. As in every
     report, a journal counts only when every account line of it is visible; a slip on an account with a journal of the
     year out of view is PARTIAL_SCOPE."""
     from decimal import ROUND_HALF_EVEN
@@ -1100,8 +1215,15 @@ def tax_income(fixture, visible=None, year=None):
     items = [dict(d) for d in ti.get("distributions", [])]
     items += [dict(i, kind="interest", character="interest") for i in ti.get("interest", [])]
     in_year = [d for d in items if d["date"][:4] == y and lines(d) <= vis]          # every account line visible
+    recorded = [x for x in ti.get("slips", []) if str(x.get("tax_year", ti["tax_year"])) == y and x["account"] in vis]
+    hidden = {x["account"] for x in ti.get("lots", []) + items if x["date"][:4] == y and not lines(x) <= vis}
+    state = _slip_state([dict(x, name=str(n)) for n, x in enumerate(recorded)])
+    led_all = defaultdict(lambda: ZERO)
+    for d in in_year:
+        if regime.get(d["account"]) == "taxable" and d["character"] != "unknown":
+            led_all[(d["account"], d["character"])] += D(d["amount"])
     taxable, roc, outside, review, unresolved, economic, totals = (defaultdict(lambda: ZERO) for _ in range(7))
-    fx_missing = set()
+    fx_missing, no_slip = set(), defaultdict(lambda: ZERO)
     for d in in_year:
         acc, ch, amt = d["account"], d["character"], D(d["amount"])
         reg = regime.get(acc)
@@ -1115,6 +1237,15 @@ def tax_income(fixture, visible=None, year=None):
             outside[f"{acc}|NOT_TAXABLE_REGIME:{reg}|{ch}"] += amt
         else:
             sh_ = shares(acc, d["date"])
+            if ch != "return_of_capital":
+                for p, sh in sh_.items():
+                    no_slip[(p, acc)] += amt * D(sh) / 100
+                own = _slip_owners(state, acc, cur_of[acc], ch, led_all[(acc, ch)], acc in hidden)
+                if own and not own[1]:
+                    unresolved[f"{acc}|{own[0]}|{ch}"] += amt
+                    continue
+                if own:
+                    sh_ = {p: f * 100 for p, f in own[1].items()}
             if not sh_:
                 unresolved[f"{acc}|TAX_ALLOCATION_UNKNOWN|{ch}"] += amt
             rest = 100 - sum((D(x) for x in sh_.values()), ZERO)
@@ -1150,48 +1281,40 @@ def tax_income(fixture, visible=None, year=None):
                      "return_of_capital": m(x["roc"]) if x["roc"] else None, "status": "ACB_NEGATIVE" if x["acb"] < 0 else "OK"}
                  for k, x in sorted(pools.items())}
 
-    def slips(recorded):
+    def slips(state):
         out = {}
-        by_acc = defaultdict(dict)
-        for k, x in taxable.items():
-            p, acc, ch = k.split("|")
-            by_acc[(p, acc)][ch] = x
-        for k, x in roc.items():
-            p, acc = k.split("|")
-            by_acc[(p, acc)]["return_of_capital"] = x
-        seen, first = set(), set()
-        hidden = {x["account"] for x in ti.get("lots", []) + items if x["date"][:4] == y and not lines(x) <= vis}
-        for sl in recorded:
-            p = sl.get("taxpayer", "P1")
-            key = f"{p}|{sl['account']}|{sl['slip_type']}"
-            seen.add((p, sl["account"]))
-            if key in first:                    # a second slip of the same taxpayer, account and class
-                n = 2
-                while f"{key}#{n}" in out:
-                    n += 1
-                out[f"{key}#{n}"] = "DUPLICATE"
+        for sl in state:
+            key = base = f"{sl['names'][0]}|{sl['account']}|{sl['slip_type']}"
+            n = 1
+            while key in out:                   # a second slip of the same persons, account and class
+                n += 1
+                key = f"{base}#{n}"
+            if sl["duplicate"]:
+                out[key] = "DUPLICATE"
                 continue
-            first.add(key)
             if sl["account"] in hidden:        # a journal of the year on this account is out of view: no comparison
                 out[key] = "PARTIAL_SCOPE"
                 continue
-            led = by_acc.get((p, sl["account"]), {})
-            chars = set(led) | set(sl["amounts"])
-            ok = all(led.get(c, ZERO) == D(sl["amounts"].get(c, "0")) for c in chars)
+            other = defaultdict(lambda: ZERO)
+            for x in state:
+                if x is not sl and not x["duplicate"] and (x["account"], x["slip_type"]) == (sl["account"], sl["slip_type"]):
+                    for c, v in x["amounts"].items():
+                        other[c] += v
+            chars = set(sl["amounts"]) | {c for a, c in led_all if a == sl["account"]}
+            ok = all(led_all.get((sl["account"], c), ZERO) - other[c] == sl["amounts"].get(c, ZERO) for c in chars)
             out[key] = "MATCHED" if ok else "MISMATCH"
-        for (p, acc), led in sorted(by_acc.items()):
-            if (p, acc) not in seen and any(c != "return_of_capital" and x for c, x in led.items()):
+        for (p, acc), x in sorted(no_slip.items()):
+            if x and acc not in {sl["account"] for sl in state}:
                 out[f"{p}|{acc}"] = "MISSING_EVIDENCE"
         return dict(sorted(out.items()))
 
-    recorded = [x for x in ti.get("slips", []) if str(x.get("tax_year", ti["tax_year"])) == y and x["account"] in vis]
     return {"pools": pools_out, "taxable": {k: m(x) for k, x in sorted(taxable.items())},
             "totals": {k: (None if k in fx_missing else m(x)) for k, x in sorted(totals.items())},
             "roc": {k: m(x) for k, x in sorted(roc.items())},
             "outside": {k: m(x) for k, x in sorted(outside.items())}, "review": {k: m(x) for k, x in sorted(review.items())},
             "unresolved": {k: m(x) for k, x in sorted(unresolved.items())},
             "economic": {k: m(x) for k, x in sorted(economic.items())},
-            "slips_before": slips([]), "slips_after": slips(recorded)}
+            "slips_before": slips([]), "slips_after": slips(state)}
 
 
 def tax_documents(fixture, visible=None):

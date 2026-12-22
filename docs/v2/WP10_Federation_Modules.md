@@ -55,7 +55,7 @@ it deletes nothing and changes no posted figure.
 | Group | Tools |
 |---|---|
 | master `CRA` | the CRA module flag of the configuration version (installer activation, as before) |
-| `slips` | `cmd_record_tax_slip`, `q_rp16_tax_income`, RP-16 |
+| `slips` | `cmd_record_tax_slip`, `cmd_instruct_tax_slip_split` (9094), `q_rp16_tax_income`, RP-16 |
 | `tax_package` | `cmd_file_tax_document`, `q_tax_documents`, `cmd_create_tax_package`, `q_tax_package`, RP-17 |
 | `cost_pools` | `cmd_record_tax_regime`, `q_tax_cost_pools` |
 

@@ -80,6 +80,7 @@
     "bnx.cmd_record_lot_disposal",
     "bnx.cmd_record_distribution",
     "bnx.cmd_record_tax_slip",
+    "bnx.cmd_instruct_tax_slip_split",
     "bnx.cmd_file_tax_document",
     "bnx.cmd_create_tax_package",
     "bnx.q_transaction_taxpayer",

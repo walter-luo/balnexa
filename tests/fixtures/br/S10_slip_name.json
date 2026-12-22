@@ -1,0 +1,409 @@
+{
+ "accounts": {
+  "G": {
+   "currency": "CAD",
+   "institution": "Synthetic Broker One",
+   "kind": "investment"
+  },
+  "J1": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 1",
+   "kind": "bank_deposit"
+  },
+  "J2": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 2",
+   "kind": "bank_deposit"
+  },
+  "J3": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 3",
+   "kind": "bank_deposit"
+  },
+  "J4": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 4",
+   "kind": "bank_deposit"
+  },
+  "J5": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 5",
+   "kind": "bank_deposit"
+  },
+  "J6": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 6",
+   "kind": "bank_deposit"
+  },
+  "J7": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 7",
+   "kind": "bank_deposit"
+  },
+  "J8": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 8",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {},
+ "description": "AT-BR-S10 slip_name (Owner decision 2026-12-22): the income of an account and year belongs to the person named on its tax slip, whatever tax shares are recorded; a slip in two names waits for the Owner's split instruction; separate slips in two names give each person the amount on their own slip only when they add up to the ledger; recorded shares apply only to an account without a slip.",
+ "events": [],
+ "literal": {
+  "slip_names.amended.basis.P2|J2|interest": "SPLIT_INSTRUCTION",
+  "slip_names.amended.slips.S1B": "DUPLICATE",
+  "slip_names.amended.taxable.P2|J1|interest": "66.67",
+  "slip_names.as_issued.basis.P1|J6|interest": "RECORDED_SHARE",
+  "slip_names.as_issued.slips.S8": "MISMATCH",
+  "slip_names.as_issued.taxable.P1|J1|interest": "100.00",
+  "slip_names.as_issued.taxable.P1|J8|interest": "100.00",
+  "slip_names.as_issued.taxable.P2|J4|interest": "55.00",
+  "slip_names.as_issued.unresolved.G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+  "slip_names.as_issued.unresolved.J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+  "slip_names.as_issued.unresolved.J5|SLIP_DIFFERENCE|interest": "100.00",
+  "slip_names.as_issued.unresolved.J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00",
+  "slip_names.final.basis.P2|J3|interest": "SLIP_NAME",
+  "slip_names.final.taxable.P2|J5|interest": "60.00",
+  "slip_names.final.unresolved.J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+  "slip_names.instructed.taxable.P1|J2|interest": "120.00",
+  "slip_names.instructed.taxable.P2|J2|interest": "80.00",
+  "slip_names.instructed.taxable.P2|J3|interest": "100.00",
+  "slip_names.no_slips.taxable.P1|J1|interest": "70.00"
+ },
+ "slip_names": {
+  "allocations": {
+   "J1": {
+    "P1": "70",
+    "P2": "30"
+   },
+   "J2": {
+    "P1": "50",
+    "P2": "50"
+   },
+   "J5": {
+    "P1": "50",
+    "P2": "50"
+   },
+   "J6": {
+    "P1": "50",
+    "P2": "50"
+   },
+   "J8": {
+    "P2": "100"
+   }
+  },
+  "checkpoints": [
+   {
+    "after": 0,
+    "name": "no_slips"
+   },
+   {
+    "after": 12,
+    "name": "as_issued"
+   },
+   {
+    "after": 12,
+    "name": "as_issued_P2",
+    "taxpayer": "P2"
+   },
+   {
+    "after": 14,
+    "name": "instructed"
+   },
+   {
+    "after": 17,
+    "name": "amended"
+   },
+   {
+    "after": 20,
+    "name": "final"
+   },
+   {
+    "after": 20,
+    "name": "final_P1",
+    "taxpayer": "P1"
+   },
+   {
+    "after": 20,
+    "name": "final_P2",
+    "taxpayer": "P2"
+   }
+  ],
+  "effective_from": "2025-01-01",
+  "income": [
+   {
+    "account": "J1",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J2",
+    "amount": "120.00",
+    "character": "interest",
+    "date": "2025-06-30"
+   },
+   {
+    "account": "J2",
+    "amount": "80.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J3",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J4",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J5",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J6",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J7",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "J8",
+    "amount": "100.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "G",
+    "amount": "30.00",
+    "character": "interest",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "G",
+    "amount": "20.00",
+    "character": "eligible_dividend",
+    "date": "2025-09-30"
+   }
+  ],
+  "instruments": {
+   "S": "5a11e0a1-0000-4000-8000-000000000021"
+  },
+  "parties": {
+   "P1": "Synthetic Taxpayer One",
+   "P2": "Synthetic Taxpayer Two"
+  },
+  "regimes": {
+   "G": "taxable",
+   "J1": "taxable",
+   "J2": "taxable",
+   "J3": "taxable",
+   "J4": "taxable",
+   "J5": "taxable",
+   "J6": "taxable",
+   "J7": "taxable",
+   "J8": "taxable"
+  },
+  "steps": [
+   {
+    "account": "J1",
+    "amounts": {
+     "interest": "100.00"
+    },
+    "do": "record",
+    "name": "S1",
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J2",
+    "amounts": {
+     "interest": "200.00"
+    },
+    "do": "record",
+    "name": "S2",
+    "others": [
+     "P2"
+    ],
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J3",
+    "amounts": {
+     "interest": "100.00"
+    },
+    "do": "record",
+    "name": "S3",
+    "others": [
+     "P2"
+    ],
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J4",
+    "amounts": {
+     "interest": "45.00"
+    },
+    "do": "record",
+    "name": "S4A",
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J4",
+    "amounts": {
+     "interest": "55.00"
+    },
+    "do": "record",
+    "name": "S4B",
+    "slip_type": "T5",
+    "taxpayer": "P2"
+   },
+   {
+    "account": "J4",
+    "amounts": {
+     "interest": "45.00"
+    },
+    "do": "record",
+    "name": "S4C",
+    "slip_type": "RL3",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J4",
+    "amounts": {
+     "interest": "55.00"
+    },
+    "do": "record",
+    "name": "S4D",
+    "slip_type": "RL3",
+    "taxpayer": "P2"
+   },
+   {
+    "account": "J5",
+    "amounts": {
+     "interest": "40.00"
+    },
+    "do": "record",
+    "name": "S5A",
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "J5",
+    "amounts": {
+     "interest": "50.00"
+    },
+    "do": "record",
+    "name": "S5B",
+    "slip_type": "T5",
+    "taxpayer": "P2"
+   },
+   {
+    "account": "J8",
+    "amounts": {
+     "interest": "90.00"
+    },
+    "do": "record",
+    "name": "S8",
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "G",
+    "amounts": {
+     "interest": "10.00"
+    },
+    "do": "record",
+    "name": "SGA",
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "account": "G",
+    "amounts": {
+     "interest": "20.00"
+    },
+    "do": "record",
+    "name": "SGB",
+    "slip_type": "T5",
+    "taxpayer": "P2"
+   },
+   {
+    "do": "instruct",
+    "shares": {
+     "P1": "60",
+     "P2": "40"
+    },
+    "slip": "S2"
+   },
+   {
+    "do": "instruct",
+    "shares": {
+     "P2": "100"
+    },
+    "slip": "S3"
+   },
+   {
+    "amounts": {
+     "interest": "201.00"
+    },
+    "do": "amend",
+    "slip": "S2"
+   },
+   {
+    "account": "J1",
+    "amounts": {
+     "interest": "100.00"
+    },
+    "do": "record",
+    "name": "S1B",
+    "slip_type": "T5",
+    "taxpayer": "P1"
+   },
+   {
+    "do": "instruct",
+    "shares": {
+     "P1": "33.33",
+     "P2": "66.67"
+    },
+    "slip": "S1"
+   },
+   {
+    "do": "withdraw",
+    "slip": "S2"
+   },
+   {
+    "amounts": {
+     "interest": "100.00"
+    },
+    "do": "amend",
+    "slip": "S3",
+    "taxpayer": "P2"
+   },
+   {
+    "amounts": {
+     "interest": "60.00"
+    },
+    "do": "amend",
+    "slip": "S5B"
+   }
+  ],
+  "tax_year": 2025
+ }
+}

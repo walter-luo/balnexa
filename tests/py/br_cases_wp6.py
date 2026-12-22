@@ -4,7 +4,8 @@
 registered accounts of one taxpayer, a reinvested distribution and a return of capital (q_tax_cost_pools), RP-16 tax
 income of a calendar year (q_rp16_tax_income, 9072) and a slip that reconciles to ledger income and adds none.
 AT-BR-S10: two taxpayers, a joint account allocated for one year and not the next, two currencies, a duplicate and a
-missing slip, and an assessment with its reassessment in the tax document index (q_tax_documents, 9073). AT-BR-S36: filing
+missing slip, and an assessment with its reassessment in the tax document index (q_tax_documents, 9073); income by the name on the slip and
+the Owner's split instruction (slip_name, 9094). AT-BR-S36: filing
 on arrival by the printed name and the tax package of one taxpayer-year (9074).
 Expected values come only from tests/oracle/br_oracle.py."""
 from datetime import date, timedelta
@@ -314,6 +315,173 @@ def s10_two_taxpayers(server, fx, exp):
             taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
         keys = sorted(want)
         R.compare(want, act, keys)
+        return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
+    finally:
+        H.close()
+
+
+def _slip_view(H, cred, names, slip_name, year, **q):
+    """q_rp16_tax_income in the shape of br_oracle.slip_names(): slips by their fixture name through every revision."""
+    r = H.q(cred, "rp16_tax_income", tax_year=year, **q)
+    key = lambda t: f"{names[t['taxpayer_party_id']]}|{names[t['account_currency_id']]}|{t['tax_character']}"  # noqa: E731
+    kept = [s for s in r["slips"] if s["status"] != "MISSING_EVIDENCE"]
+    out = {"taxable": {key(t): _m(t["amount"]) for t in r["taxable"]}, "basis": {key(t): t["attribution_basis"] for t in r["taxable"]},
+           "unresolved": {f"{names[t['account_currency_id']]}|{t['reason']}|{t['tax_character']}": _m(t["amount"]) for t in r["unresolved"]},
+           "slips": {slip_name[s["slip_id"]]: s["status"] for s in kept},
+           "attribution": {slip_name[s["slip_id"]]: s["attribution_basis"] for s in kept if s["status"] != "DUPLICATE"}}
+    out = {k: dict(sorted(x.items())) for k, x in out.items()}
+    out["missing"] = sorted(f"{names[s['taxpayer_party_id']]}|{names[s['account_id']]}" for s in r["slips"] if s["status"] == "MISSING_EVIDENCE")
+    return out, r
+
+
+@R.case("AT-BR-S10", "slip_name", "S10_slip_name.json")
+def s10_slip_name(server, fx, exp):
+    """Owner decision 2026-12-22: the bank's slip says whose income it is; joint ownership and recorded tax shares do not
+    split it. J1 (recorded 70/30) with a slip in one name is all that person's; J2 in two names is unresolved until the
+    Owner instructs 60/40, stays split when the slip is amended and is unresolved again when the instruction is withdrawn;
+    J4 has one slip per person (and their RL3 copies: counted once); J5's two slips do not add up to the ledger until one
+    is amended; J6 has no slip and keeps its recorded shares; J7 has neither; J8's slip differs from the ledger and is a
+    MISMATCH, the income still its person's. The same reads for one taxpayer and for an AI host consented to P1 only, and
+    the refusals. Expected: br_oracle.slip_names()."""
+    sn, e = fx["slip_names"], exp["slip_names"]
+    y = sn["tax_year"]
+    H = W2.world(server, fx)
+    try:
+        party, names, acc_id = _setup_tax_world(H, sn)
+        for i in sn["income"]:
+            ac = H.acs[i["account"]]
+            cat = W2.category(H, "income", f"Income {i['account']}", ac["currency"])
+            j = W2.post(H, "interest_income" if i["character"] == "interest" else "investment_income", i["date"],
+                        [W2.line(H, ac["ledger_account_id"], ac["currency"], i["amount"]), W2.line(H, cat, ac["currency"], -Decimal(i["amount"]))],
+                        "Synthetic income")["journal_id"]
+            if i["character"] != "interest":
+                H.cmd(H.owner, "record_distribution", account_currency_id=ac["account_currency_id"], instrument_id=sn["instruments"]["S"],
+                      kind="cash", tax_character=i["character"], paid_on=i["date"], amount=i["amount"], journal_id=j,
+                      evidence_ref={"doc": "synthetic-distribution-notice"})
+        with H.definer() as cx:
+            nj0 = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0]
+
+        slip, slip_name, spec, basis = {}, {}, {}, []
+
+        def record(st):
+            if st["do"] in ("record", "amend"):
+                n = st.get("name") or st["slip"]
+                old = spec.get(n, {})
+                sp = dict(old, **{k: v for k, v in st.items() if k in ("account", "slip_type", "taxpayer", "amounts")})
+                kw = dict(taxpayer_party_id=party[sp["taxpayer"]], tax_year=y, slip_type=sp["slip_type"], account_id=acc_id[sp["account"]],
+                          currency="CAD", amounts=sp["amounts"], evidence_ref={"doc": f"synthetic-slip-{n}"})
+                if st.get("others"):
+                    kw["other_named_party_id"] = party[st["others"][0]]
+                if st["do"] == "amend":
+                    kw["supersedes_slip_id"] = slip[n]
+                spec[n] = sp
+                r = H.cmd(H.owner, "record_tax_slip", **kw)
+            elif st["do"] == "instruct":
+                n, sh = st["slip"], sorted(st["shares"].items())
+                kw = dict(first_party_id=party[sh[0][0]], first_share=sh[0][1], reason="Synthetic instruction of the Owner")
+                if len(sh) == 2:
+                    kw.update(second_party_id=party[sh[1][0]], second_share=sh[1][1])
+                r = H.cmd(H.owner, "instruct_tax_slip_split", slip_id=slip[n], **kw)
+            else:
+                n = st["slip"]
+                r = H.cmd(H.owner, "instruct_tax_slip_split", slip_id=slip[n], withdraw=True)
+            old_id = slip.get(n)
+            slip[n] = r["slip_id"]; slip_name[r["slip_id"]] = n
+            basis.append(f"{n}:{r['attribution_basis']}")
+            return old_id
+
+        act, want, done, revised, version_at = {}, {}, 0, [], {}
+        for cp in sn["checkpoints"]:
+            while done < cp["after"]:
+                o = record(sn["steps"][done])
+                if o:
+                    revised.append(o)
+                done += 1
+            got, rep = _slip_view(H, H.owner, names, slip_name, y, **({"taxpayer_party_id": party[cp["taxpayer"]]} if cp.get("taxpayer") else {}))
+            for k in e[cp["name"]]:
+                act[f"{cp['name']}.{k}"] = got[k]; want[f"{cp['name']}.{k}"] = e[cp["name"]][k]
+            version_at[cp["name"]] = rep["ledger_version"]
+        act["result_basis"] = basis[12:]
+        want["result_basis"] = ["S2:SPLIT_INSTRUCTION", "S3:SPLIT_INSTRUCTION", "S2:SPLIT_INSTRUCTION", "S1B:SLIP_NAME", "S1:SPLIT_INSTRUCTION",
+                                "S2:AWAITING_INSTRUCTION", "S3:SLIP_NAME", "S5B:SLIP_NAME"]
+        # an earlier recorded revision still answers as it did (the slips as issued, before any instruction)
+        old, _ = _slip_view(H, H.owner, names, slip_name, y, ledger_version=version_at["as_issued"])
+        for k in e["as_issued"]:
+            act[f"as_of_version.{k}"] = old[k]; want[f"as_of_version.{k}"] = e["as_issued"][k]
+        with H.definer() as cx:
+            act["posts_nothing"] = cx.execute("select count(*) from bnx.journal_entry").fetchone()[0] - nj0
+        want["posts_nothing"] = 0
+
+        # the report catalog answers with the new definition and the same figures
+        rp = H.q(H.owner, "report", report_code="RP-16", tax_year=y, taxpayer_party_id=party["P2"])
+        act["report.version"] = rp["definition_version"]; want["report.version"] = 3
+        act["report.taxable"] = {f"P2|{names[t['account_currency_id']]}|{t['tax_character']}": [_m(t["amount"]), t["attribution_basis"]]
+                                 for t in sorted((x for x in rp["rows"] if x["row_kind"] == "income"), key=lambda t: (names[t["account_currency_id"]], t["tax_character"]))}
+        f2 = e["final_P2"]
+        want["report.taxable"] = {k: [v, f2["basis"][k]] for k, v in sorted(f2["taxable"].items())}
+
+        act["report.unattributed"] = {f"{names[t['account_currency_id']]}|{t['reason']}|{t['tax_character']}": _m(t["amount"])
+                                      for t in rp["extras"]["unattributed"]}
+        want["report.unattributed"] = {k: v for k, v in f2["unresolved"].items() if "TAX_ALLOCATION_UNKNOWN" in k}
+        act["report.unresolved"] = {f"{names[t['account_currency_id']]}|{t['reason']}|{t['tax_character']}": _m(t["amount"])
+                                    for t in rp["extras"]["unresolved"]}
+        want["report.unresolved"] = {k: v for k, v in f2["unresolved"].items() if "TAX_ALLOCATION_UNKNOWN" not in k}
+        for k in ("report.unattributed", "report.unresolved"):
+            act[k] = dict(sorted(act[k].items()))
+        act["report.flags"] = "ATTRIBUTION_UNRESOLVED" in rp["completeness"]["flags"]; want["report.flags"] = True
+
+        # an AI host that sees every account but is consented to P1 only: P1's view, and no trace of P2 on a slip
+        _, bearer = tax_ai(H, [a["account_currency_id"] for a in H.acs.values()], [party["P1"]])
+        ai, rai = _slip_view(H, bearer, names, slip_name, y)
+        for k in e["final_P1"]:
+            act[f"ai.{k}"] = ai[k]; want[f"ai.{k}"] = e["final_P1"][k]
+        act["ai.names_P2"] = party["P2"] in str(rai); want["ai.names_P2"] = False
+        act["ai.veiled_differences"] = sorted({names[s["account_id"]] for s in rai["slips"] for d in s["differences"] if "ledger" not in d})
+        want["ai.veiled_differences"] = ["G"]              # the ledger side there would show P2's slip
+
+        # the names on a filed document are the names of its slip
+        jd = C5.discover(H, "synthetic-joint-t5", name="T5 joint.pdf", module="TAX")
+        C5.verdict(H, jd, "%064x" % 41, cls="T5", tax={"tax_year": y, "printed_names": [sn["parties"][p] for p in ("P1", "P2")],
+                                                      "issuer_name": "Synthetic Bank 6", "amount": "100.00", "currency": "CAD"})
+        doc = dict(tax_year=y, slip_type="T5", account_id=acc_id["J6"], currency="CAD", amounts={"interest": "100.00"}, discovery_id=jd)
+        base = dict(first_party_id=party["P1"], first_share="60", second_party_id=party["P2"], second_share="40", reason="Synthetic")
+        neg = {}
+
+        def refuse(label, code, cred, name, **kw):
+            neg[label] = C1.expect_err(H.cmd, code, cred, name, **kw)
+
+        INS, REC = "instruct_tax_slip_split", "record_tax_slip"
+        refuse("one name of a document filed to two", "SLIP_NAMES_DIFFER", H.owner, REC, taxpayer_party_id=party["P1"], **doc)
+        j6 = H.cmd(H.owner, REC, taxpayer_party_id=party["P1"], other_named_party_id=party["P2"], **doc)
+        act["document_slip"] = j6["attribution_basis"]; want["document_slip"] = "AWAITING_INSTRUCTION"
+        refuse("a second slip of the same document for the other name", "SLIP_NAMES_DIFFER", H.owner, REC, taxpayer_party_id=party["P2"],
+               other_named_party_id=party["P1"], **doc)
+        refuse("the same person named twice", "VALIDATION_FAILED", H.owner, REC, taxpayer_party_id=party["P1"], other_named_party_id=party["P1"],
+               **{k: v for k, v in doc.items() if k != "discovery_id"})
+        refuse("an unknown second person", "VALIDATION_FAILED", H.owner, REC, taxpayer_party_id=party["P1"], other_named_party_id=acc_id["J1"],
+               **{k: v for k, v in doc.items() if k != "discovery_id"})
+        refuse("a slip superseded twice", "VALIDATION_FAILED", H.owner, REC, taxpayer_party_id=party["P1"], tax_year=y, slip_type="T5",
+               account_id=acc_id["J2"], currency="CAD", amounts={"interest": "200.00"}, supersedes_slip_id=next(o for o in revised if slip_name[o] == "S2"))
+        refuse("instruction from an AI host", "FORBIDDEN_CHANNEL", bearer, INS, slip_id=slip["S2"], **base)
+        refuse("instruction by a member", "FORBIDDEN_ROLE", H.member, INS, slip_id=slip["S2"], **base)
+        for label, ch in (("shares below 100", {"second_share": "39.99"}), ("shares above 100", {"first_share": "60.01"}),
+                          ("a zero share", {"first_share": "100", "second_share": "0"}), ("a negative share", {"first_share": "140", "second_share": "-40"}),
+                          ("three decimals", {"first_share": "60.001", "second_share": "39.999"}), ("no share", {"first_share": None}),
+                          ("no reason", {"reason": None}), ("the same person twice", {"second_party_id": party["P1"]}),
+                          ("an unknown person", {"second_party_id": acc_id["J1"]}), ("a share without its person", {"second_party_id": None}),
+                          ("one person below 100", {"second_party_id": None, "second_share": None}), ("withdraw with shares", {"withdraw": True})):
+            refuse(label, "VALIDATION_FAILED", H.owner, INS, slip_id=slip["S2"], **{k: v for k, v in dict(base, **ch).items() if v is not None})
+        refuse("withdraw without an instruction", "VALIDATION_FAILED", H.owner, INS, slip_id=slip["S2"], withdraw=True)
+        refuse("a superseded slip", "VALIDATION_FAILED", H.owner, INS, slip_id=revised[0], **base)
+        refuse("a duplicate slip", "VALIDATION_FAILED", H.owner, INS, slip_id=slip["S1B"], **base)
+        refuse("an unknown slip", "NOT_FOUND", H.owner, INS, slip_id=acc_id["J1"], **base)
+        after, _ = _slip_view(H, H.owner, names, dict(slip_name, **{j6["slip_id"]: "S6"}), y)
+        act["j6_waits"] = after["unresolved"].get("J6|SLIP_NAMES_SEVERAL|interest"); want["j6_waits"] = "100.00"
+        act["refusals_change_nothing"] = after["taxable"] == {k: v for k, v in e["final"]["taxable"].items() if "|J6|" not in k}
+        want["refusals_change_nothing"] = True
+        H.cmd(H.owner, "set_cra_features", slips=False)
+        refuse("CRA slips switched off", "SCOPE_DISABLED", H.owner, INS, slip_id=slip["S2"], **base)
+        R.compare(want, act, sorted(want))
         return {"expected": want, "actual": act, "negative": neg, "db": H.br_db, "schema_version": R.schema_version(server, H.br_db)}
     finally:
         H.close()
