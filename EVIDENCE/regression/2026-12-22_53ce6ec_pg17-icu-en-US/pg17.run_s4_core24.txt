@@ -1,0 +1,2 @@
+PASS AT-STATE-01 [F-LIVE-10; 9048 (a draft's state and its meaning as the AI host and the member see it: waiting, on hold, approved with posting pending, posted with its ledger version, superseded with its successor, withdrawn)] (11.0s): frozen waiting (AI = member view), approved (posting pending), activated at ledger version 6, held, superseded by its successor, void
+== pg17: 1 PASS, 0 FAIL, 0 SKIP in 11.0s

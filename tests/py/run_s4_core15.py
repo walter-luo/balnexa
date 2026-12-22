@@ -222,6 +222,36 @@ def t_render_language(server, ev):
     # an RP report snapshot keeps the language too (no renderer yet: stored for its document)
     rp = H.cmd(H.owner, "create_report_snapshot", report_code="RP-01", params={"as_of": "2026-01-31"}, language="zh")
     rp_lang = one(H, "select render_language from bnx.report_snapshot where id = %s", (rp["snapshot_id"],))[0]
+    # R03-10: a catalog report is saved in one language. "language" and params.lang may not contradict each other; the digests of a
+    # catalog report cover the result as it is read, texts included, and its figures are the same in both languages
+    rp_n0 = one(H, "select count(*) from bnx.report_snapshot")[0]
+    rp_cases = {}
+    P = {"RP-01": {"as_of": "2026-01-31"}, "RP-04": {"date_from": "2026-01-01", "date_to": "2026-01-31"}}
+    figures = lambda r: [{k: v for k, v in row.items() if not isinstance(v, str) or not re.search(r"[A-Za-z\u4e00-\u9fff]{2} ?", v)}   # noqa: E731
+                         for row in r.get("rows", [])]
+    for code_, prm in P.items():
+        v0 = one(H, "select version from bnx.ledger_state")[0]
+        mk = lambda c=code_, p=prm, v=v0, **k: H.cmd(H.owner, "create_report_snapshot", report_code=c, ledger_version=v,   # noqa: E731
+                                                     **({"language": k["language"]} if "language" in k else {}),
+                                                     params=p | ({"lang": k["lang"]} if "lang" in k else {}))
+        got = {"absent": mk(), "en": mk(language="en"), "en+en": mk(language="en", lang="en"), "only en": mk(lang="en"),
+               "zh": mk(language="zh"), "zh+zh": mk(language="zh", lang="zh-Hans"), "only zh": mk(lang="zh-Hans")}
+        row = lambda x: one(H, "select s.render_language, coalesce(r.params->>'lang', 'none'), encode(s.filters_digest, 'hex') from bnx.report_snapshot s "   # noqa: E731
+                               "join bnx.report_snapshot_result r on r.snapshot_id = s.id where s.id = %s", (x["snapshot_id"],))
+        rows_ = {k: row(x) for k, x in got.items()}
+        rep = {k: H.q(H.owner, "replay_snapshot", snapshot_id=x["snapshot_id"], recompute=True) for k, x in got.items()}
+        rp_cases[code_] = {
+            "language": {k: [x["language"], rows_[k][0], x["result"]["lang"], rows_[k][1]] for k, x in got.items()},
+            "one digest per language": [len({got[k]["result_sha256"] for k in g}) for g in (("absent", "en", "en+en", "only en"), ("zh", "zh+zh", "only zh"))]
+                                       + [len({rows_[k][2] for k in g}) for g in (("absent", "en", "en+en", "only en"), ("zh", "zh+zh", "only zh"))],
+            "languages differ": got["en"]["result_sha256"] != got["zh"]["result_sha256"],
+            "same figures": bool(got["en"]["result"]["rows"]) and figures(got["en"]["result"]) == figures(got["zh"]["result"]),
+            "replays": all(r["projection_digest_verified"] and r["recompute_matches"] for r in rep.values())}
+    rp_made = one(H, "select count(*) from bnx.report_snapshot")[0] - rp_n0
+    rp_refused = {f"{l}/{pl}": expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "create_report_snapshot", report_code="RP-01",
+                                          params={"as_of": "2026-01-31", "lang": pl}, **({"language": l} if l else {}))
+                  for l, pl in (("en", "zh-Hans"), ("zh", "en"), ("zh", "zh"), (None, "zh"), (None, "fr"))}
+    rp_after = one(H, "select count(*) from bnx.report_snapshot")[0] - rp_n0
     dz, _ = render.render(oz)
     de, _ = render.render(oe)
     dz_t, de_t = dz.decode(), de.decode()
@@ -260,11 +290,18 @@ def t_render_language(server, ev):
     A.close()
     shutil.rmtree(root, ignore_errors=True)
     json.dump({"stored": stored, "refused": refused, "orders": {"zh": oz.get("language"), "en": oe.get("language"), "default": od.get("language")},
-               "zh_document": dz_t, "en_document": de_t, "rp_language": rp_lang, "artifact": art, "results": res, "upgrade": [head0, head1, old_lang]},
+               "zh_document": dz_t, "en_document": de_t, "rp_language": rp_lang, "rp_cases": rp_cases,
+               "rp_refused": rp_refused, "artifact": art, "results": res, "upgrade": [head0, head1, old_lang]},
               open(os.path.join(ev, "AT-RND-02.json"), "w"), indent=1, default=str)
     check(stored == {zh["snapshot_id"]: "zh", en["snapshot_id"]: "en", dflt["snapshot_id"]: "en"} and zh.get("language") == "zh"
           and dflt.get("language") == "en" and after == before + 3 and set(refused) == {"fr", "zh-Hans", "EN", ""} and rp_lang == "zh",
           f"{stored} {zh.get('language')} {after - before} {rp_lang}")
+    want_l = {k: ["en", "en", "en", "none"] for k in ("absent", "en", "en+en", "only en")} | {
+        k: ["zh", "zh", "zh-Hans", "zh-Hans"] for k in ("zh", "zh+zh", "only zh")}
+    for code_, c in rp_cases.items():
+        check(c == {"language": want_l, "one digest per language": [1, 1, 1, 1], "languages differ": True, "same figures": True, "replays": True},
+              f"{code_} {json.dumps(c)}")
+    check(rp_made == 14 and rp_after == rp_made and len(rp_refused) == 5, f"{rp_made} {rp_after} {rp_refused}")
     check((oz["language"], oe["language"], od["language"]) == ("zh", "en", "en") and same and nums(dz_t) == nums(de_t), f"{oz.get('language')} {same}")
     check(dz_t.startswith("<!doctype html><html lang=zh-Hans>") and "截至 2026-01-31 的余额" in dz_t and "<th>账户</th>" in dz_t
           and "合计" in dz_t and "正常" in dz_t and not english_in_zh and not han_in_en and de_t.startswith("<!doctype html><html lang=en>")
@@ -277,7 +314,8 @@ def t_render_language(server, ev):
     return (f"create_report_snapshot stores the language (zh, en; absent = en; RP-01 too) and refuses {sorted(refused)} with "
             f"VALIDATION_FAILED and no row; the REPORT_RENDER order carries it; the Chinese document (lang zh-Hans) has no English "
             f"fixed text and the English one no Chinese, with the same figures and projection digest; the renderer refuses an unknown "
-            f"language; the job loop stored and the promoter recorded the Chinese artifact ({len(data)} bytes, {art['renderer_version']}); "
+            f"language; RP-01 and RP-04 are saved, read and digested in one language however it is named, with the same figures in both, every "
+            f"copy replays and recomputes, and a contradiction is refused {sorted(rp_refused)}; the job loop stored and the promoter recorded the Chinese artifact ({len(data)} bytes, {art['renderer_version']}); "
             f"a snapshot saved at {head0} reads 'en' after the upgrade to {head1} and renders in English")
 
 
@@ -449,7 +487,7 @@ def t_loop(server, ev):
     code2, res2 = runner.run_items(ctx2, W, W, "EVIDENCE_VERIFY", [None], handlers={"EVIDENCE_VERIFY": sin_like})
     unspent = one(H, "select completed_at is null from bnx.exec_lease where lease_id = %s", (lid[0],))[0]
     # completion replay: a lost response followed by LEASE_USED is a success (the nonce is one-time and held by this job only)
-    calls = []
+    calls, agents = [], []
 
     class Resp:
         def __init__(self, st, body): self.status, self._b = st, body
@@ -459,6 +497,7 @@ def t_loop(server, ev):
 
     def opener(req, timeout=None):
         calls.append(req.full_url)
+        agents.append(req.get_header("User-agent"))
         if len(calls) == 1:
             raise ConnectionResetError()
         import urllib.error, io
@@ -472,6 +511,8 @@ def t_loop(server, ev):
         import urllib.error, io
         raise urllib.error.HTTPError(req.full_url, 422, "x", {}, io.BytesIO(b'{"error":"VALIDATION_FAILED"}'))
     e422 = expect(gateway.GatewayClient("https://gw.test", gateway.StaticTokenProvider("t"), opener=opener422, backoff=0).lease, "VALIDATION_FAILED", "BACKUP")
+    # the job names itself on every Gateway call: Cloudflare refuses urllib's default User-Agent (403, error 1010) before the Worker
+    named = len(agents) == 2 and all(x and x.startswith("balnexa-executor") for x in agents)
     nonce_hidden = "n-secret" not in repr(gateway.Lease("l", "n-secret", "x", "BACKUP", None, None)) and all("nonce" not in json.dumps(l) for l in logs)
     big = expect(gateway.check_size, "PAYLOAD_TOO_LARGE", {"x": "a" * 300000})
     # CLI: missing configuration -> exit 2 without contacting anything
@@ -484,10 +525,11 @@ def t_loop(server, ev):
     check(code2 == runner.EXIT_ITEM_FAILED and res2[0]["reason"] == "STAGING_GUARD_WOULD_REFUSE" and res2[0]["paths"] == ["$.note"] and unspent is True, f"{res2}")
     check(rep == {"state": "STAGED", "replayed": True} and len(calls) == 2 and len(no_retry) == 1 and e422.startswith("422")
           and nonce_hidden and big.startswith("413"), f"{rep} {calls} {no_retry} {e422}")
+    check(named, f"User-Agent of the Gateway calls: {agents}")
     check(cli.returncode == runner.EXIT_CONFIG and "MISSING" in cli.stderr, cli.stderr)
     return (f"SIGTERM during an item: child process terminated after {took:.1f}s, item ABANDONED with no completion (lease open, expires), loop "
             f"stopped before item 2, exit {code}; staging-guard pre-check stops a Luhn-valid run at {res2[0]['paths']} before the nonce is spent; "
-            f"lost response + LEASE_USED = staged (replay), 4xx never retried, nonce never in a repr or log, > 256 KiB refused locally; CLI without "
+            f"lost response + LEASE_USED = staged (replay), 4xx never retried, nonce never in a repr or log, > 256 KiB refused locally; every Gateway call names the job in its User-Agent; CLI without "
             f"configuration exits {cli.returncode}")
 
 

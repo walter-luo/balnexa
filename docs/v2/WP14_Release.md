@@ -64,8 +64,8 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   pre-upgrade backup) and its end (COMPLETED with the head reached, or FAILED with a reason).
 - `bnx.release_upgrade_begin` (migrator only): refuses `UPGRADE_IN_PROGRESS`, `SCHEMA_HEAD_MISMATCH`,
   `PRE_UPGRADE_BACKUP_MISSING`, `_UNVERIFIED`, `_STALE` (the latest VERIFIED backup, a PASS drill of it and every business
-  table equal to its header facts), then consumes PRODUCTION_DEPLOY (`OWNER_AUTHORIZATION_MISSING`). A run that stopped
-  half way resumes with the same authorization.
+  table equal to its header facts), then consumes PRODUCTION_DEPLOY (`OWNER_AUTHORIZATION_MISSING`). For a run left open it
+  answers RESUMED without checking again; since V2.0-R03 the tool never relies on that (see below).
 - `bnx.release_upgrade_record_first`: the first upgrade to a schema with 9089 (production is at 9060, which has no in-app
   authorization). The Owner's PRODUCTION_DEPLOY is a statement the Owner signs with the release-signing key
   (`tools/s4/release_sign.py authorize`: release, commit, manifest SHA-256, instance uid, authorized on, valid until);
@@ -74,24 +74,31 @@ records kinds and counts only; the repository SIN and card scans stay at 0 hits.
   time only. Before migrating, the tool also applies the business-table rule of later upgrades: every table 9088 classes
   as business must equal the pre-upgrade backup's header facts (review finding, 2026-12-18).
 - `bnx.release_upgrade_complete`: COMPLETED needs the named head and an intact audit chain.
+- Since V2.0-R03 the tool also upgrades an instance that was installed at a V2 release and so has no upgrade run
+  (`V2.0-R03_Release.md`, AT-BR-LIFE `upgrade_fresh_install`).
 - `deploy/upgrade_release.py`: checks the release against `release/manifest.json` (`worker.version`, every migration
-  present with its SHA-256, no extra file), the record and the authorization, applies the migrations one transaction each
-  (db/tools/run_migrations.py), and closes the record; `status` lists runs and authorizations. Refusals exit 2 with
-  `REFUSED CODE: detail`.
+  present with its SHA-256, no extra file), then runs the whole upgrade in one transaction with the business tables locked
+  against writes: the checks, the authorization, the migrations (the rules of db/tools/run_migrations.py), the record and its
+  completion. `status` lists runs and authorizations. Refusals exit 2 with `REFUSED CODE: detail`; a failure exits 1 and leaves
+  nothing. Until V2.0-R02 only the first upgrade worked this way; a later upgrade committed the record, then each migration
+  (review finding R03-02 of V2.0-R03). A run such a tool left open is closed FAILED when nothing was applied since, and
+  refused (`UPGRADE_INTERRUPTED`) otherwise. A later upgrade needs the Owner's signed statement as well as the in-app
+  authorization, and its backup must be the one the statement names (R03-N03).
 
 AT-BR-LIFE `upgrade_tool`: a household at the production migrations (9060). Refused before anything changes: no
 authorization; one forged after signing, signed by another key, expired, or made for another commit or another instance; a
 backup that is not the latest; a business row edited after the backup with the ledger version unchanged; another release
 (head stays 9060). The first upgrade 9060 → 9089 keeps the ledger fingerprint, the chain verifies, a rerun is UP_TO_DATE.
 Then a next release (a synthetic 9090 in a copy of the migrations): a stale backup is refused; after a new VERIFIED backup
-and PASS drill, no authorization is refused; a broken build fails in its own transaction (FAILED at 9089, nothing applied);
-the next authorization upgrades 9089 → 9090. Three runs, three USED authorizations, the expected audit events.
+and PASS drill, no authorization is refused. Since V2.0-R03: a concurrent writer, a broken build, a lost connection and three
+injected failures each leave the schema at the head, no run and the authorization AVAILABLE; during the upgrade other sessions see
+only the old or the new head and cannot write a business table; a run left open by an older tool is closed FAILED or refused.
 
 AT-BR-LIFE `rollback`: the household at 9060 is dumped (pg_dump custom, data only), upgraded to head, and restored into a
 new database prepared at 9060 (`restore.LocalProvisioner`, `restore.load_dump`); a second load into it is refused
 (`RESTORE_TARGET_NOT_EMPTY`). Fingerprint, ledger version, identity, journals and head equal the pre-upgrade values, the
 chain verifies, the production Worker range (V1.0-R24, extension 9059–9060) serves the restored head and not the upgraded
-one, the release's Worker the reverse.
+one, the release's Worker the reverse. Since V2.0-R03 the same from V2.0-R02 (9089).
 
 ## Part 3: matrices, NOT_TESTED register and BR gate
 
@@ -134,7 +141,7 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 | Id | Risk | Kind | Mitigation now | Proposed handling |
 |---|---|---|---|---|
 | R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Accepted 2026-12-19 (Owner-delegated decision 4; limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
-| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred (Owner-delegated decision 3, 2026-12-19); since the closure verification, to the release after V2.0-R02 |
+| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred (Owner-delegated decision 3, 2026-12-19); since the closure verification, to the release after V2.0-R02. Implemented for that release by 9093 (`BR_TAX_5_Tax_Tags.md`, AT-BR-S39); builder-tested, not deployed |
 | R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
 | R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
 | R-14-05 | NEW-051: a compromised authentication-service credential can mint sessions | security | platform security only (BR-0.6); no new security module | kept as accepted open risk |
@@ -166,6 +173,7 @@ authorize no deployment. Any production upgrade still needs the Owner's separate
 3. **BR-TAX-5: deferred** (R-14-02; first to V2.0-R02, then, after the closure verification made V2.0-R02 the fix release,
    to the release after it). Reason: adding a feature now would change the tested and tagged release;
    RP-17 already covers the evidence-supported deductions and credits from filed tax documents.
+   Update 2026-12-22: implemented for the release after V2.0-R02 (9093, `BR_TAX_5_Tax_Tags.md`).
 4. **R-14-01 (revised): residual risk accepted** with the controls listed in the risk table (extraction allowlist, the
    field-aware note guard, field rules, skills and AI-ENTRY rules, the operating-log check; originals complete in Drive).
    Reason: the final review (PR86-F07) asked for exactly these controls and ruled out an enterprise DLP subsystem; the

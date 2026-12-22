@@ -466,13 +466,45 @@ async function setup() {
     } catch (e) { fail(e); }
   });
   const accRows = L.accounts.map((a) => ({ account: a.label, currency: a.currency, state: a.state }));
-  const catRows = L.categories.map((c) => ({ kind: c.kind, currency: c.currency, name: catName(c, L.categories) }))
+  const catRows = L.categories.map((c) => ({ kind: c.kind, currency: c.currency, name: catName(c, L.categories), ...(L.tax_tags ? { tax_tag_name: c.tax_tag ? tagName(L, c.tax_tag) : null } : {}) }))
     .sort((x, y) => x.kind.localeCompare(y.kind) || x.currency.localeCompare(y.currency) || x.name.localeCompare(y.name));
   screen('setup.title', h('p', { class: 'hint' }, t('setup.explain')),
     h('h2', {}, t('setup.accounts')), accRows.length ? renderTable(accRows, { name: 'accounts' }) : h('p', { class: 'empty' }, t('add.no_accounts')),
     h('h2', {}, t('setup.step_institution')), search, h('details', {}, h('summary', {}, t('setup.not_listed')), prop),
     h('h2', {}, t('setup.step_account')), acct,
-    h('h2', {}, t('setup.categories')), catRows.length ? renderTable(catRows, { name: 'categories' }) : h('p', { class: 'empty' }, t('setup.no_categories')), catf);
+    h('h2', {}, t('setup.categories')), catRows.length ? renderTable(catRows, { name: 'categories' }) : h('p', { class: 'empty' }, t('setup.no_categories')), catf,
+    taxTagForm(L));
+}
+// the tax tag of an expense category (BR-TAX-5): its spending shows under the tag in the annual tax summary (RP-17). The
+// list of tags comes from the server only while the tax package is on; without it there is no section.
+const tagName = (L, code) => { const g = (L.tax_tags || []).find((x) => x.tax_tag === code); return g ? (i18n.current() === 'zh' ? g.name_zh : g.name_en) : code; };
+function taxTagForm(L) {
+  const cats = L.categories.filter((c) => c.kind === 'expense');
+  if (!L.tax_tags || !entry('bnx.cmd_set_category_tax_tag') || !cats.length) return '';
+  const multi = new Set(cats.map((c) => c.currency)).size > 1;
+  const opts = [...new Set(cats.map((c) => c.currency))].sort().flatMap((cur) => catOptions(L, 'expense', cur).map((o) => ({ ...o, label: multi ? `${o.label} · ${cur}` : o.label })));
+  const f = h('form', { class: 'task-form', id: 'su-tag', novalidate: true },
+    h('p', { class: 'hint' }, t('setup.tax_tags_hint')),
+    h('div', { class: 'field' }, h('label', { for: 'su-tag-cat' }, t('setup.tax_tag_category')),
+      h('select', { id: 'su-tag-cat', name: 'cat', required: true, 'data-field': 'cmd_set_category_tax_tag.category_id' },
+        h('option', { value: '' }, t('activity.choose_category')), opts.map((o) => h('option', { value: o.id }, o.label)))),
+    h('div', { class: 'field' }, h('label', { for: 'su-tag-tag' }, t('setup.tax_tag')),
+      h('select', { id: 'su-tag-tag', name: 'tag', 'data-field': 'cmd_set_category_tax_tag.tax_tag' },
+        h('option', { value: '' }, t('setup.tax_tag_none')), L.tax_tags.map((g) => h('option', { value: g.tax_tag }, tagName(L, g.tax_tag))))),
+    h('button', { type: 'submit' }, t('setup.tax_tag_save')));
+  const el = f.elements;
+  el.cat.addEventListener('change', () => { const c = cats.find((x) => x.ledger_account_id === el.cat.value); el.tag.value = (c && c.tax_tag) || ''; });
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    try {
+      await api.command('set_category_tax_tag', { category_id: el.cat.value, tax_tag: el.tag.value || null });
+      S.ledger = null;
+      status(t('setup.tax_tag_saved'), 'ok');
+      setup();
+    } catch (e) { fail(e); }
+  });
+  return h('section', { 'aria-labelledby': 'su-tag-h' }, h('h2', { id: 'su-tag-h' }, t('setup.tax_tags')), f);
 }
 
 // --------------------------------------------------------------------------------------------------------- activity
@@ -608,8 +640,39 @@ async function tx(id) {
     });
     kids.push(f);
   }
+  if (!offlineNow() && entry('bnx.q_transaction_taxpayer') && r.economic_type !== 'correction_reversal') {
+    const box = h('div', { id: 'tx-tax' });
+    await txTaxpayer(id, box, r);
+    kids.push(box);
+  }
   if (entry('bnx.cmd_handoff_prepare') && !offlineNow()) kids.push(h('p', {}, h('a', { href: `#/handoff/prepare?journal_id=${id}` }, t('activity.handoff'))));
   screen('activity.detail', ...kids);
+}
+// for whom tagged spending counts in the annual tax summary (BR-TAX-5, Owner decision 2026-12-22): the person chosen here,
+// else the only owner of the account, else nobody yet. Shown only for a transaction whose category carries a tax tag.
+async function txTaxpayer(id, box, r) {
+  let x, L;
+  try { x = await api.query('transaction_taxpayer', { journal_id: id }); L = await ledger(); } catch { return; }   // no section without the answer
+  if (!x.tax_tags.length) return;
+  const f = h('form', { class: 'task-form', id: 'tx-taxpayer', novalidate: true }, h('h2', {}, t('activity.tax_h')),
+    h('p', {}, `${t('activity.tax_tags')}: ${x.tax_tags.map((g) => tagName(L, g)).join(', ')}`),
+    h('p', { id: 'tx-tax-now' }, x.taxpayer_party_id ? tn(`activity.tax_${x.assignment_basis}`, { name: dat(x.taxpayer_name) }) : t('activity.tax_unassigned')),
+    r.corrected || !entry('bnx.cmd_set_transaction_taxpayer') ? '' : [
+      h('div', { class: 'field' }, h('label', { for: 'tx-tax-who' }, t('activity.tax_person')),
+        h('select', { id: 'tx-tax-who', name: 'who', 'data-field': 'cmd_set_transaction_taxpayer.taxpayer_party_id' },
+          h('option', { value: '' }, t('activity.tax_by_owner')),
+          x.taxpayers.map((p) => h('option', { value: p.party_id, class: 'data', selected: x.assignment_basis === 'assigned' && p.party_id === x.taxpayer_party_id }, p.display_name)))),
+      h('p', { class: 'hint' }, t('activity.tax_hint')),
+      h('button', { type: 'submit' }, t('activity.tax_save'))]);
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      await api.command('set_transaction_taxpayer', { journal_id: id, taxpayer_party_id: f.elements.who.value || null });
+      status(t('activity.tax_saved'), 'ok');
+      await txTaxpayer(id, box, r);
+    } catch (e) { fail(e); }
+  });
+  box.replaceChildren(f);
 }
 
 // ------------------------------------------------------------------------------------------------------------ review

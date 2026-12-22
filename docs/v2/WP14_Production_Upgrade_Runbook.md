@@ -2,6 +2,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Production upgrade runbook: V1.0-R24 → V2.0-R02, clean start, first real intake (WP14)
 
+Sections 0 to 5 describe the in-place upgrade from V1.0-R24. It was not used: production was installed fresh at V2.0-R02 on
+2026-12-21. **For V2.0-R03 use section 8.**
+
 Status: **Proposed** (2026-12-18; for V2.0-R02 since 2026-12-19, PR86-C01…C05). Nothing here has been done. Every step that touches production needs the Owner's explicit
 authorization first (project rule; BR-RST-2: the archive move, the reset, the production deployment and the first real-data
 intake are four separate authorizations). Claude prepares, runs and verifies the steps after each authorization and gives
@@ -105,7 +108,8 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
    schema at 9089 without one (`FIRST_UPGRADE_UNRECORDED`) was migrated without the tool: restore the pre-upgrade backup.
 4. Later releases (V2.0-R03 on): the Owner records PRODUCTION_DEPLOY in the app for that release
    (`pwa.record_owner_authorization`, field `release`); it is valid on this instance only and is consumed by
-   `bnx.release_upgrade_begin`. A run that stopped half way resumes with the same command and the same authorization.
+   `bnx.release_upgrade_begin`. The later upgrade is one transaction as well (section 8): a failure leaves nothing behind and
+   does not use the authorization.
 
 ## 4. Post-upgrade checks (all must hold; any failure starts section 5)
 
@@ -131,7 +135,7 @@ restore into production).
 3. Check the restored database: ledger fingerprint, ledger version, journal count, identity and head 9060 equal to the
    pre-upgrade record; `audit_verify` = 0.
 4. Point the binding to the restored database and redeploy the V1.0-R24 Worker (tag `V1.0-R24`).
-5. Record the failed run (`release_upgrade_complete … FAILED` is written by the tool when a migration fails) and the rollback
+5. Record the failure (the tool prints the step and the error; a failed upgrade leaves no run in the database) and the rollback
    in the daily log; open an issue with made-up values only.
 
 Tested by AT-BR-LIFE `rollback` (a household on the production migrations is dumped, upgraded, restored into a new
@@ -146,6 +150,9 @@ restored head and not the upgraded one, the release's Worker the reverse).
    per local date).
 2. Owner records `ARCHIVE_MOVE` in the app; `clean_start.py archive --root <data root> --mode move|verify`.
 3. Owner records `RESET`; `clean_start.py reset --confirm <database name>` (at least 20 minutes after a backup firing).
+   From schema 9092 it refuses `CLEAN_START_BUSY` when another session keeps a table in use for 15 seconds (run it again) and
+   `FINAL_ARCHIVE_STALE` when something was posted since the final archive (new backup and drill first). Before 9092, stop all
+   writes first (GOLIVE-R02-01).
 4. Dry-run checks of BR-RST-1: zero old business rows and markers, valid configuration, tools work.
 
 ## 7. First real intake and go-live
@@ -153,3 +160,56 @@ restored head and not the upgraded one, the release's Worker the reverse).
 1. Owner records `FIRST_REAL_INTAKE` in the app; the hold trigger refuses real intake before it.
 2. The first real batch is read by the AI host and approved by the Owner in the app.
 3. Go-live is recorded in the daily log with the date (BR-RST-3).
+
+## 8. Upgrade of an instance that runs V2.0-R02 (to V2.0-R03: 9089 → 9094)
+
+Status: **Proposed**. Nothing here has been done. The Owner authorizes the window; the reasons are in `V2.0-R03_Release.md`.
+
+The instance was installed at V2.0-R02 (`deploy/install_instance.py`), so it has no upgrade run. The tool of V2.0-R03 accepts
+that (`installed_unchanged`); the tool of V2.0-R02 refused it (`FIRST_UPGRADE_UNRECORDED`). Never re-run the installer to
+apply migrations: it checks neither the backup nor the authorization, and afterwards the tool refuses the instance.
+
+Run the tool and the release checks on Linux or WSL (native Windows has no POSIX git path: `RELEASE_TAG_MISSING`).
+
+The upgrade is ONE transaction (R03-02): the tool locks every business table against writes, checks the backup, its drill,
+the business data and both authorizations under those locks, applies the five migrations, closes the run and commits. Until the
+commit every other session sees 9089; no state between 9089 and 9094 is ever visible.
+
+| # | Step | Who |
+|---|---|---|
+| 1 | Independent review passed; merge; manifest signature; tag `V2.0-R03`; CI and the three regression records on the release commit | Owner; Claude checks |
+| 2 | Go-ahead for the window, in words. It covers steps 3 to 10 and names the way back below | Owner |
+| 3 | Stop the backup schedule. Take a VERIFIED backup and a PASS restore drill of exactly that backup (one VERIFIED backup per local date: if today's exists, drill that one). No posting, import or setting change after it. Note `status` (instance uid, backup run id), the ledger fingerprint, ledger version, journal count, identity and the running Worker's version id | Claude |
+| 4 | The same authorization in two places, both after the backup. (a) On the machine with the key, for the release gate: `release_sign.py authorize --private <key> --release V2.0-R03 --commit <tag commit> --instance <instance uid> --backup <backup run id> --valid-days 14 --out <file outside the repository>`. The upgrade tool reads the same file in step 8 and accepts only the backup it names. (b) In the app, also for the upgrade tool: record PRODUCTION_DEPLOY for `V2.0-R03`. The app cannot record it while it answers 503, so this comes before step 7. The database allows one available authorization at a time | Owner |
+| 5 | Release gate with `target: production`, `data_class: real` and the file of step 4 (`owner_authorization.file`): verdict PASS. Then `upgrade_release.py … status`: head 9089, no run, `pre_upgrade_backup` current and drilled with the run id of step 3, one AVAILABLE authorization. Stop here if anything differs | Claude |
+| 6 | Prepare `wrangler.toml` from the running configuration, not from a fresh render: keep `EXEC_AUDIENCE` and `EXEC_JOBS` (the installer renders neither; without them every backup run gets 401), and add `BNX_FX_FEED = "on"` | Claude |
+| 7 | Deploy the V2.0-R03 Worker. **The quiet window starts**: 503 `BNX_BINDING_MISMATCH` except `/api/v1/health` | Claude |
+| 8 | `python3 deploy/upgrade_release.py --dsn "<migrator DSN>" --release V2.0-R03 --commit <tag commit> --authorization <file of step 4>` (no `--first-upgrade`). It waits for a backup that is being recorded and refuses when the latest verified backup is not the signed one (R03-N03). `UPGRADED`, 9089 → 9094. **The quiet window ends** | Claude |
+| 9 | Checks, before anybody enters anything: `status` shows one run COMPLETED (APP) with its `installation` facts and the authorization USED; the ledger fingerprint, ledger version, journal count and identity equal the notes of step 3; `bnx.audit_verify()` = 0; health and `sys.whoami` (data class `real`); every report of the catalog answers; the first Bank of Canada download on the next backstop tick | Claude |
+| 10 | Backup repository: move `BNX_RELEASE_REF` to the release commit and remove the User-Agent wrapper; one manual run on the next local date (one VERIFIED backup per local date) with its drill; then the schedule on again | Claude |
+| 11 | Daily-log entry with the run id and the checks. The window is closed; entries may start | Claude |
+
+What the tool's acceptance of an instance without an upgrade run proves (R03-11): the instance was created by the installer, no
+migration was applied after that, and every applied migration has the release's SHA-256. The run keeps these facts (origin,
+instance uid, creation time, newest migration, inventory hash) as the baseline of later checks. They do not prove that no other
+copy of the database exists. A copy with the same identity, backup record and authorization is the same instance to the tool, and
+that is what makes a recovery from the backup or from the provider's history upgradable. Which copy serves is decided by
+the Worker's binding alone: after a recovery, unbind and later delete the copy that is no longer used.
+
+When a step fails:
+
+| Failure | State | What to do |
+|---|---|---|
+| Steps 3 to 6 (backup, drill, gate, status, configuration) | Production unchanged on V2.0-R02 | Correct the cause and repeat the step. When business data changed or another backup became the latest, start again at step 3 and sign a new file: the statement names the backup. An unused app record stays valid for its 30 days; the Owner withdraws it when the window is cancelled |
+| The Worker deployment (step 7) | The database is at 9089 | Put the previous Worker version back (the version id of step 3); the app serves again |
+| The tool refuses (`REFUSED …`, exit 2) or fails (`FAILED`, exit 1, `rolled_back: true`), at any migration | The database is at 9089, no run is recorded, the authorization is still AVAILABLE | Put the previous Worker version back. A lock timeout or a lost connection: run step 8 again. A migration that fails needs a corrected release: a new version, signature, tag and authorization |
+| The connection is lost during the commit (`rolled_back: false`, `schema_head: null`) | Either 9089 or 9094, decided by the server | `status`: a COMPLETED run means go on with step 9; none means the row above |
+| A check of step 9 fails for a configuration reason (401 on `/exec`, a missing binding, the download) | The database is at 9094 and correct | Correct the configuration and deploy the same Worker again. The database is not touched |
+| A check of step 9 fails on the data (fingerprint, version, journals, identity, audit chain, a report) | The database is at 9094; the V2.0-R02 Worker does not serve it | Nothing may be entered. Go back, with the Owner's separate authorization: restore the backup of step 3 into a new database at exactly 9089, or take the provider's own history of the minute before step 8; check it against the notes of step 3; bind it; put the V2.0-R02 Worker back |
+| The backup run of step 10 fails | Production serves 9094; the newest backup is the one of step 3 | Keep the schedule off, correct the job and run it again. No first real intake before a VERIFIED backup and a PASS drill at 9094 |
+
+Rehearsed on synthetic households (AT-BR-LIFE): `upgrade_fresh_install` (installed at 9089, every refusal, a failing last
+migration, a copy of the same instance, 9089 → 9094, the recorded facts), `upgrade_tool` (a concurrent writer, a lost
+connection, failures injected after the record, after the migrations and before the commit, what other sessions see during the
+upgrade, a run left open by an older tool) and `rollback` (from V2.0-R02 at 9089: dump, upgrade, restore into a new database at
+9089, both Workers' ranges). Not rehearsed: Cloudflare, Neon and the backup repository themselves.

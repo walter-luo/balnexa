@@ -87,7 +87,15 @@
    - `/.well-known/oauth-protected-resource/mcp` answers.
 9. **AI hosts** (POC-AUTH, granted 2026-11-12). Add a Claude custom connector with the URL `<url>/mcp`; it registers by DCR. Consent happens in the PWA. Then run PV-AIH-01…08 and PV-UI-01…03 with synthetic data.
 
-## Upgrade to a newer release (re-run)
+## Upgrade to a newer release
+
+**Since V2.0-R03 the installer no longer migrates an installed instance** (R03-01): it stops with `UPGRADE_REQUIRED`, or
+`SCHEMA_DIFFERS` when the schema is not the release's. A real instance is upgraded only with `deploy/upgrade_release.py`
+(`docs/v2/WP14_Production_Upgrade_Runbook.md`), which checks the backup and the Owner's authorization. A synthetic instance is
+upgraded with the same tool or with `db/tools/run_migrations.py`. The rest of this section is the record of how releases
+before V2.0-R03 were upgraded; do not follow it for a later one.
+
+### Until V2.0-R02 (record): re-run of the installer
 
 Re-running the step 4 command with the same arguments is the upgrade:
 - it applies the new migrations;

@@ -5,11 +5,13 @@
 -- docs/v2/Snapshot_Language.md.
 --   MODIFY bnx.report_snapshot: NEW column render_language ('en' or 'zh', not null, default 'en'). Every snapshot saved before
 --       this migration reads 'en', the language its artifacts were rendered in, so a re-render of an archived snapshot stays
---       English. The language is presentation only: it is not part of filters_digest, content_sha256 or projection_sha256,
---       and two snapshots that differ only in language hold the same figures.
+--       English. For R-BAL the language is presentation only: it is not part of filters_digest, content_sha256 or
+--       projection_sha256. A catalog report (RP) stores its result with localized texts; there the digests cover the result as
+--       it is read, so the two languages have different digests and the same figures (R03-10).
 --   MODIFY bnx.cmd_create_report_snapshot (9090): optional "language" ('en' or 'zh'; anything else VALIDATION_FAILED
 --       'language'); absent means 'en' (the MCP tool and every caller before this release). Stored with the snapshot and
---       returned in the result. Changed lines "-- 9091".
+--       returned in the result. For a catalog report params.lang ('en', 'zh-Hans') names the same language: either one is
+--       enough, two different ones are refused (VALIDATION_FAILED 'language'). Changed lines "-- 9091".
 --   MODIFY bnx.exec_work_order (9087): the REPORT_RENDER order carries "language" (the snapshot's render_language); the
 --       Executor renders the document's fixed text in that language only (apps/executor/bnx_exec/render.py, bnx-render-1.1).
 --       Changed line "-- 9091".
@@ -18,7 +20,7 @@ set role bnx_definer;
 
 alter table bnx.report_snapshot add column render_language text not null default 'en'
   constraint report_snapshot_render_language check (render_language in ('en', 'zh'));
-comment on column bnx.report_snapshot.render_language is 'the language of the rendered document (en, zh); presentation only, never digested (9091)';
+comment on column bnx.report_snapshot.render_language is 'the language of the rendered document (en, zh); for R-BAL presentation only, never digested; for a catalog report also the language of the saved result (9091)';
 
 -- ---------- MODIFY bnx.cmd_create_report_snapshot (9090) ----------
 create or replace function bnx.cmd_create_report_snapshot(cred jsonb, cmd jsonb) returns jsonb
@@ -70,6 +72,16 @@ begin
   if deps is null then perform bnx.fail('REPORT_NOT_IMPLEMENTED', 'P0422', code); end if;
   params := coalesce(cmd->'params', '{}'::jsonb);
   if jsonb_typeof(params) <> 'object' then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'params'); end if;
+  -- 9091 (R03-10): a catalog report's result holds localized texts, so one language governs the snapshot and the result.
+  -- "language" and params.lang ('en', 'zh-Hans') may each name it, never two different ones; the saved parameters keep one form
+  -- (Chinese: lang 'zh-Hans'; English: no lang), so the same report in the same language always has the same digests
+  if params->>'lang' is not null then
+    if params->>'lang' not in ('en', 'zh-Hans') then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'lang'); end if;
+    if cmd->>'language' is not null and (lang = 'zh') is distinct from (params->>'lang' = 'zh-Hans') then
+      perform bnx.fail('VALIDATION_FAILED', 'P0422', 'language'); end if;
+    lang := case params->>'lang' when 'zh-Hans' then 'zh' else 'en' end;
+  end if;
+  params := (params - 'lang') || case when lang = 'zh' then '{"lang":"zh-Hans"}'::jsonb else '{}'::jsonb end;
   params := (params - 'ledger_version') || jsonb_build_object('ledger_version', v);
   if def.query_function = 'bnx.q_report' then params := (params - 'report_code') || jsonb_build_object('report_code', code, 'definition_version', def.version); end if;   -- 9076
   execute format('select %s($1, $2)', def.query_function::regproc) using cred, params into res;

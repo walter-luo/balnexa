@@ -26,6 +26,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -493,6 +494,97 @@ def t_installer_real(server, ev):
             "release (tagged, signed, Owner tag) a re-run passes and keeps real; moved, missing or unreachable Owner tag, unsigned "
             "or invalid signature refused; binding needs the Owner's BIND_OWNER_IDENTITY (none, other subject, other instance, "
             "other key, wrong purpose, moved tag refused); every refusal changed nothing; synthetic re-run and binding unchanged")
+
+
+def previous_release_tree(base):
+    """A copy of this checkout without its newest migration: the release an existing instance was installed with. Unsigned, so it
+    installs a synthetic instance only."""
+    tree = os.path.join(base, "previous")
+    ign = shutil.ignore_patterns("node_modules", "__pycache__", ".git", "wrangler.toml")
+    for sub in ("apps", "deploy", "db", "release", "tools", "spec", "skills"):
+        shutil.copytree(os.path.join(ROOT, sub), os.path.join(tree, sub), ignore=ign)
+    mp = os.path.join(tree, "release", "manifest.json")
+    m = json.load(open(mp))
+    last, prev, before = (m["migrations"][-k] for k in (1, 2, 3))
+    os.remove(os.path.join(tree, "db", "migrations", last["file"]))
+    m["migrations"].pop()
+    json.dump(m, open(mp, "w"))
+    rp = os.path.join(tree, "apps", "worker", "src", "release.js")
+    src = open(rp).read()
+    open(rp, "w").write(re.sub(r"extension:\s*\['\d{4}',\s*'\d{4}'\]", f"extension: ['{before['version']}', '{prev['version']}']", src))
+    return tree, prev["version"], last["version"]
+
+
+@test("AT-INST-UPG-01", "R03-01 (BR-OPS-2, BR-OPS-4): the installer never migrates an installed instance: with migrations pending, or a "
+                        "schema that is not this release's, it refuses before it changes anything, on a real instance also with the Owner's "
+                        "release; on this release's schema a re-run still renders the configuration")
+def t_installer_never_upgrades(server, ev):
+    base = tempfile.mkdtemp(prefix="bnx-c32-upg-")
+    db = "bnx_c32_" + uuid.uuid4().hex[:6]
+    sec, out = os.path.join(base, "secrets"), os.path.join(base, "wrangler.toml")
+    act, want, runs = {}, {}, {}
+
+    def run(name, cmd, *extra):
+        before = fingerprint(server, db, sec, out) if name != "install" else None
+        r = subprocess.run(cmd + installer_args(server, db, sec, out, *extra), capture_output=True, text=True, timeout=900)
+        text = r.stdout + r.stderr
+        after = fingerprint(server, db, sec, out)
+        ch = sorted(k for k in (before or {}) if before[k] != after[k])
+        runs[name] = {"exit_code": r.returncode, "output_tail": text[-600:], "changed": ch}
+        return r.returncode, text, ch
+
+    def heads():
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:
+            return cx.execute("select max(version) from bnx.schema_migrations").fetchone()[0]
+    try:
+        with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as su:
+            su.execute(f"create database {db}")
+        tree, prev, last = previous_release_tree(base)
+        rc, text, _ = run("install", [sys.executable, os.path.join(tree, "deploy", "install_instance.py")])
+        check(rc == 0, f"install at the previous release failed: {text[-800:]}")
+        os.remove(out)
+        here = [sys.executable, os.path.join(ROOT, "deploy", "install_instance.py")]
+        clone, key, rel, head, own, drive = trusted_clone(base)
+        trusted = [sys.executable, drive, clone, own["tagged"]]
+        for name, cmd, extra in (("synthetic", here, ()), ("synthetic_plan", here, ("--plan",))):
+            rc, text, ch = run(name, cmd, *extra)
+            act[name] = (rc != 0, "UPGRADE_REQUIRED" in text, last in text, ch, heads())
+        set_class(server, db, "real")
+        for name, extra in (("real", ()), ("real_explicit", ("--data-class", "real")), ("real_plan", ("--plan",))):
+            rc, text, ch = run(name, trusted, *extra)
+            act[name] = (rc != 0, "UPGRADE_REQUIRED" in text, last in text, ch, heads())
+        want.update({k: (True, True, True, [], prev) for k in ("synthetic", "synthetic_plan", "real", "real_explicit", "real_plan")})
+        # the pending migration applied (the upgrade is not this test's subject): the same command only renders the configuration
+        h.migrate(server, db)
+        rc, text, ch = run("real_same_schema", trusted)
+        act["real_same_schema"] = (rc, os.path.exists(out) and 'BNX_DATA_CLASS = "real"' in open(out).read(), "schema_migrations" in ch, heads())
+        want["real_same_schema"] = (0, True, False, last)
+        # a schema newer than the release, and an applied migration whose file differs: refused as well
+        os.remove(out) if os.path.exists(out) else None
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:
+            cx.execute("insert into bnx.schema_migrations(version, sha256) values ('9998', repeat('0', 64))")
+            cx.commit()
+            rc, text, ch = run("schema_newer", trusted)
+            act["schema_newer"] = (rc != 0, "SCHEMA_DIFFERS" in text, ch)
+            cx.execute("set session_replication_role = replica")
+            cx.execute("delete from bnx.schema_migrations where version = '9998'")
+            cx.execute("update bnx.schema_migrations set sha256 = repeat('0', 64) where version = %s", (last,))
+            cx.commit()
+            rc, text, ch = run("migration_edited", trusted)
+            act["migration_edited"] = (rc != 0, "SCHEMA_DIFFERS" in text, ch)
+        want.update(schema_newer=(True, True, []), migration_edited=(True, True, []))
+        CASES["AT-INST-UPG-01"] = {"expected": want, "observed": act, "runs": runs,
+                                   "fixture": "an instance installed by the installer of this tree without its newest migration, then marked real; the "
+                                              "Owner's release is the synthetic tagged and signed clone of AT-INST-REAL-01"}
+        bad = {k: (want[k], act.get(k)) for k in want if act.get(k) != want[k]}
+        check(not bad, f"mismatch {json.dumps(bad, default=str)[:3000]}")
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+        with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as su:
+            su.execute(f"drop database if exists {db} with (force)")
+    return (f"{len(want)} checks: an installed instance with pending migrations is refused UPGRADE_REQUIRED for synthetic and for real with the "
+            "Owner's release, with and without --plan, and nothing changed; a newer or edited schema is SCHEMA_DIFFERS; on the "
+            "release's own schema the re-run renders the configuration and applies no migration")
 
 
 def main():

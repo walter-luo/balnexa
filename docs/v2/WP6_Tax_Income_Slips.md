@@ -5,6 +5,9 @@ recommended usage options while the Owner's answers are pending (see "S36 usage 
 economic ledger: a slip is evidence reconciled to ledger income and never adds income; a tax character, regime or
 allocation that is not recorded stays unknown and goes to review. No member feature is added (D2, D2a).
 
+Superseded in part by 9094 (Owner decision 2026-12-22): the name on the slip or the Owner's split instruction decides the
+taxpayer; the recorded tax allocation applies only without a slip. See `BR_TAX2_Slip_Name.md`.
+
 ## Owner decisions applied (2026-12-16 12:24Z rule, confirmed for these items at 13:04Z)
 
 These design choices were taken as recommended and are recorded here as Owner decisions. At 13:04Z the Owner refined

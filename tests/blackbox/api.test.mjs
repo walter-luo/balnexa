@@ -889,6 +889,49 @@ test('AT-CONF-04 AIH-4 card: one display-only MCP App resource; draft tools name
   assert.doesNotMatch(gv.content.map((c) => c.text).join(' '), /#\/confirm\//);
 });
 
+// Response guard and record ids (SIN-UUID-01): a record id that stands on its own is a reference, not a SIN, on the way back to an AI
+// host as it already is on the way in (9089 command guard, bnx.sin_command_has). U is a fixed v4 UUID whose last group holds a
+// Luhn-valid run of nine digits. A draft read returns created_by, the id of the member who made it; under a key that is not an id
+// or hash key the whole reply was refused as SIN_CANDIDATE_REFUSED (CI run 50948901175: AT-CONF-04 on PG17 C), and on an instance
+// whose Owner has such an id every draft read would be refused. The database reply is the real one with created_by set to U
+// (an Owner id cannot be chosen at install). A SIN outside a record id, or a SIN label next to the run inside one, is still refused.
+test('AT-SIN-RESP-01 a record id is not a SIN on the way back: a draft whose created_by holds a Luhn-valid run (MCP and REST); a SIN is still refused', async () => {
+  const U = '086e0cd8-81ae-4076-95cb-589870393c43';
+  const r = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_create_transaction', arguments: { account_currency_id: S.ac.account_currency_id,
+    transaction_date: '2026-03-05', economic_type: 'consumption_expense', amount: '-3.00', counter_ledger_account_id: S.groc, idempotency_key: 'bb-sin-uuid-one' } })).json.result;
+  assert.ok(!r.isError, JSON.stringify(r));
+  const pid = r.structuredContent.plan_id;
+  const one = env.db.one;
+  const reads = async (patch) => {
+    env.db.one = async (role, sql, params) => {
+      const x = await one.call(env.db, role, sql, params);
+      return sql.includes('bnx.q_draft_get_for_confirmation(') && x ? { ...x, ...patch } : x;
+    };
+    try {
+      return [(await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_get_for_confirmation', arguments: { plan_id: pid } })).json.result,
+        await call('/api/v1/queries/draft_get_for_confirmation', { body: { plan_id: pid }, bearer: S.bearerApi })];
+    } finally { env.db.one = one; }
+  };
+  const [plain] = await reads({});
+  assert.match(plain.structuredContent.created_by, /^[0-9a-f-]{36}$/, 'a draft read names its maker by member id');
+  const [g, rest] = await reads({ created_by: U });
+  assert.ok(!g.isError, JSON.stringify(g.content));
+  assert.deepEqual([g.content.length, g.structuredContent.created_by], [2, U]);
+  assert.deepEqual([rest.status, rest.json.created_by], [200, U], rest.text);
+  // still refused on both surfaces: a SIN outside a record id; a SIN label next to the run inside one; a run glued to other text; the
+  // same id in a text or anywhere else than its declared place (R03-09)
+  // a nine-digit run that passes Mod 10, built at run time so no SIN-shaped value is written in the repository (guard C6)
+  let t = 0; const p8 = '04645428';
+  for (let i = 0; i < 8; i++) { const d = Number(p8[7 - i]) * (i % 2 ? 1 : 2); t += d > 9 ? d - 9 : d; }
+  const n = p8 + String((10 - (t % 10)) % 10);
+  for (const meaning of [`Refund ${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`, `SIN ${U}`, `NAS: ${U}`, `ref${U}`, `see ${U}`, U]) {
+    const [x, y] = await reads({ state_meaning: meaning });
+    assert.deepEqual([x.isError, x.content[0].text, y.status, y.json && y.json.error], [true, 'SIN_CANDIDATE_REFUSED', 422, 'SIN_CANDIDATE_REFUSED'], meaning);
+  }
+  const w = (await rpcAt(S.bearer, 'tools/call', { name: 'fin_draft_withdraw', arguments: { plan_id: pid, idempotency_key: 'bb-sin-uuid-wd' } })).json.result;
+  assert.ok(!w.isError, JSON.stringify(w));
+});
+
 test('RV-AIH-01…12 review remediation: consent only through /oauth/authorize; keys required and well-formed on both surfaces; malformed input is a protocol error', async () => {
   // RV-AIH-01: the generic command route cannot create an AI-host consent
   const k = pkce();

@@ -828,9 +828,12 @@ def life_upgrade_tool(server, fx, exp):
     refused. A database migrated to the release head without the tool is refused (FIRST_UPGRADE_UNRECORDED), never UP_TO_DATE.
     The next release (a synthetic migration after the head): needs a verified backup of the current data and an AVAILABLE in-app PRODUCTION_DEPLOY
     recorded for this release on this instance: none, one for another release, a withdrawn, an expired one, and one recorded on
-    another instance are refused before any migration; a build whose migration fails is recorded FAILED with nothing of it
-    applied and its authorization used, so a retry needs a new one; a run that stopped after it began is resumed with the
-    authorization it took, and no second one is used."""
+    another instance are refused before any migration. A later upgrade is one transaction like the first (R03-02): refused while
+    another session holds an uncommitted write on a business table; when its migration fails, its connection is lost in the
+    middle of a migration or a failure is injected after the record, after the migrations or before the commit, the schema stays
+    where it was, no run is recorded and the authorization stays AVAILABLE; while it runs, other sessions see only the old or the
+    new schema head and cannot write a business table. A run an older tool left open is never resumed on trust: with nothing
+    applied it is closed FAILED and the checks and a new authorization apply; with migrations applied it is refused."""
     import br_cases_wp13 as W13
     import run_s4_core13 as C13
     import datetime as dt
@@ -986,9 +989,19 @@ def life_upgrade_tool(server, fx, exp):
             json.dump(m2, open(mp, "w"))
             RS.sign(os.path.join(nxt, "owner.key"), mp)
             return ["--release", "V2.0-R90", "--commit", commit, "--dir", d2, "--manifest", mp]
-        bad = next_release("comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\nselect 1 / 0;\n", "broken")
-        nx = next_release("comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\n", "good")
-        act["next.stale_backup"] = _tool(server, db, *nx)[1]
+        note = "comment on table bnx.release_upgrade is 'production upgrade record (BR-OPS-3)';\n"
+        bad = next_release(note + "select 1 / 0;\n", "broken")
+        lost = next_release(note + "reset role;\nselect pg_terminate_backend(pg_backend_pid());\n", "lost")
+        nx = next_release(note + "select pg_sleep(2);\n", "good")
+        cur = {"backup": backup, "n": 0}
+
+        def signed(c, **kw):
+            """the command with the Owner's signed statement for its release, manifest, this instance and the current backup (R03-N03)"""
+            cur["n"] += 1
+            v = {k: c[c.index("--" + k) + 1] for k in ("release", "manifest")}
+            return [*c, "--authorization", authz(f"next-{cur['n']}", **{"release": v["release"], "manifest": v["manifest"], "backup_run_id": cur["backup"], **kw})]
+        act["next.unsigned"] = _tool(server, db, *nx)[1]
+        act["next.stale_backup"] = _tool(server, db, *signed(nx))[1]
         C13.keys(H)
         p = C13.backup_payload(H, dt.datetime.now(dt.timezone.utc))    # the keys are active from now
         bst, bres, _ = C13.promote(H, "BACKUP", "backup_recorded", p)
@@ -996,8 +1009,9 @@ def life_upgrade_tool(server, fx, exp):
         if act["next.backup"] != "VERIFIED":
             raise R.Mismatch(f"backup of the upgraded data not recorded: {bst} {bres}")
         dres = C13.drill(H, p["run_id"])[1]
+        cur["backup"] = p["run_id"]
         act["next.drill"] = dres.get("outcome") if isinstance(dres, dict) else dres
-        act["next.no_authorization"] = _tool(server, db, *nx)[1]
+        act["next.no_authorization"] = _tool(server, db, *signed(nx))[1]
 
         def record(release, ref, **kw):
             body = dict(action="PRODUCTION_DEPLOY", authorized_on=str(today), reference=ref, note="Synthetic: next release")
@@ -1012,38 +1026,89 @@ def life_upgrade_tool(server, fx, exp):
         act["next.release_on_other_action"] = W12B_refused(H.cmd, H.owner, "record_owner_authorization", action="RESET",
                                                            authorized_on=str(today), reference="Synthetic reset", release="V2.0-R90")[1]
         a0 = record("V2.0-R91", "Synthetic approval of another release")
-        act["next.other_release"] = _tool(server, db, *nx)[1]
+        act["next.other_release"] = _tool(server, db, *signed(nx))[1]
         withdraw(a0["auth_id"])
         a1 = record("V2.0-R90", "Synthetic release approval, withdrawn")
         act["next.scope"] = (a1["release"], a1["instance_uid"] == uid)
         withdraw(a1["auth_id"])
-        act["next.withdrawn"] = _tool(server, db, *nx)[1]
+        act["next.withdrawn"] = _tool(server, db, *signed(nx))[1]
         a2 = record("V2.0-R90", "Synthetic release approval, expired")
         with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # 31 days old: EXPIRED (a record cannot be back-dated so far)
             cx.execute("set session_replication_role = replica")
             cx.execute("update bnx.owner_authorization set authorized_on = authorized_on - 31 where auth_id = %s", (a2["auth_id"],))
             cx.commit()
-        act["next.expired"] = _tool(server, db, *nx)[1]
+        act["next.expired"] = _tool(server, db, *signed(nx))[1]
         a3 = record("V2.0-R90", "Synthetic release approval")
         with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # the same database serving as another instance
             cx.execute("set session_replication_role = replica")
             cx.execute("update bnx.instance_identity set instance_uid = %s", (str(uuid.uuid4()),))
             cx.commit()
-            act["next.other_instance"] = _tool(server, db, *nx)[1]
+            act["next.other_instance"] = _tool(server, db, *signed(nx))[1]
+            act["next.other_instance_signed"] = _tool(server, db, *signed(nx, instance_uid=cx.execute("select instance_uid::text from bnx.instance_identity").fetchone()[0]))[1]
+            cx.commit()
             cx.execute("update bnx.instance_identity set instance_uid = %s", (uid,))
             cx.commit()
-        rcb, rb = _tool(server, db, *bad)
-        with H.definer() as cx:
-            act["next.broken"] = (rcb, rb.get("result") if isinstance(rb, dict) else rb, rb.get("schema_head") if isinstance(rb, dict) else None,
-                                  cx.execute("select to_regclass('bnx.release_upgrade') is not null and obj_description('bnx.release_upgrade'::regclass) "
-                                             "is not distinct from 'production upgrade record (BR-OPS-3)'").fetchone()[0])
-        act["next.after_failure"] = _tool(server, db, *nx)[1]     # the failed run used the authorization
-        a4 = record("V2.0-R90", "Synthetic release approval, second attempt")
-        # a run that began and stopped before its migrations (the tool was interrupted): the same command resumes it
+        act["next.signed_by_another_key"] = _tool(server, db, *signed(nx, key="other.key"))[1]
+        act["next.signed_for_another_release"] = _tool(server, db, *signed(nx, release=rel))[1]
+        act["next.signed_for_another_backup"] = _tool(server, db, *signed(nx, backup_run_id=backup))[1]
+
+        def untouched():
+            """[schema head, the migration's comment is there, upgrade runs, the state of the release's authorization]"""
+            with H.definer() as cx:
+                return list(cx.execute("select (select max(version) from bnx.schema_migrations), obj_description('bnx.release_upgrade'::regclass) "
+                                       "is not distinct from 'production upgrade record (BR-OPS-3)', (select count(*) from bnx.release_upgrade), "
+                                       "(select bnx.owner_authorization_state(o, now()) from bnx.owner_authorization o where auth_id = %s)",
+                                       (a3["auth_id"],)).fetchone())
+        # another session writes a business table and has not committed: the upgrade cannot freeze it and takes nothing
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:
+            cx.execute("set session_replication_role = replica")
+            cx.execute("update bnx.account set label = label where id = (select id from bnx.account order by id limit 1)")
+            act["next.concurrent_writer"] = [_tool(server, db, *(signed(nx) + ["--lock-timeout", "2s"]))[1], *untouched()]
+            cx.rollback()
+        act["next.broken"] = _r(_tool(server, db, *signed(bad)), "result", "rolled_back", "schema_head") + untouched()
+        act["next.connection_lost"] = _r(_tool(server, db, *signed(lost)), "result", "rolled_back") + untouched()
+        for step in ("after_record", "after_migrations", "before_commit"):
+            act["next.interrupted." + step] = _r(_tool(server, db, *(signed(nx) + ["--inject-failure", step])), "result", "step", "rolled_back",
+                                                 "schema_head") + untouched()
+        # a run an older tool began and left open (it took a3's authorization)
         begun = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_begin('V2.0-R90', %s, %s, %s)", (commit, head, nxv))[0][0]
-        rc2, r2 = _tool(server, db, *nx)
-        act["next.resume"] = _r((rc2, r2), "result", "from", "to", "auth_source") + [isinstance(r2, dict) and r2.get("run_id") == begun["run_id"]
-                                                                                   and r2.get("auth_id") == begun["auth_id"] == a4["auth_id"]]
+        act["next.open_run_no_authorization"] = _tool(server, db, *signed(nx))[1]
+        a4 = record("V2.0-R90", "Synthetic release approval, second attempt")
+        with psycopg.connect(h.dsn(server, "postgres", db)) as cx:       # the same run, with migrations applied since it began
+            cx.execute("set session_replication_role = replica")
+            cx.execute("update bnx.release_upgrade set from_head = '9093' where run_id = %s", (begun["run_id"],))
+            cx.commit()
+            act["next.open_run_applied"] = _tool(server, db, *signed(nx))[1]
+            cx.execute("update bnx.release_upgrade set from_head = %s where run_id = %s", (head, begun["run_id"]))
+            cx.commit()
+        # what other sessions see and can do while the upgrade runs
+        import threading
+        import time
+        box, heads, writes = {}, [], []
+        t = threading.Thread(target=lambda: box.update(r=_tool(server, db, *signed(nx))))
+        with psycopg.connect(h.dsn(server, "postgres", db), autocommit=True) as cx:
+            cx.execute("set session_replication_role = replica")
+            cx.execute("set lock_timeout = '150ms'")
+            t.start()
+            while t.is_alive():
+                hd = cx.execute("select max(version) from bnx.schema_migrations").fetchone()[0]
+                heads += [hd] if heads[-1:] != [hd] else []
+                frozen = cx.execute("select exists (select 1 from pg_locks l where l.locktype = 'relation' and l.relation = 'bnx.account'::regclass "
+                                    "and l.mode = 'ExclusiveLock' and l.granted)").fetchone()[0]
+                if frozen:
+                    try:
+                        cx.execute("update bnx.account set label = label")
+                        writes.append(hd == head and cx.execute("select max(version) from bnx.schema_migrations").fetchone()[0] == head)
+                    except psycopg.errors.LockNotAvailable:
+                        writes.append("blocked")
+                time.sleep(0.05)
+            t.join()
+            hd = cx.execute("select max(version) from bnx.schema_migrations").fetchone()[0]
+            heads += [hd] if heads[-1:] != [hd] else []
+        act["next.window"] = [heads, "blocked" in writes, True in writes]
+        r2 = box["r"][1]
+        act["next.upgrade"] = _r(box["r"], "result", "from", "to", "auth_source", "atomic") + [
+            isinstance(r2, dict) and r2.get("run_id") != begun["run_id"] and r2.get("auth_id") == a4["auth_id"] != begun["auth_id"]]
         act["next.rerun"] = _r(_tool(server, db, *nx), "result")[1]
         st = h.as_definer_via_migrator(server, db, "select bnx.release_upgrade_status()")[0][0]
         act["runs"] = [(x["release"], x["auth_source"], x["state"], x["from_head"], x["to_head"]) for x in st["runs"]]
@@ -1053,6 +1118,7 @@ def life_upgrade_tool(server, fx, exp):
             act["audit"] = dict(cx.execute("select command, count(*) from bnx_audit.audit_event where command like 'release_upgrade%' "
                                            "group by 1 order by 1").fetchall())
         P = fx["production"]["schema_head"]
+        kept = [head, False, 1, "AVAILABLE"]      # after a refused or failed later upgrade: nothing applied, no run, authorization unused
         want = {"trust": {"public_option": 2, "production_without_tag": True, "no_tag": "RELEASE_TAG_MISSING",
                           "tag_on_other_commit": "RELEASE_TAG_MISMATCH", "key_not_committed": "RELEASE_KEY_MISSING",
                           "key_replaced": "RELEASE_KEY_MISMATCH", "tagged_key": "VALID", "owner_tag": True,
@@ -1080,13 +1146,19 @@ def life_upgrade_tool(server, fx, exp):
                 "first_upgrade": [0, "UPGRADED", P, head, "RELEASE_CANDIDATE", True],
                 "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
                 "rerun_changed_nothing": True, "first_again": "FIRST_UPGRADE_RECORDED", "unrecorded": "FIRST_UPGRADE_UNRECORDED",
+                "next.unsigned": "SIGNED_AUTHORIZATION_REQUIRED", "next.signed_by_another_key": "SIGNED_AUTHORIZATION_INVALID",
+                "next.signed_for_another_release": "SIGNED_AUTHORIZATION_MISMATCH", "next.signed_for_another_backup": "PRE_UPGRADE_BACKUP_MISMATCH",
                 "next.stale_backup": "PRE_UPGRADE_BACKUP_STALE", "next.no_authorization": "OWNER_AUTHORIZATION_MISSING",
                 "next.release_required": "VALIDATION_FAILED", "next.release_on_other_action": "VALIDATION_FAILED",
                 "next.other_release": "OWNER_AUTHORIZATION_MISSING", "next.scope": ["V2.0-R90", True],
                 "next.withdrawn": "OWNER_AUTHORIZATION_MISSING", "next.expired": "OWNER_AUTHORIZATION_MISSING",
-                "next.other_instance": "OWNER_AUTHORIZATION_MISSING",
-                "next.broken": (1, "FAILED", head, False), "next.after_failure": "OWNER_AUTHORIZATION_MISSING",
-                "next.resume": [0, "UPGRADED", head, nxv, "APP", True], "next.rerun": "UP_TO_DATE",
+                "next.other_instance": "SIGNED_AUTHORIZATION_MISMATCH", "next.other_instance_signed": "OWNER_AUTHORIZATION_MISSING",
+                "next.concurrent_writer": ["PRE_UPGRADE_FREEZE_TIMEOUT", *kept], "next.broken": [1, "FAILED", True, head, *kept],
+                "next.connection_lost": [1, "FAILED", True, *kept],
+                **{"next.interrupted." + k: [1, "FAILED", k, True, head, *kept] for k in ("after_record", "after_migrations", "before_commit")},
+                "next.open_run_no_authorization": "OWNER_AUTHORIZATION_MISSING", "next.open_run_applied": "UPGRADE_INTERRUPTED",
+                "next.window": [[head, nxv], True, False], "next.upgrade": [0, "UPGRADED", head, nxv, "APP", True, True],
+                "next.rerun": "UP_TO_DATE",
                 "runs": [(rel, "RELEASE_CANDIDATE", "COMPLETED", P, head), ("V2.0-R90", "APP", "FAILED", head, nxv),
                          ("V2.0-R90", "APP", "COMPLETED", head, nxv)],
                 "authorizations": [(rel, "USED"), ("V2.0-R91", "WITHDRAWN"), ("V2.0-R90", "WITHDRAWN"), ("V2.0-R90", "EXPIRED"),
@@ -1108,6 +1180,203 @@ def life_upgrade_tool(server, fx, exp):
         if fresh_db:
             with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as cx:
                 cx.execute(f'drop database if exists "{fresh_db}" with (force)')
+
+
+@R.case("AT-BR-LIFE", "upgrade_fresh_install", "LIFE_lifecycle.json")
+def life_upgrade_fresh_install(server, fx, exp):
+    """BR-OPS-2, BR-OPS-3: the first upgrade of an instance that was INSTALLED at a V2 release (deploy/install_instance.py on an
+    empty database, as production was at V2.0-R02, schema 9089), not upgraded to it. The installer records no upgrade run.
+
+    The household is installed on the migrations up to 9089 and holds accounts and postings. The tool upgrades it to this
+    release with the later-upgrade rules: refused without the Owner's signed statement, without a verified backup, without its drill, without
+    an in-app PRODUCTION_DEPLOY for this release, with the signed first-upgrade route (--first-upgrade), and when the latest verified
+    backup is not the one the Owner signed for, also when it arrives while the upgrade waits (R03-N03); then it applies exactly the
+    migrations after 9089, records one run (APP), uses the authorization and leaves the ledger and the audit chain intact, and
+    a second run is UP_TO_DATE. A release whose last migration fails leaves none of them (R03-02). The run records what the
+    installation was (origin, identity, times, inventory hash; R03-11), and a copy of the same instance's database, which carries
+    its backup and authorization, is upgraded like the original (same-instance recovery). A schema that was migrated after the installation without the tool stays refused (FIRST_UPGRADE_UNRECORDED),
+    with a backup and an authorization present, and so does a database restored as a new instance."""
+    import br_cases_wp12b as W12B
+    import br_cases_wp13 as W13
+    import run_s4_core13 as C13
+    import datetime as dt
+    import psycopg
+    base = "9089"
+    d, tmp, hs = W12B.chain_upto(base), tempfile.mkdtemp(prefix="bnx-fresh-"), []
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
+        import release_sign as RS
+        man = os.path.join(tmp, "manifest.json")
+        shutil.copy(os.path.join(ROOT, "release", "manifest.json"), man)
+        RS.keygen(os.path.join(tmp, "owner.key"), os.path.join(tmp, "release-signing.pub"))
+        RS.sign(os.path.join(tmp, "owner.key"), man)
+        _upgrade_module().TEST_TRUST = lambda release, c: os.path.join(tmp, "release-signing.pub")
+        m = json.load(open(man))
+        rel, head = m["worker"]["version"], m["migrations"][-1]["version"]
+        commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        cmd = ["--release", rel, "--commit", commit, "--manifest", man]
+
+        def backup(H):
+            C13.keys(H)
+            p = C13.backup_payload(H, dt.datetime.now(dt.timezone.utc))
+            C13.promote(H, "BACKUP", "backup_recorded", p)
+            return p["run_id"]
+
+        def signed(H, run, c=None, **kw):
+            """the command with the Owner's signed statement naming this instance and that backup (R03-N03)"""
+            c = c or cmd
+            with H.definer() as cx:
+                uid, day = cx.execute("select (select instance_uid::text from bnx.instance_identity), (now() at time zone bnx.instance_tz())::date").fetchone()
+            f = os.path.join(tmp, f"auth-{uuid.uuid4().hex}.json")
+            RS.authorize(os.path.join(tmp, "owner.key"), rel, commit, uid, f, **{"backup_run_id": run, "manifest": c[c.index("--manifest") + 1], "today": day, **kw})
+            return [*c, "--authorization", f]
+
+        def newer_backup(cx, run):
+            """a backup run like the given one, only later: the VERIFIED backup of the next local date, with the same business data"""
+            new = str(uuid.uuid4())
+            cx.execute("insert into bnx.backup_run select (jsonb_populate_record(b, jsonb_build_object('run_id', %s::text, 'staging_id', gen_random_uuid(), 'local_date', b.local_date + 1, 'started_at', b.started_at + interval '1 second', "
+                       "'ended_at', b.ended_at + interval '1 second', 'recorded_at', b.recorded_at + interval '1 second'))).* from bnx.backup_run b where run_id = %s", (new, run))
+            return new
+
+        def authorize(H):
+            with H.definer() as cx:
+                today = cx.execute("select (now() at time zone bnx.instance_tz())::date").fetchone()[0]
+            return H.cmd(H.owner, "record_owner_authorization", action="PRODUCTION_DEPLOY", authorized_on=str(today),
+                         reference="Synthetic release approval", release=rel, note="Synthetic: first upgrade of a fresh installation")
+        H = W13.household_at(server, fx, mdir=d)
+        hs.append(H)
+        before = W13.ledger_state(H)
+        act = {"unsigned": _tool(server, H.db, *cmd)[1], "no_backup": _tool(server, H.db, *signed(H, str(uuid.uuid4())))[1]}
+        run = backup(H)
+        act["no_drill"] = _tool(server, H.db, *signed(H, run))[1]
+        C13.drill(H, run)
+        act["no_authorization"] = _tool(server, H.db, *signed(H, run))[1]
+        act["signed_route"] = _tool(server, H.db, *cmd, "--first-upgrade", "--authorization", man)[1]
+        with H.definer() as cx:
+            act["state_after_refusals"] = cx.execute("select max(version), (select count(*) from bnx.release_upgrade) "
+                                                     "from bnx.schema_migrations").fetchone()
+        authorize(H)
+        # a release with one more migration that fails: the migrations before it in the same run are rolled back with it
+        d2, nf = os.path.join(tmp, "broken"), str(int(head) + 1) + "_synthetic_broken.sql"
+        os.makedirs(d2)
+        for x in m["migrations"]:
+            shutil.copy(os.path.join(ROOT, "db", "migrations", x["file"]), d2)
+        open(os.path.join(d2, nf), "w").write("-- synthetic (AT-BR-LIFE upgrade_fresh_install only)\nselect 1 / 0;\n")
+        m2 = json.load(open(os.path.join(ROOT, "release", "manifest.json")))
+        m2["migrations"].append({"file": nf, "min_worker_release": rel, "version": nf[:4],
+                                 "sha256": hashlib.sha256(open(os.path.join(d2, nf), "rb").read()).hexdigest()})
+        json.dump(m2, open(os.path.join(tmp, "broken-manifest.json"), "w"))
+        RS.sign(os.path.join(tmp, "owner.key"), os.path.join(tmp, "broken-manifest.json"))
+        act["last_migration_fails"] = _r(_tool(server, H.db, *signed(H, run, ["--release", rel, "--commit", commit, "--dir", d2, "--manifest",
+                                               os.path.join(tmp, "broken-manifest.json")])), "result", "rolled_back", "schema_head", "applied")
+        with H.definer() as cx:
+            act["state_after_failure"] = cx.execute("select max(version), (select count(*) from bnx.release_upgrade) from bnx.schema_migrations").fetchone()
+            facts = cx.execute("select i.origin, i.instance_uid::text, i.created_at, (select max(applied_at) from bnx.schema_migrations), "
+                               "(select string_agg(version || ' ' || sha256, chr(10) order by version collate \"C\") from bnx.schema_migrations) "
+                               "from bnx.instance_identity i").fetchone()
+        # the backup the Owner signed for is the one the upgrade relies on (R03-N03): with the business data unchanged and the in-app
+        # authorization there, a backup or a drill being recorded holds the upgrade up, and a later one that was not signed for refuses it
+        import threading
+        import time
+        go = signed(H, run)
+        with psycopg.connect(h.dsn(server, "postgres", H.db)) as cx:
+            cx.execute("set session_replication_role = replica")
+            cx.commit()
+            newer_backup(cx, run)
+            act["backup_in_flight"] = _tool(server, H.db, *go, "--lock-timeout", "1s")[1]
+            cx.rollback()
+            cx.execute("update bnx.restore_drill set outcome = outcome")
+            act["drill_in_flight"] = _tool(server, H.db, *go, "--lock-timeout", "1s")[1]
+            cx.rollback()
+            new = newer_backup(cx, run)
+            cx.execute("insert into bnx.restore_drill select (jsonb_populate_record(x, jsonb_build_object('drill_id', gen_random_uuid(), 'staging_id', gen_random_uuid(), 'backup_run_id', %s::text))).* "
+                       "from bnx.restore_drill x where backup_run_id = %s", (new, run))
+            box = {}
+            t = threading.Thread(target=lambda: box.update(r=_tool(server, H.db, *go)))
+            t.start()
+            waits = 0
+            for _ in range(200):
+                time.sleep(0.05)
+                with psycopg.connect(h.dsn(server, "postgres", H.db)) as c2:
+                    waits = c2.execute("select count(*) from pg_locks where relation = 'bnx.backup_run'::regclass and not granted").fetchone()[0]
+                if waits:
+                    break
+            cx.commit()                                  # the newer backup and its drill arrive while the upgrade waits for them
+            t.join()
+            act["newer_backup_while_waiting"] = [waits, box["r"][1]]
+            act["newer_backup"] = _tool(server, H.db, *go)[1]
+            cx.execute("delete from bnx.restore_drill where backup_run_id = %s", (new,))
+            cx.execute("delete from bnx.backup_run where run_id = %s", (new,))
+            cx.commit()
+        with H.definer() as cx:
+            act["state_after_backup_refusals"] = cx.execute("select max(version), (select count(*) from bnx.release_upgrade), (select count(*) from "
+                                                            "bnx.owner_authorization_use) from bnx.schema_migrations").fetchone()
+        # the same instance recovered from a copy of its own database (same identity, backup and authorization): supported
+        copy = H.db + "_copy"
+        with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as cx:
+            cx.execute("select pg_terminate_backend(pid) from pg_stat_activity where datname = %s", (H.db,))
+            cx.execute(f'create database "{copy}" template "{H.db}"')
+        try:
+            act["same_instance_copy"] = _r(_tool(server, copy, *go), "result", "from", "to")
+        finally:
+            with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as cx:
+                cx.execute(f'drop database if exists "{copy}" with (force)')
+        x = _tool(server, H.db, *go)
+        act["upgrade"] = _r(x, "result", "from", "to", "auth_source")
+        act["applied"] = x[1].get("applied") if isinstance(x[1], dict) else x[1]
+        after = W13.ledger_state(H)
+        act["ledger_unchanged"] = (before["fingerprint"], before["ledger_version"]) == (after["fingerprint"], after["ledger_version"])
+        act["chain"] = W13.verify(server, H.db)["verdict"]
+        act["rerun"] = _r(_tool(server, H.db, *cmd), "result")[1]
+        st = h.as_definer_via_migrator(server, H.db, "select bnx.release_upgrade_status()")[0][0]
+        act["runs"] = [(r["release"], r["auth_source"], r["state"], r["from_head"], r["to_head"]) for r in st["runs"]]
+        with H.definer() as cx:
+            got = cx.execute("select detail->'installation' from bnx.release_upgrade_end").fetchone()[0] or {}
+        want_inst = {"origin": facts[0], "instance_uid": facts[1], "schema_head": base, "inventory_sha256": hashlib.sha256(facts[4].encode()).hexdigest()}
+        with H.definer() as cx:
+            act["signed_backup"] = [cx.execute("select backup_run_id::text from bnx.release_upgrade").fetchone()[0] == run,
+                                    "statement" in (cx.execute("select detail->>'signed_authorization' from bnx.release_upgrade_end").fetchone()[0] or "")]
+        act["installation"] = {k: got.get(k) == v for k, v in want_inst.items()}
+        act["installation"].update(created_at=dt.datetime.fromisoformat(got["created_at"]) == facts[2] if got.get("created_at") else False,
+                                   newest_migration_at=dt.datetime.fromisoformat(got["newest_migration_at"]) == facts[3] if got.get("newest_migration_at") else False)
+
+        # the same installation, migrated after it without the tool; then the same facts on a database restored as a new instance
+        H2 = W13.household_at(server, fx, mdir=d)
+        hs.append(H2)
+        run2 = backup(H2)
+        C13.drill(H2, run2)
+        authorize(H2)
+        with psycopg.connect(h.dsn(server, "postgres", H2.db)) as cx:
+            cx.execute("set session_replication_role = replica")
+            cx.execute("update bnx.instance_identity set origin = 'restore_as_new'")
+            cx.commit()
+            act["restored_as_new"] = _tool(server, H2.db, *signed(H2, run2))[1]
+            cx.execute("update bnx.instance_identity set origin = 'install_v2'")
+            cx.commit()
+        h.migrate(server, H2.db)
+        act["migrated_without_tool"] = _tool(server, H2.db, *signed(H2, run2))[1]
+        want = {"unsigned": "SIGNED_AUTHORIZATION_REQUIRED", "backup_in_flight": "PRE_UPGRADE_FREEZE_TIMEOUT",
+                "drill_in_flight": "PRE_UPGRADE_FREEZE_TIMEOUT", "newer_backup_while_waiting": [1, "PRE_UPGRADE_BACKUP_MISMATCH"],
+                "newer_backup": "PRE_UPGRADE_BACKUP_MISMATCH", "state_after_backup_refusals": [base, 0, 0], "signed_backup": [True, True],
+                "no_backup": "PRE_UPGRADE_BACKUP_MISSING", "no_drill": "PRE_UPGRADE_BACKUP_UNVERIFIED",
+                "no_authorization": "OWNER_AUTHORIZATION_MISSING", "signed_route": "FIRST_UPGRADE_RECORDED",
+                "state_after_refusals": [base, 0], "last_migration_fails": [1, "FAILED", True, base, []], "state_after_failure": [base, 0],
+                "same_instance_copy": [0, "UPGRADED", base, head],
+                "installation": {k: True for k in ("origin", "instance_uid", "schema_head", "inventory_sha256", "created_at", "newest_migration_at")},
+                "upgrade": [0, "UPGRADED", base, head, "APP"],
+                "applied": [x[:4] for x in W12B.committed_after(base)], "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
+                "runs": [[rel, "APP", "COMPLETED", base, head]], "restored_as_new": "FIRST_UPGRADE_UNRECORDED",
+                "migrated_without_tool": "FIRST_UPGRADE_UNRECORDED"}
+        act = json.loads(json.dumps(act, default=str))
+        R.compare(want, act, list(want))
+        return {"expected": want, "actual": act, "negative": {"restored_as_new": "the origin edited in replica mode"},
+                "db": H.db, "schema_version": R.schema_version(server, H.db)}
+    finally:
+        _upgrade_module().TEST_TRUST = None
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+        for x in hs:
+            x.close()
 
 
 def W12B_refused(fn, *a, **kw):
@@ -1232,6 +1501,7 @@ def life_br_gate(server, fx, exp):
 # the production Worker (V1.0-R24, a79e7a9: apps/worker/src/release.js, read with the GitHub contents API on 2026-12-18; the
 # CI checkout has no history, so the range is pinned here)
 PRODUCTION_WORKER = {"version": "V1.0-R24", "extension": ["9059", "9060"]}
+V2_R02_WORKER = {"version": "V2.0-R02", "extension": ["9088", "9089"]}
 
 
 def worker_release():
@@ -1244,25 +1514,14 @@ def serves(rel, head):
     return rel["extension"][0] <= head <= rel["extension"][1]
 
 
-@R.case("AT-BR-LIFE", "rollback", "LIFE_lifecycle.json")
-def life_rollback(server, fx, exp):
-    """BR-OPS-2 rollback readiness. Before the first production upgrade the data of the production schema (9060) is dumped
-    (pg_dump --data-only, the format the restore drill loads; in production the pre-upgrade verified backup and Neon's own
-    history are the rollback points); the database is upgraded to the release. The rollback restores that dump into a new
-    database prepared at exactly the production migrations (bootstrap, runner --upto 9060, the generated restore preamble):
-    the ledger fingerprint, ledger version, journal count, instance identity and head equal the pre-upgrade state and the
-    audit chain verifies. The release pair is consistent: the production Worker serves the restored head and not the
-    upgraded one, the release's Worker serves the upgraded head and not the restored one, so a rollback is the restored
-    database with the production Worker redeployed. A restore into a target that already holds data is refused."""
+def _rollback_from(server, fx, d, base, worker):
+    """dump a household at base, upgrade it to the release, restore the dump into a new database at base -> (want, actual, facts)"""
     import br_cases_wp13 as W13
     sys.path.insert(0, os.path.join(ROOT, "apps", "executor"))
     from bnx_exec import pgtools, restore
-    d, changed = W13.production_dir(fx)
     work = tempfile.mkdtemp(prefix="bnx-rollback-")
     H, tgt, prov = None, None, None
     try:
-        if changed:
-            raise R.Mismatch(f"production migrations edited or missing: {changed}")
         H = W13.household_at(server, fx, mdir=d)
         before = W13.ledger_state(H)
         major = int(server[2:])
@@ -1280,7 +1539,7 @@ def life_rollback(server, fx, exp):
         shutil.copytree(d, os.path.join(dbdir, "migrations"))
         prov = restore.LocalProvisioner(h.SERVERS[server], "postgres", dbdir, "bnx_rb_")
         tgt = "bnx_rb_" + uuid.uuid4().hex[:8]
-        t = prov.create(tgt, fx["production"]["schema_head"])
+        t = prov.create(tgt, base)
         load = restore.load_dump(t, dump, major)
         try:
             restore.load_dump(t, dump, major)
@@ -1301,14 +1560,12 @@ def life_rollback(server, fx, exp):
                (before["fingerprint"], before["ledger_version"]),
                "rolled_back_equal": {k: rolled[k] == before[k] for k in rolled}, "rolled_back_head": head,
                "chain": W13.verify(server, tgt)["verdict"], "restore_into_loaded_target": again,
-               "production_worker_serves": {"restored": serves(PRODUCTION_WORKER, head), "upgraded": serves(PRODUCTION_WORKER, upgraded["schema_head"])},
+               "previous_worker_serves": {"restored": serves(worker, head), "upgraded": serves(worker, upgraded["schema_head"])},
                "release_worker_serves": {"restored": serves(rel, head), "upgraded": serves(rel, upgraded["schema_head"])}}
         want = {"upgraded_to": rel["extension"][1], "upgrade_kept_ledger": True, "rolled_back_equal": {k: True for k in rolled},
-                "rolled_back_head": fx["production"]["schema_head"], "chain": "INTACT", "restore_into_loaded_target": "LOAD_FAILED:RESTORE_TARGET_NOT_EMPTY",
-                "production_worker_serves": {"restored": True, "upgraded": False}, "release_worker_serves": {"restored": False, "upgraded": True}}
-        R.compare(want, act, list(want))
-        return {"expected": want, "actual": dict(act, load=load, release=rel, production_worker=PRODUCTION_WORKER),
-                "negative": {"restore_into_loaded_target": again}, "db": tgt, "schema_version": R.schema_version(server, tgt)}
+                "rolled_back_head": base, "chain": "INTACT", "restore_into_loaded_target": "LOAD_FAILED:RESTORE_TARGET_NOT_EMPTY",
+                "previous_worker_serves": {"restored": True, "upgraded": False}, "release_worker_serves": {"restored": False, "upgraded": True}}
+        return want, act, {"load": load, "release": rel, "previous_worker": worker, "db": tgt, "schema_version": R.schema_version(server, tgt)}
     finally:
         shutil.rmtree(d, ignore_errors=True)
         if prov and tgt:
@@ -1319,3 +1576,29 @@ def life_rollback(server, fx, exp):
         shutil.rmtree(work, ignore_errors=True)
         if H:
             H.close()
+
+
+@R.case("AT-BR-LIFE", "rollback", "LIFE_lifecycle.json")
+def life_rollback(server, fx, exp):
+    """BR-OPS-2 rollback readiness. Before the first production upgrade the data of the production schema (9060) is dumped
+    (pg_dump --data-only, the format the restore drill loads; in production the pre-upgrade verified backup and Neon's own
+    history are the rollback points); the database is upgraded to the release. The rollback restores that dump into a new
+    database prepared at exactly the production migrations (bootstrap, runner --upto 9060, the generated restore preamble):
+    the ledger fingerprint, ledger version, journal count, instance identity and head equal the pre-upgrade state and the
+    audit chain verifies. The release pair is consistent: the production Worker serves the restored head and not the
+    upgraded one, the release's Worker serves the upgraded head and not the restored one, so a rollback is the restored
+    database with the production Worker redeployed. The same from V2.0-R02 (9089), the release production runs since
+    2026-12-21 (runbook section 8, a failed check after the upgrade). A restore into a target that already holds data is refused."""
+    import br_cases_wp12b as W12B
+    import br_cases_wp13 as W13
+    d, changed = W13.production_dir(fx)
+    if changed:
+        shutil.rmtree(d, ignore_errors=True)
+        raise R.Mismatch(f"production migrations edited or missing: {changed}")
+    want, act, facts = {}, {}, {}
+    for name, d, base, worker in (("V1.0-R24", d, fx["production"]["schema_head"], PRODUCTION_WORKER),
+                                  ("V2.0-R02", W12B.chain_upto("9089"), "9089", V2_R02_WORKER)):
+        want[name], act[name], facts[name] = _rollback_from(server, fx, d, base, worker)
+    R.compare(want, act, list(want))
+    return {"expected": want, "actual": act, "negative": {k: v["restore_into_loaded_target"] for k, v in act.items()},
+            "facts": facts, "db": facts["V2.0-R02"]["db"], "schema_version": facts["V2.0-R02"]["schema_version"]}
