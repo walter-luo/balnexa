@@ -60,7 +60,14 @@ instruction. Recorded in BR §12.4.
 ### What an AI connection reads
 
 The rule (BR-MEM-4): what a connection reads must not change when a slip that names only somebody else is recorded, amended,
-split or withdrawn, unless a consented person's own income changes with it.
+split or withdrawn, unless a consented person's own income changes with it. Two things are outside this rule: the household's
+ledger version, which moves with every record and which the report and status replies state, and the following exception.
+
+**Exception accepted by the Owner (2026-12-22 15:57 UTC, review finding R03-N05).** For a connection consented to some persons, a tax
+report it saved (RP-16, RP-17) is marked `STALE` with `COVERAGE_CHANGED` after any later record of the household, a slip or not. The
+mark therefore depends on the ledger version alone. It does not say that a slip was recorded, whose it is or its amount, and an ordinary
+record at the same ledger version gives the same replies. BR-RPT-4 allows over-marking and forbids showing a stale report as current.
+A precise mark, from what the connection may see, is a candidate for the next release.
 
 | | Consented to every person (`bnx.ai_tax_all`) | Consented to some persons |
 |---|---|---|
@@ -98,7 +105,8 @@ account whose slip names a person without a recorded share, income nobody is rec
 host is not consented to; read by both persons and by the AI host, directly and through the report catalog, with the
 completeness lists, and two forms of one person that are separate income, may overlap, or differ in either reading.
 AT-BR-S10 `slip_consent` (fixture `S10_slip_consent.json`, oracle `slip_consent()`): slips in the other person's name are recorded
-and amended one by one; after each, every reply the AI host can read is the same as before. AT-BR-S10 `replay_9089`: reports saved on a V2.0-R02 database (RP-01 to RP-18, both persons), the upgrade,
+and amended one by one; after each, every reply the AI host can read is the same as before. From a report saved a moment ago, a
+hidden slip (new, amended, or with its split) and ordinary records at the same number of ledger versions leave the same replies. AT-BR-S10 `replay_9089`: reports saved on a V2.0-R02 database (RP-01 to RP-18, both persons), the upgrade,
 new slips, then every saved report is replayed; RP-16 and RP-17 recompute to the saved digest.
 
 ## CRA rules, read 2026-12-22
