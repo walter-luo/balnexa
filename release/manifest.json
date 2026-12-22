@@ -1212,7 +1212,7 @@
    },
    {
     "path": "deploy/install_instance.py",
-    "sha256": "d01e286dbbbe4fe328226c7e2ba9b9b9d7bcf7966c299dba5a998543d2850276"
+    "sha256": "cdee6dfc8eac01ab2386e2a6d21a604871ce052939b14891931a7b628ef36eb5"
    },
    {
     "path": "deploy/neon_ws_bridge.mjs",
@@ -1257,7 +1257,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "08f1626ead25fb9a3b34905ee46ffa25b0098fe456714a5296d73dd4afd3709c"
+  "sha256": "242be89e3658ca37371b8444f3d663f22f75ba8c198012cf75a8f1eabe76a04b"
  },
  "worker": {
   "supports_schema": {
