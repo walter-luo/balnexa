@@ -14,6 +14,10 @@
 --       before the locks would hide a posting committed while they were awaited); checks the leases, takes the locks, checks
 --       the leases again and only then compares the final archive. Every other check, the order of the refusals, the clearing
 --       and the records are those of 9088. A refused reset still consumes nothing.
+--   MODIFY bnx.cmd_grant_ai_connection_accounts (9049): its audit subject names the added accounts under
+--       added_account_currency_ids. Under the former key 'added' the SIN guard read their UUIDs as text, and an account whose
+--       UUID holds a Luhn-valid run of nine digits (about 2 in 1000) was refused as SIN_CANDIDATE at every attempt. The
+--       command's answer keeps its field 'added'. AT-GRANT-02.
 -- Expand-only.
 set role bnx_definer;
 
@@ -139,6 +143,35 @@ begin
                                        'cleared_tables', ntab), det, v);
   return jsonb_build_object('state', 'RESET', 'seq', s, 'auth_id', aid, 'ledger_version', v, 'cleared_rows', total,
                             'cleared_tables', ntab, 'cleared', counts, 'partial', part, 'hold', bnx.clean_start_hold());
+end $$;
+
+-- ---------- MODIFY bnx.cmd_grant_ai_connection_accounts (9049): the audit subject uses an id key ----------
+create or replace function bnx.cmd_grant_ai_connection_accounts(cred jsonb, cmd jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred); rc jsonb; c record; acs uuid[]; added uuid[]; r jsonb;
+begin
+  perform bnx.require(a, 2);
+  rc := bnx.idem_begin(a, 'grant_ai_connection_accounts', cmd); if rc is not null then return rc; end if;
+  if jsonb_typeof(cmd->'account_currency_ids') is distinct from 'array' or jsonb_array_length(cmd->'account_currency_ids') = 0
+     or jsonb_array_length(cmd->'account_currency_ids') > 200 then
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'account_currency_ids: 1 to 200'); end if;
+  begin
+    select array_agg(distinct x::uuid) into acs from jsonb_array_elements_text(cmd->'account_currency_ids') x;
+    select * into c from bnx.ai_connection where id = (cmd->>'connection_id')::uuid for update;
+  exception when invalid_text_representation then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'connection_id, account_currency_ids');
+  end;
+  if c.id is null or c.member_id <> a.member_id or c.revoked_at is not null then perform bnx.fail('NOT_AVAILABLE', 'P0404'); end if;
+  if exists (select 1 from unnest(acs) x where x not in (select bnx.actor_visible_acs(a))) then perform bnx.fail('NOT_VISIBLE', 'P0403'); end if;
+  select coalesce(array_agg(x), '{}') into added from unnest(acs) x where not x = any(c.account_currency_ids);
+  update bnx.ai_connection set account_currency_ids = array(select distinct y from unnest(account_currency_ids || acs) y)
+   where id = c.id;
+  insert into bnx.ai_connection_subset(connection_id, kind, value)
+  select c.id, 'account_currency', x::text from unnest(acs) x on conflict do nothing;
+  r := jsonb_build_object('connection_id', c.id, 'added', to_jsonb(added),
+         'account_currency_ids', (select to_jsonb(account_currency_ids) from bnx.ai_connection where id = c.id));
+  perform bnx.audit(a, 'grant_ai_connection_accounts', jsonb_build_object('connection_id', c.id,
+                    'added_account_currency_ids', to_jsonb(added)), cmd, null);                                                      -- 9092
+  return bnx.idem_end(a, 'grant_ai_connection_accounts', cmd, r);
 end $$;
 
 select bnx.apply_grants();

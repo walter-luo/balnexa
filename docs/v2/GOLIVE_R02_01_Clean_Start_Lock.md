@@ -31,6 +31,7 @@ no real data was at risk. The defect matters for any later use of the clean star
 | `bnx.clean_start_lock()` | new, internal (no grant). ACCESS EXCLUSIVE on every CLEAR and PARTIAL table of `bnx.clean_start_class` and every business table, in one statement with NOWAIT |
 | `bnx.clean_start_check_jobs()` | new, internal (no grant). The `CLEAN_START_JOB_RUNNING` check of 9088, unchanged, as a function |
 | `bnx.clean_start_reset(text)` | replaced: isolation check, lease check, locks, lease check again, and only then the final-archive comparison. Everything after that is the text of 9088 |
+| `bnx.cmd_grant_ai_connection_accounts(jsonb, jsonb)` | replaced: one audit subject key renamed; a separate defect, see section 6 |
 
 No table, grant, catalog entry or stored row changes. Expand-only.
 
@@ -101,3 +102,23 @@ Regression results: `EVIDENCE/regression/` (records named by the tested commit).
   deployment until the migrations are applied (or the other way round, the running Worker does not serve the new schema). The
   release preparation must plan this short window or widen the range deliberately. This change does not decide it.
 - CI: the `db-tests` limit is 120 minutes (75 before); one PG16 run was cancelled at 75 minutes with no test failed.
+
+## 6. Also in 9092: an account that could not be added to an AI connection
+
+Found while the first CI run of this change was examined (job `db-tests (16, c)` at 502086a). It has nothing to do with the clean
+start and exists since 9049; it is fixed here because it can fail any CI run at random.
+
+- Defect: `bnx.cmd_grant_ai_connection_accounts` (Menu, AI connections, add accounts) wrote the added accounts into its audit
+  subject under the key `added`. The SIN guard of `bnx.audit` exempts a UUID only under an id key, so it read these UUIDs as text.
+  A UUID that holds a Luhn-valid run of nine digits was refused as `SIN_CANDIDATE`, and again at every new attempt. Measured on
+  20,000 random UUIDs: 37 (about 2 in 1000). No data was lost or exposed; the account could only not be added this way.
+- Fix: the key is now `added_account_currency_ids`. The command's answer keeps its field `added`. Audit rows written before keep
+  their old key.
+- Test: AT-GRANT-02 (`tests/py/run_s4_core25.py`) adds an account with such a UUID: `SIN_CANDIDATE` before the change, added
+  after it; a SIN-shaped free value in the same command is still refused.
+- Other commands: the 144 calls of `bnx.audit` in the installed functions were listed with their subject keys and read by hand.
+  No other key holds a UUID outside the exemption (141 subjects are literal; the other three hold id keys or booleans).
+- The CI failure: AT-AIH-10 (add an account to an AI connection in the app) waited 30 seconds for the success message. This
+  defect produces exactly that, and AT-GRANT-01 failed with `SIN_CANDIDATE` on 2026-12-12 in the same command. The log of the
+  failed run does not keep the refusal, so the cause of that one run is likely, not proven. AT-AIH-10 now stops at the first
+  answer the app shows and reports its text.

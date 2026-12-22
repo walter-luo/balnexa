@@ -622,7 +622,7 @@
   {
    "file": "9092_v2_clean_start_lock.sql",
    "min_worker_release": "V2.0-R02",
-   "sha256": "d8f7d6d6eed091d4b4e22e4da04363546fc05ff5c7c4bfcee2d206de043f1b48",
+   "sha256": "7b26395075c39ba21b2c2dbda368eabf7b1e79a1c6fa9ecc21d6e6b2df2290ff",
    "version": "9092"
   }
  ],
