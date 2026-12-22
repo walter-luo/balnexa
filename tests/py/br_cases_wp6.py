@@ -649,7 +649,8 @@ def s10_slip_consent(server, fx, exp):
     an account without income. After each, every reply the AI host can read (the tax income query with and without the taxpayer,
     RP-16, RP-17, the status and list of saved reports) is the same as before, ledger version aside, and is what the oracle derives
     from P1's own records. An older report definition is refused outside a replay, for the app too. An AI host replays a tax report
-    only when its own connection saved it; a report the app saved for P2 or P1 is not there for it. With every
+    only when its own connection saved it; a report the app saved for P2 or P1 is not there for it. A tax report it saved a moment
+    ago is marked after any later record, a slip or not, in the same way (R03-N05, BR-RPT-4). With every
     person of the household consented the comparison is complete; when another person joins the household it is withheld again."""
     sc, e = fx["slip_consent"], exp["slip_consent"]
     y = sc["tax_year"]
@@ -713,6 +714,52 @@ def s10_slip_consent(server, fx, exp):
         act["every.like_the_app"] = {(s["slip_id"], s["status"], str(s["differences"])) for s in full["slips"] if s.get("slip_id")} == {
             (s["slip_id"], s["status"], str(s["differences"])) for s in H.q(H.owner, "rp16_tax_income", **prm)["slips"] if s.get("slip_id")}
         want["every.like_the_app"] = True
+
+        # R03-N05: from a report saved a moment ago, that is from CURRENT. A slip in P2's name on an account of P2 alone and an ordinary
+        # record that is no slip, at the same number of ledger versions, leave the AI host with the same replies: its saved tax reports
+        # are marked (over-marking, BR-RPT-4), its other report is not, nothing else changes, and no reply says which record it was
+        z1 = next(x["slip"] for x in sc["steps"] if x["slip"]["account"] == "Z")
+        other = {"slip_type": "T3", "account": "Z", "named": ["P2"]}
+        advances = {"a new slip": dict(other, name="Z2", amounts={"interest": "3.00"}),
+                    "an amended slip": dict(other, name="Z3", amounts={"interest": "4.00"}, amends="Z2"),
+                    "a slip and its split": dict(other, name="Z4", amounts={"interest": "2.00"}, jurisdiction="CA-QC", split=z1["split"])}
+
+        def from_current(slip, records):
+            nonlocal n
+            new = {c: H.cmd(ai, "create_report_snapshot", report_code=c, params=spend if c == "RP-05" else prm)["snapshot_id"] for c in ("RP-05", "RP-16", "RP-17")}
+
+            def read():
+                rp18, lst, live = H.q(ai, "report", report_code="RP-18", **spend), H.q(ai, "snapshot_list"), everything()
+                pick = lambda rows: {c: _no_version(next(x for x in rows if x.get("snapshot_id") == i)) for c, i in new.items()}     # noqa: E731
+                return {"status": {c: H.q(ai, "snapshot_status", snapshot_id=i) for c, i in new.items()}, "list": pick(lst["snapshots"]),
+                        "RP-18": pick(rp18["rows"]), "counts": {k: rp18["totals"][k] for k in ("saved_reports_current", "saved_reports_stale")},
+                        "live": {k: live[k] for k in ("query", "query_all", "RP-16", "RP-17", "status ai RP-05", "status app RP-05")}}
+
+            before = read()
+            if slip:
+                _scope_slip(H, sc, party, acc_id, slip_name, slip)
+            for _ in range(records):
+                n += 1
+                H.cmd(H.owner, "record_party_alias", party_id=party["P2"], alias=f"Synthetic Alias {n}")
+            after = read()
+            version = lambda t: t["status"]["RP-16"]["current_ledger_version"]                                         # noqa: E731
+            show = lambda t: {"status": {c: [x["status"], x["reasons"]] for c, x in t["status"].items()},               # noqa: E731
+                              "list": {c: x["status"] for c, x in t["list"].items()}, "RP-18": {c: x["status"] for c, x in t["RP-18"].items()}}
+            rest = lambda t: str([{c: {k: v for k, v in x.items() if k not in ("status", "reasons")} for c, x in _no_version(t[p]).items()}   # noqa: E731
+                                  for p in ("status", "list", "RP-18")])
+            return version(after) - version(before), {"before": show(before), "after": show(after), "live_same": before["live"] == after["live"],
+                "rest_same": rest(before) == rest(after), "counted": {k: after["counts"][k] - before["counts"][k] for k in before["counts"]}}
+
+        kept, marked = ["CURRENT", []], ["STALE", ["COVERAGE_CHANGED"]]
+        shown = lambda x: {"status": {"RP-05": kept, "RP-16": x, "RP-17": x}, **{k: {"RP-05": "CURRENT", "RP-16": x[0], "RP-17": x[0]} for k in ("list", "RP-18")}}  # noqa: E731
+        for label, slip in advances.items():
+            delta, act[f"from_current.{label}"] = from_current(slip, 0)
+            same, act[f"from_current.{label}, an ordinary record instead"] = from_current(None, delta)
+            for k in (label, f"{label}, an ordinary record instead"):
+                want[f"from_current.{k}"] = {"before": shown(kept), "after": shown(marked), "live_same": True, "rest_same": True,
+                                             "counted": {"saved_reports_current": -2, "saved_reports_stale": 2}}
+            act[f"from_current.{label}.versions"], want[f"from_current.{label}.versions"] = [delta > 0, same], [True, delta]
+
         R.compare(want, act, sorted(want))
 
         neg = {}
