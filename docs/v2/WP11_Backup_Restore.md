@@ -164,6 +164,11 @@ never gets a lease.
 5. A first `workflow_dispatch` run while the Owner watches `q_backup_status`, then a restore with `bkp_restore.py` and the
    Owner key on a machine of the Owner's choice.
 
+Correction (2026-12-22, first live activation on V2.0-R02): the Executor sent Python's default User-Agent, which Cloudflare
+refuses (403, error 1010) before the Worker sees the request; the local tests use a Gateway double and could not show it. The
+`GatewayClient` now sends `User-Agent: balnexa-executor` (AT-EXEC-04 checks it). A job that runs V2.0-R02 code sets the header
+in its workflow instead; that wrapper is removed when `BNX_RELEASE_REF` moves to a release with this correction.
+
 ## Tests
 
 | Test | Covers |
@@ -199,6 +204,9 @@ K2 key activation of the test world happens at the real current time; the 2026 D
 
 ## Open items
 
+- `deploy/install_instance.py` renders `wrangler.toml` without `EXEC_AUDIENCE` and `EXEC_JOBS`: a later render of an instance
+  with an active backup job drops the job identity, and the next scheduled run gets 401. Until the installer renders them, the
+  operator adds both to the rendered file before each deployment.
 - Provider cases, NOT_TESTED until the Owner authorizes them: a live unattended scheduled run (AT-BR-S30 provider case),
   real Drive upload, trash, access check and Google Docs export, real Neon snapshots, measured minutes and GitHub delays.
 - Operating-log line per run (BR-BKP-4, BR-AI-7): WP13 (AT-BR-S33).

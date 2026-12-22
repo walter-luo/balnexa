@@ -936,7 +936,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/gateway.py",
-    "sha256": "a1b404d31d124ee9fb8aa0583a67331e9c27f76c679bef4baa85c02da95a925c"
+    "sha256": "d188ea5d9650970b0d7b64945556db417e5a90bde5856e83b20b84ed9666e781"
    },
    {
     "path": "apps/executor/bnx_exec/hashing.py",
@@ -1257,7 +1257,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "123b4637d70f2a20571bd9a0416f752d28ef4624b5ae99f519df64189ef4acdf"
+  "sha256": "56f08b782d19d3f7492dd572dc61d1e4b08e9014ea348a88f80e782e1558a1b2"
  },
  "worker": {
   "supports_schema": {

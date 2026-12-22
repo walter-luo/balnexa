@@ -449,7 +449,7 @@ def t_loop(server, ev):
     code2, res2 = runner.run_items(ctx2, W, W, "EVIDENCE_VERIFY", [None], handlers={"EVIDENCE_VERIFY": sin_like})
     unspent = one(H, "select completed_at is null from bnx.exec_lease where lease_id = %s", (lid[0],))[0]
     # completion replay: a lost response followed by LEASE_USED is a success (the nonce is one-time and held by this job only)
-    calls = []
+    calls, agents = [], []
 
     class Resp:
         def __init__(self, st, body): self.status, self._b = st, body
@@ -459,6 +459,7 @@ def t_loop(server, ev):
 
     def opener(req, timeout=None):
         calls.append(req.full_url)
+        agents.append(req.get_header("User-agent"))
         if len(calls) == 1:
             raise ConnectionResetError()
         import urllib.error, io
@@ -472,6 +473,8 @@ def t_loop(server, ev):
         import urllib.error, io
         raise urllib.error.HTTPError(req.full_url, 422, "x", {}, io.BytesIO(b'{"error":"VALIDATION_FAILED"}'))
     e422 = expect(gateway.GatewayClient("https://gw.test", gateway.StaticTokenProvider("t"), opener=opener422, backoff=0).lease, "VALIDATION_FAILED", "BACKUP")
+    # the job names itself on every Gateway call: Cloudflare refuses urllib's default User-Agent (403, error 1010) before the Worker
+    named = len(agents) == 2 and all(x and x.startswith("balnexa-executor") for x in agents)
     nonce_hidden = "n-secret" not in repr(gateway.Lease("l", "n-secret", "x", "BACKUP", None, None)) and all("nonce" not in json.dumps(l) for l in logs)
     big = expect(gateway.check_size, "PAYLOAD_TOO_LARGE", {"x": "a" * 300000})
     # CLI: missing configuration -> exit 2 without contacting anything
@@ -484,10 +487,11 @@ def t_loop(server, ev):
     check(code2 == runner.EXIT_ITEM_FAILED and res2[0]["reason"] == "STAGING_GUARD_WOULD_REFUSE" and res2[0]["paths"] == ["$.note"] and unspent is True, f"{res2}")
     check(rep == {"state": "STAGED", "replayed": True} and len(calls) == 2 and len(no_retry) == 1 and e422.startswith("422")
           and nonce_hidden and big.startswith("413"), f"{rep} {calls} {no_retry} {e422}")
+    check(named, f"User-Agent of the Gateway calls: {agents}")
     check(cli.returncode == runner.EXIT_CONFIG and "MISSING" in cli.stderr, cli.stderr)
     return (f"SIGTERM during an item: child process terminated after {took:.1f}s, item ABANDONED with no completion (lease open, expires), loop "
             f"stopped before item 2, exit {code}; staging-guard pre-check stops a Luhn-valid run at {res2[0]['paths']} before the nonce is spent; "
-            f"lost response + LEASE_USED = staged (replay), 4xx never retried, nonce never in a repr or log, > 256 KiB refused locally; CLI without "
+            f"lost response + LEASE_USED = staged (replay), 4xx never retried, nonce never in a repr or log, > 256 KiB refused locally; every Gateway call names the job in its User-Agent; CLI without "
             f"configuration exits {cli.returncode}")
 
 
