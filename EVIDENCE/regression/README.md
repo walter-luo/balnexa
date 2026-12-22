@@ -140,3 +140,5 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-21 19:49 | `17d9862` | `v2/fx-boc-daily` (icu-en-US) | 380 | 0 | 0 | [2026-12-21_17d9862_icu-en-US](2026-12-21_17d9862_icu-en-US/INDEX.md) |
 | 2026-12-21 22:51 | `d9cd736` | `v2/fx-boc-daily` (pg16-pg17-c) | 709 | 0 | 0 | [2026-12-21_d9cd736_pg16-pg17-c](2026-12-21_d9cd736_pg16-pg17-c/INDEX.md) |
 | 2026-12-21 23:41 | `d9cd736` | `v2/fx-boc-daily` (icu-en-US) | 380 | 0 | 0 | [2026-12-21_d9cd736_icu-en-US](2026-12-21_d9cd736_icu-en-US/INDEX.md) |
+| 2026-12-22 03:07 | `502086a` | `fix/clean-start-lock` (icu-en-US) | 387 | 0 | 0 | [2026-12-22_502086a_icu-en-US](2026-12-22_502086a_icu-en-US/INDEX.md) |
+| 2026-12-22 03:07 | `502086a` | `fix/clean-start-lock` (pg16-pg17-c) | 721 | 0 | 0 | [2026-12-22_502086a_pg16-pg17-c](2026-12-22_502086a_pg16-pg17-c/INDEX.md) |
