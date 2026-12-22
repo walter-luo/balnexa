@@ -16,7 +16,7 @@
 // input_schema before the database call (VALIDATION_FAILED, the database's own code).
 import { verifyGoogleIdToken, verifyJobToken, verifyGithubJobToken, jwksResolver, GITHUB_JWKS_URL, AuthError } from './jwt.js';
 import { dispatch, shouldReadNeon } from './dispatch.js';
-import { scanJson, scrub } from './sin_detector.js';
+import { scanResponse, scrub } from './sin_detector.js';
 import { bindings } from './binding.js';
 import { validate } from './schema.js';
 import { checkInput } from './field_check.js';
@@ -122,9 +122,10 @@ async function gatewayKey(raw) {
 }
 
 // guard C4 (Addendum A1 Rev 1, 9011b) for every AI-host result, on /mcp and on the Business API (RV-AIH-02): refused and
-// audited with rule codes only, never the value
+// audited with rule codes only, never the value. SIN-UUID-01: a run inside a record id that stands on its own (created_by,
+// superseded_by, an id named in a text) is not a candidate unless a SIN or ITN label is next to it, as for commands (9089)
 async function refuseSin(env, tool, r) {
-  const hits = scanJson(r);
+  const hits = scanResponse(r);
   if (!hits.length) return false;
   // the refusal record takes the tool as the MCP host sees it (fin_draft_get_for_confirmation): wrk_audit_sin_refusal (9011) only
   // accepts [a-z_]; with the catalog's dotted name it refused the record and the response became a bare 422 VALIDATION_FAILED

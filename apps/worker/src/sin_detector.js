@@ -228,24 +228,45 @@ const hexExempt = (s, hexkey, labelled) =>
 
 const numText = (v) => JSON.stringify(v);
 
-export function scanJson(v, origin = 'native', path = '$', labelled = false, hexkey = false) {
+// SIN-UUID-01: the spans, in code points, of the UUID tokens that stand on their own in a string (no letter or digit glued to
+// them): record ids, the same tokens the command guard sets aside (9089 bnx.sin_ids_blanked)
+const UUID_TOKEN = new RegExp(`(?<![0-9A-Za-z])(?:${SPEC.uuid_regex})(?![0-9A-Za-z])`, 'gu');
+function idSpans(s) {
   const out = [];
-  if (Array.isArray(v)) v.forEach((x, i) => out.push(...scanJson(x, origin, `${path}[${i}]`, labelled, hexkey)));
+  for (const m of s.matchAll(UUID_TOKEN)) {
+    const a = Array.from(s.slice(0, m.index)).length;
+    out.push([a, a + m[0].length]);
+  }
+  return out;
+}
+const inId = (spans, h) => h.rule !== 'R_LABEL' && spans.some(([a, b]) => a <= h.start && h.end <= b);
+
+// ids (SIN-UUID-01, the Worker's response guard only): a hit lying wholly inside a record id that stands on its own is set aside,
+// unless it is a label hit (a SIN or ITN label next to the run: PR86-F06). A hit that reaches outside the id is kept. Without ids
+// the detector is unchanged (v1.1.3; the parity corpus calls it so).
+export function scanJson(v, origin = 'native', path = '$', labelled = false, hexkey = false, ids = false) {
+  const out = [];
+  if (Array.isArray(v)) v.forEach((x, i) => out.push(...scanJson(x, origin, `${path}[${i}]`, labelled, hexkey, ids)));
   else if (v !== null && typeof v === 'object') {
     for (const [k, x] of Object.entries(v)) {
       const p = `${path}.${k}`;
-      for (const h of scan(k, origin)) out.push({ ...h, path: p, part: 'key' });
-      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k)));
+      const sp = ids ? idSpans(k) : [];
+      for (const h of scan(k, origin)) if (!inId(sp, h)) out.push({ ...h, path: p, part: 'key' });
+      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k), ids));
     }
   } else if (typeof v === 'string' || typeof v === 'number') {
     // v1.1.3: an exempt value keeps its label hits (a SIN label inside the value next to a nine-digit sequence)
     const ex = typeof v === 'string' && hexExempt(v, hexkey, labelled);
+    const sp = ids && typeof v === 'string' ? idSpans(v) : [];
     for (const h of scan(typeof v === 'string' ? v : numText(v), origin, labelled)) {
-      if (!ex || h.rule === 'R_LABEL') out.push({ ...h, path, part: 'value' });
+      if ((!ex || h.rule === 'R_LABEL') && !inId(sp, h)) out.push({ ...h, path, part: 'value' });
     }
   }
   return out;
 }
+
+// the Worker's response guard C4 (MCP and the Business API for AI bearers): record ids are references, as for the command guard
+export const scanResponse = (v) => scanJson(v, 'native', '$', false, false, true);
 
 export function maskJson(v, origin = 'native', labelled = false, hexkey = false) {
   if (Array.isArray(v)) return v.map((x) => maskJson(x, origin, labelled, hexkey));
