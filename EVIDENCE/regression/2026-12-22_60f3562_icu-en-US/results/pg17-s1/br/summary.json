@@ -1,0 +1,4798 @@
+{
+ "environment": {
+  "commit": "60f35620ccf513ae150e7db6d954b4104bf6bed6",
+  "dirty": false,
+  "dirty_files": [],
+  "python": "3.12.3",
+  "node": "v22.24.0",
+  "platform": "Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39",
+  "server": "pg17",
+  "ci_run_id": null,
+  "ci_job": null,
+  "postgresql": "17.12",
+  "collation": "i C.UTF-8",
+  "oracle_version": "br-oracle/1.33",
+  "oracle_sha256": "981fdf63cd2b6ba9659854fa2dcd3dfddf757f296caeb124c8d8b87fc7290215",
+  "fixture_manifest_sha256": "f43c04c88afedc11fd0acd221266807b47df2a0824f9e31ad2f40598b9b4a594",
+  "registry_sha256": "d6ee8073312050eca569cdc569fc504bbfca272d8d25960c674425bbe0e311ab",
+  "command": "tests/py/run_br_acceptance.py --server pg17 --evidence /tmp/claude-0/-home-user/57508015-86d7-5323-8ac0-dd9cec05b617/scratchpad/reg2/icu/ev/pg17-s1/br --only AT-BR-S39,AT-BR-UI,AT-BR-S35,AT-BR-S24,AT-BR-INT-9,AT-BR-S23,AT-BR-S09,AT-BR-S10,AT-BR-S36,AT-BR-S28,AT-BR-INT-5,AT-BR-INT-2,AT-BR-S07d",
+  "cwd": "/home/user/reg/w1",
+  "started_at": "2026-12-22T12:40:29+00:00",
+  "label": "author-run"
+ },
+ "manifest_ok": true,
+ "manifest_problems": [],
+ "counts_by_result": {
+  "PASS": 31,
+  "FAIL": 0,
+  "NOT_TESTED": 0
+ },
+ "counts_by_leaf": {
+  "PASS": 13,
+  "FAIL": 0,
+  "NOT_TESTED": 0
+ },
+ "registered_leaves": 58,
+ "selected_leaves": 13,
+ "results": [
+  {
+   "id": "AT-BR-S07d",
+   "variant": "cash_managed_reference",
+   "fixture": "S07_identity.json",
+   "fixture_sha256": "748fe368791c241997d1cac9fca4b611fc5f5359f485815f5e2314ffdcf6cb52",
+   "status": "PASS",
+   "expected": {
+    "S07d_colliding": [
+     "AMBIGUOUS",
+     null
+    ],
+    "S07d_managed": [
+     "MATCHED",
+     "K"
+    ],
+    "S07d_missing": [
+     "NO_MATCH",
+     null
+    ],
+    "S07d_no_tail_for_cash": [
+     "INVALID_REFERENCE",
+     null
+    ]
+   },
+   "actual": {
+    "S07d_colliding": [
+     "AMBIGUOUS",
+     null
+    ],
+    "S07d_managed": [
+     "MATCHED",
+     "K"
+    ],
+    "S07d_missing": [
+     "NO_MATCH",
+     null
+    ],
+    "S07d_no_tail_for_cash": [
+     "INVALID_REFERENCE",
+     null
+    ]
+   },
+   "negative": {
+    "expected": {
+     "invented_tail_events": 0,
+     "ids_disclosed_on_collision": []
+    },
+    "actual": {
+     "invented_tail_events": 0,
+     "ids_disclosed_on_collision": []
+    }
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_7f5656c3",
+   "duration_s": 9.48
+  },
+  {
+   "id": "AT-BR-S09",
+   "variant": "mail",
+   "fixture": "S09_mail.json",
+   "fixture_sha256": "0ea79e44ab7111569ac75faa34ff3b81f56b86378e856bab4d08391c8b743001",
+   "status": "PASS",
+   "expected": {
+    "pages.owner-gmail:@Banking": 2,
+    "pages.owner-gmail:@Banking International": 1,
+    "messages.document": 2,
+    "messages.transaction_notice": 1,
+    "messages.other_notice": 1,
+    "messages.not_financial": 1,
+    "folders_absent": "{}",
+    "calls.list_messages": 3,
+    "calls.get_message": 5,
+    "calls.get_attachment": 2,
+    "calls.archive_writes": 1,
+    "calls.mailbox_writes": 0,
+    "calls.out_of_scope_reads": 0,
+    "limitations": "[]",
+    "attachments": 2,
+    "unique_attachment_files": 2,
+    "clues": "[{\"account\": \"A\", \"amount\": \"-250.00\", \"date\": \"2026-01-20\", \"line\": {\"extract\": 1, \"file\": \"a-2026-01\", \"line\": 2}, \"message\": \"msg-s09-notice-pay\", \"status\": \"linked\"}]",
+    "knowledge": "[{\"account\": \"A\", \"effective_on\": \"2026-03-01\", \"kind\": \"rate_change\", \"message\": \"msg-s09-rate\", \"note\": \"Synthetic notice: the savings rate changes to 2.10% on 2026-03-01\"}]",
+    "clues_linked": 1,
+    "notice_events": 0,
+    "knowledge_postings": 0,
+    "dedup_both_origins": 1,
+    "protected_exceptions": 1,
+    "out_of_scope_reads": 0,
+    "mailbox_writes": 0,
+    "durable_intakes": 2,
+    "intake.unique_files": 2,
+    "intake.outcomes.read": 1,
+    "intake.outcomes.password_protected": 1,
+    "intake.unread": "[\"a-2026-02-protected\"]",
+    "intake.unread_count": 1,
+    "intake.origins": 4,
+    "intake.statement_count": 1,
+    "intake.statements.a-2026-01.key": "A:2026-01-01:2026-01-31",
+    "intake.statements.a-2026-01.exceptions": "[]",
+    "intake.statements.a-2026-01.findings": "[]",
+    "intake.statements.a-2026-01.chain.status": "ok",
+    "intake.statements.a-2026-01.chain.computed_closing": "2750.00",
+    "intake.statements.a-2026-01.chain.difference": "0.00",
+    "intake.statements.a-2026-01.continuity.status": "first",
+    "intake.statements.a-2026-01.ocr": false,
+    "intake.statements.a-2026-01.uncertain_lines": "[]",
+    "intake.transfer_pairs": 0,
+    "intake.clean_count": 1,
+    "intake.final.balances.A": "2750.00",
+    "intake.final.balances.Z": "500.00",
+    "intake.final.movement_count": 2,
+    "replay.commands_replayed_unchanged": true,
+    "replay.resumed": true,
+    "replay.calls.list_messages": 3,
+    "replay.calls.get_message": 0,
+    "replay.calls.get_attachment": 0,
+    "replay.calls.archive_writes": 0,
+    "replay.calls.mailbox_writes": 0,
+    "replay.calls.out_of_scope_reads": 0,
+    "replay.summary_unchanged": true,
+    "replay.pages_changed": 0,
+    "calls_before_start": 0
+   },
+   "actual": {
+    "pages.owner-gmail:@Banking": 2,
+    "pages.owner-gmail:@Banking International": 1,
+    "messages.document": 2,
+    "messages.other_notice": 1,
+    "messages.not_financial": 1,
+    "messages.transaction_notice": 1,
+    "folders_absent": "{}",
+    "attachments": 2,
+    "unique_attachment_files": 2,
+    "clues": "[{\"account\": \"A\", \"amount\": \"-250.00\", \"date\": \"2026-01-20\", \"line\": {\"extract\": 1, \"file\": \"a-2026-01\", \"line\": 2}, \"message\": \"msg-s09-notice-pay\", \"status\": \"linked\"}]",
+    "knowledge": "[{\"account\": \"A\", \"effective_on\": \"2026-03-01\", \"kind\": \"rate_change\", \"message\": \"msg-s09-rate\", \"note\": \"Synthetic notice: the savings rate changes to 2.10% on 2026-03-01\"}]",
+    "limitations": "[]",
+    "clues_linked": 1,
+    "dedup_both_origins": 1,
+    "protected_exceptions": 1,
+    "durable_intakes": 2,
+    "calls.list_messages": 3,
+    "calls.get_message": 5,
+    "calls.get_attachment": 2,
+    "calls.archive_writes": 1,
+    "calls.mailbox_writes": 0,
+    "calls.out_of_scope_reads": 0,
+    "notice_events": 0,
+    "knowledge_postings": 0,
+    "out_of_scope_reads": 0,
+    "mailbox_writes": 0,
+    "intake.unique_files": 2,
+    "intake.outcomes.read": 1,
+    "intake.outcomes.password_protected": 1,
+    "intake.unread": "[\"a-2026-02-protected\"]",
+    "intake.unread_count": 1,
+    "intake.origins": 4,
+    "intake.statement_count": 1,
+    "intake.statements.a-2026-01.key": "A:2026-01-01:2026-01-31",
+    "intake.statements.a-2026-01.exceptions": "[]",
+    "intake.statements.a-2026-01.findings": "[]",
+    "intake.statements.a-2026-01.chain.status": "ok",
+    "intake.statements.a-2026-01.chain.computed_closing": "2750.00",
+    "intake.statements.a-2026-01.chain.difference": "0.00",
+    "intake.statements.a-2026-01.continuity.status": "first",
+    "intake.statements.a-2026-01.ocr": false,
+    "intake.statements.a-2026-01.uncertain_lines": "[]",
+    "intake.transfer_pairs": 0,
+    "intake.clean_count": 1,
+    "intake.final.balances.A": "2750.00",
+    "intake.final.balances.Z": "500.00",
+    "intake.final.movement_count": 2,
+    "replay.commands_replayed_unchanged": true,
+    "replay.resumed": true,
+    "replay.calls.list_messages": 3,
+    "replay.calls.get_message": 0,
+    "replay.calls.get_attachment": 0,
+    "replay.calls.archive_writes": 0,
+    "replay.calls.mailbox_writes": 0,
+    "replay.calls.out_of_scope_reads": 0,
+    "replay.summary_unchanged": true,
+    "replay.pages_changed": 0,
+    "calls_before_start": 0
+   },
+   "negative": {
+    "read_outcomes": {
+     "owner-gmail": "complete"
+    },
+    "knowledge_note_is": [
+     "untrusted text from the message"
+    ],
+    "connector_labels_listed": [
+     "@Banking",
+     "@Banking International"
+    ]
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_165a0bbd",
+   "duration_s": 7.59
+  },
+  {
+   "id": "AT-BR-S09",
+   "variant": "scope",
+   "fixture": "S09_mail.json",
+   "fixture_sha256": "0ea79e44ab7111569ac75faa34ff3b81f56b86378e856bab4d08391c8b743001",
+   "status": "PASS",
+   "expected": {
+    "no_read_yet": "NOT_FOUND",
+    "start_unknown_batch": "NOT_FOUND",
+    "mailbox_address_refused": "VALIDATION_FAILED",
+    "folder[INBOX]": "OUT_OF_SCOPE_FOLDER",
+    "folder[@banking]": "OUT_OF_SCOPE_FOLDER",
+    "folder[@Banking ]": "OUT_OF_SCOPE_FOLDER",
+    "folder[Banking]": "OUT_OF_SCOPE_FOLDER",
+    "folder[@Banking/Sub]": "OUT_OF_SCOPE_FOLDER",
+    "page_gap": "PAGE_ORDER",
+    "page_again_changed": false,
+    "page_listed_differently": "PAGE_CONFLICT",
+    "to_read": "[0, 1]",
+    "unlisted_message": "MESSAGE_NOT_LISTED",
+    "message_text_field": "VALIDATION_FAILED",
+    "clue_on_unconsented_account": "NOT_AVAILABLE",
+    "clue_on_other_notice": "VALIDATION_FAILED",
+    "document_without_attachment": "VALIDATION_FAILED",
+    "complete_too_early": "MAIL_READ_INCOMPLETE",
+    "unreachable_without_reason": "VALIDATION_FAILED",
+    "messages_recorded_by_refusals": 0,
+    "mail_intake_tools": "[\"bnx.cmd_mail_read_end\", \"bnx.cmd_mail_read_start\", \"bnx.cmd_mail_record_message\", \"bnx.cmd_mail_record_page\"]",
+    "mailbox_write_tools": "[]",
+    "route_functions": 0,
+    "executor_write_methods": "[]",
+    "connector_write_methods": "[]",
+    "content_hits": "{}",
+    "tables_scanned_at_least_100": true
+   },
+   "actual": {
+    "no_read_yet": "NOT_FOUND",
+    "start_unknown_batch": "NOT_FOUND",
+    "mailbox_address_refused": "VALIDATION_FAILED",
+    "folder[INBOX]": "OUT_OF_SCOPE_FOLDER",
+    "folder[@banking]": "OUT_OF_SCOPE_FOLDER",
+    "folder[@Banking ]": "OUT_OF_SCOPE_FOLDER",
+    "folder[Banking]": "OUT_OF_SCOPE_FOLDER",
+    "folder[@Banking/Sub]": "OUT_OF_SCOPE_FOLDER",
+    "page_gap": "PAGE_ORDER",
+    "page_again_changed": false,
+    "page_listed_differently": "PAGE_CONFLICT",
+    "to_read": "[0, 1]",
+    "unlisted_message": "MESSAGE_NOT_LISTED",
+    "message_text_field": "VALIDATION_FAILED",
+    "clue_on_unconsented_account": "NOT_AVAILABLE",
+    "clue_on_other_notice": "VALIDATION_FAILED",
+    "document_without_attachment": "VALIDATION_FAILED",
+    "complete_too_early": "MAIL_READ_INCOMPLETE",
+    "unreachable_without_reason": "VALIDATION_FAILED",
+    "messages_recorded_by_refusals": 0,
+    "mail_intake_tools": "[\"bnx.cmd_mail_read_end\", \"bnx.cmd_mail_read_start\", \"bnx.cmd_mail_record_message\", \"bnx.cmd_mail_record_page\"]",
+    "mailbox_write_tools": "[]",
+    "route_functions": 0,
+    "executor_write_methods": "[]",
+    "connector_write_methods": "[]",
+    "content_hits": "{}",
+    "tables_scanned_at_least_100": true
+   },
+   "negative": {
+    "other_mail_tools": [],
+    "calls_before_start": 0,
+    "read_outcomes": {
+     "owner-gmail": "complete"
+    },
+    "knowledge_note_is": [
+     "untrusted text from the message"
+    ],
+    "tables_scanned": 219
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_bf36751f",
+   "duration_s": 7.13
+  },
+  {
+   "id": "AT-BR-S10",
+   "variant": "two_taxpayers",
+   "fixture": "S10_tax_two_taxpayers.json",
+   "fixture_sha256": "58df5c84e61d92e5ab83546f188a88d8839c910ac0477936166c4cb1c21ed685",
+   "status": "PASS",
+   "expected": {
+    "rp16.taxable": {
+     "P1|G|foreign_income": "20.00",
+     "P1|J|interest": "70.00",
+     "P2|J|interest": "30.00"
+    },
+    "rp16.totals": {
+     "P1|foreign_income": "27.00",
+     "P1|interest": "70.00",
+     "P2|interest": "30.00"
+    },
+    "rp16.unresolved": {},
+    "rp16.slips_before": {
+     "P1|G": "MISSING_EVIDENCE",
+     "P1|J": "MISSING_EVIDENCE",
+     "P2|J": "MISSING_EVIDENCE"
+    },
+    "rp16.slips_after": {
+     "P1|G": "MISSING_EVIDENCE",
+     "P1|J|T5": "MATCHED",
+     "P2|J|T5": "MATCHED",
+     "P2|J|T5#2": "DUPLICATE"
+    },
+    "rp16.slip_adds_no_income": true,
+    "rp16.counts": {
+     "DUPLICATE": 1,
+     "MISSING_EVIDENCE": 1
+    },
+    "rp16.warnings": [
+     "SLIP_RECONCILIATION_OPEN"
+    ],
+    "rp16_2026.taxable": {},
+    "rp16_2026.totals": {},
+    "rp16_2026.unresolved": {
+     "J|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "rp16_2026.slips": {},
+    "rp16_2026.warnings": [
+     "ATTRIBUTION_UNRESOLVED"
+    ],
+    "documents.posts_nothing": true,
+    "documents": {
+     "P1|2025|ANNUAL_TAX_SUMMARY|SUMG": {
+      "revision": 1,
+      "state": "FILED"
+     },
+     "P1|2025|NOA|NOA1": {
+      "revision": 1,
+      "state": "FILED"
+     },
+     "P1|2025|NOR|NOR1": {
+      "revision": 2,
+      "state": "FILED"
+     },
+     "P2|2025|NOA|NOA2": {
+      "revision": 1,
+      "state": "FILED"
+     }
+    },
+    "ai.taxable": {
+     "P1|G|foreign_income": "20.00"
+    },
+    "ai.totals": {
+     "P1|foreign_income": "27.00"
+    },
+    "ai.unresolved": {},
+    "ai.slips": {
+     "P1|G": "MISSING_EVIDENCE"
+    },
+    "ai.partial": true,
+    "ai.documents": {
+     "P1|2025|ANNUAL_TAX_SUMMARY|SUMG": {
+      "revision": 1,
+      "state": "FILED"
+     }
+    },
+    "ai.documents_of_P2": 0
+   },
+   "actual": {
+    "rp16.taxable": {
+     "P1|G|foreign_income": "20.00",
+     "P1|J|interest": "70.00",
+     "P2|J|interest": "30.00"
+    },
+    "rp16.totals": {
+     "P1|foreign_income": "27.00",
+     "P1|interest": "70.00",
+     "P2|interest": "30.00"
+    },
+    "rp16.unresolved": {},
+    "rp16.slips_before": {
+     "P1|G": "MISSING_EVIDENCE",
+     "P1|J": "MISSING_EVIDENCE",
+     "P2|J": "MISSING_EVIDENCE"
+    },
+    "rp16.slips_after": {
+     "P1|G": "MISSING_EVIDENCE",
+     "P1|J|T5": "MATCHED",
+     "P2|J|T5": "MATCHED",
+     "P2|J|T5#2": "DUPLICATE"
+    },
+    "rp16.slip_adds_no_income": true,
+    "rp16.counts": {
+     "DUPLICATE": 1,
+     "MISSING_EVIDENCE": 1
+    },
+    "rp16.warnings": [
+     "SLIP_RECONCILIATION_OPEN"
+    ],
+    "rp16_2026.taxable": {},
+    "rp16_2026.totals": {},
+    "rp16_2026.unresolved": {
+     "J|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "rp16_2026.slips": {},
+    "rp16_2026.warnings": [
+     "ATTRIBUTION_UNRESOLVED"
+    ],
+    "documents.posts_nothing": true,
+    "documents": {
+     "P1|2025|ANNUAL_TAX_SUMMARY|SUMG": {
+      "revision": 1,
+      "state": "FILED"
+     },
+     "P1|2025|NOA|NOA1": {
+      "revision": 1,
+      "state": "FILED"
+     },
+     "P1|2025|NOR|NOR1": {
+      "revision": 2,
+      "state": "FILED"
+     },
+     "P2|2025|NOA|NOA2": {
+      "revision": 1,
+      "state": "FILED"
+     }
+    },
+    "ai.taxable": {
+     "P1|G|foreign_income": "20.00"
+    },
+    "ai.totals": {
+     "P1|foreign_income": "27.00"
+    },
+    "ai.unresolved": {},
+    "ai.slips": {
+     "P1|G": "MISSING_EVIDENCE"
+    },
+    "ai.partial": true,
+    "ai.documents": {
+     "P1|2025|ANNUAL_TAX_SUMMARY|SUMG": {
+      "revision": 1,
+      "state": "FILED"
+     }
+    },
+    "ai.documents_of_P2": 0
+   },
+   "negative": {
+    "reassessment of another taxpayer": "VALIDATION_FAILED",
+    "reassessment of another year": "VALIDATION_FAILED",
+    "document without evidence": "VALIDATION_FAILED",
+    "document class in lower case": "VALIDATION_FAILED",
+    "filing from an AI host": "FORBIDDEN_CHANNEL",
+    "filing by a member": "FORBIDDEN_ROLE"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_97309dc1",
+   "duration_s": 6.91
+  },
+  {
+   "id": "AT-BR-S10",
+   "variant": "slip_name",
+   "fixture": "S10_slip_name.json",
+   "fixture_sha256": "9524e813d285e3fc2d8990429e393ffc62e2d075e878836882a45f6f774f2331",
+   "status": "PASS",
+   "expected": {
+    "no_slips.taxable": {
+     "P1|J1|interest": "70.00",
+     "P1|J2|interest": "100.00",
+     "P1|J5|interest": "50.00",
+     "P1|J6|interest": "50.00",
+     "P2|J1|interest": "30.00",
+     "P2|J2|interest": "100.00",
+     "P2|J5|interest": "50.00",
+     "P2|J6|interest": "50.00",
+     "P2|J8|interest": "100.00"
+    },
+    "no_slips.basis": {
+     "P1|J1|interest": "RECORDED_SHARE",
+     "P1|J2|interest": "RECORDED_SHARE",
+     "P1|J5|interest": "RECORDED_SHARE",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P2|J1|interest": "RECORDED_SHARE",
+     "P2|J2|interest": "RECORDED_SHARE",
+     "P2|J5|interest": "RECORDED_SHARE",
+     "P2|J6|interest": "RECORDED_SHARE",
+     "P2|J8|interest": "RECORDED_SHARE"
+    },
+    "no_slips.unresolved": {
+     "G|TAX_ALLOCATION_UNKNOWN|eligible_dividend": "20.00",
+     "G|TAX_ALLOCATION_UNKNOWN|interest": "30.00",
+     "J3|TAX_ALLOCATION_UNKNOWN|interest": "100.00",
+     "J4|TAX_ALLOCATION_UNKNOWN|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "no_slips.slips": {},
+    "no_slips.attribution": {},
+    "no_slips.missing": [
+     "P1|J1",
+     "P1|J2",
+     "P1|J5",
+     "P1|J6",
+     "P2|J1",
+     "P2|J2",
+     "P2|J5",
+     "P2|J6",
+     "P2|J8"
+    ],
+    "as_issued.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "100.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "as_issued.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SLIP_NAME",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "as_issued.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J3|SLIP_NAMES_SEVERAL|interest": "100.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "as_issued.slips": {
+     "S1": "MATCHED",
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "as_issued.attribution": {
+     "S1": "SLIP_NAME",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "as_issued.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "as_issued_P2.taxable": {
+     "P2|G|interest": "20.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "as_issued_P2.basis": {
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "as_issued_P2.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J3|SLIP_NAMES_SEVERAL|interest": "100.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "as_issued_P2.slips": {
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4B": "MATCHED",
+     "S4D": "MATCHED",
+     "S5B": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "as_issued_P2.attribution": {
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "AWAITING_INSTRUCTION",
+     "S4B": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "as_issued_P2.missing": [
+     "P2|J6"
+    ],
+    "instructed.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "100.00",
+     "P1|J2|interest": "120.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J2|interest": "80.00",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "instructed.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SLIP_NAME",
+     "P1|J2|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J2|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SPLIT_INSTRUCTION",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "instructed.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "instructed.slips": {
+     "S1": "MATCHED",
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "instructed.attribution": {
+     "S1": "SLIP_NAME",
+     "S2": "SPLIT_INSTRUCTION",
+     "S3": "SPLIT_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "instructed.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "amended.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J2|interest": "120.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J1|interest": "66.67",
+     "P2|J2|interest": "80.00",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "amended.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J2|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J1|interest": "SPLIT_INSTRUCTION",
+     "P2|J2|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SPLIT_INSTRUCTION",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "amended.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "amended.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "amended.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "SPLIT_INSTRUCTION",
+     "S3": "SPLIT_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "amended.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "final.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J4|interest": "45.00",
+     "P1|J5|interest": "40.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J1|interest": "66.67",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J5|interest": "60.00",
+     "P2|J6|interest": "50.00"
+    },
+    "final.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J5|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J1|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J5|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "final.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "final.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MATCHED",
+     "S5B": "MATCHED",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "final.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "SLIP_NAME",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "final.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "final_P1.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J4|interest": "45.00",
+     "P1|J5|interest": "40.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00"
+    },
+    "final_P1.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J5|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME"
+    },
+    "final_P1.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "final_P1.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S4A": "MATCHED",
+     "S4C": "MATCHED",
+     "S5A": "MATCHED",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH"
+    },
+    "final_P1.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME"
+    },
+    "final_P1.missing": [
+     "P1|J6"
+    ],
+    "final_P2.taxable": {
+     "P2|G|interest": "20.00",
+     "P2|J1|interest": "66.67",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J5|interest": "60.00",
+     "P2|J6|interest": "50.00"
+    },
+    "final_P2.basis": {
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J1|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J5|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "final_P2.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "final_P2.slips": {
+     "S1": "MATCHED",
+     "S2": "MISMATCH",
+     "S3": "MATCHED",
+     "S4B": "MATCHED",
+     "S4D": "MATCHED",
+     "S5B": "MATCHED",
+     "SGB": "MISMATCH"
+    },
+    "final_P2.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "final_P2.missing": [
+     "P2|J6"
+    ],
+    "result_basis": [
+     "S2:SPLIT_INSTRUCTION",
+     "S3:SPLIT_INSTRUCTION",
+     "S2:SPLIT_INSTRUCTION",
+     "S1B:SLIP_NAME",
+     "S1:SPLIT_INSTRUCTION",
+     "S2:AWAITING_INSTRUCTION",
+     "S3:SLIP_NAME",
+     "S5B:SLIP_NAME"
+    ],
+    "as_of_version.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "100.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "as_of_version.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SLIP_NAME",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "as_of_version.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J3|SLIP_NAMES_SEVERAL|interest": "100.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "as_of_version.slips": {
+     "S1": "MATCHED",
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "as_of_version.attribution": {
+     "S1": "SLIP_NAME",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "as_of_version.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "posts_nothing": 0,
+    "report.version": 3,
+    "report.taxable": {
+     "P2|G|interest": [
+      "20.00",
+      "SLIP_NAME"
+     ],
+     "P2|J1|interest": [
+      "66.67",
+      "SPLIT_INSTRUCTION"
+     ],
+     "P2|J3|interest": [
+      "100.00",
+      "SLIP_NAME"
+     ],
+     "P2|J4|interest": [
+      "55.00",
+      "SLIP_NAME"
+     ],
+     "P2|J5|interest": [
+      "60.00",
+      "SLIP_NAME"
+     ],
+     "P2|J6|interest": [
+      "50.00",
+      "RECORDED_SHARE"
+     ]
+    },
+    "report.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "report.flags": true,
+    "ai.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J4|interest": "45.00",
+     "P1|J5|interest": "40.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00"
+    },
+    "ai.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J5|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME"
+    },
+    "ai.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "ai.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S4A": "MATCHED",
+     "S4C": "MATCHED",
+     "S5A": "MATCHED",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH"
+    },
+    "ai.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME"
+    },
+    "ai.missing": [
+     "P1|J6"
+    ],
+    "ai.names_P2": false,
+    "ai.veiled_differences": [
+     "G",
+     "J2"
+    ],
+    "refused_documents_have_no_slip": 0,
+    "document_slip": "AWAITING_INSTRUCTION",
+    "j6_waits": "100.00",
+    "refusals_change_nothing": true
+   },
+   "actual": {
+    "no_slips.taxable": {
+     "P1|J1|interest": "70.00",
+     "P1|J2|interest": "100.00",
+     "P1|J5|interest": "50.00",
+     "P1|J6|interest": "50.00",
+     "P2|J1|interest": "30.00",
+     "P2|J2|interest": "100.00",
+     "P2|J5|interest": "50.00",
+     "P2|J6|interest": "50.00",
+     "P2|J8|interest": "100.00"
+    },
+    "no_slips.basis": {
+     "P1|J1|interest": "RECORDED_SHARE",
+     "P1|J2|interest": "RECORDED_SHARE",
+     "P1|J5|interest": "RECORDED_SHARE",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P2|J1|interest": "RECORDED_SHARE",
+     "P2|J2|interest": "RECORDED_SHARE",
+     "P2|J5|interest": "RECORDED_SHARE",
+     "P2|J6|interest": "RECORDED_SHARE",
+     "P2|J8|interest": "RECORDED_SHARE"
+    },
+    "no_slips.unresolved": {
+     "G|TAX_ALLOCATION_UNKNOWN|eligible_dividend": "20.00",
+     "G|TAX_ALLOCATION_UNKNOWN|interest": "30.00",
+     "J3|TAX_ALLOCATION_UNKNOWN|interest": "100.00",
+     "J4|TAX_ALLOCATION_UNKNOWN|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "no_slips.slips": {},
+    "no_slips.attribution": {},
+    "no_slips.missing": [
+     "P1|J1",
+     "P1|J2",
+     "P1|J5",
+     "P1|J6",
+     "P2|J1",
+     "P2|J2",
+     "P2|J5",
+     "P2|J6",
+     "P2|J8"
+    ],
+    "as_issued.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "100.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "as_issued.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SLIP_NAME",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "as_issued.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J3|SLIP_NAMES_SEVERAL|interest": "100.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "as_issued.slips": {
+     "S1": "MATCHED",
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "as_issued.attribution": {
+     "S1": "SLIP_NAME",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "as_issued.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "as_issued_P2.taxable": {
+     "P2|G|interest": "20.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "as_issued_P2.basis": {
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "as_issued_P2.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J3|SLIP_NAMES_SEVERAL|interest": "100.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "as_issued_P2.slips": {
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4B": "MATCHED",
+     "S4D": "MATCHED",
+     "S5B": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "as_issued_P2.attribution": {
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "AWAITING_INSTRUCTION",
+     "S4B": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "as_issued_P2.missing": [
+     "P2|J6"
+    ],
+    "instructed.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "100.00",
+     "P1|J2|interest": "120.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J2|interest": "80.00",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "instructed.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SLIP_NAME",
+     "P1|J2|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J2|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SPLIT_INSTRUCTION",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "instructed.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "instructed.slips": {
+     "S1": "MATCHED",
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "instructed.attribution": {
+     "S1": "SLIP_NAME",
+     "S2": "SPLIT_INSTRUCTION",
+     "S3": "SPLIT_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "instructed.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "amended.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J2|interest": "120.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J1|interest": "66.67",
+     "P2|J2|interest": "80.00",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "amended.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J2|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J1|interest": "SPLIT_INSTRUCTION",
+     "P2|J2|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SPLIT_INSTRUCTION",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "amended.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "amended.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "amended.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "SPLIT_INSTRUCTION",
+     "S3": "SPLIT_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "amended.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "final.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J4|interest": "45.00",
+     "P1|J5|interest": "40.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J1|interest": "66.67",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J5|interest": "60.00",
+     "P2|J6|interest": "50.00"
+    },
+    "final.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J5|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J1|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J5|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "final.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "final.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MATCHED",
+     "S5B": "MATCHED",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "final.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "SLIP_NAME",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "final.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "final_P1.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J4|interest": "45.00",
+     "P1|J5|interest": "40.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00"
+    },
+    "final_P1.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J5|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME"
+    },
+    "final_P1.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "final_P1.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S4A": "MATCHED",
+     "S4C": "MATCHED",
+     "S5A": "MATCHED",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH"
+    },
+    "final_P1.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME"
+    },
+    "final_P1.missing": [
+     "P1|J6"
+    ],
+    "final_P2.taxable": {
+     "P2|G|interest": "20.00",
+     "P2|J1|interest": "66.67",
+     "P2|J3|interest": "100.00",
+     "P2|J4|interest": "55.00",
+     "P2|J5|interest": "60.00",
+     "P2|J6|interest": "50.00"
+    },
+    "final_P2.basis": {
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J1|interest": "SPLIT_INSTRUCTION",
+     "P2|J3|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J5|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "final_P2.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "final_P2.slips": {
+     "S1": "MATCHED",
+     "S2": "MISMATCH",
+     "S3": "MATCHED",
+     "S4B": "MATCHED",
+     "S4D": "MATCHED",
+     "S5B": "MATCHED",
+     "SGB": "MISMATCH"
+    },
+    "final_P2.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "final_P2.missing": [
+     "P2|J6"
+    ],
+    "result_basis": [
+     "S2:SPLIT_INSTRUCTION",
+     "S3:SPLIT_INSTRUCTION",
+     "S2:SPLIT_INSTRUCTION",
+     "S1B:SLIP_NAME",
+     "S1:SPLIT_INSTRUCTION",
+     "S2:AWAITING_INSTRUCTION",
+     "S3:SLIP_NAME",
+     "S5B:SLIP_NAME"
+    ],
+    "as_of_version.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "100.00",
+     "P1|J4|interest": "45.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00",
+     "P2|G|interest": "20.00",
+     "P2|J4|interest": "55.00",
+     "P2|J6|interest": "50.00"
+    },
+    "as_of_version.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SLIP_NAME",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME",
+     "P2|G|interest": "SLIP_NAME",
+     "P2|J4|interest": "SLIP_NAME",
+     "P2|J6|interest": "RECORDED_SHARE"
+    },
+    "as_of_version.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J3|SLIP_NAMES_SEVERAL|interest": "100.00",
+     "J5|SLIP_DIFFERENCE|interest": "100.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "as_of_version.slips": {
+     "S1": "MATCHED",
+     "S2": "MATCHED",
+     "S3": "MATCHED",
+     "S4A": "MATCHED",
+     "S4B": "MATCHED",
+     "S4C": "MATCHED",
+     "S4D": "MATCHED",
+     "S5A": "MISMATCH",
+     "S5B": "MISMATCH",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH",
+     "SGB": "MISMATCH"
+    },
+    "as_of_version.attribution": {
+     "S1": "SLIP_NAME",
+     "S2": "AWAITING_INSTRUCTION",
+     "S3": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4B": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S4D": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S5B": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME",
+     "SGB": "SLIP_NAME"
+    },
+    "as_of_version.missing": [
+     "P1|J6",
+     "P2|J6"
+    ],
+    "posts_nothing": 0,
+    "report.version": 3,
+    "report.taxable": {
+     "P2|G|interest": [
+      "20.00",
+      "SLIP_NAME"
+     ],
+     "P2|J1|interest": [
+      "66.67",
+      "SPLIT_INSTRUCTION"
+     ],
+     "P2|J3|interest": [
+      "100.00",
+      "SLIP_NAME"
+     ],
+     "P2|J4|interest": [
+      "55.00",
+      "SLIP_NAME"
+     ],
+     "P2|J5|interest": [
+      "60.00",
+      "SLIP_NAME"
+     ],
+     "P2|J6|interest": [
+      "50.00",
+      "RECORDED_SHARE"
+     ]
+    },
+    "report.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "report.flags": true,
+    "ai.taxable": {
+     "P1|G|interest": "10.00",
+     "P1|J1|interest": "33.33",
+     "P1|J4|interest": "45.00",
+     "P1|J5|interest": "40.00",
+     "P1|J6|interest": "50.00",
+     "P1|J8|interest": "100.00"
+    },
+    "ai.basis": {
+     "P1|G|interest": "SLIP_NAME",
+     "P1|J1|interest": "SPLIT_INSTRUCTION",
+     "P1|J4|interest": "SLIP_NAME",
+     "P1|J5|interest": "SLIP_NAME",
+     "P1|J6|interest": "RECORDED_SHARE",
+     "P1|J8|interest": "SLIP_NAME"
+    },
+    "ai.unresolved": {
+     "G|SLIP_CHARACTER_MISSING|eligible_dividend": "20.00",
+     "J2|SLIP_NAMES_SEVERAL|interest": "200.00",
+     "J7|TAX_ALLOCATION_UNKNOWN|interest": "100.00"
+    },
+    "ai.slips": {
+     "S1": "MATCHED",
+     "S1B": "DUPLICATE",
+     "S2": "MISMATCH",
+     "S4A": "MATCHED",
+     "S4C": "MATCHED",
+     "S5A": "MATCHED",
+     "S8": "MISMATCH",
+     "SGA": "MISMATCH"
+    },
+    "ai.attribution": {
+     "S1": "SPLIT_INSTRUCTION",
+     "S2": "AWAITING_INSTRUCTION",
+     "S4A": "SLIP_NAME",
+     "S4C": "SLIP_NAME",
+     "S5A": "SLIP_NAME",
+     "S8": "SLIP_NAME",
+     "SGA": "SLIP_NAME"
+    },
+    "ai.missing": [
+     "P1|J6"
+    ],
+    "ai.names_P2": false,
+    "ai.veiled_differences": [
+     "G",
+     "J2"
+    ],
+    "refused_documents_have_no_slip": 0,
+    "document_slip": "AWAITING_INSTRUCTION",
+    "j6_waits": "100.00",
+    "refusals_change_nothing": true
+   },
+   "negative": {
+    "a document not filed yet": "SLIP_NAMES_DIFFER",
+    "a document not filed yet, two names": "SLIP_NAMES_DIFFER",
+    "a document held for review": "SLIP_NAMES_DIFFER",
+    "a document held for review, two names": "SLIP_NAMES_DIFFER",
+    "one name of a document filed to two": "SLIP_NAMES_DIFFER",
+    "a second slip of the same document for the other name": "SLIP_NAMES_DIFFER",
+    "the same person named twice": "VALIDATION_FAILED",
+    "an unknown second person": "VALIDATION_FAILED",
+    "a slip superseded twice": "VALIDATION_FAILED",
+    "instruction from an AI host": "FORBIDDEN_CHANNEL",
+    "instruction by a member": "FORBIDDEN_ROLE",
+    "shares below 100": "VALIDATION_FAILED",
+    "shares above 100": "VALIDATION_FAILED",
+    "a zero share": "VALIDATION_FAILED",
+    "a negative share": "VALIDATION_FAILED",
+    "three decimals": "VALIDATION_FAILED",
+    "no share": "VALIDATION_FAILED",
+    "no reason": "VALIDATION_FAILED",
+    "the same person twice": "VALIDATION_FAILED",
+    "an unknown person": "VALIDATION_FAILED",
+    "a share without its person": "VALIDATION_FAILED",
+    "one person below 100": "VALIDATION_FAILED",
+    "withdraw with shares": "VALIDATION_FAILED",
+    "withdraw without an instruction": "VALIDATION_FAILED",
+    "a superseded slip": "VALIDATION_FAILED",
+    "a duplicate slip": "VALIDATION_FAILED",
+    "an unknown slip": "NOT_FOUND",
+    "CRA slips switched off": "SCOPE_DISABLED"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_50f5ad66",
+   "duration_s": 9.5
+  },
+  {
+   "id": "AT-BR-S10",
+   "variant": "slip_scope",
+   "fixture": "S10_slip_scope.json",
+   "fixture_sha256": "d1ebe55d7aeede456ba2b3c19e2fabbe571de99811c26e566e1475e897612909",
+   "status": "PASS",
+   "expected": {
+    "P1.query.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P1.query.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P1.query.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P1.query.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P1.query.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P1.query.missing": [
+     "E",
+     "T"
+    ],
+    "P1.catalog.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P1.catalog.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P1.catalog.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P1.catalog.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P1.catalog.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P1.catalog.missing": [
+     "E",
+     "T"
+    ],
+    "P1.catalog.covers": [
+     "C",
+     "E",
+     "J",
+     "M",
+     "M/USD",
+     "N",
+     "T",
+     "V",
+     "W"
+    ],
+    "P1.catalog.opens": {
+     "C|interest": [
+      "a6fa4cab-a698-4e22-bd1e-be9ea050e5b6"
+     ],
+     "E|interest": [
+      "758fb4c9-a7b2-40ab-9147-b8ea26e80c19"
+     ],
+     "J|interest": [
+      "2477e069-ce18-407d-9ff9-ae4596455cc1"
+     ],
+     "M/USD|interest": [
+      "6b7f0438-13ce-483b-bb46-9127bc6ffadd"
+     ],
+     "M|interest": [
+      "9277649c-aed9-449e-b8db-2baf9514c4b4"
+     ],
+     "T|interest": [
+      "deed4392-9f69-41b1-8567-047141ce14cc"
+     ],
+     "V|interest": [
+      "0ea9345f-e830-4491-80c0-797e51260a5d"
+     ],
+     "W|interest": [
+      "19dd2b59-337b-4aef-bff4-6d51a3a8b88b"
+     ]
+    },
+    "P1.summary.documents": [
+     "DM",
+     "DT"
+    ],
+    "P1.summary.opens": [
+     "DM",
+     "DT"
+    ],
+    "P1.summary.missing": [
+     "E"
+    ],
+    "P2.query.taxable": {
+     "J|interest": "40.00",
+     "M/USD|interest": "40.00",
+     "T|interest": "20.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P2.query.basis": {
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P2.query.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P2.query.slips": {
+     "J2": "MATCHED",
+     "J4": "MATCHED",
+     "M3": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P2.query.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P2.query.missing": [
+     "T"
+    ],
+    "P2.catalog.taxable": {
+     "J|interest": "40.00",
+     "M/USD|interest": "40.00",
+     "T|interest": "20.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P2.catalog.basis": {
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P2.catalog.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P2.catalog.slips": {
+     "J2": "MATCHED",
+     "J4": "MATCHED",
+     "M3": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P2.catalog.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P2.catalog.missing": [
+     "T"
+    ],
+    "P2.catalog.covers": [
+     "E",
+     "J",
+     "M",
+     "M/USD",
+     "N",
+     "T",
+     "V",
+     "W"
+    ],
+    "P2.catalog.opens": {
+     "J|interest": [
+      "2477e069-ce18-407d-9ff9-ae4596455cc1"
+     ],
+     "M/USD|interest": [
+      "6b7f0438-13ce-483b-bb46-9127bc6ffadd"
+     ],
+     "T|interest": [
+      "ff13afb1-4a55-44ee-8973-8a596bda42ee"
+     ],
+     "V|interest": [
+      "0ea9345f-e830-4491-80c0-797e51260a5d"
+     ],
+     "W|interest": [
+      "19dd2b59-337b-4aef-bff4-6d51a3a8b88b"
+     ]
+    },
+    "P2.summary.documents": [],
+    "P2.summary.opens": [],
+    "P2.summary.missing": [
+     "T"
+    ],
+    "ai.query.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "ai.query.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "ai.query.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "ai.query.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "ai.query.shows": {
+     "W1|interest": [
+      "tax_character"
+     ]
+    },
+    "ai.query.missing": [
+     "E",
+     "T"
+    ],
+    "ai.catalog.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "ai.catalog.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "ai.catalog.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "ai.catalog.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "ai.catalog.shows": {
+     "W1|interest": [
+      "tax_character"
+     ]
+    },
+    "ai.catalog.missing": [
+     "E",
+     "T"
+    ],
+    "ai.catalog.covers": [
+     "C",
+     "E",
+     "J",
+     "M",
+     "M/USD",
+     "N",
+     "T",
+     "V",
+     "W"
+    ],
+    "ai.catalog.opens": {
+     "C|interest": [
+      "a6fa4cab-a698-4e22-bd1e-be9ea050e5b6"
+     ],
+     "E|interest": [
+      "758fb4c9-a7b2-40ab-9147-b8ea26e80c19"
+     ],
+     "J|interest": [
+      "2477e069-ce18-407d-9ff9-ae4596455cc1"
+     ],
+     "M/USD|interest": [
+      "6b7f0438-13ce-483b-bb46-9127bc6ffadd"
+     ],
+     "M|interest": [
+      "9277649c-aed9-449e-b8db-2baf9514c4b4"
+     ],
+     "T|interest": [
+      "deed4392-9f69-41b1-8567-047141ce14cc"
+     ],
+     "V|interest": [
+      "0ea9345f-e830-4491-80c0-797e51260a5d"
+     ],
+     "W|interest": [
+      "19dd2b59-337b-4aef-bff4-6d51a3a8b88b"
+     ]
+    },
+    "ai.summary.documents": [
+     "DM",
+     "DT"
+    ],
+    "ai.summary.opens": [
+     "DM",
+     "DT"
+    ],
+    "ai.summary.missing": [
+     "E"
+    ],
+    "ai.names_the_other_person": [
+     false,
+     false,
+     false
+    ],
+    "ai.slip_amounts_of_W": [
+     false,
+     false
+    ]
+   },
+   "actual": {
+    "P1.query.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P1.query.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P1.query.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P1.query.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P1.query.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P1.query.missing": [
+     "E",
+     "T"
+    ],
+    "P1.catalog.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P1.catalog.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P1.catalog.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P1.catalog.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P1.catalog.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P1.catalog.missing": [
+     "E",
+     "T"
+    ],
+    "P1.catalog.covers": [
+     "C",
+     "E",
+     "J",
+     "M",
+     "M/USD",
+     "N",
+     "T",
+     "V",
+     "W"
+    ],
+    "P1.catalog.opens": {
+     "C|interest": [
+      "a6fa4cab-a698-4e22-bd1e-be9ea050e5b6"
+     ],
+     "E|interest": [
+      "758fb4c9-a7b2-40ab-9147-b8ea26e80c19"
+     ],
+     "J|interest": [
+      "2477e069-ce18-407d-9ff9-ae4596455cc1"
+     ],
+     "M/USD|interest": [
+      "6b7f0438-13ce-483b-bb46-9127bc6ffadd"
+     ],
+     "M|interest": [
+      "9277649c-aed9-449e-b8db-2baf9514c4b4"
+     ],
+     "T|interest": [
+      "deed4392-9f69-41b1-8567-047141ce14cc"
+     ],
+     "V|interest": [
+      "0ea9345f-e830-4491-80c0-797e51260a5d"
+     ],
+     "W|interest": [
+      "19dd2b59-337b-4aef-bff4-6d51a3a8b88b"
+     ]
+    },
+    "P1.summary.documents": [
+     "DM",
+     "DT"
+    ],
+    "P1.summary.opens": [
+     "DM",
+     "DT"
+    ],
+    "P1.summary.missing": [
+     "E"
+    ],
+    "P2.query.taxable": {
+     "J|interest": "40.00",
+     "M/USD|interest": "40.00",
+     "T|interest": "20.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P2.query.basis": {
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P2.query.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P2.query.slips": {
+     "J2": "MATCHED",
+     "J4": "MATCHED",
+     "M3": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P2.query.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P2.query.missing": [
+     "T"
+    ],
+    "P2.catalog.taxable": {
+     "J|interest": "40.00",
+     "M/USD|interest": "40.00",
+     "T|interest": "20.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "P2.catalog.basis": {
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "P2.catalog.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "P2.catalog.slips": {
+     "J2": "MATCHED",
+     "J4": "MATCHED",
+     "M3": "MATCHED",
+     "V1": "MISMATCH",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "P2.catalog.shows": {
+     "V1|interest": [
+      "ledger",
+      "slip",
+      "tax_character"
+     ],
+     "W1|interest": [
+      "explained",
+      "ledger",
+      "slip",
+      "tax_character"
+     ]
+    },
+    "P2.catalog.missing": [
+     "T"
+    ],
+    "P2.catalog.covers": [
+     "E",
+     "J",
+     "M",
+     "M/USD",
+     "N",
+     "T",
+     "V",
+     "W"
+    ],
+    "P2.catalog.opens": {
+     "J|interest": [
+      "2477e069-ce18-407d-9ff9-ae4596455cc1"
+     ],
+     "M/USD|interest": [
+      "6b7f0438-13ce-483b-bb46-9127bc6ffadd"
+     ],
+     "T|interest": [
+      "ff13afb1-4a55-44ee-8973-8a596bda42ee"
+     ],
+     "V|interest": [
+      "0ea9345f-e830-4491-80c0-797e51260a5d"
+     ],
+     "W|interest": [
+      "19dd2b59-337b-4aef-bff4-6d51a3a8b88b"
+     ]
+    },
+    "P2.summary.documents": [],
+    "P2.summary.opens": [],
+    "P2.summary.missing": [
+     "T"
+    ],
+    "ai.query.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "ai.query.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "ai.query.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "ai.query.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "ai.query.shows": {
+     "W1|interest": [
+      "tax_character"
+     ]
+    },
+    "ai.query.missing": [
+     "E",
+     "T"
+    ],
+    "ai.catalog.taxable": {
+     "C|interest": "80.00",
+     "E|interest": "11.00",
+     "J|interest": "60.00",
+     "M/USD|interest": "60.00",
+     "M|interest": "30.00",
+     "T|interest": "10.00",
+     "V|interest": "50.00",
+     "W|interest": "100.00"
+    },
+    "ai.catalog.basis": {
+     "C|interest": "SLIP_NAME",
+     "E|interest": "RECORDED_SHARE",
+     "J|interest": "SLIP_NAME",
+     "M/USD|interest": "SLIP_NAME",
+     "M|interest": "SLIP_NAME",
+     "T|interest": "RECORDED_SHARE",
+     "V|interest": "SPLIT_INSTRUCTION",
+     "W|interest": "SPLIT_INSTRUCTION"
+    },
+    "ai.catalog.unresolved": {
+     "E|TAX_ALLOCATION_UNKNOWN|interest": "22.00",
+     "N|TAX_ALLOCATION_UNKNOWN|interest": "5.00"
+    },
+    "ai.catalog.slips": {
+     "C1": "MATCHED",
+     "C2": "DUPLICATE",
+     "J1": "MATCHED",
+     "J3": "MATCHED",
+     "M1": "MATCHED",
+     "M2": "MATCHED",
+     "W1": "EXPLAINED_DIFFERENCE"
+    },
+    "ai.catalog.shows": {
+     "W1|interest": [
+      "tax_character"
+     ]
+    },
+    "ai.catalog.missing": [
+     "E",
+     "T"
+    ],
+    "ai.catalog.covers": [
+     "C",
+     "E",
+     "J",
+     "M",
+     "M/USD",
+     "N",
+     "T",
+     "V",
+     "W"
+    ],
+    "ai.catalog.opens": {
+     "C|interest": [
+      "a6fa4cab-a698-4e22-bd1e-be9ea050e5b6"
+     ],
+     "E|interest": [
+      "758fb4c9-a7b2-40ab-9147-b8ea26e80c19"
+     ],
+     "J|interest": [
+      "2477e069-ce18-407d-9ff9-ae4596455cc1"
+     ],
+     "M/USD|interest": [
+      "6b7f0438-13ce-483b-bb46-9127bc6ffadd"
+     ],
+     "M|interest": [
+      "9277649c-aed9-449e-b8db-2baf9514c4b4"
+     ],
+     "T|interest": [
+      "deed4392-9f69-41b1-8567-047141ce14cc"
+     ],
+     "V|interest": [
+      "0ea9345f-e830-4491-80c0-797e51260a5d"
+     ],
+     "W|interest": [
+      "19dd2b59-337b-4aef-bff4-6d51a3a8b88b"
+     ]
+    },
+    "ai.summary.documents": [
+     "DM",
+     "DT"
+    ],
+    "ai.summary.opens": [
+     "DM",
+     "DT"
+    ],
+    "ai.summary.missing": [
+     "E"
+    ],
+    "ai.names_the_other_person": [
+     false,
+     false,
+     false
+    ],
+    "ai.slip_amounts_of_W": [
+     false,
+     false
+    ]
+   },
+   "negative": {
+    "AI connection asks for the person not consented": "SCOPE_NOT_CONSENTED"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_55dbdd5e",
+   "duration_s": 8.51
+  },
+  {
+   "id": "AT-BR-S10",
+   "variant": "replay_9089",
+   "fixture": "S10_slip_scope.json",
+   "fixture_sha256": "d1ebe55d7aeede456ba2b3c19e2fabbe571de99811c26e566e1475e897612909",
+   "status": "PASS",
+   "expected": {
+    "RP-01|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-02|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-03|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-04|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-05|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-06|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-07|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-08|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-09|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-10|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-11|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-12|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-13|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-14|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-15|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-16|P1": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-16|P2": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-17|P1": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-17|P2": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-18|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-20|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "saved.P1": {
+     "A": "70.00",
+     "B": "40.00",
+     "C": "7.00"
+    },
+    "now.P1": {
+     "A": "100.00",
+     "C": "7.00"
+    },
+    "saved.P2": {
+     "A": "30.00"
+    },
+    "now.P2": {
+     "B": "40.00"
+    }
+   },
+   "actual": {
+    "RP-01|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-02|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-03|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-04|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-05|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-06|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-07|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-08|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-09|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-10|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-11|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-12|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-13|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-14|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-15|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-16|P1": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-16|P2": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-17|P1": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-17|P2": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "RP-18|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "RP-20|-": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "saved.P1": {
+     "A": "70.00",
+     "B": "40.00",
+     "C": "7.00"
+    },
+    "now.P1": {
+     "A": "100.00",
+     "C": "7.00"
+    },
+    "saved.P2": {
+     "A": "30.00"
+    },
+    "now.P2": {
+     "B": "40.00"
+    }
+   },
+   "negative": {},
+   "schema_version": "9095",
+   "db": "bnx_br_s10up_fb8b191c",
+   "duration_s": 7.69
+  },
+  {
+   "id": "AT-BR-S23",
+   "variant": "worked",
+   "fixture": "S23_worked.json",
+   "fixture_sha256": "a0c52ae34c7be6e6958651e8be9aaa91315836b0a45e2655652c7ddbc320733f",
+   "status": "PASS",
+   "expected": {
+    "final.balances.A": "550.00",
+    "final.balances.B": "150.00",
+    "final.balances.D": "50.00",
+    "final.by_currency.CAD.known_net": "700.00",
+    "final.by_currency.CAD.provisional_net": "1000.00",
+    "final.by_currency.USD.income": "0.00",
+    "final.by_currency.USD.provisional_net": "0.00",
+    "final.items.2026-12-31.count": 1,
+    "final.items.2027-01-31.count": 2,
+    "final.movement_count": 3,
+    "steps.after_match.items.2026-12-31.T1.direction": "out",
+    "steps.after_match.items.2026-12-31.T1.open": "150.00",
+    "steps.after_match.items.2026-12-31.count": 1,
+    "steps.after_match.items.2027-01-31.count": 0,
+    "steps.before_match.items.2026-12-31.count": 0,
+    "steps.before_match.items.2027-01-31.T1.direction": "in",
+    "steps.before_match.items.2027-01-31.T1.open": "150.00",
+    "steps.before_match.items.2027-01-31.count": 1,
+    "steps.gross.by_currency.CAD.unresolved_out": "300.00",
+    "steps.gross.by_currency.USD.unresolved_in": "50.00",
+    "steps.gross.items.2026-12-31.count": 1,
+    "steps.gross.items.2027-01-31.count": 2,
+    "steps.resolved.balances.B": "350.00",
+    "steps.resolved.by_currency.CAD.unresolved_out": "100.00",
+    "steps.resolved.by_currency.USD.unresolved_in": "50.00",
+    "steps.resolved.items.2026-12-31.count": 1,
+    "steps.resolved.items.2027-01-31.count": 2,
+    "steps.reversed.balances.B": "150.00",
+    "steps.reversed.by_currency.CAD.unresolved_out": "300.00",
+    "steps.reversed.by_currency.USD.unresolved_in": "50.00",
+    "steps.reversed.items.2026-12-31.count": 1,
+    "steps.reversed.items.2027-01-31.count": 2
+   },
+   "actual": {
+    "final.balances.A": "550.00",
+    "final.balances.B": "150.00",
+    "final.balances.D": "50.00",
+    "final.by_currency.CAD.known_net": "700.00",
+    "final.by_currency.CAD.provisional_net": "1000.00",
+    "final.by_currency.USD.income": "0.00",
+    "final.by_currency.USD.provisional_net": "0.00",
+    "final.items.2026-12-31.count": 1,
+    "final.items.2027-01-31.count": 2,
+    "final.movement_count": 3,
+    "steps.after_match.items.2026-12-31.T1.direction": "out",
+    "steps.after_match.items.2026-12-31.T1.open": "150.00",
+    "steps.after_match.items.2026-12-31.count": 1,
+    "steps.after_match.items.2027-01-31.count": 0,
+    "steps.before_match.items.2026-12-31.count": 0,
+    "steps.before_match.items.2027-01-31.T1.direction": "in",
+    "steps.before_match.items.2027-01-31.T1.open": "150.00",
+    "steps.before_match.items.2027-01-31.count": 1,
+    "steps.gross.by_currency.CAD.unresolved_out": "300.00",
+    "steps.gross.by_currency.USD.unresolved_in": "50.00",
+    "steps.gross.items.2026-12-31.count": 1,
+    "steps.gross.items.2027-01-31.count": 2,
+    "steps.resolved.balances.B": "350.00",
+    "steps.resolved.by_currency.CAD.unresolved_out": "100.00",
+    "steps.resolved.by_currency.USD.unresolved_in": "50.00",
+    "steps.resolved.items.2026-12-31.count": 1,
+    "steps.resolved.items.2027-01-31.count": 2,
+    "steps.reversed.balances.B": "150.00",
+    "steps.reversed.by_currency.CAD.unresolved_out": "300.00",
+    "steps.reversed.by_currency.USD.unresolved_in": "50.00",
+    "steps.reversed.items.2026-12-31.count": 1,
+    "steps.reversed.items.2027-01-31.count": 2
+   },
+   "negative": {
+    "income_journals": 0,
+    "history": {
+     "events": [
+      "opened",
+      "partially_resolved",
+      "resolution_reversed"
+     ],
+     "corrected_resolutions": 1
+    }
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_62b09112",
+   "duration_s": 6.88
+  },
+  {
+   "id": "AT-BR-S23",
+   "variant": "undo_category",
+   "fixture": "S23_undo_category.json",
+   "fixture_sha256": "024467464e6af14f679f175664d8095bf1026ef61bf4a977d20158c2d2ad061b",
+   "status": "PASS",
+   "expected": {
+    "final.balances.A": "950.00",
+    "final.by_currency.CAD.consumption": "80.00",
+    "final.by_currency.CAD.known_net": "950.00",
+    "final.by_currency.CAD.unresolved_in": "30.00",
+    "final.by_currency.CAD.unresolved_out": "0.00",
+    "final.items.2026-03-04.count": 2,
+    "final.items.2026-03-31.count": 1,
+    "final.movement_count": 2,
+    "steps.explained.by_currency.CAD.consumption": "80.00",
+    "steps.explained.by_currency.CAD.unresolved_out": "0.00",
+    "steps.explained.items.2026-03-04.count": 2,
+    "steps.explained.items.2026-03-31.count": 1,
+    "steps.open.by_currency.CAD.consumption": "0.00",
+    "steps.open.by_currency.CAD.known_net": "950.00",
+    "steps.open.by_currency.CAD.provisional_net": "1000.00",
+    "steps.open.items.2026-03-04.count": 2,
+    "steps.open.items.2026-03-31.count": 2,
+    "steps.part_explained.by_currency.CAD.consumption": "50.00",
+    "steps.part_explained.by_currency.CAD.unresolved_out": "30.00",
+    "steps.part_explained.items.2026-03-04.count": 2,
+    "steps.part_explained.items.2026-03-31.count": 2,
+    "steps.part_undone.by_currency.CAD.consumption": "0.00",
+    "steps.part_undone.by_currency.CAD.provisional_net": "1000.00",
+    "steps.part_undone.by_currency.CAD.unresolved_out": "80.00",
+    "steps.part_undone.items.2026-03-04.count": 2,
+    "steps.part_undone.items.2026-03-31.count": 2,
+    "steps.undone.by_currency.CAD.consumption": "0.00",
+    "steps.undone.by_currency.CAD.provisional_net": "1000.00",
+    "steps.undone.by_currency.CAD.unresolved_out": "80.00",
+    "steps.undone.items.2026-03-04.count": 2,
+    "steps.undone.items.2026-03-31.U1.direction": "out",
+    "steps.undone.items.2026-03-31.U1.open": "80.00",
+    "steps.undone.items.2026-03-31.count": 2
+   },
+   "actual": {
+    "final.balances.A": "950.00",
+    "final.by_currency.CAD.consumption": "80.00",
+    "final.by_currency.CAD.known_net": "950.00",
+    "final.by_currency.CAD.unresolved_in": "30.00",
+    "final.by_currency.CAD.unresolved_out": "0.00",
+    "final.items.2026-03-04.count": 2,
+    "final.items.2026-03-31.count": 1,
+    "final.movement_count": 2,
+    "steps.explained.by_currency.CAD.consumption": "80.00",
+    "steps.explained.by_currency.CAD.unresolved_out": "0.00",
+    "steps.explained.items.2026-03-04.count": 2,
+    "steps.explained.items.2026-03-31.count": 1,
+    "steps.open.by_currency.CAD.consumption": "0.00",
+    "steps.open.by_currency.CAD.known_net": "950.00",
+    "steps.open.by_currency.CAD.provisional_net": "1000.00",
+    "steps.open.items.2026-03-04.count": 2,
+    "steps.open.items.2026-03-31.count": 2,
+    "steps.part_explained.by_currency.CAD.consumption": "50.00",
+    "steps.part_explained.by_currency.CAD.unresolved_out": "30.00",
+    "steps.part_explained.items.2026-03-04.count": 2,
+    "steps.part_explained.items.2026-03-31.count": 2,
+    "steps.part_undone.by_currency.CAD.consumption": "0.00",
+    "steps.part_undone.by_currency.CAD.provisional_net": "1000.00",
+    "steps.part_undone.by_currency.CAD.unresolved_out": "80.00",
+    "steps.part_undone.items.2026-03-04.count": 2,
+    "steps.part_undone.items.2026-03-31.count": 2,
+    "steps.undone.by_currency.CAD.consumption": "0.00",
+    "steps.undone.by_currency.CAD.provisional_net": "1000.00",
+    "steps.undone.by_currency.CAD.unresolved_out": "80.00",
+    "steps.undone.items.2026-03-04.count": 2,
+    "steps.undone.items.2026-03-31.U1.direction": "out",
+    "steps.undone.items.2026-03-31.U1.open": "80.00",
+    "steps.undone.items.2026-03-31.count": 2
+   },
+   "negative": {
+    "income_journals": 0,
+    "history": {
+     "after the fixture": [
+      true,
+      1
+     ],
+     "RP-07": {
+      "Groceries": "0.00",
+      "Pharmacy": "80.00"
+     },
+     "RP-07 journals": {
+      "Groceries": 4,
+      "Pharmacy": 1
+     },
+     "drill-down journals": {
+      "Groceries": 4,
+      "Pharmacy": 1
+     },
+     "refused": [
+      true,
+      true,
+      true
+     ],
+     "recorded by refusals": 0,
+     "after correcting the movement of the open item": [
+      true,
+      0
+     ]
+    }
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_83361211",
+   "duration_s": 6.81
+  },
+  {
+   "id": "AT-BR-S24",
+   "variant": "worked",
+   "fixture": "S24_worked.json",
+   "fixture_sha256": "5699a2280c30f3435459ee65fa1f8f6cd4bc21010383322b4c414433cc26ccdb",
+   "status": "PASS",
+   "expected": {
+    "recon.R1.adjustments": 0,
+    "recon.R1.conflicts": [
+     "O2"
+    ],
+    "recon.R1.difference": null,
+    "recon.R1.ledger": null,
+    "recon.R1.observed": "100.00",
+    "recon.R1.state": "no_opening",
+    "recon.R2.adjustments": 0,
+    "recon.R2.conflicts": [
+     "O1"
+    ],
+    "recon.R2.difference": null,
+    "recon.R2.ledger": null,
+    "recon.R2.observed": "105.00",
+    "recon.R2.state": "no_opening",
+    "recon.R3.adjustments": 0,
+    "recon.R3.conflicts": [],
+    "recon.R3.difference": "1.00",
+    "recon.R3.ledger": "110.00",
+    "recon.R3.observed": "111.00",
+    "recon.R3.state": "difference_open"
+   },
+   "actual": {
+    "recon.R1.adjustments": 0,
+    "recon.R1.conflicts": [
+     "O2"
+    ],
+    "recon.R1.difference": null,
+    "recon.R1.ledger": null,
+    "recon.R1.observed": "100.00",
+    "recon.R1.state": "no_opening",
+    "recon.R2.adjustments": 0,
+    "recon.R2.conflicts": [
+     "O1"
+    ],
+    "recon.R2.difference": null,
+    "recon.R2.ledger": null,
+    "recon.R2.observed": "105.00",
+    "recon.R2.state": "no_opening",
+    "recon.R3.adjustments": 0,
+    "recon.R3.conflicts": [],
+    "recon.R3.difference": "1.00",
+    "recon.R3.ledger": "110.00",
+    "recon.R3.observed": "111.00",
+    "recon.R3.state": "difference_open"
+   },
+   "negative": {
+    "conflict_listed": [
+     [
+      "O1",
+      "O2"
+     ]
+    ],
+    "observations_kept": [
+     "O1",
+     "O2",
+     "O3"
+    ]
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_1d527f9d",
+   "duration_s": 6.12
+  },
+  {
+   "id": "AT-BR-S24",
+   "variant": "never_automatic",
+   "fixture": "S24_worked.json",
+   "fixture_sha256": "5699a2280c30f3435459ee65fa1f8f6cd4bc21010383322b4c414433cc26ccdb",
+   "status": "PASS",
+   "expected": {
+    "journals_added": 0,
+    "balance_status": "NO_OPENING",
+    "balance_amount": null,
+    "rp01_warning": true,
+    "rp01_cad_total": null
+   },
+   "actual": {
+    "journals_added": 0,
+    "balance_status": "NO_OPENING",
+    "balance_amount": null,
+    "rp01_warning": true,
+    "rp01_cad_total": null
+   },
+   "negative": {
+    "ai": "FORBIDDEN_CHANNEL",
+    "viewer": "FORBIDDEN_ROLE"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_c8e0f764",
+   "duration_s": 6.41
+  },
+  {
+   "id": "AT-BR-S24",
+   "variant": "statements",
+   "fixture": "S24_statements.json",
+   "fixture_sha256": "7d071ac95deb6abbb57cdf3ff40f02a692e2b76c376b58fb45a012bd7627685f",
+   "status": "PASS",
+   "expected": {
+    "statements.jan.accepted": true,
+    "statements.jan.holds": [],
+    "statements.jan.finding": null,
+    "statements.jan.movements": 1,
+    "statements.jan.adjustments": 0,
+    "statements.jan.ledger": "110.00",
+    "statements.jan.difference": "0.00",
+    "statements.jan.state": "matched",
+    "statements.mar.accepted": true,
+    "statements.mar.holds": [],
+    "statements.mar.finding": "GAP",
+    "statements.mar.movements": 1,
+    "statements.mar.adjustments": 0,
+    "statements.mar.ledger": "105.00",
+    "statements.mar.difference": "0.00",
+    "statements.mar.state": "incomplete_history",
+    "statements.overlap.accepted": false,
+    "statements.overlap.holds": [
+     "COVERAGE"
+    ],
+    "statements.overlap.movements": 0,
+    "statements.overlap.adjustments": 0,
+    "statements.apr_break.accepted": false,
+    "statements.apr_break.holds": [
+     "BALANCE_BREAK"
+    ],
+    "statements.apr_break.movements": 0,
+    "statements.apr_break.adjustments": 0,
+    "statements.b_before.accepted": false,
+    "statements.b_before.holds": [
+     "BEFORE_OPENING"
+    ],
+    "statements.b_before.movements": 0,
+    "statements.b_before.adjustments": 0,
+    "coverage_gaps.A": [
+     "2026-02-01..2026-02-28"
+    ],
+    "coverage_gaps.B": []
+   },
+   "actual": {
+    "statements.jan.accepted": true,
+    "statements.jan.holds": [],
+    "statements.jan.finding": null,
+    "statements.jan.movements": 1,
+    "statements.jan.adjustments": 0,
+    "statements.jan.ledger": "110.00",
+    "statements.jan.difference": "0.00",
+    "statements.jan.state": "matched",
+    "statements.mar.accepted": true,
+    "statements.mar.holds": [],
+    "statements.mar.finding": "GAP",
+    "statements.mar.movements": 1,
+    "statements.mar.adjustments": 0,
+    "statements.mar.ledger": "105.00",
+    "statements.mar.difference": "0.00",
+    "statements.mar.state": "incomplete_history",
+    "statements.overlap.accepted": false,
+    "statements.overlap.holds": [
+     "COVERAGE"
+    ],
+    "statements.overlap.movements": 0,
+    "statements.overlap.adjustments": 0,
+    "statements.apr_break.accepted": false,
+    "statements.apr_break.holds": [
+     "BALANCE_BREAK"
+    ],
+    "statements.apr_break.movements": 0,
+    "statements.apr_break.adjustments": 0,
+    "statements.b_before.accepted": false,
+    "statements.b_before.holds": [
+     "BEFORE_OPENING"
+    ],
+    "statements.b_before.movements": 0,
+    "statements.b_before.adjustments": 0,
+    "coverage_gaps.A": [
+     "2026-02-01..2026-02-28"
+    ],
+    "coverage_gaps.B": []
+   },
+   "negative": {
+    "overlap: approval refused": "PLAN_HELD",
+    "apr_break: approval refused": "PLAN_HELD",
+    "b_before: approval refused": "PLAN_HELD"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_3efec187",
+   "duration_s": 6.65
+  },
+  {
+   "id": "AT-BR-S24",
+   "variant": "baseline_refusals",
+   "fixture": "S24_statements.json",
+   "fixture_sha256": "7d071ac95deb6abbb57cdf3ff40f02a692e2b76c376b58fb45a012bd7627685f",
+   "status": "PASS",
+   "expected": {
+    "refusals": {
+     "ai_revision": "FORBIDDEN_CHANNEL",
+     "excludes_postings": "ANCHOR_WOULD_EXCLUDE_POSTINGS"
+    },
+    "journals_added": 0,
+    "balance": "110.00"
+   },
+   "actual": {
+    "refusals": {
+     "ai_revision": "FORBIDDEN_CHANNEL",
+     "excludes_postings": "ANCHOR_WOULD_EXCLUDE_POSTINGS"
+    },
+    "journals_added": 0,
+    "balance": "110.00"
+   },
+   "negative": null,
+   "schema_version": "9095",
+   "db": "bnx_br_7cad7889",
+   "duration_s": 6.26
+  },
+  {
+   "id": "AT-BR-S28",
+   "variant": "each_dependency_revocation_first",
+   "fixture": "S28_saved_reports.json",
+   "fixture_sha256": "d571084964bc53d3eac76c0c615a7f17a9712e3fbfb1171ab8fadd5816c6ce17",
+   "status": "PASS",
+   "expected": {
+    "ledger.before": "CURRENT",
+    "ledger.after": "STALE",
+    "ledger.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "ledger.replay_unchanged": true,
+    "ledger.recompute_matches": true,
+    "correction.before": "CURRENT",
+    "correction.after": "STALE",
+    "correction.reason": "BACKDATED_CORRECTION",
+    "correction.replay_unchanged": true,
+    "correction.recompute_matches": true,
+    "opening.before": "CURRENT",
+    "opening.after": "STALE",
+    "opening.reason": "OPENING_REVISED",
+    "opening.replay_unchanged": true,
+    "opening.recompute_matches": true,
+    "ownership.before": "CURRENT",
+    "ownership.after": "STALE",
+    "ownership.reason": "OWNERSHIP_CHANGED",
+    "ownership.replay_unchanged": true,
+    "ownership.recompute_matches": true,
+    "tax_allocation.before": "CURRENT",
+    "tax_allocation.after": "STALE",
+    "tax_allocation.reason": "TAX_ALLOCATION_CHANGED",
+    "tax_allocation.replay_unchanged": true,
+    "tax_allocation.recompute_matches": true,
+    "coverage.before": "CURRENT",
+    "coverage.after": "STALE",
+    "coverage.reason": "COVERAGE_CHANGED",
+    "coverage.replay_unchanged": true,
+    "coverage.recompute_matches": true,
+    "fx.before": "CURRENT",
+    "fx.after": "STALE",
+    "fx.reason": "FX_CHANGED",
+    "fx.replay_unchanged": true,
+    "fx.recompute_matches": true,
+    "price.before": "CURRENT",
+    "price.after": "STALE",
+    "price.reason": "PRICE_CHANGED",
+    "price.replay_unchanged": true,
+    "price.recompute_matches": true,
+    "definition.before": "CURRENT",
+    "definition.after": "STALE",
+    "definition.reason": "DEFINITION_CHANGED",
+    "definition.replay_unchanged": true,
+    "definition.recompute_matches": true,
+    "unresolved_explained.RP-01.before": "CURRENT",
+    "unresolved_explained.RP-01.after": "STALE",
+    "unresolved_explained.RP-01.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "unresolved_explained.RP-01.replay_unchanged": true,
+    "unresolved_explained.RP-01.recompute_matches": true,
+    "unresolved_undone.RP-01.before": "CURRENT",
+    "unresolved_undone.RP-01.after": "STALE",
+    "unresolved_undone.RP-01.reason": "BACKDATED_CORRECTION",
+    "unresolved_undone.RP-01.replay_unchanged": true,
+    "unresolved_undone.RP-01.recompute_matches": true,
+    "unresolved_explained.RP-07.before": "CURRENT",
+    "unresolved_explained.RP-07.after": "STALE",
+    "unresolved_explained.RP-07.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "unresolved_explained.RP-07.replay_unchanged": true,
+    "unresolved_explained.RP-07.recompute_matches": true,
+    "unresolved_undone.RP-07.before": "CURRENT",
+    "unresolved_undone.RP-07.after": "STALE",
+    "unresolved_undone.RP-07.reason": "BACKDATED_CORRECTION",
+    "unresolved_undone.RP-07.replay_unchanged": true,
+    "unresolved_undone.RP-07.recompute_matches": true,
+    "unresolved_explained.RP-15.before": "CURRENT",
+    "unresolved_explained.RP-15.after": "STALE",
+    "unresolved_explained.RP-15.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "unresolved_explained.RP-15.replay_unchanged": true,
+    "unresolved_explained.RP-15.recompute_matches": true,
+    "unresolved_undone.RP-15.before": "CURRENT",
+    "unresolved_undone.RP-15.after": "STALE",
+    "unresolved_undone.RP-15.reason": "BACKDATED_CORRECTION",
+    "unresolved_undone.RP-15.replay_unchanged": true,
+    "unresolved_undone.RP-15.recompute_matches": true,
+    "unchanged.Unresolved Funds explained after the report date.before": "CURRENT",
+    "unchanged.Unresolved Funds explained after the report date.after": "CURRENT",
+    "unchanged.posting after the report date.before": "CURRENT",
+    "unchanged.posting after the report date.after": "CURRENT",
+    "unchanged.FX quote for a native report.before": "CURRENT",
+    "unchanged.FX quote for a native report.after": "CURRENT",
+    "unchanged.statement of a later period.before": "CURRENT",
+    "unchanged.statement of a later period.after": "CURRENT",
+    "revocation.before_revocation": "STALE",
+    "revocation.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "revocation.artifact_before": "drive:synthetic/saved-report-rp01.pdf",
+    "revocation.status_after": "ACCESS_REVOKED",
+    "revocation.replay_after": "ACCESS_REVOKED",
+    "revocation.artifact_after": "ACCESS_REVOKED",
+    "revocation.list_keys_after": [
+     "snapshot_id",
+     "status"
+    ],
+    "revocation.status_keys_after": [
+     "snapshot_id",
+     "status"
+    ]
+   },
+   "actual": {
+    "correction.after": "STALE",
+    "correction.before": "CURRENT",
+    "correction.reason": "BACKDATED_CORRECTION",
+    "correction.recompute_matches": true,
+    "correction.replay_unchanged": true,
+    "coverage.after": "STALE",
+    "coverage.before": "CURRENT",
+    "coverage.reason": "COVERAGE_CHANGED",
+    "coverage.recompute_matches": true,
+    "coverage.replay_unchanged": true,
+    "definition.after": "STALE",
+    "definition.before": "CURRENT",
+    "definition.reason": "DEFINITION_CHANGED",
+    "definition.recompute_matches": true,
+    "definition.replay_unchanged": true,
+    "fx.after": "STALE",
+    "fx.before": "CURRENT",
+    "fx.reason": "FX_CHANGED",
+    "fx.recompute_matches": true,
+    "fx.replay_unchanged": true,
+    "ledger.after": "STALE",
+    "ledger.before": "CURRENT",
+    "ledger.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "ledger.recompute_matches": true,
+    "ledger.replay_unchanged": true,
+    "opening.after": "STALE",
+    "opening.before": "CURRENT",
+    "opening.reason": "OPENING_REVISED",
+    "opening.recompute_matches": true,
+    "opening.replay_unchanged": true,
+    "ownership.after": "STALE",
+    "ownership.before": "CURRENT",
+    "ownership.reason": "OWNERSHIP_CHANGED",
+    "ownership.recompute_matches": true,
+    "ownership.replay_unchanged": true,
+    "price.after": "STALE",
+    "price.before": "CURRENT",
+    "price.reason": "PRICE_CHANGED",
+    "price.recompute_matches": true,
+    "price.replay_unchanged": true,
+    "revocation.artifact_after": "ACCESS_REVOKED",
+    "revocation.artifact_before": "drive:synthetic/saved-report-rp01.pdf",
+    "revocation.before_revocation": "STALE",
+    "revocation.list_keys_after": [
+     "snapshot_id",
+     "status"
+    ],
+    "revocation.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "revocation.replay_after": "ACCESS_REVOKED",
+    "revocation.status_after": "ACCESS_REVOKED",
+    "revocation.status_keys_after": [
+     "snapshot_id",
+     "status"
+    ],
+    "tax_allocation.after": "STALE",
+    "tax_allocation.before": "CURRENT",
+    "tax_allocation.reason": "TAX_ALLOCATION_CHANGED",
+    "tax_allocation.recompute_matches": true,
+    "tax_allocation.replay_unchanged": true,
+    "unchanged.FX quote for a native report.after": "CURRENT",
+    "unchanged.FX quote for a native report.before": "CURRENT",
+    "unchanged.Unresolved Funds explained after the report date.after": "CURRENT",
+    "unchanged.Unresolved Funds explained after the report date.before": "CURRENT",
+    "unchanged.posting after the report date.after": "CURRENT",
+    "unchanged.posting after the report date.before": "CURRENT",
+    "unchanged.statement of a later period.after": "CURRENT",
+    "unchanged.statement of a later period.before": "CURRENT",
+    "unresolved_explained.RP-01.after": "STALE",
+    "unresolved_explained.RP-01.before": "CURRENT",
+    "unresolved_explained.RP-01.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "unresolved_explained.RP-01.recompute_matches": true,
+    "unresolved_explained.RP-01.replay_unchanged": true,
+    "unresolved_explained.RP-07.after": "STALE",
+    "unresolved_explained.RP-07.before": "CURRENT",
+    "unresolved_explained.RP-07.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "unresolved_explained.RP-07.recompute_matches": true,
+    "unresolved_explained.RP-07.replay_unchanged": true,
+    "unresolved_explained.RP-15.after": "STALE",
+    "unresolved_explained.RP-15.before": "CURRENT",
+    "unresolved_explained.RP-15.reason": "LEDGER_CHANGED_IN_SCOPE",
+    "unresolved_explained.RP-15.recompute_matches": true,
+    "unresolved_explained.RP-15.replay_unchanged": true,
+    "unresolved_undone.RP-01.after": "STALE",
+    "unresolved_undone.RP-01.before": "CURRENT",
+    "unresolved_undone.RP-01.reason": "BACKDATED_CORRECTION",
+    "unresolved_undone.RP-01.recompute_matches": true,
+    "unresolved_undone.RP-01.replay_unchanged": true,
+    "unresolved_undone.RP-07.after": "STALE",
+    "unresolved_undone.RP-07.before": "CURRENT",
+    "unresolved_undone.RP-07.reason": "BACKDATED_CORRECTION",
+    "unresolved_undone.RP-07.recompute_matches": true,
+    "unresolved_undone.RP-07.replay_unchanged": true,
+    "unresolved_undone.RP-15.after": "STALE",
+    "unresolved_undone.RP-15.before": "CURRENT",
+    "unresolved_undone.RP-15.reason": "BACKDATED_CORRECTION",
+    "unresolved_undone.RP-15.recompute_matches": true,
+    "unresolved_undone.RP-15.replay_unchanged": true
+   },
+   "negative": {
+    "ledger: all reasons": [
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "correction: all reasons": [
+     "LEDGER_CHANGED_IN_SCOPE",
+     "BACKDATED_CORRECTION"
+    ],
+    "opening: all reasons": [
+     "LEDGER_CHANGED_IN_SCOPE",
+     "OPENING_REVISED"
+    ],
+    "ownership: all reasons": [
+     "OWNERSHIP_CHANGED"
+    ],
+    "tax_allocation: all reasons": [
+     "TAX_ALLOCATION_CHANGED"
+    ],
+    "coverage: all reasons": [
+     "COVERAGE_CHANGED"
+    ],
+    "fx: all reasons": [
+     "FX_CHANGED"
+    ],
+    "price: all reasons": [
+     "PRICE_CHANGED"
+    ],
+    "definition: all reasons": [
+     "DEFINITION_CHANGED"
+    ],
+    "unresolved_explained.RP-01: all reasons": [
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "unresolved_undone.RP-01: all reasons": [
+     "BACKDATED_CORRECTION"
+    ],
+    "unresolved_explained.RP-07: all reasons": [
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "unresolved_undone.RP-07: all reasons": [
+     "BACKDATED_CORRECTION"
+    ],
+    "unresolved_explained.RP-15: all reasons": [
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "unresolved_undone.RP-15: all reasons": [
+     "BACKDATED_CORRECTION"
+    ],
+    "revoked: listed under its report code": [],
+    "owner cannot open the member's saved report": "NOT_AVAILABLE",
+    "unknown report code": "REPORT_NOT_IMPLEMENTED"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_2cf4c6d3",
+   "duration_s": 10.21
+  },
+  {
+   "id": "AT-BR-INT-2",
+   "variant": "corrections",
+   "fixture": "INT2_corrections.json",
+   "fixture_sha256": "972352b3ad59a192e4f465991749f73591fdfaeebc7f51f85cac69b75b689b8a",
+   "status": "PASS",
+   "expected": {
+    "ledger": {
+     "balances.A": "1250.00",
+     "balances.C": "52.00",
+     "balances.U": "500.00",
+     "by_currency.CAD.assets": "1250.00",
+     "by_currency.CAD.liabilities": "52.00",
+     "by_currency.CAD.known_net": "1198.00",
+     "by_currency.CAD.consumption": "102.00",
+     "by_currency.CAD.income": "300.00"
+    },
+    "direct": {
+     "delete journal_correction": "APPEND_ONLY",
+     "delete journal_entry": "APPEND_ONLY",
+     "delete journal_line": "APPEND_ONLY",
+     "insert line into posted journal": "LATE_LINE",
+     "runtime role delete": "42501",
+     "runtime role insert": "42501",
+     "runtime role update": "42501",
+     "update journal_correction": "APPEND_ONLY",
+     "update journal_entry": "APPEND_ONLY",
+     "update journal_line": "APPEND_ONLY"
+    },
+    "original_hash_kept": true,
+    "original_audit_kept": true,
+    "linked": true,
+    "reversal_mirrors_original": true,
+    "types": {
+     "replacement_type": "correction_replacement",
+     "reversal_type": "correction_reversal"
+    },
+    "audit_chain_breaks": 0,
+    "second correction of the same journal": "ALREADY_CORRECTED",
+    "changed_keys": [
+     "balances.C",
+     "by_currency.CAD.consumption",
+     "by_currency.CAD.known_net",
+     "by_currency.CAD.liabilities"
+    ]
+   },
+   "actual": {
+    "ledger": {
+     "balances.A": "1250.00",
+     "balances.C": "52.00",
+     "balances.U": "500.00",
+     "by_currency.CAD.assets": "1250.00",
+     "by_currency.CAD.liabilities": "52.00",
+     "by_currency.CAD.known_net": "1198.00",
+     "by_currency.CAD.consumption": "102.00",
+     "by_currency.CAD.income": "300.00"
+    },
+    "direct": {
+     "insert line into posted journal": "LATE_LINE",
+     "update journal_line": "APPEND_ONLY",
+     "delete journal_line": "APPEND_ONLY",
+     "update journal_entry": "APPEND_ONLY",
+     "delete journal_entry": "APPEND_ONLY",
+     "update journal_correction": "APPEND_ONLY",
+     "delete journal_correction": "APPEND_ONLY",
+     "runtime role insert": "42501",
+     "runtime role update": "42501",
+     "runtime role delete": "42501"
+    },
+    "original_hash_kept": true,
+    "original_audit_kept": true,
+    "linked": true,
+    "reversal_mirrors_original": true,
+    "types": {
+     "reversal_type": "correction_reversal",
+     "replacement_type": "correction_replacement"
+    },
+    "audit_chain_breaks": 0,
+    "second correction of the same journal": "ALREADY_CORRECTED",
+    "changed_keys": [
+     "balances.C",
+     "by_currency.CAD.consumption",
+     "by_currency.CAD.known_net",
+     "by_currency.CAD.liabilities"
+    ],
+    "original_sha256": "7c0f67907881884ad60dde01304590afa7eee171c90c5fba7ca417d65b95da44"
+   },
+   "negative": {
+    "refused writes": 10
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_1a5984ef",
+   "duration_s": 6.48
+  },
+  {
+   "id": "AT-BR-INT-5",
+   "variant": "historical_replay",
+   "fixture": "S28_saved_reports.json",
+   "fixture_sha256": "d571084964bc53d3eac76c0c615a7f17a9712e3fbfb1171ab8fadd5816c6ce17",
+   "status": "PASS",
+   "expected": {
+    "before": {
+     "balances": {
+      "A": "1080.00",
+      "B": "200.00"
+     },
+     "known_net": {
+      "CAD": "1280.00"
+     }
+    },
+    "after": {
+     "balances": {
+      "A": "1075.00",
+      "B": "200.00"
+     },
+     "known_net": {
+      "CAD": "1275.00"
+     }
+    },
+    "after_widened": {
+     "balances": {
+      "A": "1075.00",
+      "B": "200.00",
+      "E": "50.00"
+     },
+     "known_net": {
+      "CAD": "1325.00"
+     }
+    },
+    "replay_unchanged": true,
+    "recompute_matches": true,
+    "revoked": "ACCESS_REVOKED"
+   },
+   "actual": {
+    "after": {
+     "balances": {
+      "A": "1075.00",
+      "B": "200.00"
+     },
+     "known_net": {
+      "CAD": "1275.00"
+     }
+    },
+    "after_widened": {
+     "balances": {
+      "A": "1075.00",
+      "B": "200.00",
+      "E": "50.00"
+     },
+     "known_net": {
+      "CAD": "1325.00"
+     }
+    },
+    "before": {
+     "balances": {
+      "A": "1080.00",
+      "B": "200.00"
+     },
+     "known_net": {
+      "CAD": "1280.00"
+     }
+    },
+    "recompute_matches": true,
+    "replay_unchanged": true,
+    "revoked": "ACCESS_REVOKED"
+   },
+   "negative": {
+    "status after the correction": {
+     "status": "STALE",
+     "reasons": [
+      "LEDGER_CHANGED_IN_SCOPE",
+      "BACKDATED_CORRECTION"
+     ],
+     "snapshot_id": "9a38687f-5758-4b3f-b52d-cc8ab1a311ab",
+     "ledger_version": 20,
+     "definition_version": "RP-01/2",
+     "current_ledger_version": 21
+    },
+    "wider grants: saved result unchanged and recompute matches": true,
+    "direct query at the saved version, current scope": {
+     "balances": {
+      "A": "1080.00",
+      "B": "200.00",
+      "E": "50.00"
+     },
+     "known_net": {
+      "CAD": "1330.00"
+     }
+    },
+    "revoked: status discloses nothing else": {
+     "status": "ACCESS_REVOKED",
+     "snapshot_id": "9a38687f-5758-4b3f-b52d-cc8ab1a311ab"
+    }
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_a57e44c9",
+   "duration_s": 6.03
+  },
+  {
+   "id": "AT-BR-INT-9",
+   "variant": "markers",
+   "fixture": "S08_bulk_intake.json",
+   "fixture_sha256": "ec5dca28d3f2c8f22fcea5ec2b817fa0ba12408a7a46ca473b5d2ae6a7bfbc67",
+   "status": "PASS",
+   "expected": {
+    "bounded_extraction.final": "{\"balances\": {\"A\": \"25094.60\", \"B\": \"1538.80\", \"C\": \"213.75\"}, \"movement_count\": 50}",
+    "bounded_extraction.plans_not_posted": 0,
+    "refused.extract.description.SIN": "SIN_CANDIDATE",
+    "refused.extract.description.CARD_NUMBER": "PAN_CANDIDATE",
+    "refused.extract.institution.SIN": "SIN_CANDIDATE",
+    "refused.extract.field.account_number": "VALIDATION_FAILED",
+    "refused.extract.line_field.phone": "VALIDATION_FAILED",
+    "refused.extract.field.address": "VALIDATION_FAILED",
+    "refused.batch.title.SIN": "SIN_CANDIDATE",
+    "refused.party.name.SIN": "SIN_CANDIDATE",
+    "refused.party.name.CARD_NUMBER": "PAN_CANDIDATE",
+    "oplog.SIN": true,
+    "oplog.CARD_NUMBER": true,
+    "oplog.ACCOUNT_NUMBER": true,
+    "oplog.PHONE": true,
+    "oplog.ADDRESS": true,
+    "db.columns_with_markers": "{}",
+    "outputs.with_markers": "{}"
+   },
+   "actual": {
+    "bounded_extraction.final": "{\"balances\": {\"A\": \"25094.60\", \"B\": \"1538.80\", \"C\": \"213.75\"}, \"movement_count\": 50}",
+    "bounded_extraction.plans_not_posted": 0,
+    "refused.extract.description.SIN": "SIN_CANDIDATE",
+    "refused.extract.description.CARD_NUMBER": "PAN_CANDIDATE",
+    "refused.extract.institution.SIN": "SIN_CANDIDATE",
+    "refused.extract.field.account_number": "VALIDATION_FAILED",
+    "refused.extract.line_field.phone": "VALIDATION_FAILED",
+    "refused.extract.field.address": "VALIDATION_FAILED",
+    "refused.batch.title.SIN": "SIN_CANDIDATE",
+    "refused.party.name.SIN": "SIN_CANDIDATE",
+    "refused.party.name.CARD_NUMBER": "PAN_CANDIDATE",
+    "oplog.SIN": true,
+    "oplog.CARD_NUMBER": true,
+    "oplog.ACCOUNT_NUMBER": true,
+    "oplog.PHONE": true,
+    "oplog.ADDRESS": true,
+    "db.columns_with_markers": "{}",
+    "outputs.with_markers": "{}"
+   },
+   "negative": {
+    "marker_kinds": [
+     "ACCOUNT_NUMBER",
+     "ADDRESS",
+     "CARD_NUMBER",
+     "GOVERNMENT_ID",
+     "PHONE",
+     "SIN"
+    ],
+    "db_columns_scanned": 745,
+    "outputs_scanned": [
+     "ai.balances",
+     "ai.intake_batch",
+     "ai.ledger_accounts",
+     "owner.balances",
+     "owner.config_status",
+     "owner.intake_batch",
+     "owner.ledger_accounts",
+     "owner.report.RP-01",
+     "owner.report.RP-02",
+     "owner.report.RP-03",
+     "owner.report.RP-04",
+     "owner.report.RP-05",
+     "owner.report.RP-06",
+     "owner.report.RP-07",
+     "owner.report.RP-08",
+     "owner.report.RP-09",
+     "owner.report.RP-10",
+     "owner.report.RP-11",
+     "owner.report.RP-12",
+     "owner.report.RP-13",
+     "owner.report.RP-14",
+     "owner.report.RP-15",
+     "owner.report.RP-16",
+     "owner.report.RP-17",
+     "owner.report.RP-18",
+     "owner.report.RP-20"
+    ],
+    "not_recognized_in_free_text": "an account number, phone number, street address or government id written into a description is not recognized by the database (no checksum, no label); the extraction allowlist and the skills keep them out. Residual risk R-14-01 in docs/v2/WP14_Release.md",
+    "pwa_cache": "AT-BR-S14 (WP12) checks the offline cache holds only what the screens show"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_f45233e8",
+   "duration_s": 11.72
+  },
+  {
+   "id": "AT-BR-INT-9",
+   "variant": "original_reads",
+   "fixture": "S08_bulk_intake.json",
+   "fixture_sha256": "ec5dca28d3f2c8f22fcea5ec2b817fa0ba12408a7a46ca473b5d2ae6a7bfbc67",
+   "status": "PASS",
+   "expected": {
+    "out_of_scope_record": "NOT_AVAILABLE",
+    "revoked_record": "UNAUTHENTICATED",
+    "revoked_read": "UNAUTHENTICATED",
+    "content_scopes_consentable": []
+   },
+   "actual": {
+    "out_of_scope_record": "NOT_AVAILABLE",
+    "revoked_record": "UNAUTHENTICATED",
+    "revoked_read": "UNAUTHENTICATED",
+    "content_scopes_consentable": []
+   },
+   "negative": {
+    "consentable_scopes": [
+     "finance.read",
+     "finance.draft",
+     "reports.read",
+     "tax.read",
+     "handoff.read",
+     "handoff.prepare",
+     "offline_access",
+     "review.write"
+    ]
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_9db2c9d8",
+   "duration_s": 6.28
+  },
+  {
+   "id": "AT-BR-INT-9",
+   "variant": "drive_reads",
+   "fixture": "S08_bulk_intake.json",
+   "fixture_sha256": "ec5dca28d3f2c8f22fcea5ec2b817fa0ba12408a7a46ca473b5d2ae6a7bfbc67",
+   "status": "PASS",
+   "expected": {
+    "host": "claude",
+    "granted_read": "readable",
+    "outside_read": "refused",
+    "after_removal_read": "refused",
+    "permissions_before_removal": [
+     "owner",
+     "reader"
+    ],
+    "permissions_after_removal": [
+     "owner"
+    ],
+    "synthetic_only": true
+   },
+   "actual": {
+    "host": "claude",
+    "granted_read": "readable",
+    "outside_read": "refused",
+    "after_removal_read": "refused",
+    "permissions_before_removal": [
+     "owner",
+     "reader"
+    ],
+    "permissions_after_removal": [
+     "owner"
+    ],
+    "synthetic_only": true,
+    "record": "EVIDENCE/provider_sessions/2026-12-20_claude/int9.json"
+   },
+   "negative": {
+    "refusals": [
+     "outside_read",
+     "after_removal_read"
+    ]
+   },
+   "schema_version": null,
+   "db": null,
+   "duration_s": 0.0
+  },
+  {
+   "id": "AT-BR-INT-9",
+   "variant": "secret_scan",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "sin_hits": [
+     "doc.json",
+     "notes.md"
+    ],
+    "pan_hits": [
+     "doc.json",
+     "dump.sql"
+    ],
+    "values_in_report": 0,
+    "gitleaks_in_ci": true,
+    "repo_scans_in_ci": true
+   },
+   "actual": {
+    "sin_hits": [
+     "doc.json",
+     "notes.md"
+    ],
+    "pan_hits": [
+     "doc.json",
+     "dump.sql"
+    ],
+    "values_in_report": 0,
+    "gitleaks_in_ci": true,
+    "repo_scans_in_ci": true
+   },
+   "negative": {
+    "clean_file": "clean.txt (commit hash, UUID, SHA-256): no hit"
+   },
+   "schema_version": null,
+   "db": null,
+   "duration_s": 0.0
+  },
+  {
+   "id": "AT-BR-INT-9",
+   "variant": "artifacts",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "owner_key": "OPENED",
+    "retired_drill_key": "OPENED",
+    "new_drill_key": "DECRYPT_FAILED",
+    "other_identity": "DECRYPT_FAILED",
+    "missing_identity": "DECRYPT_FAILED",
+    "tampered_provider_digest": "CORRUPT_ARTIFACT",
+    "tampered_bytes": "DECRYPT_FAILED",
+    "restore_other_identity": "DECRYPT_FAILED",
+    "restore_missing_identity": "DECRYPT_FAILED",
+    "restore_tampered": "CORRUPT_ARTIFACT",
+    "target_server_touched": []
+   },
+   "actual": {
+    "owner_key": "OPENED",
+    "retired_drill_key": "OPENED",
+    "new_drill_key": "DECRYPT_FAILED",
+    "other_identity": "DECRYPT_FAILED",
+    "missing_identity": "DECRYPT_FAILED",
+    "tampered_provider_digest": "CORRUPT_ARTIFACT",
+    "tampered_bytes": "DECRYPT_FAILED",
+    "restore_other_identity": "DECRYPT_FAILED",
+    "restore_missing_identity": "DECRYPT_FAILED",
+    "restore_tampered": "CORRUPT_ARTIFACT",
+    "target_server_touched": []
+   },
+   "negative": {
+    "related_cases": [
+     "AT-BKP-17-19 (run_s4_core13)",
+     "AT-BKP-COPY-DRILL (run_s4_core29)",
+     "AT-BR-S12 (WP11)"
+    ]
+   },
+   "schema_version": null,
+   "db": null,
+   "duration_s": 0.04
+  },
+  {
+   "id": "AT-BR-UI",
+   "variant": "pwa_paths",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "node_cases": 1
+   },
+   "actual": {
+    "node_cases": 1,
+    "names": [
+     "AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages and 200 % text at 360 px: no horizontal overflow or clipped control, 44 px targets, axe clean, style B tokens; Edit \u2192 Save and Reverse ask first and a cancelled confirmation changes nothing; the calendar equals RP-04 across the DST changes"
+    ]
+   },
+   "negative": "a cancelled confirmation (Edit \u2192 Save, Reverse, Authorize restore) changes nothing and sends nothing; any overflow, clipped control, target under 44 px or serious axe finding fails",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 84.97
+  },
+  {
+   "id": "AT-BR-S35",
+   "variant": "drive",
+   "fixture": "S35_logos.json",
+   "fixture_sha256": "f06ac1ef7b2704f7423f70fc84ffcde7fb0e7b928770e02b1a985f291bde9724",
+   "status": "PASS",
+   "expected": {
+    "refusals": {
+     "logo.svg": "LOGO_TYPE_REFUSED",
+     "logo-big.png": "LOGO_TOO_LARGE",
+     "not-an-image.png": "LOGO_TYPE_REFUSED"
+    },
+    "refused_sizes": {
+     "logo.svg": 115,
+     "logo-big.png": 1048577,
+     "not-an-image.png": 67
+    },
+    "uploaded": [
+     [
+      "logo-forest.png",
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      "image/png",
+      350,
+      true,
+      true
+     ],
+     [
+      "logo-moss.jpg",
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      "image/jpeg",
+      2639,
+      true,
+      true
+     ],
+     [
+      "logo-brass.webp",
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      "image/webp",
+      128,
+      true,
+      true
+     ]
+    ],
+    "logos_kept": 3,
+    "due_before": 3,
+    "config_missing": [],
+    "run_copy_failed": [
+     0,
+     [
+      "STAGED"
+     ],
+     [
+      "REJECTED:COPY_FAILED"
+     ]
+    ],
+    "run_sha_mismatch": [
+     0,
+     [
+      "STAGED"
+     ],
+     [
+      "REJECTED:DRIVE_SHA256_MISMATCH"
+     ]
+    ],
+    "due_after_failures": true,
+    "run_again": [
+     0,
+     [
+      "STAGED",
+      "STAGED",
+      "STAGED"
+     ],
+     [
+      "PROMOTED",
+      "PROMOTED",
+      "PROMOTED"
+     ]
+    ],
+    "due_after": [],
+    "drive_folder": [
+     [
+      "bnx-logo-046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2.webp",
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      false
+     ],
+     [
+      "bnx-logo-335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47.png",
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      false
+     ],
+     [
+      "bnx-logo-ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36.jpg",
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      false
+     ]
+    ],
+    "db_logos": [
+     [
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      true,
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2"
+     ],
+     [
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      true,
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47"
+     ],
+     [
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      true,
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36"
+     ]
+    ],
+    "bind_by_app": "42501",
+    "projections_unchanged": true,
+    "executor_events": {
+     "logo_archive_failed": 1,
+     "logo_archived": 4
+    },
+    "executor_sha_matches": [
+     true
+    ]
+   },
+   "actual": {
+    "refusals": {
+     "logo.svg": "LOGO_TYPE_REFUSED",
+     "logo-big.png": "LOGO_TOO_LARGE",
+     "not-an-image.png": "LOGO_TYPE_REFUSED"
+    },
+    "refused_sizes": {
+     "logo.svg": 115,
+     "logo-big.png": 1048577,
+     "not-an-image.png": 67
+    },
+    "uploaded": [
+     [
+      "logo-forest.png",
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      "image/png",
+      350,
+      true,
+      true
+     ],
+     [
+      "logo-moss.jpg",
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      "image/jpeg",
+      2639,
+      true,
+      true
+     ],
+     [
+      "logo-brass.webp",
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      "image/webp",
+      128,
+      true,
+      true
+     ]
+    ],
+    "logos_kept": 3,
+    "due_before": 3,
+    "config_missing": [],
+    "run_copy_failed": [
+     0,
+     [
+      "STAGED"
+     ],
+     [
+      "REJECTED:COPY_FAILED"
+     ]
+    ],
+    "run_sha_mismatch": [
+     0,
+     [
+      "STAGED"
+     ],
+     [
+      "REJECTED:DRIVE_SHA256_MISMATCH"
+     ]
+    ],
+    "due_after_failures": true,
+    "run_again": [
+     0,
+     [
+      "STAGED",
+      "STAGED",
+      "STAGED"
+     ],
+     [
+      "PROMOTED",
+      "PROMOTED",
+      "PROMOTED"
+     ]
+    ],
+    "due_after": [],
+    "drive_folder": [
+     [
+      "bnx-logo-046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2.webp",
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      false
+     ],
+     [
+      "bnx-logo-335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47.png",
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      false
+     ],
+     [
+      "bnx-logo-ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36.jpg",
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      false
+     ]
+    ],
+    "db_logos": [
+     [
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2",
+      true,
+      "046c2babc3f9fa5fc25c3acc65f992f2dc42611b775021a4c42f4bbd0da280c2"
+     ],
+     [
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+      true,
+      "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47"
+     ],
+     [
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36",
+      true,
+      "ff1ea89bf48c11f06db99168e12f2d56fa5266b89d7acb4e1eccaef77aa24e36"
+     ]
+    ],
+    "bind_by_app": "42501",
+    "projections_unchanged": true,
+    "executor_events": {
+     "logo_archive_failed": 1,
+     "logo_archived": 4
+    },
+    "executor_sha_matches": [
+     true
+    ]
+   },
+   "negative": "SVG, 1 MiB plus one byte and text named .png refused with the pinned errors and nothing stored; a copy Drive refused and a copy whose Drive SHA-256 differs are not bound and the next run copies each logo once; the app role cannot bind a copy; ledger and report projections unchanged",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 6.54
+  },
+  {
+   "id": "AT-BR-S35",
+   "variant": "gateway",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "node_cases": {
+     "BB-LOGO-01": 1
+    }
+   },
+   "actual": {
+    "node_cases": {
+     "BB-LOGO-01": 1
+    },
+    "names": [
+     "BB-AUTH-01 Google sign-in: forged, expired, wrong-audience and unknown-subject tokens are rejected",
+     "BB-API-01 account, category, opening and posting through /api/v1 with idempotency",
+     "BB-OAUTH-01 PKCE S256 authorization code flow and MCP read-only scope",
+     "BB-LOGO-01 logo (BR-PWA-7, 9085): pinned refusals, the image served to a session with its type and SHA-256, previews for the Owner only, one key per body, at most 10"
+    ]
+   },
+   "negative": "no session 401; no logo 404 NO_LOGO; SVG, oversize and text 422 with the pinned error and no echo; the same key with other bytes 409; an eleventh logo 409 LOGO_LIMIT; a malformed or unknown id 422/404; no MCP tool",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 6.8
+  },
+  {
+   "id": "AT-BR-S35",
+   "variant": "pwa",
+   "fixture": null,
+   "status": "PASS",
+   "expected": {
+    "node_cases": {
+     "AT-BR-S35": 1
+    }
+   },
+   "actual": {
+    "node_cases": {
+     "AT-BR-S35": 1
+    },
+    "names": [
+     "AT-BR-S35 logo (BR-PWA-7): PNG, JPEG and WebP uploaded and selected in turn, the active logo in the header offline; SVG, 1 MB plus one byte and text named .png refused in the PWA and by the API with the pinned error; zero ledger rows and report projections changed; install icon unchanged; stored SHA-256 = uploaded bytes"
+    ]
+   },
+   "negative": "a refused file shows the reason and is never sent; the header shows each selected logo, offline too; the manifest install icon and the ledger and report projections are unchanged",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 10.74
+  },
+  {
+   "id": "AT-BR-S35",
+   "variant": "upgrade_9084",
+   "fixture": "S35_logos.json",
+   "fixture_sha256": "f06ac1ef7b2704f7423f70fc84ffcde7fb0e7b928770e02b1a985f291bde9724",
+   "status": "PASS",
+   "expected": {
+    "head_before": "9084",
+    "applied": [
+     "9085_v2_pwa_logo_offline.sql",
+     "9086_v2_integrity_queue_lifecycle.sql",
+     "9087_v2_host_instructions_oplog.sql",
+     "9088_v2_clean_start.sql",
+     "9089_v2_release_privacy_guards.sql",
+     "9090_v2_fx_reference_feed.sql",
+     "9091_v2_snapshot_language.sql",
+     "9092_v2_clean_start_lock.sql",
+     "9093_v2_category_tax_tags.sql",
+     "9094_v2_tax_slip_name.sql",
+     "9095_v2_second_drive.sql"
+    ],
+    "head_after": "9095",
+    "projections_unchanged": true,
+    "review_queue": [
+     1,
+     1
+    ],
+    "notes": [
+     [
+      true,
+      0
+     ]
+    ],
+    "logos_after_upgrade": [
+     [],
+     false
+    ],
+    "logo_archive_due": [],
+    "upload_after_upgrade": [
+     "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+     "image/png"
+    ],
+    "note_after_upgrade": 1,
+    "audit_verify": 0
+   },
+   "actual": {
+    "head_before": "9084",
+    "applied": [
+     "9085_v2_pwa_logo_offline.sql",
+     "9086_v2_integrity_queue_lifecycle.sql",
+     "9087_v2_host_instructions_oplog.sql",
+     "9088_v2_clean_start.sql",
+     "9089_v2_release_privacy_guards.sql",
+     "9090_v2_fx_reference_feed.sql",
+     "9091_v2_snapshot_language.sql",
+     "9092_v2_clean_start_lock.sql",
+     "9093_v2_category_tax_tags.sql",
+     "9094_v2_tax_slip_name.sql",
+     "9095_v2_second_drive.sql"
+    ],
+    "head_after": "9095",
+    "projections_unchanged": true,
+    "review_queue": [
+     1,
+     1
+    ],
+    "notes": [
+     [
+      true,
+      0
+     ]
+    ],
+    "logos_after_upgrade": [
+     [],
+     false
+    ],
+    "logo_archive_due": [],
+    "upload_after_upgrade": [
+     "335355ff27287c9ac269d88221817be2da0c7da513beaba5428026bd3d970c47",
+     "image/png"
+    ],
+    "note_after_upgrade": 1,
+    "audit_verify": 0
+   },
+   "negative": "any other migration applied, a changed ledger fingerprint, F1 or RP-01 projection or review queue, a logo or a due copy appearing from the upgrade, or a broken audit chain fails the case",
+   "schema_version": null,
+   "db": null,
+   "duration_s": 6.68
+  },
+  {
+   "id": "AT-BR-S36",
+   "variant": "filing_and_package",
+   "fixture": "S36_tax_filing.json",
+   "fixture_sha256": "7004c71954632ee1d9aef204a986c9f98e276f7785b5049e7723e18937eb57aa",
+   "status": "PASS",
+   "expected": {
+    "filed": {
+     "P1-2024-DONATION_RECEIPT|P1": "P1|2024|DONATION_RECEIPT",
+     "P1-2024-MEDICAL_RECEIPT|P1": "P1|2024|MEDICAL_RECEIPT",
+     "P1-2024-RRSP_RECEIPT|P1": "P1|2024|RRSP_RECEIPT",
+     "P1-2024-T4|P1": "P1|2024|T4",
+     "P1-2024-T5008|P1": "P1|2024|T5008",
+     "P1-2024-T5|P1": "P1|2024|T5",
+     "P1-2025-DONATION_RECEIPT|P1": "P1|2025|DONATION_RECEIPT",
+     "P1-2025-MEDICAL_RECEIPT|P1": "P1|2025|MEDICAL_RECEIPT",
+     "P1-2025-RRSP_RECEIPT|P1": "P1|2025|RRSP_RECEIPT",
+     "P1-2025-T4|P1": "P1|2025|T4",
+     "P1-2025-T5|P1": "P1|2025|T5",
+     "P2-2024-DONATION_RECEIPT|P2": "P2|2024|DONATION_RECEIPT",
+     "P2-2024-MEDICAL_RECEIPT|P2": "P2|2024|MEDICAL_RECEIPT",
+     "P2-2024-RRSP_RECEIPT|P2": "P2|2024|RRSP_RECEIPT",
+     "P2-2024-T4|P2": "P2|2024|T4",
+     "P2-2024-T5|P2": "P2|2024|T5",
+     "P2-2025-DONATION_RECEIPT|P2": "P2|2025|DONATION_RECEIPT",
+     "P2-2025-MEDICAL_RECEIPT|P2": "P2|2025|MEDICAL_RECEIPT",
+     "P2-2025-RRSP_RECEIPT|P2": "P2|2025|RRSP_RECEIPT",
+     "P2-2025-T4|P2": "P2|2025|T4",
+     "P2-2025-T5|P2": "P2|2025|T5"
+    },
+    "held": [
+     "U-2025-DONATION"
+    ],
+    "held_reasons": {
+     "U-2025-DONATION": "TAXPAYER_UNKNOWN"
+    },
+    "arrival_states": [
+     "FILED",
+     "HELD_FOR_REVIEW"
+    ],
+    "held_without_taxpayer": [
+     null
+    ],
+    "package.index_csv": "document_type,issuer,tax_year,revision,amount,currency,original_name,sha256\r\nDONATION_RECEIPT,\"Synthetic Charity, Inc.\",2025,1,150.00,CAD,\"DONATION_RECEIPT 2025 Synthetic Charity, Inc..pdf\",7b112099bc0a335472c031c44423b75388de6e6e9dade489cc6a6f4ec07cc24c\r\nMEDICAL_RECEIPT,Synthetic Clinic,2025,1,240.00,CAD,MEDICAL_RECEIPT 2025 Synthetic Clinic.pdf,f0c52aa8e2d7326536fa6b4c4480f2d82d6472dd7cec25eeeca5f21646a932f9\r\nRRSP_RECEIPT,Synthetic Broker One,2025,1,3000.00,CAD,RRSP_RECEIPT 2025 Synthetic Broker One.pdf,2d8a05ef825da67ad3462aeb99eaa3f5095cad22a6ea67062cdac1827ed0ffa9\r\nT4,Synthetic Employer One,2025,1,52000.00,CAD,T4 2025 Synthetic Employer One.pdf,7d8cfe54466e3f7a1e9327c0bbdbcd3992c6dbabdda47b949ba4697c5b2a5a54\r\nT5,Synthetic Bank One,2025,1,120.50,CAD,T5 2025 Synthetic Bank One.pdf,01df3dc4a2edaeeb3474f986b53bb14a1ea5f9fbb38c6f51042d86c5a7a75d09\r\n",
+    "package.missing_csv": "basis,document_type,issuer,account,tax_year\r\nPREVIOUS_YEAR_SLIP,T5008,Synthetic Broker One,,2025\r\n",
+    "package.index_sha256": "3617d5aa8e40730e3740fccc22e439afac519a3ab66adf19399c85a8e430326e",
+    "package.missing_sha256": "acd55227ef065c950d9957db1d468f83a9b1e0d8cc940bb8933de5cd1846feae",
+    "package.package_sha256": "99ba678cc85ce45a5e74e583b3f908a65200328d4045622934c813c110436f6b",
+    "package.documents": 5,
+    "package.missing_rows": 1,
+    "package.files": [
+     "01df3dc4a2edaeeb3474f986b53bb14a1ea5f9fbb38c6f51042d86c5a7a75d09",
+     "2d8a05ef825da67ad3462aeb99eaa3f5095cad22a6ea67062cdac1827ed0ffa9",
+     "7b112099bc0a335472c031c44423b75388de6e6e9dade489cc6a6f4ec07cc24c",
+     "7d8cfe54466e3f7a1e9327c0bbdbcd3992c6dbabdda47b949ba4697c5b2a5a54",
+     "f0c52aa8e2d7326536fa6b4c4480f2d82d6472dd7cec25eeeca5f21646a932f9"
+    ],
+    "package.other_taxpayer_or_year_files": 0,
+    "package.files_from_pipeline": [],
+    "package.created_fresh": false,
+    "recreate.reused": [
+     true,
+     true
+    ],
+    "recreate.identical": true,
+    "held.resolved_by_owner": [
+     "FILED",
+     [
+      "P2"
+     ]
+    ],
+    "recreate.after_other_taxpayer": [
+     true,
+     true
+    ],
+    "rescan.new_filings": 0,
+    "joint.filed_to": [
+     "P1",
+     "P2"
+    ],
+    "ambiguous": [
+     "HELD_FOR_REVIEW",
+     "TAXPAYER_AMBIGUOUS"
+    ],
+    "alias_ended": [
+     "FILED",
+     [
+      "P1"
+     ]
+    ],
+    "no_year": [
+     "HELD_FOR_REVIEW",
+     "TAX_YEAR_UNKNOWN",
+     [
+      "P1"
+     ]
+    ],
+    "journal_entries_added": 0,
+    "outbox_messages_added": 0,
+    "negatives.extractions_rejected": [
+     "REJECTED",
+     "REJECTED"
+    ],
+    "rescan": true
+   },
+   "actual": {
+    "filed": {
+     "P1-2024-DONATION_RECEIPT|P1": "P1|2024|DONATION_RECEIPT",
+     "P1-2024-MEDICAL_RECEIPT|P1": "P1|2024|MEDICAL_RECEIPT",
+     "P1-2024-RRSP_RECEIPT|P1": "P1|2024|RRSP_RECEIPT",
+     "P1-2024-T4|P1": "P1|2024|T4",
+     "P1-2024-T5008|P1": "P1|2024|T5008",
+     "P1-2024-T5|P1": "P1|2024|T5",
+     "P1-2025-DONATION_RECEIPT|P1": "P1|2025|DONATION_RECEIPT",
+     "P1-2025-MEDICAL_RECEIPT|P1": "P1|2025|MEDICAL_RECEIPT",
+     "P1-2025-RRSP_RECEIPT|P1": "P1|2025|RRSP_RECEIPT",
+     "P1-2025-T4|P1": "P1|2025|T4",
+     "P1-2025-T5|P1": "P1|2025|T5",
+     "P2-2024-DONATION_RECEIPT|P2": "P2|2024|DONATION_RECEIPT",
+     "P2-2024-MEDICAL_RECEIPT|P2": "P2|2024|MEDICAL_RECEIPT",
+     "P2-2024-RRSP_RECEIPT|P2": "P2|2024|RRSP_RECEIPT",
+     "P2-2024-T4|P2": "P2|2024|T4",
+     "P2-2024-T5|P2": "P2|2024|T5",
+     "P2-2025-DONATION_RECEIPT|P2": "P2|2025|DONATION_RECEIPT",
+     "P2-2025-MEDICAL_RECEIPT|P2": "P2|2025|MEDICAL_RECEIPT",
+     "P2-2025-RRSP_RECEIPT|P2": "P2|2025|RRSP_RECEIPT",
+     "P2-2025-T4|P2": "P2|2025|T4",
+     "P2-2025-T5|P2": "P2|2025|T5"
+    },
+    "held": [
+     "U-2025-DONATION"
+    ],
+    "held_reasons": {
+     "U-2025-DONATION": "TAXPAYER_UNKNOWN"
+    },
+    "arrival_states": [
+     "FILED",
+     "HELD_FOR_REVIEW"
+    ],
+    "held_without_taxpayer": [
+     null
+    ],
+    "package.index_csv": "document_type,issuer,tax_year,revision,amount,currency,original_name,sha256\r\nDONATION_RECEIPT,\"Synthetic Charity, Inc.\",2025,1,150.00,CAD,\"DONATION_RECEIPT 2025 Synthetic Charity, Inc..pdf\",7b112099bc0a335472c031c44423b75388de6e6e9dade489cc6a6f4ec07cc24c\r\nMEDICAL_RECEIPT,Synthetic Clinic,2025,1,240.00,CAD,MEDICAL_RECEIPT 2025 Synthetic Clinic.pdf,f0c52aa8e2d7326536fa6b4c4480f2d82d6472dd7cec25eeeca5f21646a932f9\r\nRRSP_RECEIPT,Synthetic Broker One,2025,1,3000.00,CAD,RRSP_RECEIPT 2025 Synthetic Broker One.pdf,2d8a05ef825da67ad3462aeb99eaa3f5095cad22a6ea67062cdac1827ed0ffa9\r\nT4,Synthetic Employer One,2025,1,52000.00,CAD,T4 2025 Synthetic Employer One.pdf,7d8cfe54466e3f7a1e9327c0bbdbcd3992c6dbabdda47b949ba4697c5b2a5a54\r\nT5,Synthetic Bank One,2025,1,120.50,CAD,T5 2025 Synthetic Bank One.pdf,01df3dc4a2edaeeb3474f986b53bb14a1ea5f9fbb38c6f51042d86c5a7a75d09\r\n",
+    "package.missing_csv": "basis,document_type,issuer,account,tax_year\r\nPREVIOUS_YEAR_SLIP,T5008,Synthetic Broker One,,2025\r\n",
+    "package.index_sha256": "3617d5aa8e40730e3740fccc22e439afac519a3ab66adf19399c85a8e430326e",
+    "package.missing_sha256": "acd55227ef065c950d9957db1d468f83a9b1e0d8cc940bb8933de5cd1846feae",
+    "package.package_sha256": "99ba678cc85ce45a5e74e583b3f908a65200328d4045622934c813c110436f6b",
+    "package.documents": 5,
+    "package.missing_rows": 1,
+    "package.files": [
+     "01df3dc4a2edaeeb3474f986b53bb14a1ea5f9fbb38c6f51042d86c5a7a75d09",
+     "2d8a05ef825da67ad3462aeb99eaa3f5095cad22a6ea67062cdac1827ed0ffa9",
+     "7b112099bc0a335472c031c44423b75388de6e6e9dade489cc6a6f4ec07cc24c",
+     "7d8cfe54466e3f7a1e9327c0bbdbcd3992c6dbabdda47b949ba4697c5b2a5a54",
+     "f0c52aa8e2d7326536fa6b4c4480f2d82d6472dd7cec25eeeca5f21646a932f9"
+    ],
+    "package.other_taxpayer_or_year_files": 0,
+    "package.files_from_pipeline": [],
+    "package.created_fresh": false,
+    "recreate.reused": [
+     true,
+     true
+    ],
+    "recreate.identical": true,
+    "held.resolved_by_owner": [
+     "FILED",
+     [
+      "P2"
+     ]
+    ],
+    "recreate.after_other_taxpayer": [
+     true,
+     true
+    ],
+    "rescan.new_filings": 0,
+    "joint.filed_to": [
+     "P1",
+     "P2"
+    ],
+    "ambiguous": [
+     "HELD_FOR_REVIEW",
+     "TAXPAYER_AMBIGUOUS"
+    ],
+    "alias_ended": [
+     "FILED",
+     [
+      "P1"
+     ]
+    ],
+    "no_year": [
+     "HELD_FOR_REVIEW",
+     "TAX_YEAR_UNKNOWN",
+     [
+      "P1"
+     ]
+    ],
+    "journal_entries_added": 0,
+    "outbox_messages_added": 0,
+    "negatives.extractions_rejected": [
+     "REJECTED",
+     "REJECTED"
+    ],
+    "rescan": true
+   },
+   "negative": {
+    "tax extraction on a finance document": {
+     "reason": "VALIDATION_FAILED",
+     "status": "REJECTED"
+    },
+    "unknown extraction key": {
+     "reason": "VALIDATION_FAILED",
+     "status": "REJECTED"
+    },
+    "printed names with a taxpayer": "VALIDATION_FAILED",
+    "alias of an organization": "VALIDATION_FAILED",
+    "package from an AI host": "FORBIDDEN_CHANNEL",
+    "package read by an AI host": "SCOPE_NOT_CONSENTED",
+    "package by a member": "FORBIDDEN_ROLE"
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_6963d327",
+   "duration_s": 6.63
+  },
+  {
+   "id": "AT-BR-S39",
+   "variant": "tagged_spending",
+   "fixture": "S39_tax_tags.json",
+   "fixture_sha256": "3a3e3c0a2d2593dd0ba50641853f8cd3a96c5891a7f752d64681f0612b9b9cb2",
+   "status": "PASS",
+   "expected": {
+    "checks": 401
+   },
+   "actual": {
+    "checks": 401,
+    "mismatches": 0
+   },
+   "negative": {
+    "a member drills only into granted accounts": [
+     "T01"
+    ],
+    "unknown tag": "VALIDATION_FAILED",
+    "tag not given": "VALIDATION_FAILED",
+    "income category": "VALIDATION_FAILED",
+    "an account is no category": "VALIDATION_FAILED",
+    "malformed category": "VALIDATION_FAILED",
+    "AI connection tags a category": "FORBIDDEN_CHANNEL",
+    "organization as taxpayer": "VALIDATION_FAILED",
+    "unknown taxpayer": "VALIDATION_FAILED",
+    "taxpayer not given": "VALIDATION_FAILED",
+    "unknown transaction": "NOT_AVAILABLE",
+    "corrected transaction": "ALREADY_CORRECTED",
+    "reversal": "VALIDATION_FAILED",
+    "member without the grant to post": "NOT_POSTABLE",
+    "member without the grant to see": "NOT_AVAILABLE",
+    "AI connection assigns a person": "FORBIDDEN_CHANNEL",
+    "AI connection asks for whom a transaction counts": "FORBIDDEN_CHANNEL",
+    "member asks about a transaction outside the grants": "NOT_AVAILABLE",
+    "AI connection reads a person not consented": "SCOPE_NOT_CONSENTED",
+    "the same tag again changes nothing": false,
+    "the same person again changes nothing": false,
+    "no person where none is assigned changes nothing": false,
+    "ledger version after refusals and repeats": 61,
+    "tax_tag is append-only": "APPEND_ONLY: DELETE on tax_tag",
+    "category_tax_tag_event is append-only": "permission denied for schema bnx",
+    "journal_taxpayer_event is append-only": "permission denied for schema bnx",
+    "CRA group off: tag": "SCOPE_DISABLED",
+    "CRA group off: person": "SCOPE_DISABLED",
+    "CRA group off: query": "SCOPE_DISABLED",
+    "CRA group off: the category list shows no tag": [
+     false,
+     false
+    ]
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_fde49140",
+   "duration_s": 15.37
+  },
+  {
+   "id": "AT-BR-S39",
+   "variant": "clean_install",
+   "fixture": "S39_tax_tags.json",
+   "fixture_sha256": "3a3e3c0a2d2593dd0ba50641853f8cd3a96c5891a7f752d64681f0612b9b9cb2",
+   "status": "PASS",
+   "expected": {
+    "checks": 6
+   },
+   "actual": {
+    "checks": 6,
+    "mismatches": 0
+   },
+   "negative": {
+    "untagged expense categories": 126
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_f1b99021",
+   "duration_s": 7.59
+  },
+  {
+   "id": "AT-BR-S39",
+   "variant": "upgrade_9089",
+   "fixture": "S39_tax_tags.json",
+   "fixture_sha256": "3a3e3c0a2d2593dd0ba50641853f8cd3a96c5891a7f752d64681f0612b9b9cb2",
+   "status": "PASS",
+   "expected": {
+    "applied": [
+     "9090_v2_fx_reference_feed.sql",
+     "9091_v2_snapshot_language.sql",
+     "9092_v2_clean_start_lock.sql",
+     "9093_v2_category_tax_tags.sql",
+     "9094_v2_tax_slip_name.sql",
+     "9095_v2_second_drive.sql"
+    ],
+    "defaults": {
+     "Charity|CAD": "donation",
+     "Childcare|CAD": "childcare",
+     "Doctor & Dental|CAD": "medical",
+     "Health Insurance|CAD": "medical",
+     "Investment Fees|CAD": "investment_carrying",
+     "Pharmacy|CAD": "medical",
+     "Property Tax|CAD": "housing_cost",
+     "Rent|CAD": "housing_cost",
+     "Tuition|CAD": "tuition",
+     "Vision|CAD": "medical"
+    },
+    "ledger_unchanged": true,
+    "versions_used_by_the_default_tags": 1,
+    "saved_result": [
+     true,
+     true
+    ],
+    "saved_v1_has_tagged_rows": false,
+    "definition_changed": true,
+    "rows": [
+     [
+      "medical",
+      "Pharmacy",
+      "taxpayer",
+      "31.00",
+      [
+       "4279bc06-132e-48b3-be99-6bef69f910a3"
+      ]
+     ]
+    ],
+    "new_saved_report": "CURRENT",
+    "audit_chain": 0
+   },
+   "actual": {
+    "applied": [
+     "9090_v2_fx_reference_feed.sql",
+     "9091_v2_snapshot_language.sql",
+     "9092_v2_clean_start_lock.sql",
+     "9093_v2_category_tax_tags.sql",
+     "9094_v2_tax_slip_name.sql",
+     "9095_v2_second_drive.sql"
+    ],
+    "defaults": {
+     "Charity|CAD": "donation",
+     "Childcare|CAD": "childcare",
+     "Doctor & Dental|CAD": "medical",
+     "Health Insurance|CAD": "medical",
+     "Investment Fees|CAD": "investment_carrying",
+     "Pharmacy|CAD": "medical",
+     "Property Tax|CAD": "housing_cost",
+     "Rent|CAD": "housing_cost",
+     "Tuition|CAD": "tuition",
+     "Vision|CAD": "medical"
+    },
+    "ledger_unchanged": true,
+    "versions_used_by_the_default_tags": 1,
+    "saved_result": [
+     true,
+     true
+    ],
+    "saved_v1_has_tagged_rows": false,
+    "definition_changed": true,
+    "rows": [
+     [
+      "medical",
+      "Pharmacy",
+      "taxpayer",
+      "31.00",
+      [
+       "4279bc06-132e-48b3-be99-6bef69f910a3"
+      ]
+     ]
+    ],
+    "new_saved_report": "CURRENT",
+    "audit_chain": 0
+   },
+   "negative": {
+    "a member's own category is not tagged": null,
+    "saved v1 report's reasons": [
+     "DEFINITION_CHANGED"
+    ]
+   },
+   "schema_version": "9095",
+   "db": "bnx_br_s39up_f6c8f6d7",
+   "duration_s": 8.0
+  },
+  {
+   "id": "AT-BR-S39",
+   "variant": "mutation",
+   "fixture": "S39_tax_tags.json",
+   "fixture_sha256": "3a3e3c0a2d2593dd0ba50641853f8cd3a96c5891a7f752d64681f0612b9b9cb2",
+   "status": "PASS",
+   "expected": {
+    "a joint account counts for one of its owners": "killed",
+    "an organization may be the person": "killed",
+    "the owner of today, not of the transaction date": "killed",
+    "one owned account is enough": "killed",
+    "two owners of two accounts": "killed",
+    "a reversal does not follow its original": "killed",
+    "a replacement does not inherit the person": "killed",
+    "a withdrawn person of a replacement falls back to the original's": "killed",
+    "explained Unresolved Funds have no account": "killed",
+    "the reversal of an undone explanation is not shown": "killed",
+    "a later assignment changes an earlier version": "killed",
+    "a later tag changes an earlier version": "killed",
+    "another person's spending is shown": "killed",
+    "only accounts with a tax allocation of the person": "killed",
+    "a corrected transaction is still counted": "killed",
+    "a transaction corrected away leaves a row": "killed"
+   },
+   "actual": {
+    "a joint account counts for one of its owners": "killed: 47 results differ, e.g. base.P1_2026",
+    "an organization may be the person": "killed: 78 results differ, e.g. assigned.P1_2026",
+    "the owner of today, not of the transaction date": "killed: 104 results differ, e.g. assigned.P1_2026",
+    "one owned account is enough": "killed: 104 results differ, e.g. assigned.P1_2026",
+    "two owners of two accounts": "killed: 17 results differ, e.g. owner_changed.P1_2026",
+    "a reversal does not follow its original": "killed: 92 results differ, e.g. cleared.P1_2026",
+    "a replacement does not inherit the person": "killed: 15 results differ, e.g. corrected.P1_2026",
+    "a withdrawn person of a replacement falls back to the original's": "killed: 17 results differ, e.g. cleared.P1_2026",
+    "explained Unresolved Funds have no account": "killed: 115 results differ, e.g. assigned.P1_2026",
+    "the reversal of an undone explanation is not shown": "killed: 60 results differ, e.g. cleared.P1_2026",
+    "a later assignment changes an earlier version": "killed: 38 results differ, e.g. assigned.P1_2026.replayed",
+    "a later tag changes an earlier version": "killed: 47 results differ, e.g. assigned.P1_2026.replayed",
+    "another person's spending is shown": "killed: 132 results differ, e.g. assigned.P1_2026",
+    "only accounts with a tax allocation of the person": "killed: 112 results differ, e.g. assigned.P1_2026",
+    "a corrected transaction is still counted": "killed: 78 results differ, e.g. cleared.P1_2026",
+    "a transaction corrected away leaves a row": "killed: 28 results differ, e.g. cleared.P1_2026_ai"
+   },
+   "negative": {},
+   "schema_version": null,
+   "db": null,
+   "duration_s": 265.68
+  }
+ ],
+ "gate": {
+  "pass": false,
+  "accepted_provider_blockers": [],
+  "blocking": [],
+  "stale_register_entries": [],
+  "register": "tests/br/not_tested_register.json",
+  "verdict": "BLOCKED",
+  "reasons": [
+   "selection incomplete: 13 of 58 registered leaves"
+  ]
+ },
+ "mode": "run",
+ "exit_code": 0
+}

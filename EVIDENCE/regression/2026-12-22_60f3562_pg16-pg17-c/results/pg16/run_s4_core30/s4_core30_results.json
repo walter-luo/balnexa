@@ -1,0 +1,16 @@
+{
+ "server": "pg16",
+ "seconds": 7.2,
+ "pass": 1,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-REVW-01",
+   "ref": "roadmap #7; ISS-20261124-026; 9054 (a reviewer connection with finance.read only reads a statement draft another AI connection prepared, before and after approval, never as approvable; a connection without the account gets NOT_AVAILABLE; a connection without finance.read gets SCOPE_NOT_CONSENTED; the reviewer cannot draft; the catalog lists the tool as a read)",
+   "status": "PASS",
+   "detail": "reviewer reads the draft (frozen, not approvable) and the posted version; NOT_AVAILABLE without the account; SCOPE_NOT_CONSENTED without finance.read and for drafting; catalog RC-READ finance.read tier 0",
+   "seconds": 7.19
+  }
+ ]
+}

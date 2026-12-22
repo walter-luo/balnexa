@@ -89,7 +89,13 @@ AT-BR-S40 (`tests/py/br_cases_second_drive.py`, fixture `S40_second_drive.json`)
 | `upgrade_9094` | upgrade from 9094 with a verified backup and an untrashable old one; nothing changes until the Owner switches it on |
 | `mutation` | 25 changes of the database rules, each of which must fail the test |
 
-Also UT-WP11-01 (result schema, release range), AT-UI-04 (Chinese names, lists instead of typed codes), AT-INV-01.
+Also UT-WP11-01 (result schema, release range), AT-UI-04 (Chinese names, lists instead of typed codes), AT-OUT-01 (the regime
+command returns what its schema says), AT-INV-01.
+
+Full regression (builder evidence): commit 60f3562 on PG16 C, PG17 C and PG17 ICU, every suite green except AT-BR-S13 `dry_run`,
+whose fixture still expected schema head 9094. The fixture was corrected in a5a28fb and AT-BR-S13 passed there on the three
+servers (`EVIDENCE/regression/2026-12-22_60f3562_*` and `2026-12-22_a5a28fb_rerun-S13-*`). A full run on one commit is due after
+the realignment with V2.0-R03.
 
 ## Activation (not done; needs a separate Owner authorization)
 
