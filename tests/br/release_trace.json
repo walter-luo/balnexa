@@ -57,8 +57,6 @@
                "note": "Home with the Upcoming list (AT-RCR-UI-01) and the phone layouts (AT-BR-UI)"},
   "BR-RST-3": {"kind": "OWNER_STEP", "evidence": ["mig:9088", "test:AT-BR-S13", "tool:deploy/clean_start.py"],
                "note": "go-live needs the Owner's acceptance of V2.1 on synthetic data, the clean start and the first real intake approval (FIRST_REAL_INTAKE authorization, 9088); production stays frozen until then"},
-  "BR-TAX-5": {"kind": "GAP", "evidence": ["mig:9045", "doc:docs/v2/WP6_Tax_Income_Slips.md"],
-               "note": "categories carry no tax tag and no yearly tagged-spending summary exists; RP-17 summarizes evidence-supported deductions and credits from filed tax documents instead"},
   "BR-TAX-7": {"kind": "OTHER_SUITE", "evidence": ["test:AT-BR-HOST", "doc:docs/v2/WP13_Host_Lifecycle.md"],
                "note": "an uncited tax claim is refused by the citation check (AT-BR-HOST projection); no official form is filled; the CRA feature groups stay configurable (WP10)"}
  },

@@ -134,7 +134,7 @@ of the runbook is Claude's, with complete screen steps when the Owner acts.
 | Id | Risk | Kind | Mitigation now | Proposed handling |
 |---|---|---|---|---|
 | R-14-01 (revised, PR86-F07) | Personal identifiers other than SIN and card numbers can still be stored in statement-derived text (description, payee, memo), and in other free text when written in a form the patterns do not recognize | privacy (BR-0.7) | extraction allowlist; the field-aware note guard (`bnx.note_text_problems`: phone, street address, postal code, account-number-shaped runs in notes, reasons, comments, remarks, summaries); field rules; skills and AI-ENTRY rules; operating-log check; originals complete in Drive | Accepted 2026-12-19 (Owner-delegated decision 4; limits and false-positive trade-offs in `PR86_Final_Review_Closure.md` section 4) |
-| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred (Owner-delegated decision 3, 2026-12-19); since the closure verification, to the release after V2.0-R02 |
+| R-14-02 | BR-TAX-5 tax tags on categories and the yearly tagged-spending summary are not implemented | requirement gap | RP-17 summarizes evidence-supported deductions and credits from filed tax documents | Deferred (Owner-delegated decision 3, 2026-12-19); since the closure verification, to the release after V2.0-R02. Implemented for that release by 9093 (`BR_TAX_5_Tax_Tags.md`, AT-BR-S39); builder-tested, not deployed |
 | R-14-03 | BR-PWA-5 step and typing budgets (and BR-IN-7 timing, which depends on them) are not pinned or measured | requirement gap | quick entry, offline and the field rules are tested (AT-NOAI-03, AT-BR-S20, S35) | pin budgets per daily task and add a measured test in V2.0-R02 |
 | R-14-04 | AUD-034: no measured activation benchmark with versioned volume and latency limits | performance | bulk intake is tested for correctness (AT-BR-S08), not volume | measure on the test instance after deployment |
 | R-14-05 | NEW-051: a compromised authentication-service credential can mint sessions | security | platform security only (BR-0.6); no new security module | kept as accepted open risk |
@@ -166,6 +166,7 @@ authorize no deployment. Any production upgrade still needs the Owner's separate
 3. **BR-TAX-5: deferred** (R-14-02; first to V2.0-R02, then, after the closure verification made V2.0-R02 the fix release,
    to the release after it). Reason: adding a feature now would change the tested and tagged release;
    RP-17 already covers the evidence-supported deductions and credits from filed tax documents.
+   Update 2026-12-22: implemented for the release after V2.0-R02 (9093, `BR_TAX_5_Tax_Tags.md`).
 4. **R-14-01 (revised): residual risk accepted** with the controls listed in the risk table (extraction allowlist, the
    field-aware note guard, field rules, skills and AI-ENTRY rules, the operating-log check; originals complete in Drive).
    Reason: the final review (PR86-F07) asked for exactly these controls and ruled out an enterprise DLP subsystem; the

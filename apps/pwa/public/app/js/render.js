@@ -113,7 +113,7 @@ const show = (v) => (v === null || v === undefined ? '' : scalar(v) ? String(v)
   : Array.isArray(v) ? `[${v.length}]` : JSON.stringify(v));
 const STATUS_COLS = /(^|_)(status|state)$/;
 // columns whose values are codes from a closed list: shown in the chosen language when the catalog names the code
-const CODE_COLS = /(^|_)(status|state|kind|type|types|role|direction|mode|verdict|outcome|phase|quality|certainty|classification|action|decision|regime|cadence|class|severity|result|channel|handling|basis|visibility|scope|provider|method|purpose|policy|enabled|active|held|hold|corrected|posted|partial|explained|clean|grantable|fetched|excludes)$/;
+const CODE_COLS = /(^|_)(status|state|kind|type|types|role|direction|mode|verdict|outcome|phase|quality|certainty|classification|action|decision|regime|cadence|class|severity|result|channel|handling|basis|tag|visibility|scope|provider|method|purpose|policy|enabled|active|held|hold|corrected|posted|partial|explained|clean|grantable|fetched|excludes)$/;
 // R21 (ISS-20261125-034): on screen a timestamp is in the viewer's time zone with the zone named; CSV keeps the stored value
 const isCode = (v, c) => c && scalar(v) && v !== null && typeof v !== 'number' && !/^-?\d+(\.\d+)?$/.test(String(v)) && CODE_COLS.test(c);
 const disp = (v, c) => (isTimestamp(v) ? fmtTime(v)
@@ -128,7 +128,7 @@ function cell(v, c) {
   return dataNode(show(v));
 }
 // a list of codes (hold reasons, kinds, scopes ...) is named by its key; any other list is data
-const CODE_LISTS = /(^|_)(types|kinds|statuses|states|reasons|codes|scopes|roles|modes|actions|classes|channels|providers|methods|purposes|policies|flags)$/;
+const CODE_LISTS = /(^|_)(types|kinds|statuses|states|reasons|codes|scopes|roles|modes|actions|classes|channels|providers|methods|purposes|policies|flags|tags)$/;
 
 export function csv(rows, cols) {
   // RFC 4180 quoting; a cell starting with = + - @ tab or CR is prefixed with ' so that a spreadsheet never runs it as a formula,

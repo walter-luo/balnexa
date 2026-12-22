@@ -427,7 +427,8 @@ test('AT-MOD-02 CRA feature groups (9082): tasks of a group that is off, or of e
     return tasks;
   };
   const cra = ['bnx.cmd_record_tax_slip', 'bnx.q_rp16_tax_income', 'bnx.cmd_file_tax_document', 'bnx.cmd_create_tax_package', 'bnx.q_tax_documents',
-    'bnx.q_tax_package', 'bnx.cmd_record_tax_regime', 'bnx.q_tax_cost_pools'];
+    'bnx.q_tax_package', 'bnx.cmd_record_tax_regime', 'bnx.q_tax_cost_pools',
+    'bnx.cmd_set_category_tax_tag', 'bnx.q_transaction_taxpayer', 'bnx.cmd_set_transaction_taxpayer'];   // 9093
   const all = await shown(null);
   assert.deepEqual(cra.filter((t) => !all.includes(t)), [], 'every CRA task is shown while its group is on');
   assert.ok(all.includes('bnx.cmd_set_cra_features'));
@@ -1953,6 +1954,88 @@ test('AT-UI-07 a new report snapshot is saved in the chosen language (Owner 2026
   }
   assert.deepEqual(made, { zh: ['zh', 200, 'zh'], en: ['en', 200, 'en'] });
   assert.deepEqual(p.errors, []);
+});
+
+test('AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses the person of a transaction; the annual tax summary adds it up; one language at a time; nothing of it with the CRA group off', async () => {
+  const acc = await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label: 'Joint clinic account', currencies: ['CAD'], institution_id: S.info.institution_id });
+  const la = acc.account_currencies[0];
+  await S.cmd(owner, 'set_opening', { account_currency_id: la.account_currency_id, anchor_date: '2026-01-01', amount: '500.00' });
+  const cat = (await S.cmd(owner, 'create_category', { kind: 'expense', currency: 'CAD', name_en: 'Clinic', name_zh: '诊所' })).ledger_account_id;
+  const who = {};
+  for (const n of ['One', 'Two']) who[n] = (await S.cmd(owner, 'create_party', { kind: 'person', display_name: `Synthetic Person ${n}` })).party_id;
+  await S.cmd(owner, 'record_ownership', { account_id: acc.account_id, evidence_kind: 'document', events: ['One', 'Two'].map((n) => (
+    { party_id: who[n], kind: 'legal_owner', event: 'set', share: '50', effective_from: '2026-01-01' })) });
+  const post = async (c, amt) => (await S.cmd(owner, 'post_transaction', { economic_type: 'consumption_expense', transaction_date: `${MONTH}-11`,
+    description: 'Synthetic clinic visit', lines: [{ ledger_account_id: c, currency: 'CAD', amount: amt },
+      { ledger_account_id: la.ledger_account_id, currency: 'CAD', amount: `-${amt}` }] })).journal_id;
+  const j = await post(cat, '64.00');
+  // the transaction screen opens from the list of the month
+  const tx = async (pg) => {
+    await open(pg, `activity?m=${MONTH}`);
+    await pg.click('tr.clickable:has-text("Synthetic clinic visit")');
+    await pg.waitForFunction((id) => document.body.dataset.route === `#/tx/${id}` && document.querySelector('#tx-reverse'), j);
+  };
+  const p = await page(owner);
+  await setLang(p, 'en');
+  // untagged spending: the transaction asks nothing
+  await tx(p);
+  assert.equal(await p.locator('#tx-taxpayer').count(), 0);
+  // Setup: the category gets a tag; the table shows it
+  await open(p, 'setup');
+  await p.selectOption('#su-tag-cat', cat);
+  assert.equal(await p.inputValue('#su-tag-tag'), '');
+  await p.selectOption('#su-tag-tag', 'medical');
+  await p.click('#su-tag button[type=submit]');
+  await p.waitForFunction(() => [...document.querySelectorAll('main table tr')].some((r) => /Clinic/.test(r.textContent) && /Medical expenses/.test(r.textContent)));
+  assert.match(await statusText(p), /Tax tag saved/);
+  await open(p, 'setup');
+  await p.selectOption('#su-tag-cat', cat);
+  assert.equal(await p.inputValue('#su-tag-tag'), 'medical', 'the saved tag is preselected');
+  assert.deepEqual(await langViolations(p, 'en'), []);
+  // the transaction of a joint account counts for nobody until the Owner chooses a person
+  await tx(p);
+  await p.waitForSelector('#tx-taxpayer');
+  assert.match(await p.textContent('#tx-tax-now'), /Not assigned to a person yet/);
+  assert.match(await p.textContent('#tx-taxpayer'), /Medical expenses/);
+  await p.selectOption('#tx-tax-who', who.Two);
+  await p.click('#tx-taxpayer button[type=submit]');
+  await p.waitForFunction(() => /Counts for Synthetic Person Two/.test(document.querySelector('#tx-tax-now')?.textContent || ''));
+  assert.equal(await p.inputValue('#tx-tax-who'), who.Two);
+  assert.deepEqual(await langViolations(p, 'en'), []);
+  // Chinese: the same screens with the Chinese names only
+  await setLang(p, 'zh');
+  await tx(p);
+  await p.waitForSelector('#tx-taxpayer');
+  assert.match(await p.textContent('#tx-taxpayer'), /医疗费用/);
+  assert.deepEqual(await langViolations(p, 'zh'), []);
+  await open(p, 'setup');
+  await p.waitForSelector('#su-tag');
+  assert.match(await p.textContent('#su-tag-tag'), /医疗费用/);
+  assert.deepEqual(await langViolations(p, 'zh'), []);
+  // the annual tax summary, in both languages
+  for (const [l, title] of [['zh', /医疗费用/], ['en', /medical/]]) {
+    await setLang(p, l);
+    await open(p, 'task/bnx.q_report');
+    await p.click('main form.task-form details summary');
+    await p.fill('main form.task-form details textarea', JSON.stringify({ report_code: 'RP-17', tax_year: 2026, taxpayer_party_id: who.Two, lang: l === 'zh' ? 'zh-Hans' : 'en' }));
+    await p.click('main form.task-form button[type=submit]');
+    await p.waitForSelector('#res-h');
+    const txt = await p.textContent('main');
+    assert.match(txt, title);
+    assert.match(txt, /64\.00/);
+    assert.deepEqual(await langViolations(p, l), []);
+  }
+  // the CRA group off: nothing of it on any screen
+  const off = await page(owner);
+  await S.cmd(owner, 'set_cra_features', { tax_package: false });
+  try {
+    await open(off, 'setup');
+    assert.equal(await off.locator('#su-tag').count(), 0);
+    assert.doesNotMatch(await off.textContent('main'), /Tax tag/);
+    await tx(off);
+    assert.equal(await off.locator('#tx-taxpayer').count(), 0);
+  } finally { await S.cmd(owner, 'set_cra_features', { tax_package: true }); }
+  assert.deepEqual([...p.errors, ...off.errors], []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {

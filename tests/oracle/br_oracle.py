@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.29"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.31"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -86,6 +86,11 @@ ORACLE_VERSION = "br-oracle/1.29"            # 1.1: dated item legs, transfer si
                                             #       report's end) and is judged by it (N13); a holiday marker on the
                                             #       reference basis yields only to a newer Bank quote of that date (N14)
                                             #       (AT-BR-S38)
+                                            # 1.30: tax tags of categories and tagged spending per year and taxpayer in RP-17,
+                                            #       whose completeness covers every account of its filters (AT-BR-S39, S19)
+                                            # 1.31: Unresolved Funds explained into a category, or such an explanation undone,
+                                            #       makes a saved report stale (AT-BR-S28, S39); an undone explanation nets to
+                                            #       zero in tagged spending (AT-BR-S39)
 ZERO = Decimal("0")
 
 
@@ -284,6 +289,8 @@ def expected(fixture):
         return {"federation": federation(fixture)}
     if "international" in fixture:
         return {"international": international(fixture)}
+    if "tax_tags" in fixture:
+        return {"tax_tags": tax_tags(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -1408,7 +1415,8 @@ def bulk_intake(fixture, ik, confirm=True):
 # BR-RPT-4 names what a saved report depends on; each dependency gives its own reason (§4.1 Report run <-> Dependency)
 STALE_REASON = {"ledger": "LEDGER_CHANGED_IN_SCOPE", "correction": "BACKDATED_CORRECTION", "opening": "OPENING_REVISED",
                 "ownership": "OWNERSHIP_CHANGED", "tax_allocation": "TAX_ALLOCATION_CHANGED", "coverage": "COVERAGE_CHANGED",
-                "fx": "FX_CHANGED", "price": "PRICE_CHANGED", "definition": "DEFINITION_CHANGED"}
+                "fx": "FX_CHANGED", "price": "PRICE_CHANGED", "definition": "DEFINITION_CHANGED",
+                "unresolved_explained": "LEDGER_CHANGED_IN_SCOPE", "unresolved_undone": "BACKDATED_CORRECTION"}
 
 
 def saved_reports(fixture):
@@ -1417,7 +1425,7 @@ def saved_reports(fixture):
     CURRENT. Revocation comes first: a member whose grant is withdrawn gets ACCESS_REVOKED for the status, the result and
     the archived copy, and the list shows only the id and that status (no metadata)."""
     sr = fixture["saved_reports"]
-    steps = {s["dependency"]: {"before": "CURRENT", "after": "STALE", "reason": STALE_REASON[s["dependency"]],
+    steps = {s.get("id", s["dependency"]): {"before": "CURRENT", "after": "STALE", "reason": STALE_REASON[s["dependency"]],
                                "replay_unchanged": True, "recompute_matches": True} for s in sr["steps"]}
     unchanged = {u["name"]: {"before": "CURRENT", "after": "CURRENT"} for u in sr.get("unchanged", [])}
     rv = sr["revocation"]
@@ -1999,7 +2007,11 @@ def _rp17(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
             and (d.get("account") in sc if d.get("account") else not prm["partial_view"])]
     missing = sorted(f"LEDGER_INCOME|{L.fx['accounts'][a]['institution']}|Synthetic {a}"
                      for a in _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab)["slips"]) if juris == "CA" else []
-    return {"documents": sorted(docs), "expected_missing": missing, "flags": ["EXPECTED_EVIDENCE_MISSING"] if missing else []}
+    # BR-TAX-5 (1.30): tagged spending reads every account of the filters, whatever its tax allocation, so the completeness
+    # flags cover them too. No category this household spends in carries a default tag (AT-BR-S39 has the tagged spending).
+    acs = sorted(set(sc) | set(_scope(L, vis, {k: v for k, v in flt.items() if k != "taxpayer_party_id"}, d1)))
+    return {"documents": sorted(docs), "expected_missing": missing, "flags": ["EXPECTED_EVIDENCE_MISSING"] if missing else [],
+            "tagged_rows": 0, "tagged_totals": [], "acs": acs}
 
 
 def _rp18(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
@@ -3288,6 +3300,140 @@ def fx_feed(fixture):
             "runs": {"total": len(runs), "failed": sum(1 for r in runs if r["outcome"] == "FAILED")},
             "provenance": sorted(provenance),
             "claims": len(claims)}
+
+
+# ------------------------------------------------------------------------------------------------ tax tags (AT-BR-S39)
+class TagBook:
+    """BR-TAX-5 with the Owner's decision A of 2026-12-22, replayed step by step. A category carries at most one tag, read as
+    of a step for every year; a subcategory has its own tag only. A transaction counts whole for one person: the person
+    assigned to it (a correction keeps the person of the original; the reversal always goes with its original), else the one
+    person who is the only legal owner, at 100 percent on the transaction date, of every account it moves (the account of the
+    item when it explains Unresolved Funds), else nobody."""
+
+    def __init__(self, fx):
+        self.fx, self.T = fx, fx["tax_tags"]
+        self.tag, self.journals, self.assigned, self.own, self.items = {}, {}, {}, [], {}
+        self.reverses, self.replaces, self.corrected = {}, {}, set()
+
+    def cur(self, a):
+        return self.fx["accounts"][a]["currency"]
+
+    def add(self, name, date, lines, item=None):
+        accts = [l["account"] for l in lines if "account" in l]
+        cur = self.cur(accts[0] if accts else item)
+        self.journals[name] = {"date": date, "item": item, "accts": sorted(set(accts)),
+                               "cats": [(l["category"], cur, D(l["amount"])) for l in lines if "category" in l]}
+
+    def step(self, s):
+        d = s["do"]
+        if d == "opening":
+            pass                                                       # an opening is no spending
+        elif d == "post":
+            self.add(s["name"], s["date"], s["lines"])
+        elif d == "unresolved":
+            self.items[s["item"]] = s["account"]                       # not yet spending of any category
+        elif d == "resolve":
+            self.add(s["name"], s["date"], [{"category": s["category"], "amount": s["amount"]}], self.items[s["item"]])
+        elif d == "correct":
+            o = self.journals[s["journal"]]
+            self.journals[s["reversal"]] = dict(o, cats=[(c, k, -x) for c, k, x in o["cats"]])
+            self.reverses[s["reversal"]] = s["journal"]
+            self.add(s["replacement"], s["date"], s["lines"])
+            self.replaces[s["replacement"]] = s["journal"]
+            self.corrected.add(s["journal"])
+        elif d == "undo":                                              # the explanation counts no more; the item is open again
+            o = self.journals[s["journal"]]
+            self.journals[s["reversal"]] = dict(o, cats=[(c, k, -x) for c, k, x in o["cats"]])
+            self.reverses[s["reversal"]] = s["journal"]
+            self.corrected.add(s["journal"])
+        elif d == "assign":
+            self.assigned[s["journal"]] = s["party"]
+        elif d == "tag":
+            self.tag[(s["category"], s["currency"])] = s["tag"]
+        elif d == "ownership":
+            self.own += [dict(e, account=s["account"]) for e in s["events"]]
+        else:
+            raise ValueError(f"tax tag step {d}")
+
+    def tag_of(self, cat, cur):
+        return self.tag[(cat, cur)] if (cat, cur) in self.tag else self.T["default_tags"].get(cat)
+
+    def holders(self, a, date, kinds):
+        """the shares of an account on a date: per party and kind the latest event in effect"""
+        last = {}
+        for e in self.own:                                             # in the order recorded: a later one of a date wins
+            k = (e["party"], e["kind"])
+            if e["account"] == a and e["kind"] in kinds and e["from"] <= date and (k not in last or e["from"] >= last[k]["from"]):
+                last[k] = e
+        return {p: D(e["share"]) for (p, _), e in last.items() if e["event"] == "set"}
+
+    def person(self, j):
+        """(party or None, basis)"""
+        root = self.reverses.get(j, j)
+        k = root
+        while k is not None:
+            if k in self.assigned:
+                if self.assigned[k] is not None:
+                    return self.assigned[k], "assigned"
+                break
+            k = self.replaces.get(k)
+        jr = self.journals[root]
+        found = set()
+        for a in jr["accts"] or [jr["item"]]:
+            h = self.holders(a, jr["date"], ("legal_owner",))
+            one = next(iter(h)) if len(h) == 1 else None
+            found.add(one if one and h[one] == 100 and self.fx["parties"][one]["kind"] == "person" else None)
+        return (next(iter(found)), "account_owner") if len(found) == 1 and None not in found else (None, "unassigned")
+
+    def report(self, run):
+        T, y = self.T, str(run["year"])
+        vis, f = T["viewers"][run["viewer"]], run.get("filters", {})
+        inst = lambda a: self.fx["accounts"][a]["institution"]         # noqa: E731
+        sc = {a for a in vis if f.get("currency", self.cur(a)) == self.cur(a) and f.get("institution_id", inst(a)) == inst(a)
+              and f.get("jurisdiction", self.fx["institutions"][inst(a)]["jurisdiction"]) == self.fx["institutions"][inst(a)]["jurisdiction"]
+              and a in f.get("account_ids", [a])
+              and ("holder_party_id" not in f or f["holder_party_id"] in self.holders(a, y + "-12-31", ("legal_owner", "beneficial_owner")))}
+        g = {}
+        for name, j in self.journals.items():
+            at = set(j["accts"]) or {j["item"]}
+            if j["date"][:4] != y or not at <= set(vis) or not at & sc:
+                continue
+            who, _ = self.person(name)
+            if who not in (None, run["taxpayer"]):
+                continue                                               # another person's: not in this summary
+            for c, cur, x in j["cats"]:
+                t = self.tag_of(c, cur)
+                if t:
+                    r = g.setdefault((t, c, cur, "taxpayer" if who else "unassigned"), {"amount": ZERO, "live": set(), "journals": set()})
+                    r["amount"] += x
+                    r["journals"].add(name)
+                    if name not in self.reverses and name not in self.corrected:
+                        r["live"].add(name)
+        order = [t[0] for t in T["tags"]]
+        zh = run.get("lang") == "zh-Hans"
+        rows, tot = {}, {}
+        for (t, c, cur, who), r in g.items():
+            if not r["live"] and not r["amount"]:
+                continue
+            rows[f"{t}|{c}|{cur}|{who}"] = {"amount": _m(r["amount"]), "count": len(r["live"]), "journals": sorted(r["journals"]),
+                                            "label": T["category_zh"][c] if zh else c}
+            z = tot.setdefault((order.index(t), cur, t), {"taxpayer": ZERO, "unassigned": ZERO})
+            z[who] += r["amount"]
+        return {"rows": rows, "totals": [[t, cur, _m(z["taxpayer"]), _m(z["unassigned"])] for (_, cur, t), z in sorted(tot.items())],
+                "unassigned_flag": any(k.endswith("|unassigned") for k in rows)}
+
+
+def tax_tags(fixture):
+    T = fixture["tax_tags"]
+    b, cps = TagBook(fixture), {}
+    for s in T["timeline"]:
+        b.step(s)
+        if s.get("checkpoint"):
+            cps[s["checkpoint"]] = {"runs": {n: b.report(r) for n, r in T["runs"].items()},
+                                    "persons": {j: list(b.person(j)) for j in sorted(b.journals)}}
+    saved = {x["name"]: x["reasons"] for x in T["saved_reports"]}
+    return {"checkpoints": cps, "saved_reports": saved, "default_tags": T["default_tags"], "tags": T["tags"]}
+
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
