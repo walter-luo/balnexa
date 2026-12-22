@@ -17,6 +17,7 @@ import * as oauth from '../../apps/worker/src/oauth.js';
 import * as card from '../../apps/worker/src/card.js';
 import * as cf from '../../apps/worker/src/cloudflare.js';
 import * as fed from '../../apps/worker/src/federation.js';
+import { scanJson, scanResponse } from '../../apps/worker/src/sin_detector.js';
 
 test('UT-PRESIGN-01 SigV4 query-string presigning equals the AWS documented example', async () => {
   // AWS S3 API Reference, "Authenticating Requests: Using Query Parameters (AWS Signature Version 4)", worked example 1.
@@ -564,4 +565,41 @@ test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the
   // the range ends at the newest migration and starts one earlier (N-1); derived from db/migrations, not a literal per package
   const mig = fs.readdirSync(new URL('../../db/migrations/', import.meta.url)).filter((f) => /^9\d{3}_.*\.sql$/.test(f)).map((f) => f.slice(0, 4)).sort();
   assert.deepEqual(RELEASE.supports_schema.extension, mig.slice(-2));
+});
+
+// a nine-digit run that passes Mod 10, built at run time so no SIN-shaped value is written in the repository (guard C6)
+const mod10 = (p8) => { let t = 0; for (let i = 0; i < 8; i++) { let d = Number(p8[7 - i]) * (i % 2 ? 1 : 2); t += d > 9 ? d - 9 : d; } return p8 + String((10 - (t % 10)) % 10); };
+test('UT-SIN-RESP-01 response guard (SIN-UUID-01): a run wholly inside a standalone record id is set aside; labels, glued ids, runs reaching outside an id, SINs and digests are still refused', () => {
+  const U = '086e0cd8-81ae-4076-95cb-589870393c43';                       // v4; its last group holds a Luhn-valid run of nine
+  const n = mod10('04645428'), spaced = `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
+  const rules = (h) => [...new Set(h.map((x) => x.rule))].sort();
+  // the cause: under a key that is not an id or hash key the detector reads the run as a SIN (v1.1.3, unchanged)
+  for (const v of [{ created_by: U }, { superseded_by: U }, { note: `see ${U}` }, { [U]: 1 }, { members: [U, U.toUpperCase()] }]) {
+    assert.ok(scanJson(v).length > 0, JSON.stringify(v));
+    assert.deepEqual(scanResponse(v), [], JSON.stringify(v));
+  }
+  assert.deepEqual(scanResponse({ plan: { created_by: U, items: [{ payload: { description: `Refund (${U}).` } }] } }), []);
+  // still refused
+  const kept = {
+    sinLabel: { note: `SIN ${U}` }, nasLabel: { note: `NAS: ${U}` }, labelledKey: { sin: U }, labelledKey2: { social_insurance_number: U },
+    gluedBefore: { note: `ref${U}` }, gluedAfter: { note: `${U}7` }, reachesOutside: { note: `${n.slice(0, 2)} ${n.slice(2)}a-1234-4abc-8def-0123456789ab` },
+    sinBeside: { note: `${U} ${spaced}` }, sinAlone: { created_by: spaced }, digitsOnly: { created_by: n },
+    notUuid: { created_by: U.replace(/-/g, '') }, notUuidShape: { created_by: `x${U.slice(1)}` },
+  };
+  for (const [k, v] of Object.entries(kept)) {
+    assert.ok(scanResponse(v).length > 0, k);
+    if (k !== 'sinBeside') assert.deepEqual(scanResponse(v), scanJson(v), `${k}: the response guard is the detector itself outside a record id`);
+  }
+  // beside an id: the SIN after it is refused, the run inside it is set aside
+  assert.deepEqual(scanResponse(kept.sinBeside).map((h) => [h.rule, h.start, h.end]), [['R_MOD10', 37, 48]]);
+  assert.deepEqual(rules(scanResponse(kept.sinLabel)), ['R_LABEL']);
+  // 2,000 deterministic v4 UUIDs (digits of SHA-256): every one read as a SIN under created_by by the detector is set aside
+  let hit = 0;
+  for (let i = 0; i < 2000; i++) {
+    const h = crypto.createHash('sha256').update(`sin-uuid-${i}`).digest('hex');
+    const u = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    if (scanJson({ created_by: u }).length) hit++;
+    assert.deepEqual(scanResponse({ created_by: u, superseded_by: u }), [], u);
+  }
+  assert.ok(hit > 0, 'the sample holds ids the detector alone refuses');
 });
