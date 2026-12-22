@@ -144,7 +144,3 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-22 06:47 | `f933633` | `release/next-integration` (pg16-pg17-c) | 721 | 0 | 0 | [2026-12-22_f933633_pg16-pg17-c](2026-12-22_f933633_pg16-pg17-c/INDEX.md) |
 | 2026-12-22 12:55 | `031cb39` | `release/next-integration` (icu-en-US) | 389 | 0 | 0 | [2026-12-22_031cb39_icu-en-US](2026-12-22_031cb39_icu-en-US/INDEX.md) |
 | 2026-12-22 12:55 | `031cb39` | `release/next-integration` (pg16-pg17-c) | 724 | 0 | 0 | [2026-12-22_031cb39_pg16-pg17-c](2026-12-22_031cb39_pg16-pg17-c/INDEX.md) |
-| 2026-12-22 13:16 | `a5a28fb` | `v2/backup-two-drives` (rerun-S13-icu-en-US) | 1 | 0 | 0 | [2026-12-22_a5a28fb_rerun-S13-icu-en-US](2026-12-22_a5a28fb_rerun-S13-icu-en-US/INDEX.md) |
-| 2026-12-22 13:16 | `a5a28fb` | `v2/backup-two-drives` (rerun-S13-pg16-pg17-c) | 2 | 0 | 0 | [2026-12-22_a5a28fb_rerun-S13-pg16-pg17-c](2026-12-22_a5a28fb_rerun-S13-pg16-pg17-c/INDEX.md) |
-| 2026-12-22 13:42 | `60f3562` | `v2/backup-two-drives` (icu-en-US) | 389 | 1 | 0 | [2026-12-22_60f3562_icu-en-US](2026-12-22_60f3562_icu-en-US/INDEX.md) |
-| 2026-12-22 13:42 | `60f3562` | `v2/backup-two-drives` (pg16-pg17-c) | 724 | 2 | 0 | [2026-12-22_60f3562_pg16-pg17-c](2026-12-22_60f3562_pg16-pg17-c/INDEX.md) |

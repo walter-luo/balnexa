@@ -855,7 +855,6 @@ export const FIELDS = {
 "cmd_set_account_scope.ownership_scope": "CHOICE",
 "cmd_set_backup_regime.neon_mode": "CHOICE",
 "cmd_set_backup_regime.note": "TEXT_LONG",
-"cmd_set_backup_regime.second_copy": "CHOICE",
 "cmd_set_card_fee_policy.anniversary": "DATE",
 "cmd_set_card_fee_policy.annual_fee": "MONEY",
 "cmd_set_card_fee_policy.card_account_id": "PICK_ID",

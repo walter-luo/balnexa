@@ -36,7 +36,6 @@ class Context:
         self.config, self.artifacts, self.vault, self.evidence, self.provisioner = config, artifacts, vault, evidence, provisioner
         self.originals = self.documents = self.neon = None        # WP11: Drive sources and the Neon client (set by build)
         self.logos = None                                         # WP12: the instance "logos" Drive folder (set by build)
-        self.vault2 = None                                        # 9095: the vault on the second Drive (set by build)
         self.oplog = None                                         # WP13: the operating-log month Docs (set by build)
         self.stop = threading.Event()
         self.workdir = None
@@ -189,8 +188,7 @@ class Config:
 
     NEEDS = {"REPORT_RENDER": ("artifact_root",), "BACKUP": ("backup_dsn", "vault", "owner_recipient", "drill_recipient", "drill_identity"),
              "RESTORE_DRILL": ("vault", "drill_identity", "drill_key_id", "drill_conninfo"), "EVIDENCE_VERIFY": ("evidence_root",),
-             "BACKUP_MAINT": ("vault",), "LOGO_ARCHIVE": ("logos_folder",), "OPLOG_APPEND": ("oplog_folder",),
-             "BACKUP_COPY": ("vault", "second_vault", "drill_identity")}
+             "BACKUP_MAINT": ("vault",), "LOGO_ARCHIVE": ("logos_folder",), "OPLOG_APPEND": ("oplog_folder",)}
 
     @property
     def logos_folder(self):
@@ -220,24 +218,6 @@ class Config:
         if self.vault_kind == "drive":
             return bool(self.drive_vault_folder and (self.env.get("BNX_DRIVE_OAUTH_FILE") or self.env.get("BNX_DRIVE_REFRESH_TOKEN")))
         return bool(self.vault_root)
-
-    @property
-    def drive2_vault_folder(self):
-        return self.env.get("BNX_DRIVE2_VAULT_FOLDER_ID")
-
-    @property
-    def _second_token(self):
-        return self.env.get("BNX_DRIVE2_OAUTH_FILE") or self.env.get("BNX_DRIVE2_REFRESH_TOKEN")
-
-    @property
-    def second_configured(self):
-        """9095: something of the second Drive is set, so the scheduled run has a BACKUP_COPY step (an empty value is not set)"""
-        return bool(self.drive2_vault_folder or self._second_token)
-
-    @property
-    def second_vault(self):
-        """9095: the second Drive is complete: its vault folder and the credentials of its own account"""
-        return bool(self.drive2_vault_folder and self._second_token)
 
     def missing(self, kind):
         m = [k for k in self.NEEDS.get(kind, ()) if not getattr(self, k)]

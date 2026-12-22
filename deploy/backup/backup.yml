@@ -5,14 +5,12 @@
 # nothing in this repository. Activation needs the Owner's explicit OK and the steps in docs/v2/WP11_Backup_Restore.md
 # ("Activation"): copy it to .github/workflows/backup.yml on the default branch of a separate PRIVATE ops repository (the code
 # repository is public: its run history would be public and its schedules stop after 60 days without activity), create the
-# secrets and variables below, and set the Worker's EXEC_JOBS pin for OPLOG_APPEND, BACKUP, BACKUP_MAINT and RESTORE_DRILL (and
-# BACKUP_COPY when the second Drive is used, 9095) to
+# secrets and variables below, and set the Worker's EXEC_JOBS pin for OPLOG_APPEND, BACKUP, BACKUP_MAINT and RESTORE_DRILL to
 # {"issuer": "github", "repository": <ops repository>, "workflow_ref", "ref", "event_names": ["schedule", "workflow_dispatch"]}.
 # The ops repository holds only this workflow; the job checks out the public code at the deployed release commit.
 #
 # What it does: four firings in the Toronto early morning (local time, so DST needs no cron change). Each firing runs
-# tools/s4/scheduled_backup.py once: OPLOG_APPEND (the operating-log lines of earlier runs), BACKUP_MAINT, BACKUP_COPY when the
-# second Drive's variables are set (docs/v2/WP11_Second_Drive.md), then BACKUP if wrk_backup_due says due (one verified point per local
+# tools/s4/scheduled_backup.py once: OPLOG_APPEND (the operating-log lines of earlier runs), BACKUP_MAINT, then BACKUP if wrk_backup_due says due (one verified point per local
 # date; a firing after the day's verified backup does nothing but maintenance), then the monthly RESTORE_DRILL into the
 # job's own postgres service when the work order says a drill is due. Missed or failed days are detected by the Worker's
 # backstop tick (wrk_backup_watch), not by this workflow. GitHub schedules may be delayed or dropped under load; the later
@@ -95,12 +93,6 @@ jobs:
           BNX_DRIVE_CLIENT_ID: ${{ secrets.BNX_DRIVE_CLIENT_ID }}
           BNX_DRIVE_CLIENT_SECRET: ${{ secrets.BNX_DRIVE_CLIENT_SECRET }}
           BNX_DRIVE_REFRESH_TOKEN: ${{ secrets.BNX_DRIVE_REFRESH_TOKEN }}
-          # second Drive (9095, CR-11): another Google account; leave both unset when it is not used. The first Drive's OAuth
-          # client is used unless BNX_DRIVE2_CLIENT_ID and BNX_DRIVE2_CLIENT_SECRET name another one.
-          BNX_DRIVE2_VAULT_FOLDER_ID: ${{ vars.BNX_DRIVE2_VAULT_FOLDER_ID }}
-          BNX_DRIVE2_REFRESH_TOKEN: ${{ secrets.BNX_DRIVE2_REFRESH_TOKEN }}
-          BNX_DRIVE2_CLIENT_ID: ${{ secrets.BNX_DRIVE2_CLIENT_ID }}
-          BNX_DRIVE2_CLIENT_SECRET: ${{ secrets.BNX_DRIVE2_CLIENT_SECRET }}
           BNX_NEON_API_KEY: ${{ secrets.BNX_NEON_API_KEY }}             # only for Neon mode MANAGED; leave unset for NATIVE_ONLY
           BNX_NEON_PROJECT_ID: ${{ vars.BNX_NEON_PROJECT_ID }}
           BNX_NEON_BRANCH_ID: ${{ vars.BNX_NEON_BRANCH_ID }}

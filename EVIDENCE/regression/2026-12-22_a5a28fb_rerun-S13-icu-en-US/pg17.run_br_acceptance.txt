@@ -1,3 +1,0 @@
-PASS       AT-BR-S13 [dry_run]
-PASS       AT-BR-S13 [reset_race]
-== pg17: leaves PASS 1, FAIL 0, NOT_TESTED 0 of 1; variants {'PASS': 2, 'FAIL': 0, 'NOT_TESTED': 0}; manifest ok

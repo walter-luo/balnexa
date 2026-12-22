@@ -1196,11 +1196,8 @@
   },
   {
    "id": "AT-BR-S40",
-   "title": "Backups on two Google Drives: copy, verification, refusal, failure isolation, restore from the second Drive alone; one notice for an old backup that cannot be trashed (CR-11)",
+   "title": "An old backup that is gone or cannot be moved to the trash: found by file id or name, one notice per backup (CR-11)",
    "br": [
-    "BR-BKP-1",
-    "BR-BKP-2",
-    "BR-BKP-3",
     "BR-BKP-4"
    ],
    "findings": [],
@@ -1209,15 +1206,9 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
-    "config",
     "mutation",
-    "originals",
-    "refusals",
-    "refused_places",
-    "second_fails",
     "trash_lookup",
     "trash_notice",
-    "two_drives",
     "upgrade_9094"
    ]
   }

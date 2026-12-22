@@ -1875,20 +1875,13 @@ test('AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and d
         '^(rpt_|q_report|q_f[1-7]_|q_rp|q_r[0-9]|q_cashflow|snapshot_status|q_snapshot|q_invest|q_recurr|q_evidence_trace|tax_slip_owners)';\n`, stdio: 'pipe' }).toString().trim().split('\n');
   assert.ok(codes.includes('LEDGER_CHANGED_IN_SCOPE') && codes.includes('ACCOUNTS_EXCLUDED'), `report codes read: ${codes.length}`);
   for (const c of codes) if (!zh[`value.${c}`] && !zh[`error.${c}`]) miss.push(`value.${c}`);
-  // backups (9095): the kinds of the Owner's backup notices, and every field and state of the second Drive in the backup status
+  // backups (9095): the kinds of the Owner's backup notices
   const kinds = execFileSync(process.env.BNX_PSQL || 'psql',
     [`host=${S.info.host} port=${S.info.port} dbname=${S.info.db} user=postgres`, '-v', 'ON_ERROR_STOP=1', '-q', '-At'],
     { input: `select distinct m[1] from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
         regexp_matches(prosrc, '''kind'', ''((?:BACKUP|DRILL|RESTORE)_[A-Z_]+)''', 'g') m where nspname = 'bnx' and prosrc ~ 'bnx.notify\\(';\n`, stdio: 'pipe' }).toString().trim().split('\n');
-  assert.ok(kinds.includes('BACKUP_SECOND_FAILED') && kinds.includes('BACKUP_STALE'), `backup notice kinds read: ${kinds}`);
-  for (const c of [...kinds, 'OFF', 'NONE', 'CURRENT', 'BEHIND', 'DRIVE', 'NATIVE_ONLY']) if (!zh[`value.${c}`]) miss.push(`value.${c}`);
-  // the Owner picks the backup regime from lists: no code to type
-  const reg = cat.find((e) => e.core_function === 'bnx.cmd_set_backup_regime').input_schema.properties;
-  assert.deepEqual([reg.second_copy?.enum, reg.neon_mode?.enum], [['DRIVE', 'NONE'], ['NATIVE_ONLY', 'MANAGED']]);
-  const { second } = await S.q(owner, 'backup_status');
-  const named = (k) => zh[`field.${k}`] || zh[`value.${k}`] || words(k).every((w) => zh[`word.${w}`]);
-  assert.equal(second?.state, 'OFF');
-  for (const k of ['second', 'second_copy', ...Object.keys(second), 'listed', 'present', 'copied', 'missing', 'reason', 'at']) if (!named(k)) miss.push(`field.${k} (q_backup_status)`);
+  assert.ok(kinds.includes('BACKUP_TRASH_FAILED') && kinds.includes('BACKUP_STALE'), `backup notice kinds read: ${kinds}`);
+  for (const c of kinds) if (!zh[`value.${c}`]) miss.push(`value.${c}`);
   assert.deepEqual([...new Set(miss)], []);
 });
 

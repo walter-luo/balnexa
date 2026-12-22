@@ -644,13 +644,13 @@
    "version": "9094"
   },
   {
-   "file": "9095_v2_second_drive.sql",
+   "file": "9095_v2_backup_trash_notice.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "caa0f1bb8fca96c89279a597d29bc9683e52bb683afe048cb36ceb2e8c4eddfc",
+   "sha256": "5facf128a867eddcb1cace78ad62f13b4f77fea900e90c128f37b83b6098eb9a",
    "version": "9095"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-cd318c2575ce",
+ "pwa_shell": "bnx-shell-V2.0-R03-9a86698bd88b",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -906,7 +906,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/__main__.py",
-    "sha256": "2508376c75f0db51416abe6e6a5b6f2b7c99c304dc43ed8c02556e5b2e8acafd"
+    "sha256": "d118de94efafb2c31bce4ae7dbb617236bc611b1ebaa860a93453dc33fccbe23"
    },
    {
     "path": "apps/executor/bnx_exec/agecli.py",
@@ -918,7 +918,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/bkp.py",
-    "sha256": "9f2f6e62803f672aacc35bf77211820cdd586212e7d1362daa1e67f40682b8ed"
+    "sha256": "ef7dcc5c369a1d4eb7843a73f0fa699759cd5af22ef20f34ac1d4ad7f42282bd"
    },
    {
     "path": "apps/executor/bnx_exec/copydump.py",
@@ -938,7 +938,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/drive.py",
-    "sha256": "cf149a931fd9e06f70d3961cb070955f5dd5eef09748aa8cb63777bbdf5e427d"
+    "sha256": "0745af2fd5ec5a7b4e9c72e2808a77f9c68269d7108736176e028bbc7d3c6dc5"
    },
    {
     "path": "apps/executor/bnx_exec/gateway.py",
@@ -954,7 +954,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/jobs.py",
-    "sha256": "c597022eb9b8d18de23ff891457e820b42ef5bcef9b0ac4f4354210c5172bfc0"
+    "sha256": "f828d264220acf0e20bd6644f07d93e827ce918142b8eedfe83ad9f22e98f816"
    },
    {
     "path": "apps/executor/bnx_exec/neon.py",
@@ -986,7 +986,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/runner.py",
-    "sha256": "232352076c27b7fe7d667b3a4006b06351f4cc0147285e6958e7154f0d79c1ca"
+    "sha256": "2ac3079df78c9bd1ea97cc3f570fc34284cbab25b7ded5cc6c961004948f0193"
    },
    {
     "path": "apps/executor/bnx_exec/sin_detector.py",
@@ -1038,11 +1038,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "cc248bf3ef43fbc780681ab3374b37b8a88dc6c1614d2cf0d0b0315dd2a03f82"
+    "sha256": "921aaebda7fb4ccd61cde3e082c5867c533067a5aac759a563ee9ef935b10470"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "0b1da5f6b3af66c6d35fb39a2305b262dce5724bc210b76bf45058bf592f6a4b"
+    "sha256": "10af77c2e32aac38b7cc48f6d233ca5a7ce721aa2481721f48c18248ca7ff5c7"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1062,7 +1062,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/field_rules.js",
-    "sha256": "f68526a8379a458be67356cfbdd89f41257dc7111a536e8a9e03fbf7ca98534b"
+    "sha256": "7d5c74a7da0d191dd08c0a0331c608f79c3db1801b12c454def07eac9a0b267d"
    },
    {
     "path": "apps/pwa/public/app/js/fields.js",
@@ -1102,7 +1102,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "4a642857f059adfdfaac48a57ac7716d135a9f712a4ca82931e509e246b1529c"
+    "sha256": "44224c398024fb2bae753248618584a2a353f4006c0289dbaf22e9ba0bd680fe"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1134,7 +1134,7 @@
    },
    {
     "path": "apps/worker/src/exec_schemas.js",
-    "sha256": "117df58f2845efe31aeec58f035accb31024a5c8e722c6d5db65ef14a2f6a528"
+    "sha256": "244b815cdd12b5606b7628889e313430708c134c07c677f071d7fc5d75e018e7"
    },
    {
     "path": "apps/worker/src/federation.js",
@@ -1146,7 +1146,7 @@
    },
    {
     "path": "apps/worker/src/field_rules.js",
-    "sha256": "f68526a8379a458be67356cfbdd89f41257dc7111a536e8a9e03fbf7ca98534b"
+    "sha256": "7d5c74a7da0d191dd08c0a0331c608f79c3db1801b12c454def07eac9a0b267d"
    },
    {
     "path": "apps/worker/src/http.js",
@@ -1214,7 +1214,7 @@
    },
    {
     "path": "deploy/backup/backup.yml",
-    "sha256": "7b7dc2e4bc8784d411af535b50124f9a470bd733e136fd5a498f54c681ee406d"
+    "sha256": "02b67546526e1abd706ae196f4f8c19d599d6626c40a1c7942bb35269c334c28"
    },
    {
     "path": "deploy/clean_start.py",
@@ -1267,7 +1267,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "e2d1daea96c03cb2a1af8c015dcedd204ee7972a3ad9a7e4de24e842fc4748f4"
+  "sha256": "cc3b304cdeecd47085ff5206173ba6df873a9261fd1ab1709a01b74578086c25"
  },
  "worker": {
   "supports_schema": {

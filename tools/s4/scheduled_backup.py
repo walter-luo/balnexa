@@ -12,9 +12,6 @@ stages the result; the Worker promotes it on its next tick. The database stays t
                    backup run and restore drill in the month Doc of the operating log (a run's own line is appended by the
                    next firing, after the Worker promoted the run);
   1. BACKUP_MAINT  superseded backup objects to the Drive trash (Owner 2026-12-17) and the Neon copies at 0 / 1;
-     BACKUP_COPY   only when a second Drive is configured (BNX_DRIVE2_*; 9095, CR-11): the verified reference and its originals
-                   to the second Drive, the copy it replaces there to that Drive's trash. A backup is copied by the firing
-                   after it. It has its own lease and result, so a failing second Drive never delays or fails the others;
   2. BACKUP        when wrk_backup_due says due (one verified point per Toronto local date, retries up to max_attempts);
   3. RESTORE_DRILL of the reference when the BACKUP work order says a drill is due (no passing drill within drill_days) and a
                    drill server is configured (BNX_DRILL_CONNINFO: the workflow's postgres service).
@@ -46,8 +43,7 @@ def run(cfg, ctx, gw, completer, out=print):
         seen["order"] = lease.input or {}
         return jobs.backup(c, lease)
 
-    steps = [("OPLOG_APPEND", [None], None), ("BACKUP_MAINT", [None], None),
-             *([("BACKUP_COPY", [None], None)] if cfg.second_configured else []), ("BACKUP", [None], {"BACKUP": backup_h})]
+    steps = [("OPLOG_APPEND", [None], None), ("BACKUP_MAINT", [None], None), ("BACKUP", [None], {"BACKUP": backup_h})]
     for kind, items, handlers in steps:
         miss = cfg.missing(kind)
         if miss:

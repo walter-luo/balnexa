@@ -554,27 +554,6 @@ test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the
   const m = schemaFor('BACKUP_MAINT', 'backup_recorded');
   assert.equal(validate(m, { started_at: t, ended_at: t, trash: [{ run_id: id, result: 'TRASHED' }], neon: [{ op: 'DELETED', snapshot_ref: 'br-snap-1' }] }), null);
   assert.equal(validate(m, { started_at: t, ended_at: t, trash: [{ run_id: id, result: 'DELETED' }] }).path, '$.trash[0].result');
-  // 9095: the second Drive's result; copy is null when only a superseded copy was due
-  const c2 = schemaFor('BACKUP_COPY', 'backup_recorded');
-  assert.ok(c2, 'BACKUP_COPY has a schema');
-  const cp = { run_id: id, result: 'COPIED', object: { generation: '1AbC_def-123', remote_sha256: h }, redownload_sha256_equal: true,
-    access: { ok: true, owner_only: true, link_sharing: false, permissions: 1 }, originals: { listed: 3, present: 1, copied: 1, missing: 1 } };
-  const two = { started_at: t, ended_at: t, trash: [], copy: cp };
-  assert.equal(validate(c2, two), null);
-  assert.equal(validate(c2, { ...two, trash: [{ run_id: id, result: 'TRASHED' }], copy: null }), null);
-  assert.equal(validate(c2, { ...two, copy: { run_id: id, result: 'COPY_PENDING' } }), null);
-  assert.equal(validate(c2, { ...two, copy: { run_id: id, result: 'COPY_FAILED', reason: 'DRIVE_403_backendError' } }), null);
-  const at = (v) => validate(c2, v)?.path;
-  assert.equal(at({ started_at: t, ended_at: t, trash: [] }), '$.copy');
-  assert.equal(at({ started_at: t, ended_at: t, copy: null }), '$.trash');
-  assert.equal(at({ ...two, usage: {} }), '$.usage');
-  assert.equal(at({ ...two, trash: [{ run_id: id, result: 'COPIED' }] }), '$.trash[0].result');
-  assert.equal(at({ ...two, copy: { ...cp, result: 'VERIFIED' } }), '$.copy.result');
-  assert.equal(at({ ...two, copy: { ...cp, account: 'x' } }), '$.copy.account');
-  assert.equal(at({ ...two, copy: { ...cp, reason: 'x'.repeat(121) } }), '$.copy.reason');
-  assert.equal(at({ ...two, copy: { ...cp, object: { ...cp.object, generation: '../x' } } }), '$.copy.object.generation');
-  assert.equal(at({ ...two, copy: { ...cp, access: { ok: true, owner_only: true } } }), '$.copy.access.link_sharing');
-  assert.equal(at({ ...two, copy: { ...cp, originals: { ...cp.originals, missing: -1 } } }), '$.copy.originals.missing');
   const watch = async (iso) => {
     const db = mockDb([]);
     const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);

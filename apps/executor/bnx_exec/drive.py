@@ -51,20 +51,6 @@ class DriveClient:
         self.calls = []                           # (method, path) of every call: tests and the job log (no ids of content)
 
     @classmethod
-    def second_from_env(cls, env):
-        """the second Drive (9095): an account of its own, so its refresh token is never the first Drive's; the OAuth client and
-        the provider URLs are the first Drive's unless BNX_DRIVE2_* names others"""
-        first, second = (json.load(open(f)) if f else {} for f in (env.get("BNX_DRIVE_OAUTH_FILE"), env.get("BNX_DRIVE2_OAUTH_FILE")))
-        cid = second.get("client_id") or env.get("BNX_DRIVE2_CLIENT_ID") or first.get("client_id") or env.get("BNX_DRIVE_CLIENT_ID")
-        sec = (second.get("client_secret") or env.get("BNX_DRIVE2_CLIENT_SECRET") or first.get("client_secret")
-               or env.get("BNX_DRIVE_CLIENT_SECRET"))
-        rt = second.get("refresh_token") or env.get("BNX_DRIVE2_REFRESH_TOKEN")
-        if not (cid and sec and rt):
-            return None
-        return cls(cid, sec, rt, api=env.get("BNX_DRIVE2_API") or env.get("BNX_DRIVE_API") or API,
-                   token_url=env.get("BNX_DRIVE2_TOKEN_URL") or env.get("BNX_DRIVE_TOKEN_URL") or TOKEN_URL)
-
-    @classmethod
     def from_env(cls, env):
         f = env.get("BNX_DRIVE_OAUTH_FILE")
         cred = json.load(open(f)) if f else {}
@@ -250,17 +236,6 @@ class DriveStore:
     def list_names(self, prefix=""):
         return sorted(f["name"] for f in self.c.list(f"{q_str(self.folder)} in parents and trashed = false")
                       if f["name"].startswith(prefix) and f.get("mimeType") != FOLDER)
-
-    def stats(self, prefix=""):
-        """{name: metadata} of the untrashed objects in one listing"""
-        return {f["name"]: self._meta(f) for f in self.c.list(f"{q_str(self.folder)} in parents and trashed = false")
-                if f["name"].startswith(prefix) and f.get("mimeType") != FOLDER}
-
-    def folder_owner(self):
-        """the permission id of the vault folder's owner (one id per Google account), or None when anyone else can reach the folder"""
-        ps = self.c.permissions(self.folder)
-        only = len(ps) == 1 and ps[0].get("type") == "user" and ps[0].get("role") == "owner"
-        return ps[0].get("id") if only else None
 
     def access(self, name):
         """owner only: exactly one permission (the owner, a user), on the file and on the vault folder; no anyone/domain link"""
