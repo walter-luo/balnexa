@@ -994,6 +994,8 @@
  "field.vault_allocation": "Vault allocation",
  "field.verified": "Verified",
  "field.wire_bytes": "Wire bytes",
+ "field.language": "Language",
+ "field.excludes": "Excludes",
  "kind.bank_deposit": "Bank account",
  "kind.cash": "Cash",
  "kind.credit_card": "Credit card",

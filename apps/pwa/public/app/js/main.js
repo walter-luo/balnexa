@@ -964,7 +964,8 @@ async function reports() {
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
-        const r = await api.command('create_report_snapshot', { report_code: 'R-BAL', as_of: f.elements.as_of.value }, key);
+        // 9091: a new snapshot's document is rendered in the language chosen here (archived snapshots keep theirs)
+        const r = await api.command('create_report_snapshot', { report_code: 'R-BAL', as_of: f.elements.as_of.value, language: i18n.current() }, key);
         key = api.newKey(); status(t('reports.created', { id: r.snapshot_id }), 'ok'); reports();
       } catch (e) { fail(e); }
     });

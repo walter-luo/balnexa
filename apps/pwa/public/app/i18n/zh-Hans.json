@@ -994,6 +994,8 @@
  "field.vault_allocation": "备份库分配",
  "field.verified": "已核实",
  "field.wire_bytes": "传输字节数",
+ "field.language": "语言",
+ "field.excludes": "不包括",
  "kind.bank_deposit": "银行账户",
  "kind.cash": "现金",
  "kind.credit_card": "信用卡",

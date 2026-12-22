@@ -71,11 +71,7 @@ Status: Implemented, Builder-tested (PR #98). Not independently verified, not de
 
 ## Open
 
-- **New report snapshots in the chosen language:** NOT_IMPLEMENTED in this PR.
-  - The snapshot work order (`REPORT_RENDER`) has no language yet, and the executor renders English only.
-  - Adding the language needs a forward migration. That migration would collide with PR #99 (9090), so it follows as its
-    own change after PR #99 is merged.
-  - Archived snapshots stay unchanged.
+- **New report snapshots in the chosen language:** done in a follow-up change, migration 9091 (`docs/v2/Snapshot_Language.md`).
 - **Release signature:** `release/manifest.json.sig` was removed because PWA files are release source. The Owner signs the
   next release.
 - **Installed apps:** on a real device, an installed app's name follows its manifest only after the operating system

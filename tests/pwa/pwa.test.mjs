@@ -233,7 +233,8 @@ test('AT-NOAI-06 item 6: F1 table with filter and CSV export (formula-safe); R-B
   assert.doesNotMatch(csv, /\r\n[=+@]/);
   await open(p, 'reports');
   await p.fill('#snap-asof', `${MONTH}-28`);
-  await p.click('form button[type=submit]');
+  const [snapReq] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/api/v1/commands/create_report_snapshot')), p.click('form button[type=submit]')]);
+  assert.equal(snapReq.postDataJSON().language, 'en');           // 9091: the snapshot's document language is the screen's
   await p.waitForFunction(() => /Snapshot .* created/.test(document.querySelector('#status').textContent));
   await p.waitForSelector('main table');
   assert.match(await p.textContent('main table'), /R-BAL/);
@@ -1936,6 +1937,22 @@ test('AT-UI-06 shell updates (PR #98 review P1-4): one cache per shell; an updat
   const man = await p.evaluate(async () => Promise.all(['/app/manifest.webmanifest', '/app/manifest.zh-Hans.webmanifest'].map(async (u) => (await (await fetch(u)).json()).name)));
   assert.deepEqual(man, ['Balnexa', '账知家']);
   await p.context().setOffline(false);
+});
+
+test('AT-UI-07 a new report snapshot is saved in the chosen language (Owner 2026-12-21: new snapshots follow the selected language; 9091)', async () => {
+  const p = await page(owner);
+  const made = {};
+  for (const l of ['zh', 'en']) {
+    await setLang(p, l);
+    await open(p, 'reports');
+    await p.fill('#snap-asof', `${MONTH}-28`);
+    const isSnap = (r) => r.url().endsWith('/api/v1/commands/create_report_snapshot');
+    const [req, res] = await Promise.all([p.waitForRequest(isSnap), p.waitForResponse(isSnap), p.click('#snap-asof >> xpath=ancestor::form//button[@type="submit"]')]);
+    const j = await res.json();
+    made[l] = [req.postDataJSON().language, res.status(), j.language ?? (j.result && j.result.language)];
+  }
+  assert.deepEqual(made, { zh: ['zh', 200, 'zh'], en: ['en', 200, 'en'] });
+  assert.deepEqual(p.errors, []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
