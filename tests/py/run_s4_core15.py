@@ -9,7 +9,7 @@ makes the Gateway's two database calls as bnx_worker (the HTTP path is covered b
 Keys are synthetic age keys generated into a temporary directory and deleted afterwards; no key is written to the repository
 or to the evidence. Synthetic data only; no cloud resource is contacted.
 Usage: run_s4_core15.py --server pg16|pg17 [--only PREFIX] [--evidence DIR]"""
-import argparse, datetime as dt, hashlib, json, os, shutil, subprocess, sys, tempfile, threading, time, traceback, uuid
+import argparse, datetime as dt, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, traceback, uuid
 import psycopg
 import harness as h
 import run_s4_core1 as C1
@@ -200,6 +200,85 @@ def t_render(server, ev):
             f"promoter recorded artifact seq 1 (q_snapshot_artifact: {art['status']}, SHA-256 equal to the stored bytes); re-render byte-identical "
             f"(seq 2, same digest, idempotent store write); renderer refuses rows that do not match projection_sha256; promoter rejects "
             f"{sorted(rej.items())}; render_done on an INDEX_RENDER lease waits for its promoter")
+
+
+@test("AT-RND-02", "Owner decision 2026-12-21 05:01Z (PR #98 follow-up): a new snapshot is rendered in the chosen language, archived "
+                   "snapshots stay as they were; 9091")
+def t_render_language(server, ev):
+    EN = ("Balances", "Account", "Currency", "Balance", "Status", "Total", "Snapshot", "ledger version", "definition", "projection")
+    H = C13.world(server, "bnx_c15lng")
+    W = WorkerShim(H)
+    before = one(H, "select count(*) from bnx.report_snapshot")[0]
+    zh = H.cmd(H.owner, "create_report_snapshot", report_code="R-BAL", as_of="2026-01-31", language="zh")
+    en = H.cmd(H.owner, "create_report_snapshot", report_code="R-BAL", as_of="2026-01-31", language="en")
+    dflt = snapshot(H)
+    refused = {v: expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "create_report_snapshot", report_code="R-BAL", as_of="2026-01-31", language=v)
+               for v in ("fr", "zh-Hans", "EN", "")}
+    after = one(H, "select count(*) from bnx.report_snapshot")[0]
+    with H.definer() as cx:
+        stored = {r[0]: r[1] for r in cx.execute("select id::text, render_language from bnx.report_snapshot where id = any(%s::uuid[])",
+                                                  ([zh["snapshot_id"], en["snapshot_id"], dflt["snapshot_id"]],))}
+    oz, oe, od = (W.lease("REPORT_RENDER", x["snapshot_id"]).input for x in (zh, en, dflt))
+    # an RP report snapshot keeps the language too (no renderer yet: stored for its document)
+    rp = H.cmd(H.owner, "create_report_snapshot", report_code="RP-01", params={"as_of": "2026-01-31"}, language="zh")
+    rp_lang = one(H, "select render_language from bnx.report_snapshot where id = %s", (rp["snapshot_id"],))[0]
+    dz, _ = render.render(oz)
+    de, _ = render.render(oe)
+    dz_t, de_t = dz.decode(), de.decode()
+    no_lang = render.render({k: v for k, v in oe.items() if k != "language"})[0]
+    bad = expect(render.render, "LANGUAGE", oe | {"language": "fr"})
+    # the figures: the language is presentation only (same projection digest, same rows, same totals)
+    same = (zh["projection_sha256"] == en["projection_sha256"] == dflt["projection_sha256"] and oz["rows_text"] == oe["rows_text"])
+    nums = lambda t: re.findall(r"<td class=n>([^<]*)</td>", t)   # noqa: E731
+    # the Chinese document carries no English fixed text; the English one no Chinese
+    english_in_zh = [w for w in EN if w in re.sub(r"<[^>]+>", " ", dz_t).replace(render.RENDERER_VERSION, "")]
+    han_in_en = re.findall(r"[\u4e00-\u9fff]", de_t)
+    keys_equal = all(set(render.TEXT[l]) == set(render.TEXT["en"]) and set(render.TEXT[l]["statuses"]) == set(render.TEXT["en"]["statuses"])
+                     for l in render.TEXT)
+    # the job loop renders, stores and the promoter records the Chinese artifact like any other
+    root = tempfile.mkdtemp(prefix="bnx-c15l-")
+    ctx, logs = ctx_for(server, H, root)
+    code, res = runner.run_items(ctx, W, W, "REPORT_RENDER", [zh["snapshot_id"]])
+    prom = promote_all(H)
+    art = H.app.call("q_snapshot_artifact", H.owner, {"snapshot_id": zh["snapshot_id"]})
+    data = open(os.path.join(root, "r2", art["artifact_ref"][3:]), "rb").read()
+    H.close()
+    # archived snapshots: a snapshot saved on a database before 9091 reads 'en' after the upgrade and renders in English
+    orig = h.migrate
+    h.migrate = lambda srv, d, *e, **k: orig(srv, d, "--upto", "9090", *e, **k)
+    try:
+        A = C13.world(server, "bnx_c15lngup")
+    finally:
+        h.migrate = orig
+    old = snapshot(A)
+    head0 = one(A, "select max(version) from bnx.schema_migrations")[0]
+    h.migrate(server, A.db)
+    head1 = one(A, "select max(version) from bnx.schema_migrations")[0]
+    old_lang = one(A, "select render_language from bnx.report_snapshot where id = %s", (old["snapshot_id"],))[0]
+    oo = WorkerShim(A).lease("REPORT_RENDER", old["snapshot_id"]).input
+    do = render.render(oo)[0].decode()
+    A.close()
+    shutil.rmtree(root, ignore_errors=True)
+    json.dump({"stored": stored, "refused": refused, "orders": {"zh": oz.get("language"), "en": oe.get("language"), "default": od.get("language")},
+               "zh_document": dz_t, "en_document": de_t, "rp_language": rp_lang, "artifact": art, "results": res, "upgrade": [head0, head1, old_lang]},
+              open(os.path.join(ev, "AT-RND-02.json"), "w"), indent=1, default=str)
+    check(stored == {zh["snapshot_id"]: "zh", en["snapshot_id"]: "en", dflt["snapshot_id"]: "en"} and zh.get("language") == "zh"
+          and dflt.get("language") == "en" and after == before + 3 and set(refused) == {"fr", "zh-Hans", "EN", ""} and rp_lang == "zh",
+          f"{stored} {zh.get('language')} {after - before} {rp_lang}")
+    check((oz["language"], oe["language"], od["language"]) == ("zh", "en", "en") and same and nums(dz_t) == nums(de_t), f"{oz.get('language')} {same}")
+    check(dz_t.startswith("<!doctype html><html lang=zh-Hans>") and "截至 2026-01-31 的余额" in dz_t and "<th>账户</th>" in dz_t
+          and "合计" in dz_t and "正常" in dz_t and not english_in_zh and not han_in_en and de_t.startswith("<!doctype html><html lang=en>")
+          and "Balances as of 2026-01-31" in de_t and no_lang == de and bad.startswith("LANGUAGE") and keys_equal,
+          f"{english_in_zh} {han_in_en[:5]} {bad}")
+    check(code == 0 and res[0]["status"] == "STAGED" and list(prom.values()) == ["promoted"] and data == dz
+          and art["renderer_version"] == render.RENDERER_VERSION == "bnx-render-1.1", f"{res} {prom} {art}")
+    check(str(head0) == "9090" and int(head1) >= 9091 and old_lang == "en" and oo["language"] == "en" and do.startswith("<!doctype html><html lang=en>")
+          and "Balances as of" in do, f"{head0} {head1} {old_lang}")
+    return (f"create_report_snapshot stores the language (zh, en; absent = en; RP-01 too) and refuses {sorted(refused)} with "
+            f"VALIDATION_FAILED and no row; the REPORT_RENDER order carries it; the Chinese document (lang zh-Hans) has no English "
+            f"fixed text and the English one no Chinese, with the same figures and projection digest; the renderer refuses an unknown "
+            f"language; the job loop stored and the promoter recorded the Chinese artifact ({len(data)} bytes, {art['renderer_version']}); "
+            f"a snapshot saved at {head0} reads 'en' after the upgrade to {head1} and renders in English")
 
 
 # ------------------------------------------------------------------------------------------------- BACKUP
