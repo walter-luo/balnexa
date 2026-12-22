@@ -14,8 +14,11 @@ Status: Implemented, Builder-tested. Not independently verified, not deployed.
 ### Database (9091_v2_snapshot_language.sql)
 
 - `bnx.report_snapshot.render_language`: `en` or `zh`, not null, default `en`.
-  - The language is presentation only. It is not part of `filters_digest`, `content_sha256` or `projection_sha256`: two
-    snapshots that differ only in language hold the same figures and the same digests.
+  - For R-BAL the language is presentation only. It is not part of `filters_digest`, `content_sha256` or
+    `projection_sha256`: two snapshots that differ only in language hold the same figures and the same digests.
+  - A catalog report (RP) stores its whole result, localized texts included. Its digests cover that result as it is read, so
+    a changed word is detected like a changed figure. The two languages therefore have different digests; their figures are
+    the same (see "One language for a catalog report").
   - Every snapshot saved before 9091 reads `en`, the language its artifacts were rendered in. A re-render of an archived
     snapshot therefore stays English. No stored row or artifact is changed.
 - `bnx.cmd_create_report_snapshot` (base 9090) takes an optional `language`.
@@ -23,6 +26,21 @@ Status: Implemented, Builder-tested. Not independently verified, not deployed.
   - Any other value than `en` or `zh` is refused with `VALIDATION_FAILED` (`language`) and no row is written.
   - The language is stored for R-BAL and for RP report snapshots, and returned in the result.
   - The codes `en` and `zh` are the PWA's own language codes (`bnx.lang`, cookie `bnx_lang`).
+- One language for a catalog report (review finding R03-10). The result of an RP report has its own language, `params.lang`
+  (`en` or `zh-Hans`), which could contradict `language`. Now one language governs the snapshot, the result and the digests:
+
+  | `language` | `params.lang` | Snapshot | Result |
+  |---|---|---|---|
+  | absent | absent | en | en |
+  | en / zh | absent | as `language` | the same language |
+  | absent | en / zh-Hans | as `params.lang` | the same language |
+  | both, the same language | | that language | that language |
+  | both, different languages | | refused `VALIDATION_FAILED` (`language`), no row | |
+  | any | any other value | refused `VALIDATION_FAILED` (`lang`), no row | |
+
+  The saved parameters keep one form (Chinese: `lang` = `zh-Hans`; English: no `lang`), so the same report in the same
+  language has the same `filters_digest` and `result_sha256` however the language was named. Replay and recompute use the
+  saved parameters, so they give the saved language. Saved snapshots are not changed.
 - `bnx.exec_work_order` (base 9087): the `REPORT_RENDER` order carries `language`.
 - Catalog delta: the input schema of `cmd_create_report_snapshot` lists `language`. Field rule: CHOICE. PWA catalog:
   `field.language` (Language / 语言), so the generic task form labels it in the chosen language.
@@ -50,7 +68,7 @@ Status: Implemented, Builder-tested. Not independently verified, not deployed.
 
 | Test | What it checks |
 |---|---|
-| AT-RND-02 (tests/py/run_s4_core15.py) | Language stored (zh, en, absent = en, RP-01 too); `fr`, `zh-Hans`, `EN` and an empty value refused with no row; the order carries the language; the Chinese document has no English fixed text and the English one no Chinese, with the same figures and projection digest; the renderer refuses an unknown language and treats an order without one as English; the job loop renders, stores and the promoter records the Chinese artifact; a snapshot saved on a database at 9090 reads `en` after the upgrade to 9091 and renders in English. |
+| AT-RND-02 (tests/py/run_s4_core15.py) | Language stored (zh, en, absent = en, RP-01 too); `fr`, `zh-Hans`, `EN` and an empty value refused with no row; the order carries the language; the Chinese document has no English fixed text and the English one no Chinese, with the same figures and projection digest; the renderer refuses an unknown language and treats an order without one as English; the job loop renders, stores and the promoter records the Chinese artifact; a snapshot saved on a database at 9090 reads `en` after the upgrade to 9091 and renders in English. Catalog reports RP-01 and RP-04: seven ways to name the language give two digests, one per language, with equal figures; all fourteen snapshots replay and recompute; five contradictions or unknown values are refused with no row. |
 | AT-RND-01 | Unchanged: deterministic re-render, digest check and promoter rejections, now with bnx-render-1.1. |
 | AT-NOAI-06 (tests/pwa) | The English Reports screen sends `language: "en"`. |
 | AT-UI-07 (tests/pwa) | The Reports screen sends the chosen language (zh, then en) and the Gateway returns it. |

@@ -622,7 +622,7 @@
   {
    "file": "9091_v2_snapshot_language.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "56a238e57c5cf9fed9dba91e2fe788ab1f3c523abfe39ed0549f17587fd8b248",
+   "sha256": "5c6a84de5a2b9de1dc1766c104595e52922fb1b7e07a2de222618844eb2f8d06",
    "version": "9091"
   },
   {
