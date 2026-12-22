@@ -104,7 +104,7 @@
    },
    "seed_institutions_kept": 29, "pending_institution_removed": true, "verified_institution_kept": true,
    "categories_kept": true, "hold": "HOLD", "audit_chain_errors": 0, "privilege_violations": 0,
-   "config": {"schema_head": "9091", "active_unchanged": true, "ai_entry_compatible": true, "data_class": "synthetic"},
+   "config": {"schema_head": "9092", "active_unchanged": true, "ai_entry_compatible": true, "data_class": "synthetic"},
    "old_ai_balances": "NOT_AVAILABLE", "used_reset_withdraw": "AUTHORIZATION_NOT_AVAILABLE", "production_deploy": "AVAILABLE"
   },
   "after_reset_backup": {"backup": "VERIFIED", "first_backup_trashed": true, "final_archive_pinned": true, "trash_due": 0,
@@ -118,5 +118,31 @@
   },
   "audit_commands": {"clean_start_archive": 1, "clean_start_archive_begin": 1, "clean_start_first_intake": 1, "clean_start_reset": 1,
                      "record_owner_authorization": 6, "withdraw_owner_authorization": 2}
+ },
+ "reset_race": {
+  "late": {"type": "card_purchase", "card": "C", "category": "Consumption", "date": "2026-06-26", "amount": "7.10"},
+  "expect": {
+   "commit_while_waiting": {
+    "reset_waited": true, "reset": "FINAL_ARCHIVE_STALE", "posting_kept": true, "other_journals_kept": true,
+    "reset_recorded": false, "reset_authorization_used": false, "final_archive": "STALE"
+   },
+   "writer_stays_open": {
+    "reset_waited": true, "app_reads_meanwhile": true, "writer_posts_meanwhile": true, "reset_still_waiting_then": true,
+    "reset": "CLEAN_START_BUSY", "refused_after_15_to_30_s": true, "journals_unchanged": true,
+    "reset_recorded": false, "reset_authorization_used": false, "final_archive": "VERIFIED"
+   },
+   "write_during_reset": {
+    "reset": "RESET", "writer_waits_for_the_reset": true, "writer": "LEDGER_ACCOUNT_NOT_FOUND", "journals_after": 0,
+    "reset_recorded": true, "reset_authorization_used": true
+   },
+   "isolation": {
+    "repeatable_read": "CLEAN_START_ISOLATION", "serializable": "CLEAN_START_ISOLATION",
+    "reset_recorded": false, "reset_authorization_used": false, "final_archive": "VERIFIED"
+   },
+   "job_running": {
+    "reset": "CLEAN_START_JOB_RUNNING", "at_once": true, "reset_recorded": false, "reset_authorization_used": false, "final_archive": "VERIFIED"
+   },
+   "mutants_lose_the_posting": {"no_lock": true, "lock_after_comparison": true}
+  }
  }
 }

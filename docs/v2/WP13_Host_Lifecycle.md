@@ -130,7 +130,8 @@ it to the Drive trash and its keys are never pruned (9088 modifies `backup_trash
    archive is VERIFIED, the archive is done and no unattended job holds a lease (`CLEAN_START_JOB_RUNNING` names when the
    last lease ends); then consumes `RESET`. One TRUNCATE of the CLEAR tables and of the append-only PARTIAL tables (whose kept
    rows are copied and inserted again), the other PARTIAL rules, the ledger version moves on, a RESET event and an audit event
-   with counts only. Identities are not restarted.
+   with counts only. Identities are not restarted. Since 9092 the reset locks every table it clears before it compares them with
+   the final archive (`CLEAN_START_BUSY` after 15 seconds; `GOLIVE_R02_01_Clean_Start_Lock.md`).
 4. From then until the first real intake, a statement-level trigger on each intake entry table (drafts, journals, intake
    batches and items, onboarding jobs, mail reads, statements, source transactions, balance observations, documents,
    evidence, document and institution discoveries, account proposals) consumes `FIRST_REAL_INTAKE` and records FIRST_INTAKE,
@@ -177,6 +178,7 @@ not exempt.
 | AT-BR-S33 `sessions`, `job_lines`, `repo_scan` | S33_operating_log.json | log read first, one entry, Current status replaced, unfinished session recorded; one line per backup or drill; no excluded value in the repository |
 | AT-BR-S34 `formats`, `instructions`, `backup_docs` | S34_document_formats.json | each document class's format; the instruction check fails after an edit until recorded; backup and restore keep each export |
 | AT-BR-S13 `dry_run` | S13_clean_start.json | see below |
+| AT-BR-S13 `reset_race` (9092) | S13_clean_start.json | a posting committed while the reset waits is kept and the reset refused (`GOLIVE_R02_01_Clean_Start_Lock.md`) |
 
 AT-BR-S13 runs the whole clean start on a synthetic instance with a mock Drive and the real backup and restore code. Oracle
 literals: balances at the first backup A 3735.70 / C 0.00 and at the final archive A 3735.70 / C 12.75. Negative cases: five

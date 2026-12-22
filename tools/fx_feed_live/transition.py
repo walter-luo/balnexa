@@ -1,7 +1,7 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
 """CR-10 deployment order on a real database (review finding 9): the Worker of this change, deployed first, on a database at
-9089, then 9090 applied, then the next backstop tick downloads.
+9089, then 9090 (and any later migration) applied, then the next backstop tick downloads.
 
 A synthetic household (test harness, no household data) is built on the committed migrations up to 9089 and given one CAD
 account with an opening and one expense. Then:
@@ -10,7 +10,7 @@ account with an opening and one expense. Then:
    against the 9089 database. Expected: the queue scan, the watch, the recurring and the backup jobs run (no error, the
    drained generation is written to KV); the feed alone fails, because bnx.wrk_fx_feed_due does not exist; the ledger and
    reports are unchanged.
-2. The migrator applies the release's chain: exactly 9090.
+2. The migrator applies the release's chain: 9090, then the later migrations.
 3. The same Worker tick again: the feed is due and the download from the live Bank of Canada Valet API is RECORDED; then
    the real fxFeedTick (tick.mjs) until nothing is due: the last tick is UP_TO_DATE and no tick failed. The ledger and
    reports are unchanged and the audit chain verifies.
@@ -120,7 +120,7 @@ def main():
             "tick on 9089: the feed alone fails (function missing)": "wrk_fx_feed_due" in str((r1.get("fx") or {}).get("error"))
                                                                     and "does not exist" in str(r1["fx"]["error"]),
             "tick on 9089 changes nothing": ev["unchanged_after_tick_on_9089"],
-            "the migrator applies exactly 9090": ev["applied"] == later and [x.split("_")[0] for x in later] == ["9090"],
+            "the migrator applies 9090 first, then the later migrations": ev["applied"] == later and later[0].split("_")[0] == "9090",
             "tick on 9090 records a download": (r2.get("fx") or {}).get("due") is True
                                                and r2["fx"].get("outcome") == "RECORDED",
             "then UP_TO_DATE, no failure": bool(ev["ticks_after"]) and ev["ticks_after"][-1]["result"].get("reason") == "UP_TO_DATE"
