@@ -31,7 +31,7 @@ REGISTRY = os.path.join(ROOT, "tests", "br", "registry.json")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "br")
 MANIFEST = os.path.join(FIXTURES, "MANIFEST.sha256")
 NT_REGISTER = os.path.join(ROOT, "tests", "br", "not_tested_register.json")
-CASE_MODULES = ["br_cases_wp1", "br_cases_wp2", "br_cases_wp3", "br_cases_wp4", "br_cases_int4", "br_cases_wp7", "br_cases_wp8", "br_cases_s08", "br_cases_wp6", "br_cases_wp9", "br_cases_wp10", "br_cases_wp5", "br_cases_wp11", "br_cases_wp12", "br_cases_wp12b", "br_cases_wp13", "br_cases_wp13b", "br_cases_wp13c", "br_cases_wp14", "br_cases_cr10"]
+CASE_MODULES = ["br_cases_wp1", "br_cases_wp2", "br_cases_wp3", "br_cases_wp4", "br_cases_int4", "br_cases_wp7", "br_cases_wp8", "br_cases_s08", "br_cases_wp6", "br_cases_wp9", "br_cases_wp10", "br_cases_wp5", "br_cases_wp11", "br_cases_wp12", "br_cases_wp12b", "br_cases_wp13", "br_cases_wp13b", "br_cases_wp13c", "br_cases_wp14", "br_cases_cr10", "br_cases_tax5"]
 
 CASES = {}          # leaf id -> list of (variant, fixture file or None, fn)
 

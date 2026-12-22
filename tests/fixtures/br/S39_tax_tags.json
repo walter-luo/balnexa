@@ -1,0 +1,1045 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  },
+  "D": {
+   "currency": "USD",
+   "institution": "Synthetic US Bank",
+   "kind": "bank_deposit"
+  },
+  "J": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "L": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "N": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "O": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-12-31",
+ "events": [],
+ "id": "AT-BR-S39",
+ "institutions": {
+  "Synthetic Bank One": {
+   "jurisdiction": "CA",
+   "kind": "bank"
+  },
+  "Synthetic Bank Two": {
+   "jurisdiction": "CA",
+   "kind": "bank"
+  },
+  "Synthetic US Bank": {
+   "jurisdiction": "US",
+   "kind": "bank"
+  }
+ },
+ "literal": {
+  "tax_tags.checkpoints.assigned.runs.P2_2026.rows.donation|Charity|CAD|taxpayer.amount": "100.00",
+  "tax_tags.checkpoints.assigned.runs.P2_2026.rows.donation|Charity|CAD|taxpayer.count": "1",
+  "tax_tags.checkpoints.base.runs.P1_2026.rows.donation|Charity|CAD|unassigned.amount": "160.00",
+  "tax_tags.checkpoints.base.runs.P1_2026.rows.donation|Charity|CAD|unassigned.count": "2",
+  "tax_tags.checkpoints.base.runs.P1_2026.rows.housing_cost|Rent|CAD|taxpayer.amount": "910.00",
+  "tax_tags.checkpoints.base.runs.P1_2026.rows.housing_cost|Rent|CAD|taxpayer.count": "1",
+  "tax_tags.checkpoints.base.runs.P1_2026.rows.medical|Pharmacy|CAD|taxpayer.amount": "60.00",
+  "tax_tags.checkpoints.base.runs.P1_2026.rows.medical|Pharmacy|CAD|taxpayer.count": "2",
+  "tax_tags.checkpoints.base.runs.P2_2026.rows.medical|Doctor & Dental|CAD|taxpayer.amount": "200.00",
+  "tax_tags.checkpoints.base.runs.P2_2026.rows.medical|Doctor & Dental|CAD|taxpayer.count": "2",
+  "tax_tags.checkpoints.cleared.runs.P1_2025.rows.medical|Pharmacy|CAD|taxpayer.amount": "85.00",
+  "tax_tags.checkpoints.cleared.runs.P1_2025.rows.medical|Pharmacy|CAD|taxpayer.count": "2",
+  "tax_tags.checkpoints.corrected.runs.P2_2026.rows.donation|Charity|CAD|taxpayer.amount": "120.00",
+  "tax_tags.checkpoints.corrected.runs.P2_2026.rows.donation|Charity|CAD|taxpayer.count": "1",
+  "tax_tags.checkpoints.corrected.runs.P2_2026.rows.medical|Doctor & Dental|CAD|taxpayer.amount": "-50.00",
+  "tax_tags.checkpoints.corrected.runs.P2_2026.rows.medical|Doctor & Dental|CAD|taxpayer.count": "1",
+  "tax_tags.checkpoints.reassigned.runs.P1_2026.rows.donation|Charity|CAD|taxpayer.amount": "120.00",
+  "tax_tags.checkpoints.reassigned.runs.P1_2026.rows.donation|Charity|CAD|taxpayer.count": "1"
+ },
+ "name": "Tax tags of categories and tagged spending per year and taxpayer (BR-TAX-5)",
+ "note": "All names, amounts and dates are synthetic. After every checkpoint each run is asked again at that checkpoint's ledger version once the whole timeline is posted.",
+ "parties": {
+  "ORG": {
+   "display_name": "Synthetic Holdings",
+   "kind": "organization"
+  },
+  "P1": {
+   "display_name": "Synthetic Holder One",
+   "kind": "person"
+  },
+  "P2": {
+   "display_name": "Synthetic Holder Two",
+   "kind": "person"
+  }
+ },
+ "source": "BR-TAX-5; Owner decision 2026-12-22 (option A: a transaction counts whole for one person)",
+ "tax_tags": {
+  "category_zh": {
+   "Charity": "慈善捐赠",
+   "Childcare": "托儿",
+   "Doctor & Dental": "门诊与牙科",
+   "Pharmacy": "药品",
+   "Rent": "房租",
+   "Subscriptions": "会员订阅",
+   "Tuition": "学费",
+   "Vision": "眼科与眼镜"
+  },
+  "default_tags": {
+   "Charity": "donation",
+   "Childcare": "childcare",
+   "Doctor & Dental": "medical",
+   "Health Insurance": "medical",
+   "Investment Fees": "investment_carrying",
+   "Pharmacy": "medical",
+   "Property Tax": "housing_cost",
+   "Rent": "housing_cost",
+   "Tuition": "tuition",
+   "Vision": "medical"
+  },
+  "runs": {
+   "P1_2025": {
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2025
+   },
+   "P1_2026": {
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P1_2026_account_A": {
+    "filters": {
+     "account_ids": [
+      "A"
+     ]
+    },
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P1_2026_ai": {
+    "taxpayer": "P1",
+    "viewer": "ai",
+    "year": 2026
+   },
+   "P1_2026_cad": {
+    "filters": {
+     "currency": "CAD"
+    },
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P1_2026_holder_P2": {
+    "filters": {
+     "holder_party_id": "P2"
+    },
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P1_2026_member": {
+    "taxpayer": "P1",
+    "viewer": "member",
+    "year": 2026
+   },
+   "P1_2026_us": {
+    "filters": {
+     "jurisdiction": "US"
+    },
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P1_2026_zh": {
+    "lang": "zh-Hans",
+    "taxpayer": "P1",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P2_2026": {
+    "taxpayer": "P2",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P2_2026_bank_two": {
+    "filters": {
+     "institution_id": "Synthetic Bank Two"
+    },
+    "taxpayer": "P2",
+    "viewer": "owner",
+    "year": 2026
+   },
+   "P2_2027": {
+    "taxpayer": "P2",
+    "viewer": "owner",
+    "year": 2027
+   }
+  },
+  "saved_reports": [
+   {
+    "change": {
+     "category": "Groceries",
+     "currency": "CAD",
+     "do": "tag",
+     "tag": "other"
+    },
+    "name": "tag of a category with spending in the year",
+    "reasons": [
+     "TAX_TAG_CHANGED"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "category": "Books",
+     "currency": "CAD",
+     "do": "tag",
+     "tag": "tuition"
+    },
+    "name": "tag of a category without spending in the year",
+    "reasons": [],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "do": "assign",
+     "journal": "T07",
+     "party": "P2"
+    },
+    "name": "person of a transaction of the year",
+    "reasons": [
+     "TAX_TAG_CHANGED"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "do": "assign",
+     "journal": "T10",
+     "party": "P2"
+    },
+    "name": "person of a transaction of another year",
+    "reasons": [],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "date": "2026-09-01",
+     "do": "post",
+     "economic_type": "consumption_expense",
+     "lines": [
+      {
+       "amount": "5.00",
+       "category": "Pharmacy"
+      },
+      {
+       "account": "A",
+       "amount": "-5.00"
+      }
+     ],
+     "name": "T30"
+    },
+    "name": "a new transaction of the year",
+    "reasons": [
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "date": "2026-09-01",
+     "do": "correct",
+     "journal": "T30",
+     "lines": [
+      {
+       "amount": "6.00",
+       "category": "Pharmacy"
+      },
+      {
+       "account": "A",
+       "amount": "-6.00"
+      }
+     ],
+     "replacement": "T30n",
+     "reversal": "T30r"
+    },
+    "name": "a correction of a transaction of the year",
+    "reasons": [
+     "BACKDATED_CORRECTION",
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "before": {
+     "account": "A",
+     "amount": "8.00",
+     "date": "2026-09-02",
+     "do": "unresolved",
+     "item": "U3",
+     "name": "T31"
+    },
+    "change": {
+     "amount": "8.00",
+     "category": "Pharmacy",
+     "date": "2026-09-03",
+     "do": "resolve",
+     "item": "U3",
+     "name": "T32"
+    },
+    "name": "Unresolved Funds explained",
+    "reasons": [
+     "TAX_TAG_CHANGED"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "account": "N",
+     "do": "ownership",
+     "events": [
+      {
+       "event": "set",
+       "from": "2026-01-01",
+       "kind": "legal_owner",
+       "party": "P1",
+       "share": "100"
+      }
+     ]
+    },
+    "name": "legal owner of an account",
+    "reasons": [
+     "OWNERSHIP_CHANGED"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "date": "2027-01-02",
+     "do": "post",
+     "economic_type": "consumption_expense",
+     "lines": [
+      {
+       "amount": "5.00",
+       "category": "Pharmacy"
+      },
+      {
+       "account": "A",
+       "amount": "-5.00"
+      }
+     ],
+     "name": "T33"
+    },
+    "name": "a new transaction of the next year",
+    "reasons": [],
+    "taxpayer": "P1",
+    "year": 2026
+   }
+  ],
+  "tags": [
+   [
+    "medical",
+    "Medical expenses",
+    "医疗费用"
+   ],
+   [
+    "donation",
+    "Donations",
+    "捐款"
+   ],
+   [
+    "childcare",
+    "Child care expenses",
+    "托儿费用"
+   ],
+   [
+    "tuition",
+    "Tuition",
+    "学费"
+   ],
+   [
+    "student_loan_interest",
+    "Student loan interest",
+    "学生贷款利息"
+   ],
+   [
+    "union_professional_dues",
+    "Union and professional dues",
+    "工会与专业会费"
+   ],
+   [
+    "investment_carrying",
+    "Investment fees and interest",
+    "投资费用与利息"
+   ],
+   [
+    "moving",
+    "Moving expenses",
+    "搬家费用"
+   ],
+   [
+    "employment_expense",
+    "Employment expenses",
+    "受雇工作费用"
+   ],
+   [
+    "support_payment",
+    "Support payments",
+    "赡养费"
+   ],
+   [
+    "housing_cost",
+    "Rent and property tax",
+    "房租与房产税"
+   ],
+   [
+    "other",
+    "Other tax-related spending",
+    "其他与税务有关的支出"
+   ]
+  ],
+  "timeline": [
+   {
+    "account": "A",
+    "amount": "5000.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "D",
+    "amount": "5000.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "J",
+    "amount": "5000.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "L",
+    "amount": "5000.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "N",
+    "amount": "5000.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "O",
+    "amount": "5000.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "C",
+    "amount": "0.00",
+    "date": "2025-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "A",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "legal_owner",
+      "party": "P1",
+      "share": "100"
+     },
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "tax_allocation",
+      "party": "P1",
+      "share": "100"
+     }
+    ]
+   },
+   {
+    "account": "C",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "legal_owner",
+      "party": "P2",
+      "share": "100"
+     }
+    ]
+   },
+   {
+    "account": "D",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "legal_owner",
+      "party": "P1",
+      "share": "100"
+     }
+    ]
+   },
+   {
+    "account": "J",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "legal_owner",
+      "party": "P1",
+      "share": "50"
+     },
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "legal_owner",
+      "party": "P2",
+      "share": "50"
+     },
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "tax_allocation",
+      "party": "P1",
+      "share": "50"
+     },
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "tax_allocation",
+      "party": "P2",
+      "share": "50"
+     }
+    ]
+   },
+   {
+    "account": "L",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "set",
+      "from": "2026-06-01",
+      "kind": "legal_owner",
+      "party": "P1",
+      "share": "100"
+     }
+    ]
+   },
+   {
+    "account": "O",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "set",
+      "from": "2025-01-01",
+      "kind": "legal_owner",
+      "party": "ORG",
+      "share": "100"
+     }
+    ]
+   },
+   {
+    "date": "2026-01-10",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "40.00",
+      "category": "Pharmacy"
+     },
+     {
+      "account": "A",
+      "amount": "-40.00"
+     }
+    ],
+    "name": "T01"
+   },
+   {
+    "date": "2026-01-12",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "100.00",
+      "category": "Charity"
+     },
+     {
+      "account": "J",
+      "amount": "-100.00"
+     }
+    ],
+    "name": "T02"
+   },
+   {
+    "date": "2026-02-01",
+    "do": "post",
+    "economic_type": "card_spend",
+    "lines": [
+     {
+      "amount": "250.00",
+      "category": "Doctor & Dental"
+     },
+     {
+      "account": "C",
+      "amount": "-250.00"
+     }
+    ],
+    "name": "T03"
+   },
+   {
+    "date": "2026-02-10",
+    "do": "post",
+    "economic_type": "refund",
+    "lines": [
+     {
+      "account": "C",
+      "amount": "50.00"
+     },
+     {
+      "amount": "-50.00",
+      "category": "Doctor & Dental"
+     }
+    ],
+    "name": "T04"
+   },
+   {
+    "date": "2026-02-15",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "300.00",
+      "category": "Tuition"
+     },
+     {
+      "account": "D",
+      "amount": "-300.00"
+     }
+    ],
+    "name": "T05"
+   },
+   {
+    "date": "2026-02-20",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "80.00",
+      "category": "Childcare"
+     },
+     {
+      "account": "N",
+      "amount": "-80.00"
+     }
+    ],
+    "name": "T06"
+   },
+   {
+    "date": "2026-02-21",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "60.00",
+      "category": "Charity"
+     },
+     {
+      "account": "O",
+      "amount": "-60.00"
+     }
+    ],
+    "name": "T07"
+   },
+   {
+    "date": "2026-03-01",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "900.00",
+      "category": "Rent"
+     },
+     {
+      "account": "L",
+      "amount": "-850.00"
+     },
+     {
+      "account": "A",
+      "amount": "-50.00"
+     }
+    ],
+    "name": "T08"
+   },
+   {
+    "date": "2026-07-01",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "910.00",
+      "category": "Rent"
+     },
+     {
+      "account": "L",
+      "amount": "-910.00"
+     }
+    ],
+    "name": "T09"
+   },
+   {
+    "date": "2025-12-31",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "15.00",
+      "category": "Pharmacy"
+     },
+     {
+      "account": "A",
+      "amount": "-15.00"
+     }
+    ],
+    "name": "T10"
+   },
+   {
+    "date": "2026-03-05",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "20.00",
+      "category": "Pharmacy"
+     },
+     {
+      "amount": "30.00",
+      "category": "Groceries"
+     },
+     {
+      "account": "A",
+      "amount": "-50.00"
+     }
+    ],
+    "name": "T11"
+   },
+   {
+    "date": "2026-03-06",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "70.00",
+      "category": "Groceries"
+     },
+     {
+      "account": "A",
+      "amount": "-70.00"
+     }
+    ],
+    "name": "T12"
+   },
+   {
+    "date": "2026-03-08",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "45.00",
+      "category": "Subscriptions"
+     },
+     {
+      "account": "A",
+      "amount": "-45.00"
+     }
+    ],
+    "name": "T13"
+   },
+   {
+    "date": "2026-03-09",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "12.00",
+      "category": "Kids Activities"
+     },
+     {
+      "account": "A",
+      "amount": "-12.00"
+     }
+    ],
+    "name": "T14"
+   },
+   {
+    "date": "2026-08-01",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "60.00",
+      "category": "Vision"
+     },
+     {
+      "account": "A",
+      "amount": "-25.00"
+     },
+     {
+      "account": "L",
+      "amount": "-35.00"
+     }
+    ],
+    "name": "T15"
+   },
+   {
+    "date": "2026-08-02",
+    "do": "post",
+    "economic_type": "consumption_expense",
+    "lines": [
+     {
+      "amount": "22.00",
+      "category": "Vision"
+     },
+     {
+      "account": "A",
+      "amount": "-10.00"
+     },
+     {
+      "account": "J",
+      "amount": "-12.00"
+     }
+    ],
+    "name": "T16"
+   },
+   {
+    "account": "J",
+    "amount": "33.00",
+    "date": "2026-04-01",
+    "do": "unresolved",
+    "item": "U1",
+    "name": "T17"
+   },
+   {
+    "account": "A",
+    "amount": "44.00",
+    "checkpoint": "base",
+    "date": "2026-04-02",
+    "do": "unresolved",
+    "item": "U2",
+    "name": "T18"
+   },
+   {
+    "amount": "33.00",
+    "category": "Pharmacy",
+    "date": "2026-04-03",
+    "do": "resolve",
+    "item": "U1",
+    "name": "T19"
+   },
+   {
+    "amount": "44.00",
+    "category": "Pharmacy",
+    "checkpoint": "resolved",
+    "date": "2026-04-04",
+    "do": "resolve",
+    "item": "U2",
+    "name": "T20"
+   },
+   {
+    "do": "assign",
+    "journal": "T02",
+    "party": "P2"
+   },
+   {
+    "do": "assign",
+    "journal": "T06",
+    "party": "P1"
+   },
+   {
+    "do": "assign",
+    "journal": "T01",
+    "party": "P2"
+   },
+   {
+    "do": "assign",
+    "journal": "T19",
+    "party": "P2"
+   },
+   {
+    "category": "Subscriptions",
+    "checkpoint": "assigned",
+    "currency": "CAD",
+    "do": "tag",
+    "tag": "union_professional_dues"
+   },
+   {
+    "date": "2026-01-12",
+    "do": "correct",
+    "journal": "T02",
+    "lines": [
+     {
+      "amount": "120.00",
+      "category": "Charity"
+     },
+     {
+      "account": "J",
+      "amount": "-120.00"
+     }
+    ],
+    "replacement": "T02n",
+    "reversal": "T02r"
+   },
+   {
+    "checkpoint": "corrected",
+    "date": "2026-02-01",
+    "do": "correct",
+    "journal": "T03",
+    "lines": [
+     {
+      "amount": "250.00",
+      "category": "Groceries"
+     },
+     {
+      "account": "C",
+      "amount": "-250.00"
+     }
+    ],
+    "replacement": "T03n",
+    "reversal": "T03r"
+   },
+   {
+    "do": "assign",
+    "journal": "T06",
+    "party": null
+   },
+   {
+    "checkpoint": "reassigned",
+    "do": "assign",
+    "journal": "T02n",
+    "party": "P1"
+   },
+   {
+    "do": "assign",
+    "journal": "T02n",
+    "party": null
+   },
+   {
+    "checkpoint": "cleared",
+    "date": "2025-11-30",
+    "do": "correct",
+    "journal": "T12",
+    "lines": [
+     {
+      "amount": "70.00",
+      "category": "Pharmacy"
+     },
+     {
+      "account": "A",
+      "amount": "-70.00"
+     }
+    ],
+    "replacement": "T12n",
+    "reversal": "T12r"
+   },
+   {
+    "category": "Charity",
+    "currency": "CAD",
+    "do": "tag",
+    "tag": null
+   },
+   {
+    "category": "Rent",
+    "currency": "CAD",
+    "do": "tag",
+    "tag": "other"
+   },
+   {
+    "category": "Kids",
+    "checkpoint": "retagged",
+    "currency": "CAD",
+    "do": "tag",
+    "tag": "childcare"
+   },
+   {
+    "category": "Charity",
+    "currency": "CAD",
+    "do": "tag",
+    "tag": "donation"
+   },
+   {
+    "account": "J",
+    "checkpoint": "owner_changed",
+    "do": "ownership",
+    "events": [
+     {
+      "event": "ended",
+      "from": "2026-01-01",
+      "kind": "legal_owner",
+      "party": "P1"
+     },
+     {
+      "event": "set",
+      "from": "2026-01-01",
+      "kind": "legal_owner",
+      "party": "P2",
+      "share": "100"
+     }
+    ]
+   }
+  ],
+  "viewers": {
+   "ai": [
+    "A",
+    "J"
+   ],
+   "member": [
+    "A",
+    "N"
+   ],
+   "owner": [
+    "A",
+    "C",
+    "D",
+    "J",
+    "L",
+    "N",
+    "O"
+   ]
+  }
+ },
+ "variant": "tagged_spending"
+}

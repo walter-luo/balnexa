@@ -812,6 +812,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.fx_reference_pair", "bnx.fx_reference_step", "bnx.trg_fx_quote_feed_run",
     # 9090 after the third review (N8, N9): one Bank-provenance rule for every read of a downloaded rate
     "bnx.fx_bank_quote",
+    # 9093 BR-TAX-5 tax tags of categories, the person a transaction counts for, tagged spending in RP-17
+    "bnx.tax_tag", "bnx.category_tax_tag_event", "bnx.journal_taxpayer_event", "bnx.category_tax_tag_at", "bnx.journal_taxpayer_at",
+    "bnx.rpt_tagged_spending", "bnx.install_default_tax_tags", "bnx.cmd_set_category_tax_tag", "bnx.cmd_set_transaction_taxpayer",
+    "bnx.q_transaction_taxpayer",
 }
 
 

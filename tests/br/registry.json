@@ -1169,6 +1169,24 @@
     "mutation",
     "worker"
    ]
+  },
+  {
+   "id": "AT-BR-S39",
+   "title": "Tax tags of categories; tagged spending per year and taxpayer in the annual tax summary",
+   "br": [
+    "BR-TAX-5"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-TAX-5",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "clean_install",
+    "mutation",
+    "tagged_spending",
+    "upgrade_9089"
+   ]
   }
  ]
 }

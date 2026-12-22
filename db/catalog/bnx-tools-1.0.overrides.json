@@ -78,7 +78,10 @@
   "q_citation_check": "Check the citations you mean to give before you state a figure (claim_kind figure: a ledger_version and a Balnexa record) or a tax claim (claim_kind tax: a tax slip or tax document). citations [{kind, id}] with kind ledger_version, statement, report_snapshot, tax_slip or tax_document. The operating log and an index summary are never evidence (REFUSED)",
   "q_clean_start_status": "The clean-start state of this instance: the first-real-intake hold (NONE, HOLD or OPEN), the archive of the old derived folders (NONE, STARTED or ARCHIVED), the final-archive candidate, the Owner's authorizations (ARCHIVE_MOVE, RESET, PRODUCTION_DEPLOY, FIRST_REAL_INTAKE) with their state, and the latest clean-start events. Changes nothing",
   "cmd_record_owner_authorization": "Owner, in the app only: record one authorization of a clean-start step: action (ARCHIVE_MOVE, RESET, PRODUCTION_DEPLOY or FIRST_REAL_INTAKE), authorized_on (the day given, within the last 30 days), reference (where it was given), an optional note, and for PRODUCTION_DEPLOY the release it is for (e.g. V2.0-R02; it holds for this instance only). Valid 30 days; consumed once by its step",
-  "cmd_withdraw_owner_authorization": "Owner, in the app only: withdraw an available authorization (auth_id) with a reason"
+  "cmd_withdraw_owner_authorization": "Owner, in the app only: withdraw an available authorization (auth_id) with a reason",
+  "cmd_set_category_tax_tag": "Set or remove (null) the tax tag of an expense category; its spending then shows under that tag in the annual tax summary (RP-17) of every year (PWA only)",
+  "cmd_set_transaction_taxpayer": "Assign a transaction with spending to the person it counts for in the annual tax summary (RP-17), or go back to the account's owner (null) (PWA only)",
+  "q_transaction_taxpayer": "For whom a transaction counts in the annual tax summary and why (assigned, account owner or unassigned), its tax tags, and the household's persons (PWA only)"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -2078,7 +2081,8 @@
             "type": "string",
             "enum": [
              "legal_owner",
-             "beneficial_owner"
+             "beneficial_owner",
+             "tax_allocation"
             ]
            },
            "share": {
@@ -2087,7 +2091,7 @@
            }
           }
          },
-         "description": "Owners at the date, or the string unknown when no ownership is recorded"
+         "description": "Owners (and persons taxed on the account, kind tax_allocation) at the date, or the string unknown when none is recorded"
         },
         "status": {
          "type": "string",
@@ -7096,7 +7100,7 @@
    }
   },
   "q_ledger_accounts": {
-   "description": "The accounts the connection may see (with their ledger account and whether the caller may post) and the household's active income and expense categories. Use the ids to classify statement lines and drafts.",
+   "description": "The accounts the connection may see (with their ledger account and whether the caller may post) and the household's active income and expense categories, each expense category with its tax tag (null: none) while the tax package is on. Use the ids to classify statement lines and drafts.",
    "input": {
     "type": "object",
     "properties": {}
@@ -7204,6 +7208,33 @@
           "string",
           "null"
          ]
+        },
+        "tax_tag": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
+     },
+     "tax_tags": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": [
+        "tax_tag"
+       ],
+       "properties": {
+        "tax_tag": {
+         "type": "string"
+        },
+        "name_en": {
+         "type": "string"
+        },
+        "name_zh": {
+         "type": "string"
         }
        }
       }

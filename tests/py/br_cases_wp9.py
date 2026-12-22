@@ -537,6 +537,8 @@ def _proj19(W, code, r):
     elif code == "RP-17":
         out["documents"] = sorted(f"{x['doc_class']}|{x['issuer_name']}|{x['amount']}" for x in rows if x["row_kind"] == "document")
         out["expected_missing"] = sorted(f"{x['basis']}|{x['issuer']}|{x['account']}" for x in rows if x["row_kind"] == "expected_missing")
+        out["tagged_rows"] = sum(x["row_kind"] == "tagged_spending" for x in rows)                       # 9093, AT-BR-S39
+        out["tagged_totals"] = r["totals"]["tagged_spending"]
     elif code == "RP-18":
         out["review"] = sorted(f"{x['kind']}|{itn.get(x['ref'], x['ref'])}" for x in rows if x["row_kind"] == "review")
         out["lineage"] = {ac[x["account_currency_id"]]: {k: x[k] for k in ("journals", "with_source", "without_source")}

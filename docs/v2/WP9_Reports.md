@@ -121,7 +121,7 @@ their 9062–9075 queries stay for the callers that use them) and its en / zh-Ha
 | RP-14 Statement coverage and reconciliation | statements, gaps, overlaps, unmatched source rows and open exceptions per account-currency | as of |
 | RP-15 Unresolved Funds | open items with age, history, totals | as of |
 | RP-16 Annual banking and investment income for tax | income and slips per taxpayer and year (4-decimal tax precision kept) | tax year |
-| RP-17 Annual tax summary | the year's tax documents per taxpayer, jurisdiction CA by default | tax year |
+| RP-17 Annual tax summary | the year's tax documents per taxpayer, jurisdiction CA by default; since 9093 (definition version 2) spending in tax-tagged categories per tag and person (`BR_TAX_5_Tax_Tags.md`) | tax year |
 | RP-18 Review and evidence trace | review items, corrections and saved reports with their status | period |
 
 Common to every report: filters `holder_party_id`, `institution_id`, `account_ids`, `currency`, `jurisdiction` at the top
