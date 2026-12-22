@@ -146,6 +146,9 @@ restored head and not the upgraded one, the release's Worker the reverse).
    per local date).
 2. Owner records `ARCHIVE_MOVE` in the app; `clean_start.py archive --root <data root> --mode move|verify`.
 3. Owner records `RESET`; `clean_start.py reset --confirm <database name>` (at least 20 minutes after a backup firing).
+   From schema 9092 it refuses `CLEAN_START_BUSY` when another session keeps a table in use for 15 seconds (run it again) and
+   `FINAL_ARCHIVE_STALE` when something was posted since the final archive (new backup and drill first). Before 9092, stop all
+   writes first (GOLIVE-R02-01).
 4. Dry-run checks of BR-RST-1: zero old business rows and markers, valid configuration, tools work.
 
 ## 7. First real intake and go-live

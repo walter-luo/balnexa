@@ -15,7 +15,10 @@ database. Each step needs its own Owner authorization, recorded by the Owner in 
            in Drive (``--archive-folder-id``). Either way every item is checked afterwards (in the archive folder, not trashed,
            the same file count and bytes) before bnx.clean_start_archive_record stores what was archived.
   reset    bnx.clean_start_reset(confirm): consumes RESET and clears the trial business data in one transaction. ``--confirm``
-           must be the database name. After it, the first real-data intake waits for FIRST_REAL_INTAKE.
+           must be the database name. Since 9092 it locks every table it clears before it compares them with the final archive:
+           a posting committed until then makes the archive stale (FINAL_ARCHIVE_STALE), and a session that keeps a table in use
+           for 15 seconds makes it refuse (CLEAN_START_BUSY; run it again). After it, the first real-data intake waits for
+           FIRST_REAL_INTAKE.
 
 Protected folders are never archived: 00-Governance, 20-Inbox (originals), 25-Mail-Intake, 50-Skills, 60-Daily-Log, and any
 item that is or holds the backup vault (BNX_DRIVE_VAULT_FOLDER_ID) or an instance document folder (BNX_BACKUP_DOC_FOLDERS). Defaults archived: 30-Processed, 40-Exports, 40-Reports (by name under --root), plus any --item (for example the

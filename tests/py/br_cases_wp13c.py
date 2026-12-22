@@ -259,7 +259,9 @@ LAST = {}
 
 # ------------------------------------------------------------------------------------------------------------- AT-BR-S13
 @R.case("AT-BR-S13", "dry_run", "S13_clean_start.json")
-def s13_dry_run(server, fx, exp):
+def s13_dry_run(server, fx, exp, at_reset=None):
+    """at_reset(server, H): called instead of the final reset, with everything the reset needs in place; the case ends there
+    (AT-BR-S13 [reset_race], br_cases_clean_start_lock.py)"""
     cs, E = fx["clean_start"], fx["expect"]
     dbdir = W11.DbDir(extra=False)
     K = C15.Keys()
@@ -461,6 +463,8 @@ def s13_dry_run(server, fx, exp):
             record(H, fx, "RESET")
             cls = classes(H)
             cfg0 = H.q(H.owner, "config_status")
+            if at_reset:
+                return at_reset(server, H)
             k0, p0_, c0, x0 = snapshot(server, H, cls)
             res = tool(server, H, env, "reset", "--confirm", H.db)
             k1, p1_, c1, x1 = after_reset(server, H, cls)

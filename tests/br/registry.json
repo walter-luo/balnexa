@@ -337,7 +337,8 @@
    "suite": "py",
    "provider_case": "The move of real Drive folders (drive scope) and the reset of the real instance are Owner steps under their own authorizations",
    "variants": [
-    "dry_run"
+    "dry_run",
+    "reset_race"
    ]
   },
   {

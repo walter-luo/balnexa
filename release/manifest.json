@@ -618,6 +618,12 @@
    "min_worker_release": "V2.0-R02",
    "sha256": "333d04205d281044ee4eac4ce2419ee9a89b737dd3bbc3b70cfa08d74059e2cf",
    "version": "9090"
+  },
+  {
+   "file": "9092_v2_clean_start_lock.sql",
+   "min_worker_release": "V2.0-R02",
+   "sha256": "d8f7d6d6eed091d4b4e22e4da04363546fc05ff5c7c4bfcee2d206de043f1b48",
+   "version": "9092"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R02-cc243a19691e",
@@ -1144,7 +1150,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "b25bb5f5913dd5a418c45a86447208043e7a17c5c997653bc0a1a7e7a53efa68"
+    "sha256": "fb82b7615a250f269444d59bc86d7dbc3223d35f2a2ca446d09c990d104eff7e"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1184,7 +1190,7 @@
    },
    {
     "path": "deploy/clean_start.py",
-    "sha256": "95a44f90b8694b2836f9c212d0630bc371f744991ac62f620dd789f80f6b20a0"
+    "sha256": "4169c6489a1259da97f9be1f320c56b95a564f7796e70c3a4aba555a722446fa"
    },
    {
     "path": "deploy/install_instance.py",
@@ -1233,7 +1239,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "abc54782dd3f7224c1d8b55bbc2101596aabf936f070dd6aeef33f3fb939745c"
+  "sha256": "aa27d02ed9a0450e50414ae8f11632ed9a9c9fe68192a5bea8e59257a27a390b"
  },
  "worker": {
   "supports_schema": {
@@ -1242,8 +1248,8 @@
     "0109"
    ],
    "extension": [
-    "9089",
-    "9090"
+    "9090",
+    "9092"
    ]
   },
   "version": "V2.0-R02",

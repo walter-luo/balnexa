@@ -812,6 +812,8 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.fx_reference_pair", "bnx.fx_reference_step", "bnx.trg_fx_quote_feed_run",
     # 9090 after the third review (N8, N9): one Bank-provenance rule for every read of a downloaded rate
     "bnx.fx_bank_quote",
+    # 9092 GOLIVE-R02-01: the clean-start reset locks before it compares
+    "bnx.clean_start_check_jobs", "bnx.clean_start_lock",
 }
 
 
