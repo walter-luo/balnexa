@@ -1,0 +1,16 @@
+{
+ "server": "pg17",
+ "seconds": 6.9,
+ "pass": 1,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-RCN-CORR-01",
+   "ref": "ISS-024; 9052 (a card payment from chequing, posted by the card statement and corrected inside the chequing statement's period: reconciliation of chequing lists the replacement once as RC-03, not the reversal; the item findings close the difference (C4); no RC-14; the reversal is no match candidate)",
+   "status": "PASS",
+   "detail": "one RC-03 (the replacement, +30) closes the difference 30 (C4 ok); no RC-14; the reversal is not a match candidate",
+   "seconds": 6.95
+  }
+ ]
+}
