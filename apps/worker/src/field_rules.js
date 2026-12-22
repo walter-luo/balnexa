@@ -443,6 +443,7 @@ export const FIELDS = {
 "cmd_create_party.kind": "CHOICE",
 "cmd_create_report_snapshot.account_currency_ids": "PICK_IDS",
 "cmd_create_report_snapshot.as_of": "DATE",
+"cmd_create_report_snapshot.language": "CHOICE",
 "cmd_create_report_snapshot.ledger_version": "COUNT",
 "cmd_create_report_snapshot.params": "STRUCTURED",
 "cmd_create_report_snapshot.report_code": "CHOICE",

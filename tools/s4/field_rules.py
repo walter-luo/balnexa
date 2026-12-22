@@ -180,6 +180,7 @@ OVERRIDES = {
     ("cmd_record_runtime_instructions", "issue_ref"): "TEXT_SHORT",  # 9087: "#12" or "ABC-12"; the database checks the form
     ("cmd_record_runtime_instructions", "tests"): "TEXT_LONG",       # 9087: the tests that cover the change, as text
     ("q_citation_check", "claim_kind"): "CHOICE",             # 9087: figure or tax
+    ("cmd_create_report_snapshot", "language"): "CHOICE",   # 9091: en or zh (the snapshot's document language)
     ("q_oplog_entry_check", "entry"): "PASTE",                # 9087: a whole end-of-session entry, up to 20,000 characters
     ("cmd_record_owner_authorization", "reference"): "TEXT_SHORT",  # 9088: where the Owner gave it, up to 120 characters
     ("cmd_record_owner_authorization", "release"): "RELEASE",       # 9089: the release a PRODUCTION_DEPLOY is for

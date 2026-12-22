@@ -1,0 +1,1114 @@
+{
+ "compare": {
+  "coverage_expected": {
+   "FXAUDCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXCHFCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXCNYCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXEURCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXGBPCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXHKDCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXJPYCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXSGDCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ],
+   "FXUSDCAD": [
+    "2019-12-13",
+    "2026-12-18"
+   ]
+  },
+  "coverage_wrong": [],
+  "csv": {
+   "2019-12-13..2019-12-31": {
+    "bytes": 2219,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "aee6bd47a70a7fbdd679e085971fdeab9e4340acf6429c03cc06b97b57bb9d96",
+    "status": 200
+   },
+   "2020-01-01..2020-12-31": {
+    "bytes": 25259,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "6e5c560250f980ec9e3bd3e7731a5012531d39313c726aca06a6aee107edc5f3",
+    "status": 200
+   },
+   "2021-01-01..2021-12-31": {
+    "bytes": 25067,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "f4770bd41d8601295f73eced7ba3009d5d9a61910486dfff3a20bd74d82638cb",
+    "status": 200
+   },
+   "2022-01-01..2022-12-31": {
+    "bytes": 25126,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "b4996882023fada02414cbbed601f2a228f3c290e2f0c644b8ce02adf0a0b36e",
+    "status": 200
+   },
+   "2023-01-01..2023-12-31": {
+    "bytes": 25141,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "5f9135b75dc67e95a3e7326b4ad1a09fbca5e85f5331edf2e61044c2c06e376d",
+    "status": 200
+   },
+   "2024-01-01..2024-12-31": {
+    "bytes": 25413,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "998512abb8998de651e5e249dd4eb3577c09bbda952f7987ff4d82e44fd3b1cc",
+    "status": 200
+   },
+   "2025-01-01..2025-12-31": {
+    "bytes": 25316,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "4672aad390e9f9a2baa0bf6a2ded6d187d92b6bfc49e97e91f9294dcbd758eec",
+    "status": 200
+   },
+   "2026-01-01..2026-12-18": {
+    "bytes": 24637,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "865c114cbb59b3af0d80dd8872f1f5b433a3a46290a875b2e1949baaa81547ef",
+    "status": 200
+   }
+  },
+  "csv_not_recorded": [],
+  "csv_not_recorded_count": 0,
+  "csv_per_series": {
+   "FXAUDCAD": 1748,
+   "FXCHFCAD": 1748,
+   "FXCNYCAD": 1748,
+   "FXEURCAD": 1748,
+   "FXGBPCAD": 1748,
+   "FXHKDCAD": 1748,
+   "FXJPYCAD": 1748,
+   "FXSGDCAD": 1748,
+   "FXUSDCAD": 1748
+  },
+  "csv_values": 15732,
+  "differ": [],
+  "differ_count": 0,
+  "ok": true,
+  "per_series": {
+   "FXAUDCAD": 1748,
+   "FXCHFCAD": 1748,
+   "FXCNYCAD": 1748,
+   "FXEURCAD": 1748,
+   "FXGBPCAD": 1748,
+   "FXHKDCAD": 1748,
+   "FXJPYCAD": 1748,
+   "FXSGDCAD": 1748,
+   "FXUSDCAD": 1748
+  },
+  "recorded": 15732,
+  "recorded_not_in_csv": [],
+  "recorded_outside_window": [],
+  "weekdays_without_publication": [
+   "2019-12-25",
+   "2019-12-26",
+   "2020-01-01",
+   "2020-02-17",
+   "2020-04-10",
+   "2020-05-18",
+   "2020-07-01",
+   "2020-08-03",
+   "2020-09-07",
+   "2020-10-12",
+   "2020-11-11",
+   "2020-12-25",
+   "2020-12-28",
+   "2021-01-01",
+   "2021-02-15",
+   "2021-04-02",
+   "2021-05-24",
+   "2021-07-01",
+   "2021-08-02",
+   "2021-09-06",
+   "2021-09-30",
+   "2021-10-11",
+   "2021-11-11",
+   "2021-12-27",
+   "2021-12-28",
+   "2022-01-03",
+   "2022-02-21",
+   "2022-04-15",
+   "2022-05-23",
+   "2022-07-01",
+   "2022-08-01",
+   "2022-09-05",
+   "2022-09-30",
+   "2022-10-10",
+   "2022-11-11",
+   "2022-12-26",
+   "2022-12-27",
+   "2023-01-02",
+   "2023-02-20",
+   "2023-04-07",
+   "2023-05-22",
+   "2023-07-03",
+   "2023-08-07",
+   "2023-09-04",
+   "2023-10-02",
+   "2023-10-09",
+   "2023-11-13",
+   "2023-12-25",
+   "2023-12-26",
+   "2024-01-01",
+   "2024-02-19",
+   "2024-03-29",
+   "2024-05-20",
+   "2024-07-01",
+   "2024-08-05",
+   "2024-09-02",
+   "2024-09-30",
+   "2024-10-14",
+   "2024-11-11",
+   "2024-12-25",
+   "2024-12-26",
+   "2025-01-01",
+   "2025-02-17",
+   "2025-04-18",
+   "2025-05-19",
+   "2025-07-01",
+   "2025-08-04",
+   "2025-09-01",
+   "2025-09-30",
+   "2025-10-13",
+   "2025-11-11",
+   "2025-12-25",
+   "2025-12-26",
+   "2026-01-01",
+   "2026-02-16",
+   "2026-04-03",
+   "2026-05-18",
+   "2026-07-01",
+   "2026-08-03",
+   "2026-09-07",
+   "2026-09-30",
+   "2026-10-12",
+   "2026-11-11"
+  ],
+  "window": [
+   "2019-12-13",
+   "2026-12-18"
+  ]
+ },
+ "database": {
+  "collate": "C.UTF-8",
+  "locale_provider": "c",
+  "server_version": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)"
+ },
+ "expected_date": "2026-12-18",
+ "gaps": {},
+ "group": {
+  "content_type": "application/json; charset=utf-8",
+  "intended_not_listed": [],
+  "known_currencies": [
+   "AUD",
+   "CAD",
+   "CHF",
+   "CNY",
+   "EUR",
+   "GBP",
+   "HKD",
+   "JPY",
+   "SGD",
+   "USD"
+  ],
+  "listed_known_not_intended": [],
+  "listed_unknown_currency": [
+   "FXBRLCAD",
+   "FXIDRCAD",
+   "FXINRCAD",
+   "FXKRWCAD",
+   "FXMXNCAD",
+   "FXMYRCAD",
+   "FXNOKCAD",
+   "FXNZDCAD",
+   "FXPENCAD",
+   "FXPLNCAD",
+   "FXRUBCAD",
+   "FXSARCAD",
+   "FXSEKCAD",
+   "FXTHBCAD",
+   "FXTRYCAD",
+   "FXTWDCAD",
+   "FXVNDCAD",
+   "FXZARCAD"
+  ],
+  "seeded": [
+   "FXAUDCAD",
+   "FXCHFCAD",
+   "FXCNYCAD",
+   "FXEURCAD",
+   "FXGBPCAD",
+   "FXHKDCAD",
+   "FXJPYCAD",
+   "FXSGDCAD",
+   "FXUSDCAD"
+  ],
+  "seeded_differs_from_intended": [],
+  "series": [
+   "FXAUDCAD",
+   "FXBRLCAD",
+   "FXCHFCAD",
+   "FXCNYCAD",
+   "FXEURCAD",
+   "FXGBPCAD",
+   "FXHKDCAD",
+   "FXIDRCAD",
+   "FXINRCAD",
+   "FXJPYCAD",
+   "FXKRWCAD",
+   "FXMXNCAD",
+   "FXMYRCAD",
+   "FXNOKCAD",
+   "FXNZDCAD",
+   "FXPENCAD",
+   "FXPLNCAD",
+   "FXRUBCAD",
+   "FXSARCAD",
+   "FXSEKCAD",
+   "FXSGDCAD",
+   "FXTHBCAD",
+   "FXTRYCAD",
+   "FXTWDCAD",
+   "FXUSDCAD",
+   "FXVNDCAD",
+   "FXZARCAD"
+  ],
+  "sha256": "28bbf38fb7e9579704f9cf127aa87a9e31ff51bfecee8c7b4709b2704a2f152b",
+  "status": 200
+ },
+ "intended_series": [
+  "FXAUDCAD",
+  "FXCHFCAD",
+  "FXCNYCAD",
+  "FXEURCAD",
+  "FXGBPCAD",
+  "FXHKDCAD",
+  "FXJPYCAD",
+  "FXSGDCAD",
+  "FXUSDCAD"
+ ],
+ "note": "Public Bank of Canada Valet data into a local synthetic database; no household data. Intended series and window are stated by this tool, not read from the database.",
+ "notices": [],
+ "plan": [
+  [
+   "AUD",
+   "FXAUDCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "CHF",
+   "FXCHFCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "CNY",
+   "FXCNYCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "EUR",
+   "FXEURCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "GBP",
+   "FXGBPCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "HKD",
+   "FXHKDCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "JPY",
+   "FXJPYCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "SGD",
+   "FXSGDCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ],
+  [
+   "USD",
+   "FXUSDCAD",
+   "2019-12-13",
+   "2019-12-13",
+   "2026-12-18"
+  ]
+ ],
+ "rerun": {
+  "coverage_expected": {
+   "FXAUDCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXCHFCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXCNYCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXEURCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXGBPCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXHKDCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXJPYCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXSGDCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ],
+   "FXUSDCAD": [
+    "2019-05-27",
+    "2026-12-18"
+   ]
+  },
+  "coverage_wrong": [],
+  "csv": {
+   "2019-05-27..2019-12-12": {
+    "bytes": 14507,
+    "content_type": "text/csv; charset=utf-8",
+    "sha256": "3a854ee249dc14077700a2a8d1fb3aff9ba377f5514ca129f88ab8910482d3d2",
+    "status": 200
+   }
+  },
+  "csv_not_recorded": [],
+  "csv_not_recorded_count": 0,
+  "csv_per_series": {
+   "FXAUDCAD": 1887,
+   "FXCHFCAD": 1887,
+   "FXCNYCAD": 1887,
+   "FXEURCAD": 1887,
+   "FXGBPCAD": 1887,
+   "FXHKDCAD": 1887,
+   "FXJPYCAD": 1887,
+   "FXSGDCAD": 1887,
+   "FXUSDCAD": 1887
+  },
+  "csv_values": 16983,
+  "differ": [],
+  "differ_count": 0,
+  "ok": true,
+  "per_series": {
+   "FXAUDCAD": 1887,
+   "FXCHFCAD": 1887,
+   "FXCNYCAD": 1887,
+   "FXEURCAD": 1887,
+   "FXGBPCAD": 1887,
+   "FXHKDCAD": 1887,
+   "FXJPYCAD": 1887,
+   "FXSGDCAD": 1887,
+   "FXUSDCAD": 1887
+  },
+  "quotes_after": 16983,
+  "quotes_before": 15732,
+  "recorded": 16983,
+  "recorded_not_in_csv": [],
+  "recorded_outside_window": [],
+  "revised": 0,
+  "unchanged_known": true,
+  "weekdays_without_publication": [
+   "2019-07-01",
+   "2019-08-05",
+   "2019-09-02",
+   "2019-10-14",
+   "2019-11-11",
+   "2019-12-25",
+   "2019-12-26",
+   "2020-01-01",
+   "2020-02-17",
+   "2020-04-10",
+   "2020-05-18",
+   "2020-07-01",
+   "2020-08-03",
+   "2020-09-07",
+   "2020-10-12",
+   "2020-11-11",
+   "2020-12-25",
+   "2020-12-28",
+   "2021-01-01",
+   "2021-02-15",
+   "2021-04-02",
+   "2021-05-24",
+   "2021-07-01",
+   "2021-08-02",
+   "2021-09-06",
+   "2021-09-30",
+   "2021-10-11",
+   "2021-11-11",
+   "2021-12-27",
+   "2021-12-28",
+   "2022-01-03",
+   "2022-02-21",
+   "2022-04-15",
+   "2022-05-23",
+   "2022-07-01",
+   "2022-08-01",
+   "2022-09-05",
+   "2022-09-30",
+   "2022-10-10",
+   "2022-11-11",
+   "2022-12-26",
+   "2022-12-27",
+   "2023-01-02",
+   "2023-02-20",
+   "2023-04-07",
+   "2023-05-22",
+   "2023-07-03",
+   "2023-08-07",
+   "2023-09-04",
+   "2023-10-02",
+   "2023-10-09",
+   "2023-11-13",
+   "2023-12-25",
+   "2023-12-26",
+   "2024-01-01",
+   "2024-02-19",
+   "2024-03-29",
+   "2024-05-20",
+   "2024-07-01",
+   "2024-08-05",
+   "2024-09-02",
+   "2024-09-30",
+   "2024-10-14",
+   "2024-11-11",
+   "2024-12-25",
+   "2024-12-26",
+   "2025-01-01",
+   "2025-02-17",
+   "2025-04-18",
+   "2025-05-19",
+   "2025-07-01",
+   "2025-08-04",
+   "2025-09-01",
+   "2025-09-30",
+   "2025-10-13",
+   "2025-11-11",
+   "2025-12-25",
+   "2025-12-26",
+   "2026-01-01",
+   "2026-02-16",
+   "2026-04-03",
+   "2026-05-18",
+   "2026-07-01",
+   "2026-08-03",
+   "2026-09-07",
+   "2026-09-30",
+   "2026-10-12",
+   "2026-11-11"
+  ],
+  "window": [
+   "2019-05-27",
+   "2026-12-18"
+  ]
+ },
+ "rerun_ticks": [
+  {
+   "at": "2026-12-21T21:57:43.901Z",
+   "bank": {
+    "bytes": 100224,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "5643",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:43 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 139,
+    "sha256": "5fb6178f5e2927d5364987d33d0396c45b56837ac09202733338b7f4e8978144",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2019-05-27&end_date=2019-12-12"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2019-12-12",
+     "FXCHFCAD": "2019-12-12",
+     "FXCNYCAD": "2019-12-12",
+     "FXEURCAD": "2019-12-12",
+     "FXGBPCAD": "2019-12-12",
+     "FXHKDCAD": "2019-12-12",
+     "FXJPYCAD": "2019-12-12",
+     "FXSGDCAD": "2019-12-12",
+     "FXUSDCAD": "2019-12-12"
+    },
+    "covered_to": "2019-12-12",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2019-12-12",
+    "ledger_version": 13,
+    "observations": 1251,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 1251,
+    "revised": 0,
+    "run_id": "a2db72f7-c55a-4b92-a583-56422c9ffbb6",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2019-05-27&end_date=2019-12-12"
+   },
+   "tick": 1
+  },
+  {
+   "at": "2026-12-21T21:57:43.903Z",
+   "bank": null,
+   "result": {
+    "due": false,
+    "reason": "UP_TO_DATE"
+   },
+   "tick": 2
+  }
+ ],
+ "run_at": "2026-12-21T21:57:22+00:00",
+ "schema_version": "9090",
+ "server": "pg16",
+ "terminal": {
+  "first": {
+   "due": false,
+   "reason": "UP_TO_DATE"
+  },
+  "rerun": {
+   "due": false,
+   "reason": "UP_TO_DATE"
+  }
+ },
+ "ticks": [
+  {
+   "at": "2026-12-21T21:57:28.474Z",
+   "bank": {
+    "bytes": 10403,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "1000",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:28 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 9,
+    "sha256": "7b457b2c4939613d518a993c52de683373d0a0612d0a4886ce3c92a929518961",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2026-12-08&end_date=2026-12-18"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2026-12-18",
+     "FXCHFCAD": "2026-12-18",
+     "FXCNYCAD": "2026-12-18",
+     "FXEURCAD": "2026-12-18",
+     "FXGBPCAD": "2026-12-18",
+     "FXHKDCAD": "2026-12-18",
+     "FXJPYCAD": "2026-12-18",
+     "FXSGDCAD": "2026-12-18",
+     "FXUSDCAD": "2026-12-18"
+    },
+    "covered_to": "2026-12-18",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2026-12-18",
+    "ledger_version": 4,
+    "observations": 81,
+    "outcome": "RECORDED",
+    "reason": "FORWARD",
+    "recorded": 81,
+    "revised": 0,
+    "run_id": "318596ed-294a-4fd6-8f12-25b12d05d32d",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2026-12-08&end_date=2026-12-18"
+   },
+   "tick": 1
+  },
+  {
+   "at": "2026-12-21T21:57:29.997Z",
+   "bank": {
+    "bytes": 176483,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9445",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:28 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 249,
+    "sha256": "0be9c2110f35627ff808b38efa8d5c32d9a8a2eaeef37ca301158ae33a1d291d",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2025-12-06&end_date=2026-12-07"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2026-12-07",
+     "FXCHFCAD": "2026-12-07",
+     "FXCNYCAD": "2026-12-07",
+     "FXEURCAD": "2026-12-07",
+     "FXGBPCAD": "2026-12-07",
+     "FXHKDCAD": "2026-12-07",
+     "FXJPYCAD": "2026-12-07",
+     "FXSGDCAD": "2026-12-07",
+     "FXUSDCAD": "2026-12-07"
+    },
+    "covered_to": "2026-12-07",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2026-12-07",
+    "ledger_version": 5,
+    "observations": 2241,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2241,
+    "revised": 0,
+    "run_id": "5fb2b87d-2f78-4434-873b-307f4368b31d",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2025-12-06&end_date=2026-12-07"
+   },
+   "tick": 2
+  },
+  {
+   "at": "2026-12-21T21:57:31.552Z",
+   "bank": {
+    "bytes": 177867,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9572",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:30 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 251,
+    "sha256": "0322ffc46e05a4dc670f50fd252fdde8fe60d3ca44db07f8e5f6ebeeb0f12eaf",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2024-12-04&end_date=2025-12-05"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2025-12-05",
+     "FXCHFCAD": "2025-12-05",
+     "FXCNYCAD": "2025-12-05",
+     "FXEURCAD": "2025-12-05",
+     "FXGBPCAD": "2025-12-05",
+     "FXHKDCAD": "2025-12-05",
+     "FXJPYCAD": "2025-12-05",
+     "FXSGDCAD": "2025-12-05",
+     "FXUSDCAD": "2025-12-05"
+    },
+    "covered_to": "2025-12-05",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2025-12-05",
+    "ledger_version": 6,
+    "observations": 2259,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2259,
+    "revised": 0,
+    "run_id": "005bc7b1-81d3-4b1d-a331-0191e8e1d479",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2024-12-04&end_date=2025-12-05"
+   },
+   "tick": 3
+  },
+  {
+   "at": "2026-12-21T21:57:33.132Z",
+   "bank": {
+    "bytes": 177175,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9396",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:31 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 250,
+    "sha256": "562b278eabdd97e1773f71810b53902be7f901d2a58bbd12dc502caff4796fa7",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2023-12-03&end_date=2024-12-03"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2024-12-03",
+     "FXCHFCAD": "2024-12-03",
+     "FXCNYCAD": "2024-12-03",
+     "FXEURCAD": "2024-12-03",
+     "FXGBPCAD": "2024-12-03",
+     "FXHKDCAD": "2024-12-03",
+     "FXJPYCAD": "2024-12-03",
+     "FXSGDCAD": "2024-12-03",
+     "FXUSDCAD": "2024-12-03"
+    },
+    "covered_to": "2024-12-03",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2024-12-03",
+    "ledger_version": 7,
+    "observations": 2250,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2250,
+    "revised": 0,
+    "run_id": "cb4e5e40-b99d-45bf-a8b4-2e1e0c3e960b",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2023-12-03&end_date=2024-12-03"
+   },
+   "tick": 4
+  },
+  {
+   "at": "2026-12-21T21:57:34.683Z",
+   "bank": {
+    "bytes": 177087,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9775",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:33 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 250,
+    "sha256": "61b84c0b05a425eb7c2e954feb1c4a80954e3c8aa78a1feceb50668907c398b8",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2022-12-01&end_date=2023-12-02"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2023-12-02",
+     "FXCHFCAD": "2023-12-02",
+     "FXCNYCAD": "2023-12-02",
+     "FXEURCAD": "2023-12-02",
+     "FXGBPCAD": "2023-12-02",
+     "FXHKDCAD": "2023-12-02",
+     "FXJPYCAD": "2023-12-02",
+     "FXSGDCAD": "2023-12-02",
+     "FXUSDCAD": "2023-12-02"
+    },
+    "covered_to": "2023-12-02",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2023-12-01",
+    "ledger_version": 8,
+    "observations": 2250,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2250,
+    "revised": 0,
+    "run_id": "55d9a005-460e-46a0-aec3-c4f836bc4d15",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2022-12-01&end_date=2023-12-02"
+   },
+   "tick": 5
+  },
+  {
+   "at": "2026-12-21T21:57:36.350Z",
+   "bank": {
+    "bytes": 177761,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9900",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:34 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 251,
+    "sha256": "0adce97716b73285062ceae4c012e8682330a603ada47d945ecc017303ccaa78",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2021-11-29&end_date=2022-11-30"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2022-11-30",
+     "FXCHFCAD": "2022-11-30",
+     "FXCNYCAD": "2022-11-30",
+     "FXEURCAD": "2022-11-30",
+     "FXGBPCAD": "2022-11-30",
+     "FXHKDCAD": "2022-11-30",
+     "FXJPYCAD": "2022-11-30",
+     "FXSGDCAD": "2022-11-30",
+     "FXUSDCAD": "2022-11-30"
+    },
+    "covered_to": "2022-11-30",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2022-11-30",
+    "ledger_version": 9,
+    "observations": 2259,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2259,
+    "revised": 0,
+    "run_id": "99fbc178-7e74-4a67-a223-770a69b50b05",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2021-11-29&end_date=2022-11-30"
+   },
+   "tick": 6
+  },
+  {
+   "at": "2026-12-21T21:57:37.869Z",
+   "bank": {
+    "bytes": 176234,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9591",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:36 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 249,
+    "sha256": "b7f3ca8430111bae2e5f4a3bcd19b30df55b5ebe15afde8a3cf52737c9b0d329",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2020-11-27&end_date=2021-11-28"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2021-11-28",
+     "FXCHFCAD": "2021-11-28",
+     "FXCNYCAD": "2021-11-28",
+     "FXEURCAD": "2021-11-28",
+     "FXGBPCAD": "2021-11-28",
+     "FXHKDCAD": "2021-11-28",
+     "FXJPYCAD": "2021-11-28",
+     "FXSGDCAD": "2021-11-28",
+     "FXUSDCAD": "2021-11-28"
+    },
+    "covered_to": "2021-11-28",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2021-11-26",
+    "ledger_version": 10,
+    "observations": 2241,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2241,
+    "revised": 0,
+    "run_id": "1c605541-5093-46f3-bbb6-2604101de61e",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2020-11-27&end_date=2021-11-28"
+   },
+   "tick": 7
+  },
+  {
+   "at": "2026-12-21T21:57:39.285Z",
+   "bank": {
+    "bytes": 169324,
+    "headers": {
+     "cache-control": "max-age=30",
+     "content-length": "9452",
+     "content-type": "application/json; charset=utf-8",
+     "date": "Mon, 21 Dec 2026 21:57:37 GMT"
+    },
+    "keys": [
+     "observations",
+     "seriesDetail",
+     "terms"
+    ],
+    "observations": 239,
+    "sha256": "3579c1ffbce6fcf1e47a7aaaa49321113145fc40bf76b46ff557d3e58d23f915",
+    "status": 200,
+    "units": {
+     "FXAUDCAD": "Canadian dollars per Australian dollar",
+     "FXCHFCAD": "Canadian dollars per Swiss franc",
+     "FXCNYCAD": "Canadian dollars per Chinese renminbi",
+     "FXEURCAD": "Canadian dollars per euro",
+     "FXGBPCAD": "Canadian dollars per UK pound sterling",
+     "FXHKDCAD": "Canadian dollars per Hong Kong dollar",
+     "FXJPYCAD": "Canadian dollars per Japanese yen",
+     "FXSGDCAD": "Canadian dollars per Singapore dollar",
+     "FXUSDCAD": "Canadian dollars per US dollar"
+    },
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2019-12-13&end_date=2020-11-26"
+   },
+   "result": {
+    "coverage": {
+     "FXAUDCAD": "2020-11-26",
+     "FXCHFCAD": "2020-11-26",
+     "FXCNYCAD": "2020-11-26",
+     "FXEURCAD": "2020-11-26",
+     "FXGBPCAD": "2020-11-26",
+     "FXHKDCAD": "2020-11-26",
+     "FXJPYCAD": "2020-11-26",
+     "FXSGDCAD": "2020-11-26",
+     "FXUSDCAD": "2020-11-26"
+    },
+    "covered_to": "2020-11-26",
+    "due": true,
+    "gaps": 0,
+    "latest_date": "2020-11-26",
+    "ledger_version": 11,
+    "observations": 2151,
+    "outcome": "RECORDED",
+    "reason": "BACKFILL",
+    "recorded": 2151,
+    "revised": 0,
+    "run_id": "adfbe6ad-6649-40ae-959e-1ba945095488",
+    "url": "https://www.bankofcanada.ca/valet/observations/FXAUDCAD,FXCHFCAD,FXCNYCAD,FXEURCAD,FXGBPCAD,FXHKDCAD,FXJPYCAD,FXSGDCAD,FXUSDCAD/json?start_date=2019-12-13&end_date=2020-11-26"
+   },
+   "tick": 8
+  },
+  {
+   "at": "2026-12-21T21:57:39.288Z",
+   "bank": null,
+   "result": {
+    "due": false,
+    "reason": "UP_TO_DATE"
+   },
+   "tick": 9
+  }
+ ],
+ "verdict": "PASS"
+}

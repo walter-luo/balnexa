@@ -233,7 +233,8 @@ test('AT-NOAI-06 item 6: F1 table with filter and CSV export (formula-safe); R-B
   assert.doesNotMatch(csv, /\r\n[=+@]/);
   await open(p, 'reports');
   await p.fill('#snap-asof', `${MONTH}-28`);
-  await p.click('form button[type=submit]');
+  const [snapReq] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/api/v1/commands/create_report_snapshot')), p.click('form button[type=submit]')]);
+  assert.equal(snapReq.postDataJSON().language, 'en');           // 9091: the snapshot's document language is the screen's
   await p.waitForFunction(() => /Snapshot .* created/.test(document.querySelector('#status').textContent));
   await p.waitForSelector('main table');
   assert.match(await p.textContent('main table'), /R-BAL/);
@@ -458,13 +459,18 @@ test('AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day 
 test('AT-UI-01 bilingual: 中文 switches every screen label and the document language; identities and amounts unchanged', async () => {
   const p = await page(owner);
   await open(p, 'accounts');
-  const en = await p.textContent('main table tbody');
+  // identities and amounts are the same in both languages; a status cell shows the chosen language (one language at a time)
+  const cells = () => p.$$eval('main table tbody td:not(.st)', (tds) => tds.map((td) => td.textContent));
+  const st = () => p.$$eval('main table tbody td.st', (tds) => tds.map((td) => td.textContent));
+  const en = await cells(), enSt = await st();
+  assert.ok(enSt.includes('ok') && enSt.includes('NO_OPENING'), enSt.join(' '));
   await p.click('#lang');
   await p.waitForFunction(() => document.documentElement.lang === 'zh-Hans');
   await open(p, 'home');
   assert.match(await p.textContent('main h1'), /首页/);
   await open(p, 'accounts');
-  assert.equal(await p.textContent('main table tbody'), en);
+  assert.deepEqual(await cells(), en);
+  assert.deepEqual(await st(), enSt.map((x) => ({ ok: '正常', NO_OPENING: '无期初余额' })[x] ?? x));
   await open(p, 'menu');
   assert.match(await p.textContent('main'), /8\. 与其他项目交接/);
   const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/pwa/public/app/i18n/zh-Hans.json'), 'utf8'));
@@ -1550,7 +1556,12 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
   const found = {};
   const layout = () => {
     const W = document.documentElement.clientWidth, out = [];
-    if (document.documentElement.scrollWidth > W + 1) out.push(`page ${document.documentElement.scrollWidth}>${W}`);
+    if (document.documentElement.scrollWidth > W + 1) {
+      // name the innermost elements that reach past the edge, so a failure says where
+      const wide = [...document.body.querySelectorAll('*')].filter((e) => !e.closest('.scroll') && e.getBoundingClientRect().right > W + 1
+        && ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
+      out.push(`page ${document.documentElement.scrollWidth}>${W} ${wide.slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}:${(e.textContent || '').trim().slice(0, 30)}`).join(' | ')}`);
+    }
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     const name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}:${(e.textContent || e.name || '').trim().slice(0, 20)}`;
     for (const e of document.querySelectorAll('header button, main button, nav a, main input:not([type=radio]):not([type=checkbox]), main select, main textarea, .cta, .tile, main label.radio')) {
@@ -1661,6 +1672,287 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
     }
   }
   assert.deepEqual([...t0.errors, ...s.errors, ...e.errors, ...c.errors], []);
+});
+
+// One language at a time (Owner 2026-12-21: "也包括网页版都应该是二选一，而不是二种语言同时出现"; BR-GEN-2; ChatGPT review of
+// PR #98, P1-3). Every screen, every menu task, the populated result or the error of every query, the signed-out screen and
+// the update notice are read in English and in Chinese, text and accessible attributes alike. Provenance decides what is
+// data: only an element marked class "data" (a name, a note, an amount, an id the household's records hold) is exempt, and
+// a system code the catalog does not name shows the localized "untranslated" marker (class "unknown"), which always fails.
+// In English no Chinese character may appear outside data; in Chinese no English word outside data and the KEEP list.
+const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
+// proper names and codes that are the same in both languages
+const KEEP = new Set(['Balnexa', 'Google', 'Neon', 'Drive', 'Gmail', 'MCP', 'AI', 'API', 'CSV', 'PDF', 'JSON', 'PNG', 'JPEG', 'WebP',
+  'SVG', 'HEIC', 'URL', 'UTC', 'ID', 'OAuth', 'ChatGPT', 'Claude', 'OpenAI', 'Anthropic', 'CRA', 'SIN', 'ITN', 'PIN', 'GIS',
+  'CAD', 'USD', 'CNY', 'HKD', 'EUR', 'GBP', 'JPY', 'MB', 'KB', 'GB', 'GiB', 'MiB', 'TD', 'RBC', 'BMO', 'CIBC', 'HSBC', 'ICBC', 'R-BAL', 'T4',
+  'T5', 'RRSP', 'TFSA', 'FHSA', 'RESP', 'RDSP', 'GIC', 'ETF', 'NOTE_CONFLICT', 'A+', 'A−', 'OCR', 'QR', 'WEBP', 'BAL', 'CA', 'US',
+  'CN', 'TCFO', 'EST', 'EDT', 'CST', 'CDT', 'MST', 'MDT', 'PST', 'PDT', 'AST', 'ADT', 'NST', 'NDT', 'GMT']);
+// the mail folders Balnexa reads are named by the household in Gmail and are shown as named (BR-IN-9)
+const FOLDERS = /@Banking( International)?/g;
+async function langViolations(p, lang) {
+  return p.evaluate(({ lang, keep, fsrc }) => {
+    const CJK = /[\u3400-\u9fff\uf900-\ufaff]/, KEEP = new Set(keep), folders = new RegExp(fsrc, 'g'), out = [];
+    // requirement references (BR-ACC-6, RP-01, BR §4.2) are identifiers, the same in both languages
+    const english = (s) => (s.replace(folders, '').replace(/\b[A-Z]{1,4}(-[A-Z]{2,4})?-\d+\b|\bBR §/g, '').match(/[A-Za-z]{2,}[A-Za-z_]*/g) || []).filter((x) => !KEEP.has(x) && !/^(RP|AT)$/.test(x));
+    const other = (s) => (lang === 'en' ? (CJK.test(s) ? [s.slice(0, 40)] : []) : english(s));
+    const box = (el) => (el.closest('select') || el);          // an option is shown through its list
+    const skip = (el) => el.closest('script, style, template, [hidden], .data') || (box(el).checkVisibility && !box(el).checkVisibility());
+    const picker = (el) => el.closest('#lang, .radio[lang], .radio [lang]');  // names the other language in that language
+    const where = (el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : el.className ? '.' + String(el.className).split(' ')[0] : ''}`;
+    for (const el of document.querySelectorAll('.unknown')) if (!el.closest('[hidden]')) out.push(`untranslated ${where(el)}: ${el.textContent.trim().slice(0, 60)}`);
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const el = n.parentElement, txt = n.textContent.trim();
+      if (!txt || !el || skip(el) || picker(el) || el.closest('.unknown')) continue;
+      const bad = other(txt);
+      if (bad.length) out.push(`text ${where(el)}: ${txt.slice(0, 80)} [${[...new Set(bad)].slice(0, 6).join(' ')}]`);
+    }
+    for (const el of document.body.querySelectorAll('[aria-label], [placeholder], [title], [alt]')) {
+      if (el.closest('script, style, template, [hidden], .data') || picker(el)) continue;
+      for (const a of ['aria-label', 'placeholder', 'title', 'alt']) {
+        const v = el.getAttribute(a);
+        if (!v) continue;
+        const bad = other(v);
+        if (bad.length) out.push(`attr ${a} ${where(el)}: ${v.slice(0, 80)} [${[...new Set(bad)].slice(0, 6).join(' ')}]`);
+      }
+    }
+    const tb = other(document.title);
+    if (tb.length) out.push(`title: ${document.title}`);
+    return out;
+  }, { lang, keep: [...KEEP], fsrc: FOLDERS.source });
+}
+// a query form is filled the way a person would for a quick look: dates in the test month, the first choice of every list
+async function fillQuery(p) {
+  await p.evaluate((m) => {
+    for (const el of document.querySelectorAll('main form.task-form input[type=date]')) el.value = /from|start/.test(el.name) ? `${m}-01` : `${m}-28`;
+    for (const el of document.querySelectorAll('main form.task-form select')) { const o = [...el.options].find((x) => x.value); if (o) el.value = o.value; }
+  }, MONTH);
+}
+// the app writes its own choice once loaded: wait for it, then store the language the next screen loads with
+async function setLang(p, l) {
+  if (!p.url().startsWith(S.base)) await p.goto(`${S.base}/app/`);
+  await p.waitForSelector('main h1');
+  await p.evaluate((x) => localStorage.setItem('bnx.lang', x), l);
+}
+
+test('AT-UI-03 one language at a time: no Chinese on any English screen and no English screen text on any Chinese screen', async () => {
+  // household data in both languages: shown exactly as stored in either view, never as screen text
+  const zhAcc = await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label: '家庭储蓄', currencies: ['CAD'], institution_id: S.info.institution_id });
+  const uf = await S.cmd(owner, 'open_unresolved', { account_currency_id: zhAcc.account_currencies[0].account_currency_id, amount: '-5.00',
+    transaction_date: `${MONTH}-20`, description: 'Synthetic UI-03 debit' });
+  await S.cmd(owner, 'set_unresolved_note', { clearing_item_id: uf.clearing_item_id, note: '问过银行 asked the bank', base_version: 0 });
+  const p = await page(owner);
+  await open(p, 'menu');
+  const tasks = await p.$$eval('a[data-task]', (as) => as.map((a) => a.getAttribute('href').slice(2)));
+  const routes = ['home', 'add', `activity?m=${MONTH}`, `activity?m=${MONTH}&mode=calendar`, 'review', 'reports', 'menu', 'settings', 'setup',
+    'accounts', 'unresolved', ...new Set(tasks)];
+  const found = {}, data = {};
+  for (const lang of ['en', 'zh']) {
+    await setLang(p, lang);
+    for (const r of routes) {
+      try { await open(p, r); } catch { found[`${lang} ${r}`] = ['screen did not load']; continue; }
+      // a query runs with a quick-look input, so that its populated result (or its error message) is read too
+      if (r.startsWith('task/bnx.q_')) {
+        const btn = p.locator('main form.task-form button[type=submit]');
+        if (await btn.count()) {
+          await fillQuery(p);
+          await btn.click();
+          await p.waitForFunction(() => document.querySelector('#res-h') || document.querySelector('#status').textContent.trim(), null, { timeout: 5000 }).catch(() => {});
+          await p.waitForLoadState('networkidle');
+        }
+      }
+      const v = await langViolations(p, lang);
+      if (v.length) found[`${lang} ${r}`] = [...new Set(v)];
+      if (r === 'accounts' || r === 'unresolved') data[`${lang} ${r}`] = await p.$$eval('.data', (es) => es.map((e) => e.textContent));
+    }
+    // an error path: a value the Gateway refuses is named in the chosen language
+    await open(p, 'task/bnx.q_report');
+    await p.fill('main form.task-form details textarea', '{"report_code": "NO-SUCH", "as_of": "2026-02-30"}').catch(() => {});
+    await p.locator('main form.task-form button[type=submit]').click();
+    await p.waitForFunction(() => document.querySelector('#status').textContent.trim(), null, { timeout: 5000 }).catch(() => {});
+    const ev = await langViolations(p, lang);
+    if (ev.length) found[`${lang} error`] = ev;
+  }
+  // the signed-out screen
+  const so = await page(null);
+  for (const lang of ['en', 'zh']) {
+    await so.goto(`${S.base}/app/`); await setLang(so, lang);
+    await so.goto('about:blank'); await so.goto(`${S.base}/app/#/home`); await so.waitForSelector('main h1');
+    const v = await langViolations(so, lang);
+    if (v.length) found[`${lang} signed-out`] = v;
+  }
+  so.context().log.external.length = 0;                        // the signed-out screen's GIS request (asserted in AT-NOAI-01)
+  if (process.env.BNX_LANG_REPORT) fs.writeFileSync(process.env.BNX_LANG_REPORT, JSON.stringify(found, null, 1));
+  assert.deepEqual(found, {});
+  // the household's own text is shown exactly as stored, in both views
+  for (const lang of ['en', 'zh']) {
+    assert.ok(data[`${lang} accounts`].some((x) => x.includes('家庭储蓄')) && data[`${lang} accounts`].some((x) => x.includes('Joint chequing')), `${lang}: account names as stored`);
+    assert.ok(data[`${lang} unresolved`].includes('问过银行 asked the bank'), `${lang}: the note as stored`);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
+test('AT-UI-03b the one-language check fails when it should: a missing translation shows the localized marker and keeps the code; injected text of the other language is caught; a person\'s text equal to a code stays as typed; nested results are localized', async () => {
+  const p = await page(owner);
+  // a Chinese catalog without some entries: never English instead, the marker and the raw code as data
+  await p.route('**/app/i18n/zh-Hans.json', async (route) => {
+    const j = await (await route.fetch()).json();
+    for (const k of ['value.ok', 'field.account', 'word.account', 'taskdesc.bnx.q_report']) delete j[k];
+    await route.fulfill({ json: j });
+  });
+  await setLang(p, 'zh');
+  await open(p, 'accounts');
+  let v = await langViolations(p, 'zh');
+  assert.ok(v.length && v.every((x) => x.startsWith('untranslated')), v.join('\n'));
+  assert.ok(await p.locator('.unknown code.data', { hasText: /^ok$/ }).count() > 0, 'the raw code is kept beside the marker');
+  assert.match(await p.textContent('.unknown'), /未翻译/);
+  await open(p, 'task/bnx.q_report');
+  assert.match(await p.textContent('main p.hint'), /此任务暂无中文说明/);
+  await p.unroute('**/app/i18n/zh-Hans.json');
+  // the detector itself: text and options of the other language outside data are caught; data is not
+  await open(p, 'home');
+  assert.deepEqual(await langViolations(p, 'zh'), []);
+  await p.evaluate(() => {
+    const m = document.querySelector('main');
+    m.insertAdjacentHTML('beforeend', '<dl><dt>账户</dt><dd>Pending</dd></dl><select><option>Approved</option></select><p class="data">Joint chequing</p><button aria-label="Close">×</button>');
+  });
+  v = await langViolations(p, 'zh');
+  for (const s of ['Pending', 'Approved', 'Close']) assert.ok(v.some((x) => x.includes(s)), `caught: ${s}\n${v.join('\n')}`);
+  assert.ok(!v.some((x) => x.includes('Joint chequing')), 'data is not screen text');
+  await setLang(p, 'en');
+  await open(p, 'home');
+  await p.evaluate(() => document.querySelector('main').insertAdjacentHTML('beforeend', '<p>待审核</p><p class="data">家庭储蓄</p>'));
+  v = await langViolations(p, 'en');
+  assert.ok(v.some((x) => x.includes('待审核')) && !v.some((x) => x.includes('家庭储蓄')), v.join('\n'));
+  // provenance, not content: a list of names holding "active" is data; a list of scopes holding "active" is a code;
+  // a status six levels down is still a localized code; a field path from the Gateway is named by its last part
+  await setLang(p, 'zh');
+  await open(p, 'home');
+  const r = await p.evaluate(async () => {
+    const R = await import('/app/js/render.js'), I = await import('/app/js/i18n.js');
+    const el = R.renderDetail({ names: ['active'], scopes: ['active'], items: { lines: { entry: { items: { lines: { status: 'active' } } } } } });
+    el.id = 'probe'; document.querySelector('main').append(el);
+    return { names: el.querySelector('dd').textContent, deep: [...el.querySelectorAll('.code-v')].map((x) => x.textContent),
+      pre: el.querySelectorAll('pre').length, data: [...el.querySelectorAll('.data')].map((x) => x.textContent),
+      path: I.fieldName('$.items[0].amount'), plain: I.label('amount'), err: I.errorText({ code: 'VALIDATION_FAILED', field: '$.items[3].transaction_date' }) };
+  });
+  assert.deepEqual(r.data, ['active'], 'a name that equals a code stays as typed');
+  assert.deepEqual(r.deep, ['有效', '有效'], 'the scope and the nested status are codes');
+  assert.equal(r.pre, 0, 'no raw JSON for a nested result');
+  assert.equal(r.path, r.plain);
+  assert.ok(!/[A-Za-z]{2,}/.test(r.err) && /日期/.test(r.err), r.err);
+  assert.deepEqual(await langViolations(p, 'zh'), []);
+  assert.deepEqual(p.errors.filter((e) => !/bnx i18n/.test(e)), []);
+});
+
+test('AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and description, every input field a Chinese label and every listed value a Chinese name', async () => {
+  const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/pwa/public/app/i18n/zh-Hans.json'), 'utf8'));
+  const cat = (await S.call('/api/v1/catalog', { method: 'GET', cookie: owner })).json.entries.filter((e) => e.channels.includes('pwa') && e.risk_class !== 'RC-PUBLIC');
+  const words = (s) => s.toLowerCase().split('_').filter(Boolean);
+  const miss = [];
+  for (const e of cat) {
+    const fn = e.core_function;
+    if (!zh[`task.${fn}`]) miss.push(`task.${fn}`);
+    const d = (e.description || '').trim();   // a generated "command x" / "query x" placeholder is shown in neither language
+    if (d && !/^(command|query) [a-z0-9_]+$/.test(d) && !zh[`taskdesc.${fn}`]) miss.push(`taskdesc.${fn}`);
+    for (const [k, sch] of Object.entries((e.input_schema && e.input_schema.properties) || {})) {
+      if (!zh[`field.${k}`] && !words(k).every((w) => zh[`word.${w}`])) miss.push(`field.${k} (${fn})`);
+      for (const x of [].concat(sch.enum || [], (sch.items && sch.items.enum) || [])) {
+        if (typeof x === 'boolean' || x === 'true' || x === 'false') continue;
+        if (!zh[`value.${x}`]) miss.push(`value.${x} (${fn}.${k})`);
+      }
+    }
+  }
+  assert.ok(cat.length > 100, `catalog entries: ${cat.length}`);
+  assert.deepEqual([...new Set(miss)], []);
+});
+
+test('AT-UI-05 the Gateway\'s sign-in error page follows the chosen language (cookie from the app, else the browser language); one language only', async () => {
+  const get = async (headers) => { const r = await fetch(`${S.base}/oauth/authorize`, { headers }); return [r.status, await r.text()]; };
+  const [s1, en] = await get({});
+  const [s2, zh] = await get({ cookie: 'bnx_lang=zh' });
+  const [s3, al] = await get({ 'accept-language': 'zh-CN,zh;q=0.9' });
+  const [s4, ck] = await get({ cookie: 'bnx_lang=en', 'accept-language': 'zh-CN' });
+  assert.deepEqual([s1, s2, s3, s4], [400, 400, 400, 400]);
+  assert.match(en, /<html lang="en">/); assert.ok(!CJK.test(en), en);
+  for (const z of [zh, al]) { assert.match(z, /<html lang="zh-Hans">/); assert.match(z, /请求无效/); assert.ok(!/Invalid|required/.test(z), z); }
+  assert.equal(ck, en, 'the app\'s choice wins over the browser language');
+  // the app sets the cookie with the choice
+  const p = await page(owner);
+  await setLang(p, 'zh'); await open(p, 'home');
+  assert.ok((await p.context().cookies()).some((c) => c.name === 'bnx_lang' && c.value === 'zh'));
+  await setLang(p, 'en'); await open(p, 'home');
+  assert.ok((await p.context().cookies()).some((c) => c.name === 'bnx_lang' && c.value === 'en'));
+});
+
+test('AT-UI-06 shell updates (PR #98 review P1-4): one cache per shell; an update installs into a new cache and asks the open page to reload in its language; an interrupted install leaves the old shell whole; offline reopen and both manifests', async () => {
+  const p = await page(owner, { serviceWorkers: 'allow' });
+  await setLang(p, 'zh');
+  await open(p, 'home');
+  await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await p.reload(); await p.waitForSelector('main h1');
+  const keys = () => p.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('bnx-shell')).sort());
+  const k0 = await keys();
+  assert.equal(k0.length, 1);
+  assert.match(k0[0], /^bnx-shell-V\d+\.\d+-R\d+-[0-9a-f]{12}$/);
+  const swSrc = fs.readFileSync(path.join(ROOT, 'apps/pwa/public/app/sw.js'), 'utf8');
+  // a new release is served by the Gateway itself (its static-assets binding), as a deploy would: a browser fetches a worker
+  // script on its own, outside the page's routing
+  const assets0 = S.env.ASSETS;
+  const serve = (suffix, failing) => {
+    const body = swSrc.replace(/(const VERSION = ')([^']+)(')/, `$1$2-${suffix}$3`);
+    S.env.ASSETS = { fetch: async (req) => {
+      const u = new URL(req.url).pathname;
+      if (u === '/app/sw.js') return new Response(body, { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8' } });
+      if (u === failing) return new Response('unavailable', { status: 503 });
+      return assets0.fetch(req);
+    } };
+  };
+  try {
+    // an update: the new worker fills its own cache, takes over, removes the old cache, and the page asks to reload (Chinese)
+    serve('next');
+    await p.evaluate(async () => (await navigator.serviceWorker.getRegistration('/app/')).update());
+    await p.waitForSelector('#update-banner', { timeout: 15000 });
+    assert.match(await p.textContent('#update-banner'), /新版本/);
+    assert.deepEqual(await langViolations(p, 'zh'), []);
+    // the new worker takes the page as it activates, and removes the old cache in its activate step, just after
+    for (let i = 0; i < 50 && (await keys()).includes(k0[0]); i++) await p.waitForTimeout(100);
+    assert.deepEqual(await keys(), [`${k0[0]}-next`]);
+    // an interrupted install (one shell file fails): no half cache, the serving worker and its cache stay
+    serve('broken', '/app/app.css');
+    const state = await p.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/app/');
+      await reg.update().catch(() => {});
+      const w = reg.installing;
+      if (!w) return 'none';
+      return new Promise((res) => { w.addEventListener('statechange', () => { if (['redundant', 'installed', 'activated'].includes(w.state)) res(w.state); }); });
+    });
+    assert.equal(state, 'redundant');
+    assert.deepEqual(await keys(), [`${k0[0]}-next`]);
+  } finally { S.env.ASSETS = assets0; }
+  // offline: the page reopens from the one complete cache, with the manifest of its language; both manifests are kept
+  await p.context().setOffline(true);
+  await p.reload(); await p.waitForSelector('main h1');
+  assert.equal(await p.getAttribute('link[rel=manifest]', 'href'), '/app/manifest.zh-Hans.webmanifest');
+  const man = await p.evaluate(async () => Promise.all(['/app/manifest.webmanifest', '/app/manifest.zh-Hans.webmanifest'].map(async (u) => (await (await fetch(u)).json()).name)));
+  assert.deepEqual(man, ['Balnexa', '账知家']);
+  await p.context().setOffline(false);
+});
+
+test('AT-UI-07 a new report snapshot is saved in the chosen language (Owner 2026-12-21: new snapshots follow the selected language; 9091)', async () => {
+  const p = await page(owner);
+  const made = {};
+  for (const l of ['zh', 'en']) {
+    await setLang(p, l);
+    await open(p, 'reports');
+    await p.fill('#snap-asof', `${MONTH}-28`);
+    const isSnap = (r) => r.url().endsWith('/api/v1/commands/create_report_snapshot');
+    const [req, res] = await Promise.all([p.waitForRequest(isSnap), p.waitForResponse(isSnap), p.click('#snap-asof >> xpath=ancestor::form//button[@type="submit"]')]);
+    const j = await res.json();
+    made[l] = [req.postDataJSON().language, res.status(), j.language ?? (j.result && j.result.language)];
+  }
+  assert.deepEqual(made, { zh: ['zh', 200, 'zh'], en: ['en', 200, 'en'] });
+  assert.deepEqual(p.errors, []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {

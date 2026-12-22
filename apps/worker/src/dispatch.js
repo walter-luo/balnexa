@@ -80,7 +80,95 @@ export async function dispatch(env, nowMs = Date.now()) {
   await env.KV.put('bnx:drained', String(st.drained_generation));
   const recurring = decision.backstop ? await recurringTick(env.db, nowMs) : null;
   const backup = decision.backstop ? await backupWatch(env.db, nowMs) : null;
-  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup, watch };
+  const fx = decision.backstop && env.BNX_FX_FEED === 'on' ? await fxFeedTick(env.db, nowMs, env.fxFetch) : null;   // CR-10
+  return { ...decision, neon: true, processed, deferred, status: st, recurring, backup, watch, fx };
+}
+
+// BR V2.2 CR-10 (9090; BR-ACC-7, AT-BR-S38): the Bank of Canada daily reference rates. On backstop ticks only and only
+// where the instance's configuration sets BNX_FX_FEED = "on" (wrangler.template.toml; test environments leave it unset):
+// the database says whether a download is due and what to ask for; this Worker makes at most one request to the Valet API
+// and hands the HTTP status and the body text, unparsed, to bnx.wrk_record_fx_feed, which validates and records it
+// all-or-nothing (the Worker spends no CPU on the response). Network failures are recorded as FAILED runs; any other
+// failure is logged and the next backstop tick tries again. Valet needs no key and has no cost (checked 2026-12-21).
+// The request carries the claim the database made for it (claim_id); it is passed back unchanged. On a database without 9090
+// (this Worker deployed first, as the release requires) the due call fails, the tick reports the error and the other jobs of
+// the tick have already run.
+export const FX_FEED_BASE = 'https://www.bankofcanada.ca/valet/observations/';
+export const FX_FEED_TIMEOUT_MS = 15000;
+export const FX_FEED_MAX_BYTES = 2000000;
+
+export function fxFeedUrl(rq) {
+  const series = rq && Array.isArray(rq.series) ? rq.series : [];
+  const day = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+  if (!series.length || series.length > 30 || !series.every((s) => /^FX[A-Z]{3}CAD$/.test(s)) || !day.test(rq.start_date) || !day.test(rq.end_date)) {
+    throw new Error('FX_FEED_REQUEST_INVALID');
+  }
+  return `${FX_FEED_BASE}${series.join(',')}/json?start_date=${rq.start_date}&end_date=${rq.end_date}`;
+}
+
+// The body as text, or null once more than `max` bytes arrive (the rest is never read): the limit counts bytes as they stream
+// in, whatever the declared length (a chunked answer declares none) and however many bytes a character takes. Invalid UTF-8
+// becomes U+FFFD and the database refuses it as JSON or as a value.
+export async function readLimited(res, max) {
+  const body = res.body;
+  if (body && typeof body.getReader === 'function') {
+    const reader = body.getReader();
+    const parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      parts.push(value);
+    }
+    const all = new Uint8Array(n);
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.byteLength; }
+    return new TextDecoder('utf-8').decode(all);
+  }
+  const text = await res.text();                        // no stream (a test double): the same limit in bytes
+  return new TextEncoder().encode(text).byteLength > max ? null : text;
+}
+
+async function cancelBody(res) {
+  if (res && res.body && typeof res.body.cancel === 'function') await res.body.cancel().catch(() => {});
+}
+
+export async function fxFeedTick(db, nowMs, fetchImpl) {
+  const get = typeof fetchImpl === 'function' ? fetchImpl : globalThis.fetch;
+  try {
+    const started = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const due = await db.one('bnx_worker', 'select bnx.wrk_fx_feed_due($1::jsonb) r', [JSON.stringify({ now })]);
+    if (!due || due.due !== true) return { due: false, reason: due && due.reason };
+    const url = fxFeedUrl(due.request);
+    const rec = { now, request: due.request };
+    try {
+      const res = await get(url, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'manual',
+                                   signal: AbortSignal.timeout(FX_FEED_TIMEOUT_MS) });
+      rec.http_status = res.status;
+      if (res.status === 200) {
+        const declared = Number(res.headers && res.headers.get ? res.headers.get('content-length') : 0) || 0;
+        if (declared > FX_FEED_MAX_BYTES) await cancelBody(res);  // declared too large: never read, cancelled
+        const text = declared > FX_FEED_MAX_BYTES ? null : await readLimited(res, FX_FEED_MAX_BYTES);
+        if (text === null) rec.error = 'BODY_TOO_LARGE'; else rec.body = text;
+      } else {
+        await cancelBody(res);                            // the body of a refused status is never read, and is cancelled
+      }
+    } catch (e) {
+      rec.error = e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'TIMEOUT' : 'FETCH_FAILED';
+    }
+    // the time of recording, not of the tick (the claim expires; a late answer is refused by the database)
+    rec.now = new Date(nowMs + Math.max(0, Date.now() - started)).toISOString();
+    const out = await db.one('bnx_worker', 'select bnx.wrk_record_fx_feed($1::jsonb) r', [JSON.stringify(rec)]);
+    return { due: true, reason: due.reason, url, ...out };
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 200) };
+  }
 }
 
 // WP13 (9086; BR-BKP-2, AT-BR-QUEUE): on every tick that reads the database, before claiming. A backstop tick more than one

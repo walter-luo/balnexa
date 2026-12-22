@@ -10,7 +10,7 @@ import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
 import { evaluate } from '../../apps/worker/src/binding.js';
 import { jwksResolver, verifyGoogleIdToken, verifyGithubJobToken, GITHUB_ISSUER, AuthError } from '../../apps/worker/src/jwt.js';
-import { dispatch, handleItem, KINDS, DEFER, isBackstopTick } from '../../apps/worker/src/dispatch.js';
+import { dispatch, handleItem, KINDS, DEFER, isBackstopTick, fxFeedTick, fxFeedUrl, readLimited, FX_FEED_BASE, FX_FEED_MAX_BYTES } from '../../apps/worker/src/dispatch.js';
 import { RELEASE } from '../../apps/worker/src/release.js';
 import * as mcp from '../../apps/worker/src/mcp.js';
 import * as oauth from '../../apps/worker/src/oauth.js';
@@ -180,6 +180,141 @@ test('UT-DISPATCH-03 the dispatch watch runs before any claim on every tick that
   assert.equal(failed.r.neon, true);
   assert.match(failed.r.watch.error, /boom/);
   assert.ok(failed.names.includes('wrk_claim'), 'a failed watch never blocks the work');
+});
+
+test('UT-FXFEED-01 Bank of Canada download (CR-10): opt-in, backstop only, one request built from the claimed due answer, body passed unparsed, byte limit while streaming, failures mapped, older schema (9090)', async () => {
+  const rq = { series: ['FXEURCAD', 'FXUSDCAD'], start_date: '2026-02-01', end_date: '2026-02-11', expected_date: '2026-02-11',
+               claim_id: '6f1d2c3b-4a59-4e8f-9b0a-1c2d3e4f5a6b' };
+  assert.equal(fxFeedUrl(rq), `${FX_FEED_BASE}FXEURCAD,FXUSDCAD/json?start_date=2026-02-01&end_date=2026-02-11`);
+  assert.equal(FX_FEED_BASE, 'https://www.bankofcanada.ca/valet/observations/');
+  for (const bad of [{ ...rq, series: [] }, { ...rq, series: ['FXUSDCAD/../x'] }, { ...rq, series: ['fxusdcad'] }, { ...rq, start_date: '2026-2-1' },
+                     { ...rq, end_date: '2026-02-11&x=1' }, { ...rq, series: Array(31).fill('FXUSDCAD') }, null]) {
+    assert.throws(() => fxFeedUrl(bad), /FX_FEED_REQUEST_INVALID/);
+  }
+  // a database that answers due / record and keeps what it was given
+  const fakeDb = (due) => {
+    const calls = [];
+    return { calls, async one(role, sql, params) {
+      const fn = sql.replace(/^select bnx\.([a-z_]+).*$/s, '$1');
+      calls.push([role, fn, params && params[0] ? JSON.parse(params[0]) : null]);
+      if (fn === 'wrk_fx_feed_due') return due;
+      if (fn === 'wrk_record_fx_feed') return { outcome: 'RECORDED', recorded: 1 };
+      return null;
+    } };
+  };
+  const res = (status, text, headers = {}) => ({ status, headers: new Map(Object.entries(headers)), text: async () => text });
+  const now = new Date('2026-02-12T00:00:00Z').getTime();
+  const fetched = [];
+  const okFetch = async (url, init) => { fetched.push([url, init.method, init.redirect, init.headers.accept, !!init.signal]); return res(200, '{"observations":[]}'); };
+  // not due: no request at all
+  let db = fakeDb({ due: false, reason: 'UP_TO_DATE' });
+  assert.deepEqual(await fxFeedTick(db, now, okFetch), { due: false, reason: 'UP_TO_DATE' });
+  assert.deepEqual([fetched.length, db.calls.map((c) => c[1])], [0, ['wrk_fx_feed_due']]);
+  assert.deepEqual(db.calls[0], ['bnx_worker', 'wrk_fx_feed_due', { now: '2026-02-12T00:00:00.000Z' }]);
+  // due: exactly one GET, body text handed over as it came
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  const out = await fxFeedTick(db, now, okFetch);
+  assert.equal(out.outcome, 'RECORDED');
+  assert.deepEqual(fetched, [[fxFeedUrl(rq), 'GET', 'manual', 'application/json', true]]);
+  // the record carries the time of recording (the tick time plus the real time elapsed), never earlier than the claim
+  const recNow = (call) => { const { now: t, ...rest } = call[2]; const ms = Date.parse(t) - now; assert.ok(ms >= 0 && ms < 5000, `record time ${t}`); return rest; };
+  assert.deepEqual([db.calls[1][0], db.calls[1][1], recNow(db.calls[1])], ['bnx_worker', 'wrk_record_fx_feed', { request: rq, http_status: 200, body: '{"observations":[]}' }]);
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  await fxFeedTick(db, now, async (u, i) => { await new Promise((r) => setTimeout(r, 120)); return okFetch(u, i); });
+  assert.ok(Date.parse(db.calls[1][2].now) - now >= 100, 'a slow answer is recorded at its own time, not the tick time');
+  fetched.length = 1;
+  // failures: HTTP status (no body), redirect, timeout, network error, oversize (declared and actual); never a second request
+  const cases = [
+    [async () => res(503, 'down'), { http_status: 503 }],
+    [async () => res(301, ''), { http_status: 301 }],
+    [async () => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; }, { error: 'TIMEOUT' }],
+    [async () => { throw new TypeError('network'); }, { error: 'FETCH_FAILED' }],
+    [async () => res(200, 'x', { 'content-length': String(FX_FEED_MAX_BYTES + 1) }), { http_status: 200, error: 'BODY_TOO_LARGE' }],
+    [async () => res(200, 'x'.repeat(FX_FEED_MAX_BYTES + 1)), { http_status: 200, error: 'BODY_TOO_LARGE' }],
+  ];
+  for (const [f, want] of cases) {
+    db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+    await fxFeedTick(db, now, f);
+    const rec = db.calls.filter((c) => c[1] === 'wrk_record_fx_feed');
+    assert.equal(rec.length, 1);
+    assert.deepEqual(recNow(rec[0]), { request: rq, ...want });
+  }
+  // the byte limit while streaming (a chunked answer declares no length; a character can take several bytes)
+  const chunked = (parts) => {
+    let read = 0, cancelled = false;
+    const body = { getReader: () => ({ read: async () => (read < parts.length ? { done: false, value: parts[read++] } : { done: true }),
+                                         cancel: async () => { cancelled = true; } }),
+                   cancel: async () => { cancelled = true; } };
+    return { r: { status: 200, headers: new Map(), body, text: async () => { throw new Error('text() must not be used'); } },
+             state: () => [read, cancelled] };
+  };
+  const enc = new TextEncoder();
+  const MB = 500000;
+  let c = chunked([enc.encode('a'.repeat(MB)), enc.encode('b'.repeat(MB)), enc.encode('c'.repeat(MB)), enc.encode('d'.repeat(MB)),
+                   enc.encode('e'), enc.encode('f'.repeat(MB))]);
+  assert.equal(await readLimited(c.r, FX_FEED_MAX_BYTES), null);
+  assert.deepEqual(c.state(), [5, true], 'reading stops at the first byte over the limit and the stream is cancelled');
+  c = chunked([enc.encode('é'.repeat(FX_FEED_MAX_BYTES / 2))]);
+  assert.equal((await readLimited(c.r, FX_FEED_MAX_BYTES)).length, FX_FEED_MAX_BYTES / 2, 'exactly the limit in bytes passes');
+  c = chunked([enc.encode('é'.repeat(FX_FEED_MAX_BYTES / 2)), enc.encode('é')]);
+  assert.equal(await readLimited(c.r, FX_FEED_MAX_BYTES), null, 'one two-byte character over: refused though the text is short');
+  const bytes = enc.encode('{"d":"é"}');
+  c = chunked([bytes.slice(0, 7), bytes.slice(7)]);         // a character split across chunks
+  assert.equal(await readLimited(c.r, FX_FEED_MAX_BYTES), '{"d":"é"}');
+  assert.equal(await readLimited(res(200, 'é'.repeat(FX_FEED_MAX_BYTES / 2 + 1)), FX_FEED_MAX_BYTES), null, 'a text double counts bytes too');
+  for (const parts of [[enc.encode('x'.repeat(FX_FEED_MAX_BYTES + 1))], [enc.encode('é'.repeat(FX_FEED_MAX_BYTES / 2)), enc.encode('é')]]) {
+    db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+    await fxFeedTick(db, now, async () => chunked(parts).r);
+    assert.deepEqual(recNow(db.calls.filter((x) => x[1] === 'wrk_record_fx_feed')[0]), { request: rq, http_status: 200, error: 'BODY_TOO_LARGE' });
+  }
+  // a refused status: the body is cancelled, never read
+  c = chunked([enc.encode('down')]);
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  await fxFeedTick(db, now, async () => ({ ...c.r, status: 503 }));
+  assert.deepEqual(c.state(), [0, true], 'a refused status: nothing read, the body cancelled');
+  // a declared length over the limit: nothing read, the body cancelled
+  c = chunked([enc.encode('x')]);
+  db = fakeDb({ due: true, reason: 'FORWARD', request: rq });
+  await fxFeedTick(db, now, async () => ({ ...c.r, headers: new Map([['content-length', String(FX_FEED_MAX_BYTES + 1)]]) }));
+  assert.deepEqual(c.state(), [0, true], 'a declared oversize body: nothing read, the body cancelled');
+  assert.deepEqual(recNow(db.calls.filter((x) => x[1] === 'wrk_record_fx_feed')[0]), { request: rq, http_status: 200, error: 'BODY_TOO_LARGE' });
+  // a malformed due answer never reaches the network; a database failure is reported, not thrown
+  db = fakeDb({ due: true, request: { ...rq, series: ['FXUSDCAD,../'] } });
+  assert.match((await fxFeedTick(db, now, okFetch)).error, /FX_FEED_REQUEST_INVALID/);
+  assert.equal(fetched.length, 1);
+  assert.match((await fxFeedTick({ one: async () => { throw new Error('db down'); } }, now, okFetch)).error, /db down/);
+  // the dispatcher: only on backstop ticks and only when the instance set BNX_FX_FEED = "on"
+  const run = async (iso, flag) => {
+    const d = mockDb([]);
+    const one = d.one;
+    d.one = async (role, sql, params) => (sql.includes('wrk_fx_feed_due') ? (d.calls.push([role, 'wrk_fx_feed_due', params]), { due: false, reason: 'UP_TO_DATE' }) : one(role, sql, params));
+    const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+    const env = { db: d, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) }, fxFetch: okFetch };
+    if (flag) env.BNX_FX_FEED = flag;
+    const r = await dispatch(env, new Date(iso).getTime());
+    return [r.fx, d.calls.filter((c) => c[1] === 'wrk_fx_feed_due').length];
+  };
+  assert.deepEqual(await run('2026-11-01T06:02:00Z'), [null, 0], 'unset: off (test environments)');
+  assert.deepEqual(await run('2026-11-01T06:02:00Z', 'off'), [null, 0]);
+  assert.deepEqual(await run('2026-10-30T13:20:00Z', 'on'), [null, 0], 'a hinted tick never downloads');
+  assert.deepEqual(await run('2026-11-01T06:02:00Z', 'on'), [{ due: false, reason: 'UP_TO_DATE' }, 1]);
+  assert.equal(fetched.length, 1);
+  // this Worker on a database without 9090 (deployed first, as the release requires): the tick reports the missing function
+  // and every other job of the backstop tick has run
+  const d = mockDb([{ id: 9, kind: 'staging.promote', payload: { staging_id: 'x' } }]);
+  const one = d.one;
+  d.one = async (role, sql, params) => {
+    if (sql.includes('wrk_fx_feed_due')) throw new Error('function bnx.wrk_fx_feed_due(jsonb) does not exist');
+    return one(role, sql, params);
+  };
+  const kv = new Map([['bnx:hint', '1'], ['bnx:drained', '0']]);
+  const r = await dispatch({ db: d, KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, String(v)) }, fxFetch: okFetch,
+                             BNX_FX_FEED: 'on' }, new Date('2026-11-01T06:02:00Z').getTime());
+  assert.match(r.fx.error, /wrk_fx_feed_due\(jsonb\) does not exist/);
+  assert.equal(r.processed, 1);
+  const fns = d.calls.map((x) => x[1]);
+  for (const f of ['wrk_dispatch_watch', 'wrk_complete', 'wrk_queue_status', 'wrk_recurring_tick', 'wrk_backup_watch']) assert.ok(fns.includes(f), f);
+  assert.equal(fetched.length, 1, 'nothing fetched');
 });
 
 test('UT-EXEC-SCHEMA-01 completion schemas per (job kind, staging kind) load and reject wrong shapes (UA §9.2; CORE-8)', async () => {

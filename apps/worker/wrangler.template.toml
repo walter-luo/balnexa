@@ -31,6 +31,8 @@ BNX_CONFIG_DIGEST = "@@CONFIG_DIGEST@@"
 BNX_INSTALL_PROBE = "@@INSTALL_PROBE@@"
 BNX_DATA_CLASS = "@@DATA_CLASS@@"
 DCR_LIMIT_PER_DAY = "10"
+# BR V2.2 CR-10: download the Bank of Canada daily reference rates on backstop ticks (apps/worker/src/dispatch.js)
+BNX_FX_FEED = "on"
 
 [vars.BNX_MODULES]
 Canada = "@@MOD_CANADA@@"

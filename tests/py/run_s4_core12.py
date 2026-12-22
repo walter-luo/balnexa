@@ -66,7 +66,7 @@ def world(server, db):
           receivable_account_currency_id=H.rec["account_currency_id"], payable_account_currency_id=H.pay["account_currency_id"], evidence_ref=EVID)
     H.cmd(H.owner, "record_ownership", account_id=H.acc, events=[{"party_id": H.lender, "kind": "legal_owner", "event": "set", "share": "100",
                                                                    "effective_from": "2025-01-01"}])
-    H.cmd(H.owner, "record_fx_quote", base="CAD", quote="USD", as_of="2026-01-31", rate="0.75", quality="REFERENCE", source="Synthetic reference feed")
+    H.bank_rate("USD", "2026-01-31", "1.3333333333")     # CR-10 decision B: Bank USD->CAD; CAD->USD is 1/rate = 0.7500000000 at 10 decimals
     return H
 
 
