@@ -25,6 +25,17 @@
 --       a tax allocation of the taxpayer; the reader's own accounts still bound it.
 --       Correction: a transaction that explains Unresolved Funds without an account line is no longer left out of any drill-down
 --       (the rows of RP-07 and others named it, the drill-down did not show it).
+--   Corrections of Unresolved Funds (older than this change; found by its tests):
+--       MODIFY bnx.insert_journal (9063): an explanation into a category can be undone (it was refused, NO_ACCOUNT_LINE).
+--       MODIFY bnx.rpt_journal_visible (9063), bnx.rpt_jvis (9076), NEW bnx.journal_unresolved_acs: reports show the reversal of
+--       such an explanation wherever they show the explanation, so an undone one adds nothing.
+--       MODIFY bnx.cmd_correct_transaction (9051): refuses an explanation (undo it instead: the plain correction left the money
+--       in Unresolved Funds with no open item), the movement that opened an item something explains, and a replacement that
+--       puts money into Unresolved Funds without an item.
+--       MODIFY bnx.clearing_item_journals (9063): a corrected opening movement closes its item (it stayed open).
+--       MODIFY bnx.snapshot_status_reasons: every saved report that depends on the ledger is stale once Unresolved Funds were
+--       explained into a category, or such an explanation was undone, in its period (LEDGER_CHANGED_IN_SCOPE,
+--       BACKDATED_CORRECTION). Account balances (R-BAL) do not depend on it.
 --   MODIFY the output schema of bnx.q_f1_balances (9036): a holder may have the kind tax_allocation, which the report returns
 --       since 9070; without it the Gateway refused fin.reports.f1 for a household with a recorded tax allocation.
 --   MODIFY bnx.snapshot_status_reasons (9090): reason TAX_TAG_CHANGED for a report that depends on tags; its ledger checks also
@@ -565,6 +576,141 @@ begin
     'evidence_refs', '[]'::jsonb);
 end $function$;
 
+-- ---------- Unresolved Funds: undoing and correcting an explanation ----------
+-- the account-currencies of the Unresolved Funds items that a journal explains, or whose explanation it reverses
+create function bnx.journal_unresolved_acs(p_j uuid) returns setof uuid
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select c.account_currency_id from bnx.clearing_item_event e join bnx.clearing_item c on c.id = e.clearing_item_id
+   where e.resolved_by_journal = p_j
+      or e.resolved_by_journal = (select x.original_journal_id from bnx.journal_correction x where x.reversal_journal_id = p_j)
+$$;
+
+-- journals of one item: the one that opened it, its reversal when it was corrected, and every journal an event of the item names
+create or replace function bnx.clearing_item_journals(p_item uuid) returns setof uuid
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select c.opened_journal from bnx.clearing_item c where c.id = p_item
+  union
+  select x.reversal_journal_id from bnx.clearing_item c join bnx.journal_correction x on x.original_journal_id = c.opened_journal   -- 9093
+   where c.id = p_item
+  union
+  select e.resolved_by_journal from bnx.clearing_item_event e where e.clearing_item_id = p_item and e.resolved_by_journal is not null
+$$;
+
+create or replace function bnx.insert_journal(a bnx.actor, p_v bigint, p_batch uuid, p_type text, p_tdate date, p_pdate date,
+  p_desc text, p_lines jsonb, p_orig_amount numeric, p_orig_currency text, p_rate numeric, p_plan uuid) returns uuid
+language plpgsql set search_path = pg_catalog, pg_temp as $$
+declare j uuid := gen_random_uuid(); l jsonb; la record; n_ac int := 0; ac uuid; anc bnx.opening_anchor_version;
+        n_clr int := 0;
+begin
+  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) < 2 or jsonb_array_length(p_lines) > 200 then
+    perform bnx.fail('VALIDATION_FAILED', 'P0422', 'lines');
+  end if;
+  insert into bnx.journal_entry(id, economic_type, transaction_date, posting_date, posting_date_status, description,
+    original_amount, original_currency, settled_rate, ledger_version, posting_batch_id, approval_plan_id, origin_channel,
+    created_by_member, confirmed_by_member, created_via_connection)
+  values (j, p_type::bnx.economic_type, p_tdate, coalesce(p_pdate, p_tdate), 'estimated', p_desc, p_orig_amount, p_orig_currency,
+    p_rate, case when p_batch is null then p_v end, p_batch, p_plan, case when p_batch is null then 'pwa' else 'plan' end,
+    a.member_id, a.member_id, a.connection_id);
+  for l in select * from jsonb_array_elements(p_lines) loop
+    select la2.id, la2.kind, la2.currency, ac2.id acid into la
+      from bnx.ledger_account la2 left join bnx.account_currency ac2 on ac2.ledger_account_id = la2.id
+     where la2.id = (l->>'ledger_account_id')::uuid;
+    if not found then perform bnx.fail('LEDGER_ACCOUNT_NOT_FOUND', 'P0422'); end if;
+    if la.acid is not null then
+      if p_batch is null and not bnx.actor_can_post(a, la.acid) then perform bnx.fail('NOT_POSTABLE', 'P0403'); end if;
+      anc := bnx.anchor_at(la.acid, 9223372036854775807);
+      if anc.id is not null and coalesce(p_pdate, p_tdate) < anc.anchor_date and p_type <> 'opening_balance' then
+        perform bnx.fail('POSTINGS_BEFORE_ANCHOR', 'P0422');
+      end if;
+      n_ac := n_ac + 1;
+    elsif la.kind = 'clearing' then n_clr := n_clr + 1;
+    elsif la.kind not in ('income','expense','fx_trading','clearing') and p_type <> 'opening_balance' then
+      perform bnx.fail('LEDGER_ACCOUNT_NOT_POSTABLE', 'P0403');
+    end if;
+    insert into bnx.journal_line(id, journal_id, ledger_account_id, currency, amount)
+    values (gen_random_uuid(), j, la.id, l->>'currency', bnx.dec(l, 'amount'));
+  end loop;
+  -- 9063: a clearing resolution into an income or expense category reclassifies money that already moved on an account
+  -- (economic_type_rule 'C(-/+), ... or X/I reclassification', 9008); it and its reversal (9093) are the journals with no
+  -- account line
+  if n_ac = 0 and not (p_type in ('clearing_resolution', 'correction_reversal') and n_clr > 0) then                         -- 9093
+    perform bnx.fail('NO_ACCOUNT_LINE', 'P0422'); end if;
+  perform bnx.assert_journal_complete(j);
+  return j;
+end $$;
+
+-- a journal with no account line follows the item it explains; so does its reversal
+create or replace function bnx.rpt_journal_visible(a bnx.actor, p_journal uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select case when exists (select 1 from bnx.journal_line jl join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
+                            where jl.journal_id = p_journal)
+    then not exists (select 1 from bnx.journal_line jl join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
+                      where jl.journal_id = p_journal and ac.id not in (select bnx.actor_visible_acs(a)))
+    else exists (select 1 from bnx.journal_unresolved_acs(p_journal) x where x in (select bnx.actor_visible_acs(a)))           -- 9093
+  end
+$$;
+
+create or replace function bnx.rpt_jvis(p_j uuid, p_vis uuid[], p_sc uuid[]) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select case when exists (select 1 from bnx.journal_line jl join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
+                            where jl.journal_id = p_j)
+    then not exists (select 1 from bnx.journal_line jl join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
+                      where jl.journal_id = p_j and not ac.id = any(p_vis))
+     and exists (select 1 from bnx.journal_line jl join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
+                  where jl.journal_id = p_j and ac.id = any(p_sc))
+    else exists (select 1 from bnx.journal_unresolved_acs(p_j) x where x = any(p_sc))                                         -- 9093
+  end
+$$;
+
+create or replace function bnx.cmd_correct_transaction(cred jsonb, cmd jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a bnx.actor := bnx.resolve_actor(cred); rc jsonb; v bigint; o record; rj uuid; nj uuid; lines jsonb; ac uuid;
+        et text;
+begin
+  perform bnx.require(a, 2);
+  rc := bnx.idem_begin(a, 'correct_transaction', cmd); if rc is not null then return rc; end if;
+  select je.* into o from bnx.journal_entry je join bnx.visible_at(9223372036854775807) vv on vv.journal_id = je.id
+   where je.id = (cmd->>'journal_id')::uuid;
+  if not found or o.economic_type in ('correction_reversal','opening_balance') then perform bnx.fail('NOT_CORRECTABLE', 'P0422'); end if;
+  for ac in select ac2.id from bnx.journal_line jl join bnx.account_currency ac2 on ac2.ledger_account_id = jl.ledger_account_id
+             where jl.journal_id = o.id loop
+    if not bnx.actor_can_post(a, ac) then perform bnx.fail('NOT_POSTABLE', 'P0403'); end if;
+  end loop;
+  if exists (select 1 from bnx.journal_correction where original_journal_id = o.id) then perform bnx.fail('ALREADY_CORRECTED', 'P0409'); end if;
+  -- 9093: an explanation of Unresolved Funds is undone with cmd_reverse_unresolved_resolution, which opens the item again;
+  --       the movement that opened an item is corrected only while nothing explains the item
+  if exists (select 1 from bnx.clearing_item_event e join bnx.clearing_item c on c.id = e.clearing_item_id
+              where e.event in ('resolved', 'partially_resolved') and (e.resolved_by_journal = o.id
+                    or (c.opened_journal = o.id and (e.event = 'resolved' or not exists
+                        (select 1 from bnx.journal_correction x where x.original_journal_id = e.resolved_by_journal))))) then
+    perform bnx.fail('NOT_CORRECTABLE', 'P0422', 'unresolved_funds'); end if;
+  v := bnx.next_version();
+  select jsonb_agg(jsonb_build_object('ledger_account_id', ledger_account_id, 'currency', currency, 'amount', (-amount)::text))
+    into lines from bnx.journal_line where journal_id = o.id;
+  rj := bnx.insert_journal(a, v, null, 'correction_reversal', o.transaction_date, bnx.effective_posting_date(o.id, v),
+          'Reversal: ' || o.description, lines, null, null, null, null);
+  if cmd ? 'replacement' then
+    -- ISS-022: the replacement may carry its own type (the original's type is kept when none is given)
+    et := coalesce(nullif(cmd->'replacement'->>'economic_type', ''), 'correction_replacement');
+    if et in ('opening_balance', 'correction_reversal', 'interledger_transfer', 'clearing_resolution')
+       or not exists (select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid
+                       where t.typname = 'economic_type' and e.enumlabel = et) then
+      perform bnx.fail('VALIDATION_FAILED', 'P0422', 'replacement.economic_type'); end if;
+    -- 9093: money enters Unresolved Funds only with an item (cmd_open_unresolved), so that none is left there unseen
+    if exists (select 1 from jsonb_array_elements(case when jsonb_typeof(cmd->'replacement'->'lines') = 'array'
+                                                       then cmd->'replacement'->'lines' else '[]' end) l
+                 join bnx.ledger_account la on la.id::text = l->>'ledger_account_id' where la.kind = 'clearing') then
+      perform bnx.fail('VALIDATION_FAILED', 'P0422', 'replacement.lines'); end if;
+    nj := bnx.insert_journal(a, v, null, et, (cmd->'replacement'->>'transaction_date')::date,
+            (cmd->'replacement'->>'posting_date')::date, cmd->'replacement'->>'description', cmd->'replacement'->'lines',
+            null, null, null, null);
+  end if;
+  insert into bnx.journal_correction values (o.id, rj, nj, coalesce(cmd->>'reason','correction'), v);
+  perform bnx.relink_corrected_source_rows(o.id, nj, v);
+  perform bnx.audit(a, 'correct_transaction', jsonb_build_object('original_journal_id', o.id, 'reversal_journal_id', rj, 'replacement_journal_id', nj), cmd, v);
+  return bnx.idem_end(a, 'correct_transaction', cmd, jsonb_build_object('reversal_journal_id', rj, 'replacement_journal_id', nj, 'ledger_version', v));
+end $$;
+
 -- ---------- MODIFY bnx.q_report_drill (9080) ----------
 create or replace function bnx.q_report_drill(cred jsonb, q jsonb)
  RETURNS jsonb
@@ -608,8 +754,7 @@ begin
                                where jl.journal_id = j and ac.id = any(sc))
                       or exists (select 1 from bnx.journal_line jl join bnx.clearing_item c on c.id = jl.clearing_item_id
                                   where jl.journal_id = j and c.account_currency_id = any(sc))
-                      or exists (select 1 from bnx.clearing_item_event e join bnx.clearing_item c on c.id = e.clearing_item_id     -- 9093
-                                  where e.resolved_by_journal = j and c.account_currency_id = any(sc))));
+                      or exists (select 1 from bnx.journal_unresolved_acs(j) x where x = any(sc))));                               -- 9093
   n := cardinality(js);
   select coalesce(jsonb_agg(bnx.rpt_journal_row(z.j, vis, lang, v) order by z.pd, z.no, z.j), '[]') into jout
     from (select j, bnx.effective_posting_date(j, v) pd, je.entry_no no from unnest(js) j join bnx.journal_entry je on je.id = j
@@ -661,6 +806,13 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
                          and bnx.journal_counts_at(je.id, 9223372036854775807) and not exists (select 1 from bnx.visible_at(s.ledger_version) v where v.journal_id = je.id)
                          and least(bnx.effective_posting_date(je.id, x.vnow),
                                    case when 'tax_tag' = any(x.deps) then je.transaction_date end) <= x.d)       -- 9093
+           or ('ledger' = any(x.deps) and not x.rbal                                       -- 9093: Unresolved Funds explained since
+               and exists (select 1 from bnx.clearing_item_event e join bnx.clearing_item c on c.id = e.clearing_item_id
+                             join bnx.journal_entry je on je.id = e.resolved_by_journal
+                            where c.account_currency_id = any(s.projection_account_currency_ids)
+                              and bnx.journal_counts_at(je.id, 9223372036854775807) and not bnx.journal_counts_at(je.id, s.ledger_version)
+                              and least(bnx.effective_posting_date(je.id, x.vnow),
+                                        case when 'tax_tag' = any(x.deps) then je.transaction_date end) <= x.d))
          then 'LEDGER_CHANGED_IN_SCOPE' end,
     case when 'ledger' = any(x.deps) and exists (select 1 from bnx.journal_correction jc join bnx.journal_line jl on jl.journal_id = jc.original_journal_id
                         join bnx.account_currency ac on ac.ledger_account_id = jl.ledger_account_id
@@ -668,6 +820,13 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
                          and least(bnx.effective_posting_date(jc.original_journal_id, s.ledger_version),
                                    case when 'tax_tag' = any(x.deps) then (select je.transaction_date from bnx.journal_entry je
                                                                             where je.id = jc.original_journal_id) end) <= x.d)   -- 9093
+           or ('ledger' = any(x.deps) and not x.rbal                                       -- 9093: an explanation undone since
+               and exists (select 1 from bnx.journal_correction jc join bnx.clearing_item_event e on e.resolved_by_journal = jc.original_journal_id
+                             join bnx.clearing_item c on c.id = e.clearing_item_id join bnx.journal_entry je on je.id = jc.original_journal_id
+                            where jc.recorded_version > s.ledger_version and c.account_currency_id = any(s.projection_account_currency_ids)
+                              and bnx.journal_counts_at(je.id, s.ledger_version)
+                              and least(bnx.effective_posting_date(je.id, s.ledger_version),
+                                        case when 'tax_tag' = any(x.deps) then je.transaction_date end) <= x.d))
          then 'BACKDATED_CORRECTION' end,
     case when x.rbal and exists (select 1 from bnx.opening_anchor_version o where o.account_currency_id = any(s.projection_account_currency_ids)
                         and o.valid_from_version > s.ledger_version) then 'ANCHOR_CHANGED' end,
@@ -698,8 +857,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     case when not x.rbal and exists (select 1 from bnx.report_definition rd where rd.report_id = s.report_code
                          and rd.version > coalesce(nullif(split_part(s.report_definition_version, '/', 2), '')::int, 0))
          then 'DEFINITION_CHANGED' end,
-    -- 9093 (BR-TAX-5): a tag of a category with spending of the report's year, or the person of a transaction of that year; and
-    -- Unresolved Funds of that year explained since (a resolution without an account line, which the ledger checks above miss)
+    -- 9093 (BR-TAX-5): a tag of a category with spending of the report's year, or the person of a transaction of that year
     case when 'tax_tag' = any(x.deps)
           and (exists (select 1 from bnx.category_tax_tag_event t where t.recorded_version > s.ledger_version
                         and exists (select 1 from bnx.journal_line jl join bnx.journal_entry je on je.id = jl.journal_id
@@ -707,11 +865,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
                                        and bnx.rpt_jvis(je.id, s.projection_account_currency_ids, s.projection_account_currency_ids)))
                or exists (select 1 from bnx.journal_taxpayer_event t join bnx.journal_entry je on je.id = t.journal_id
                            where t.recorded_version > s.ledger_version and extract(year from je.transaction_date) = extract(year from x.d)
-                             and bnx.rpt_jvis(je.id, s.projection_account_currency_ids, s.projection_account_currency_ids))
-               or exists (select 1 from bnx.clearing_item_event e join bnx.clearing_item c on c.id = e.clearing_item_id
-                            join bnx.journal_entry je on je.id = e.resolved_by_journal
-                           where e.recorded_version > s.ledger_version and extract(year from je.transaction_date) = extract(year from x.d)
-                             and c.account_currency_id = any(s.projection_account_currency_ids)))
+                             and bnx.rpt_jvis(je.id, s.projection_account_currency_ids, s.projection_account_currency_ids)))
          then 'TAX_TAG_CHANGED' end], null)
   from x
 $$;

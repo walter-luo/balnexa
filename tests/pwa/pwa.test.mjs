@@ -2006,8 +2006,7 @@ test('AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses t
     const txt = await p.textContent('main');
     assert.match(txt, title);
     assert.match(txt, /64\.00/);
-    // the report's English method note ("basis") has no Chinese text in any report yet: it shows the marker and the stored text
-    assert.deepEqual((await langViolations(p, l)).filter((x) => !(l === 'zh' && /filed tax documents of the taxpayer/.test(x))), []);
+    assert.deepEqual(await langViolations(p, l), []);
   }
   // the CRA group off: nothing of it on any screen
   const off = await page(owner);

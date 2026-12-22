@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.30"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.31"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -88,6 +88,9 @@ ORACLE_VERSION = "br-oracle/1.30"            # 1.1: dated item legs, transfer si
                                             #       (AT-BR-S38)
                                             # 1.30: tax tags of categories and tagged spending per year and taxpayer in RP-17,
                                             #       whose completeness covers every account of its filters (AT-BR-S39, S19)
+                                            # 1.31: Unresolved Funds explained into a category, or such an explanation undone,
+                                            #       makes a saved report stale (AT-BR-S28, S39); an undone explanation nets to
+                                            #       zero in tagged spending (AT-BR-S39)
 ZERO = Decimal("0")
 
 
@@ -1412,7 +1415,8 @@ def bulk_intake(fixture, ik, confirm=True):
 # BR-RPT-4 names what a saved report depends on; each dependency gives its own reason (§4.1 Report run <-> Dependency)
 STALE_REASON = {"ledger": "LEDGER_CHANGED_IN_SCOPE", "correction": "BACKDATED_CORRECTION", "opening": "OPENING_REVISED",
                 "ownership": "OWNERSHIP_CHANGED", "tax_allocation": "TAX_ALLOCATION_CHANGED", "coverage": "COVERAGE_CHANGED",
-                "fx": "FX_CHANGED", "price": "PRICE_CHANGED", "definition": "DEFINITION_CHANGED"}
+                "fx": "FX_CHANGED", "price": "PRICE_CHANGED", "definition": "DEFINITION_CHANGED",
+                "unresolved_explained": "LEDGER_CHANGED_IN_SCOPE", "unresolved_undone": "BACKDATED_CORRECTION"}
 
 
 def saved_reports(fixture):
@@ -1421,7 +1425,7 @@ def saved_reports(fixture):
     CURRENT. Revocation comes first: a member whose grant is withdrawn gets ACCESS_REVOKED for the status, the result and
     the archived copy, and the list shows only the id and that status (no metadata)."""
     sr = fixture["saved_reports"]
-    steps = {s["dependency"]: {"before": "CURRENT", "after": "STALE", "reason": STALE_REASON[s["dependency"]],
+    steps = {s.get("id", s["dependency"]): {"before": "CURRENT", "after": "STALE", "reason": STALE_REASON[s["dependency"]],
                                "replay_unchanged": True, "recompute_matches": True} for s in sr["steps"]}
     unchanged = {u["name"]: {"before": "CURRENT", "after": "CURRENT"} for u in sr.get("unchanged", [])}
     rv = sr["revocation"]
@@ -3336,6 +3340,11 @@ class TagBook:
             self.reverses[s["reversal"]] = s["journal"]
             self.add(s["replacement"], s["date"], s["lines"])
             self.replaces[s["replacement"]] = s["journal"]
+            self.corrected.add(s["journal"])
+        elif d == "undo":                                              # the explanation counts no more; the item is open again
+            o = self.journals[s["journal"]]
+            self.journals[s["reversal"]] = dict(o, cats=[(c, k, -x) for c, k, x in o["cats"]])
+            self.reverses[s["reversal"]] = s["journal"]
             self.corrected.add(s["journal"])
         elif d == "assign":
             self.assigned[s["journal"]] = s["party"]

@@ -35,7 +35,7 @@ class TagWorld(W9.World19):
             r = H.cmd(H.owner, "create_account", kind=spec["kind"], **H.inst(spec["institution"]), label=f"Synthetic {name}",
                       currencies=[spec["currency"]])
             H.acs[name] = dict(r["account_currencies"][0], kind=spec["kind"])
-        self.names, self.items, self.party, self.versions = {}, {}, {}, {}
+        self.names, self.items, self.party, self.versions, self.explains = {}, {}, {}, {}, {}
         self.installed = {}
         with H.definer() as cx:
             self.acc_id = {n: str(cx.execute("select account_id from bnx.account_currency where id = %s",
@@ -83,6 +83,11 @@ class TagWorld(W9.World19):
             r = H.cmd(H.owner, "resolve_unresolved", clearing_item_id=item, amount=s["amount"], transaction_date=s["date"],
                       description=f"Synthetic {s['name']}", ledger_account_id=H.cats[("expense", s["category"], cur)])
             self.names[s["name"]] = r["journal_id"]
+            self.explains[s["name"]] = item
+        elif d == "undo":
+            r = H.cmd(H.owner, "reverse_unresolved_resolution", clearing_item_id=self.explains[s["journal"]],
+                      journal_id=self.names[s["journal"]], reason="synthetic undo")
+            self.names[s["reversal"]] = r["reversal_journal_id"]
         elif d == "correct":
             r = H.cmd(H.owner, "correct_transaction", journal_id=self.names[s["journal"]], reason="synthetic correction",
                       replacement={"transaction_date": s["date"], "description": f"Synthetic {s['replacement']}",
@@ -408,6 +413,7 @@ MUTANTS = [
     ("a replacement does not inherit the person", PERSON, "where c.replacement_journal_id = j and c.recorded_version <= p_v", "where false"),
     ("a withdrawn person of a replacement falls back to the original's", PERSON, "exit;", "null;"),
     ("explained Unresolved Funds have no account", PERSON, "where ce.resolved_by_journal = base", "where false"),
+    ("the reversal of an undone explanation is not shown", "bnx.journal_unresolved_acs(uuid)", "where x.reversal_journal_id = p_j", "where false"),
     ("a later assignment changes an earlier version", PERSON, "t.recorded_version <= p_v order by", "true order by"),
     ("a later tag changes an earlier version", TAG, "e.recorded_version <= p_v", "true"),
     ("another person's spending is shown", SPEND, "where w.party_id is null or w.party_id = p_tp", "where true"),

@@ -546,6 +546,7 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
+    "undo_category",
     "worked"
    ]
   },

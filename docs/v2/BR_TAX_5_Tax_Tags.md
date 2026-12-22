@@ -78,7 +78,9 @@ never overwritten. A category the household created itself is never tagged by de
 A report saved under definition version 1 recomputes to the same bytes and says `DEFINITION_CHANGED`. The Worker accepts
 schema 9090 to 9093 (`release.js`, rule R1 of the release manifest: the newest migration and the one before it).
 
-## Two older defects found and corrected here
+## Older defects found and corrected here
+
+All of them are also in the released V2.0-R02.
 
 1. **Drill-down (9080).** A transaction that explains Unresolved Funds directly into a category has no account line. RP-07
    and other reports named it in their drill keys, but `q_report_drill` left it out of the answer. It is now returned when
@@ -86,27 +88,46 @@ schema 9090 to 9093 (`release.js`, rule R1 of the release manifest: the newest m
 2. **F1 output schema (9036).** `fin.reports.f1` returns every ownership row of an account as a holder. Since 9070 a tax
    allocation is such a row, but the published output schema did not allow its kind, so the Gateway would refuse the whole
    result (`OUTPUT_SCHEMA_MISMATCH`) for a household with a recorded tax allocation. The schema now allows it. The result
-   is unchanged, so saved F1 reports still recompute to the same bytes. The released V2.0-R02 has this defect.
+   is unchanged, so saved F1 reports still recompute to the same bytes.
+3. **Saved reports after an explanation (9076).** Explaining Unresolved Funds into a category, or undoing that, changes the
+   spending and Unresolved Funds reports, but reports saved before stayed CURRENT, because the check looked only at
+   transactions with an account line. They now become STALE with `LEDGER_CHANGED_IN_SCOPE` (an explanation) or
+   `BACKDATED_CORRECTION` (an undone one). A change dated after the report's period still does not touch it.
+4. **Undoing an explanation into a category (9063).** `reverse_unresolved_resolution` was refused with `NO_ACCOUNT_LINE`. The
+   reversal of a transaction that has no account line of its own is now recorded; the item is open again, and the spending
+   reports show the explanation and its reversal, together zero.
+5. **Correcting instead of undoing (9051).** `correct_transaction` accepted an explanation of Unresolved Funds. The amount then
+   stayed in the Unresolved Funds account with no open item naming it. It also accepted the movement that opened an item, and
+   left the item open. Now an explanation, and the movement of an item that something explains, are refused with
+   `NOT_CORRECTABLE` (undo the explanation first); correcting the movement of an unexplained item closes the item; a
+   replacement that posts to Unresolved Funds is refused (`VALIDATION_FAILED`). After every step the Unresolved Funds account
+   equals the open items.
+
+For these, 9093 also replaces `bnx.insert_journal`, `bnx.cmd_correct_transaction`, `bnx.clearing_item_journals`,
+`bnx.rpt_journal_visible` and `bnx.rpt_jvis`, and adds `bnx.journal_unresolved_acs` (the accounts of the items a journal
+explains, or whose explanation it reverses). No recorded data is changed by the upgrade.
 
 ## Known limits
 
-- For reports that do not depend on tags, `snapshot_status_reasons` appears not to notice a later explanation of Unresolved
-  Funds that has no account line. This was seen when reading the code; it is NOT_TESTED and not changed here.
-- The English method note ("basis") of every report has no Chinese text; the Chinese view shows the marker for an
-  untranslated value with the stored text. This is older than this change and applies to all reports.
+- The upgrade does not look for amounts that defect 5 may already have left behind. Such a case shows as a difference between
+  the Unresolved Funds account and the open items.
+- Undoing the full explanation of an item opens a new item, whose age starts again (existing behaviour).
+- The report of saved reports (RP-18) is not marked stale when another report is saved.
 
-## Tests (AT-BR-S39)
+## Tests
 
 | Variant | What it proves |
 |---|---|
-| `tagged_spending` | One household's timeline at eight checkpoints, 12 report requests each (two persons, two years with spending and one without, filters, a member, an AI connection, both languages), each asked again at its ledger version; drill-down; 18 refusals; append-only tables; CRA group off and on; nine kinds of change to a saved report with exactly the expected reasons |
+| `tagged_spending` | One household's timeline at eight checkpoints, 12 report requests each (two persons, two years with spending and one without, filters, a member, an AI connection, both languages), each asked again at its ledger version; drill-down; 18 refusals; append-only tables; CRA group off and on; ten kinds of change to a saved report with exactly the expected reasons |
 | `clean_install` | Default tags of a new household; installing again changes nothing |
 | `upgrade_9089` | A household populated on V2.0-R02's schema is upgraded: transactions and balances unchanged (the default tags take one ledger version), saved report unchanged, defaults set once |
-| `mutation` | 15 single-rule changes; each makes the timeline differ |
+| `mutation` | 16 single-rule changes; each makes the timeline differ |
+| AT-BR-S23 `undo_category` | Explanations into a category, partial and full, each undone; balances, items, spending and drill-down after each step; refusals of defect 5 record nothing; the Unresolved Funds account equals the open items |
+| AT-BR-S28 | Six more dependency changes (explained, undone) on RP-01, RP-07 and RP-15, and one explanation after the period that changes nothing |
 | AT-BR-S39 PWA | The Owner tags a category and chooses a person on the screens, in both languages; nothing shows with the CRA group off |
 
-Expected values come from `tests/oracle/br_oracle.py` (1.30), which replays the fixture's timeline without reading product code, and
-are pinned by hand-worked literals in `tests/fixtures/br/S39_tax_tags.json`.
+Expected values come from `tests/oracle/br_oracle.py` (1.31), which replays the fixtures without reading product code, and
+are pinned by hand-worked literals in the fixtures (`tests/fixtures/br/`).
 Regression records: `EVIDENCE/regression/` (see "Results").
 
 ## Results

@@ -90,6 +90,19 @@ class World:
                           W2.line(H, a["ledger_account_id"], a["currency"], -Decimal(c["amount"])), W2.line(H, cat, a["currency"], c["amount"])]})
             self.names[c["target"]] = r.get("replacement_journal_id", j)
             return r
+        if t == "unresolved":
+            r = H.cmd(H.owner, "open_unresolved", account_currency_id=self.ac(c["account"])["account_currency_id"],
+                      amount=f"{-Decimal(c['amount']):.2f}", transaction_date=c["date"], description="Synthetic unexplained payment")
+            self.names[c["item"]] = r["clearing_item_id"]
+            return r
+        if t == "explain":
+            r = H.cmd(H.owner, "resolve_unresolved", clearing_item_id=self.names[c["item"]], amount=c["amount"], transaction_date=c["date"],
+                      description="Synthetic explanation", ledger_account_id=W2.category(H, "expense", c["category"], "CAD"))
+            self.names[c["name"]] = r["journal_id"]
+            return r
+        if t == "undo":
+            return H.cmd(H.owner, "reverse_unresolved_resolution", clearing_item_id=self.names[c["item"]], journal_id=self.names[c["target"]],
+                         reason="synthetic undo")
         if t == "opening_revision":
             return H.cmd(H.owner, "set_opening", account_currency_id=self.ac(c["account"])["account_currency_id"], anchor_date=c["date"],
                          amount=c["amount"], reason="synthetic opening revision")
@@ -165,7 +178,9 @@ def s28(server, fx, exp):
     try:
         sr = fx["saved_reports"]
         for st in sr["steps"]:
-            dep = st["dependency"]
+            dep = st.get("id", st["dependency"])
+            if "before" in st:
+                W.change(st["before"])
             s = W.save(H.owner, st["report"], st["params"])
             before = W.status(H.owner, s["snapshot_id"])
             W.change(st["change"])
@@ -180,6 +195,8 @@ def s28(server, fx, exp):
             for k in ("before", "after", "reason", "replay_unchanged", "recompute_matches"):
                 e[f"{dep}.{k}"] = want["steps"][dep][k]
         for u in sr.get("unchanged", []):
+            if "before" in u:
+                W.change(u["before"])
             s = W.save(H.owner, u["report"], u["params"])
             before = W.status(H.owner, s["snapshot_id"])
             W.change(u["change"])

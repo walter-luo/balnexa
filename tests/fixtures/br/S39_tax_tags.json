@@ -313,7 +313,20 @@
     },
     "name": "Unresolved Funds explained",
     "reasons": [
-     "TAX_TAG_CHANGED"
+     "LEDGER_CHANGED_IN_SCOPE"
+    ],
+    "taxpayer": "P1",
+    "year": 2026
+   },
+   {
+    "change": {
+     "do": "undo",
+     "journal": "T32",
+     "reversal": "T32r"
+    },
+    "name": "an explanation of Unresolved Funds undone",
+    "reasons": [
+     "BACKDATED_CORRECTION"
     ],
     "taxpayer": "P1",
     "year": 2026
@@ -922,6 +935,27 @@
     ],
     "replacement": "T02n",
     "reversal": "T02r"
+   },
+   {
+    "account": "A",
+    "amount": "27.00",
+    "date": "2026-05-01",
+    "do": "unresolved",
+    "item": "U4",
+    "name": "T21"
+   },
+   {
+    "amount": "27.00",
+    "category": "Vision",
+    "date": "2026-05-02",
+    "do": "resolve",
+    "item": "U4",
+    "name": "T22"
+   },
+   {
+    "do": "undo",
+    "journal": "T22",
+    "reversal": "T22r"
    },
    {
     "checkpoint": "corrected",
