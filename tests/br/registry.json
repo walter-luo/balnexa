@@ -276,7 +276,9 @@
    "provider_case": null,
    "variants": [
     "two_taxpayers",
-    "slip_name"
+    "slip_name",
+    "slip_scope",
+    "replay_9089"
    ]
   },
   {

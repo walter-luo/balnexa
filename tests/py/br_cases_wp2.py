@@ -21,8 +21,9 @@ def world(server, fx):
     H.acs, H.cats = {}, {}
     for name, spec in sorted(fx["accounts"].items()):
         r = H.cmd(H.owner, "create_account", kind=spec["kind"], **H.inst(spec["institution"]), label=f"Synthetic {name}",
-                  currencies=[spec["currency"]])
-        H.acs[name] = dict(r["account_currencies"][0], kind=spec["kind"])
+                  currencies=spec.get("currencies", [spec["currency"]]))
+        for x in r["account_currencies"]:                 # an account in several currencies: "A" is the first, "A/USD" the others
+            H.acs[name if x["currency"] == spec["currency"] else f"{name}/{x['currency']}"] = dict(x, kind=spec["kind"])
     return H
 
 

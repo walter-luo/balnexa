@@ -20,9 +20,13 @@
 --       q_transaction_taxpayer (app only): for whom a transaction counts and why, and the persons it can be assigned to.
 --   MODIFY bnx.q_ledger_accounts (9045): each expense category's tax_tag and the list tax_tags, while the CRA group is on.
 --   MODIFY bnx.rpt_b17 (9082), bnx.q_report (9080): RP-17 definition version 2 adds rows "tagged_spending", their totals and
---       the flag TAG_TAXPAYER_UNASSIGNED. Version 1 is unchanged, so a report saved before recomputes to the same bytes.
---   MODIFY bnx.q_report_drill (9080): a drill key with any_taxpayer true (tagged spending) is not narrowed to the accounts with
---       a tax allocation of the taxpayer; the reader's own accounts still bound it.
+--       the flag TAG_TAXPAYER_UNASSIGNED, and reads the documents and the expected slips of every account in the filters: they
+--       are already the taxpayer's, whatever tax share is recorded for the account on 31 December.
+--       Version 1 is unchanged, so a report saved before recomputes to the same bytes; for this NEW bnx.rpt_rp16_income_v2
+--       keeps the tax income query of 9082 as it was released (saved RP-17/1 and RP-16/2 use it).
+--       scope_account_currency_ids of these definitions names every account they read; older ones are unchanged.
+--   MODIFY bnx.q_report_drill (9080): a drill key with any_taxpayer true (rows of a tax report) is not narrowed to the accounts
+--       with a tax allocation of the taxpayer; the reader's own accounts still bound it.
 --       Correction: a transaction that explains Unresolved Funds without an account line is no longer left out of any drill-down
 --       (the rows of RP-07 and others named it, the drill-down did not show it).
 --   Corrections of Unresolved Funds (older than this change; found by its tests):
@@ -366,6 +370,16 @@ begin
                  else '{}'::jsonb end;                                                                          -- 9093
 end $$;
 
+-- ---------- NEW bnx.rpt_rp16_income_v2: the tax income query of the released 9082, kept for saved reports ----------
+-- The installed text under another name (it is not called by itself), so nothing can differ from the release. Only reports of
+-- the older definition versions call it.
+do $$
+declare src text := pg_get_functiondef('bnx.q_rp16_tax_income(jsonb,jsonb)'::regprocedure);
+begin
+  if position('bnx.q_rp16_tax_income(cred jsonb, q jsonb)' in src) = 0 then raise exception 'unexpected text of bnx.q_rp16_tax_income'; end if;
+  execute replace(src, 'FUNCTION bnx.q_rp16_tax_income(', 'FUNCTION bnx.rpt_rp16_income_v2(');
+end $$;
+
 -- ---------- MODIFY bnx.rpt_b17 (9082) ----------
 create or replace function bnx.rpt_b17(a bnx.actor, cred jsonb, p jsonb, sc uuid[], vis uuid[], v bigint)
  RETURNS jsonb
@@ -375,24 +389,29 @@ create or replace function bnx.rpt_b17(a bnx.actor, cred jsonb, p jsonb, sc uuid
 AS $function$
 declare ty int := (p->>'tax_year')::int; tp uuid := (p->>'taxpayer')::uuid; j text := coalesce(p->>'jurisdiction', 'CA');
         docs jsonb; lm jsonb; c jsonb; rows jsonb; miss jsonb; pkg jsonb;
-        ts jsonb; r jsonb;                                                                                     -- 9093
+        ts jsonb; r jsonb; two boolean := coalesce((p->>'def_version')::int, 1) >= 2; wsc uuid[] := sc;        -- 9093
 begin
   perform bnx.cra_require('tax_package');                                                                        -- 9082
+  -- 9093: from version 2 the documents and expected slips of every account in the filters (they are the taxpayer's already)
+  if two then wsc := bnx.rpt_scope(vis, coalesce(p->'account_filters', '{}'), make_date(ty, 12, 31), v); end if;
   docs := bnx.q_tax_documents(cred, jsonb_build_object('taxpayer_party_id', tp, 'tax_year', ty, 'ledger_version', v))->'documents';
   select coalesce(jsonb_agg(e order by e->>'doc_class', e->>'issued_on', e->>'tax_document_id'), '[]') into docs
     from jsonb_array_elements(docs) e
    where e->>'state' = 'FILED' and (e->>'jurisdiction' is null or e->>'jurisdiction' = j)
-     and (e->>'account_id' is null or exists (select 1 from unnest(sc) x join bnx.account_currency ac on ac.id = x
+     and (e->>'account_id' is null or exists (select 1 from unnest(wsc) x join bnx.account_currency ac on ac.id = x   -- 9093
                                                where ac.account_id = (e->>'account_id')::uuid));
   if j = 'CA' and (bnx.cra_features()->>'CRA.slips')::boolean then                                         -- 9082: slips hidden, none expected
     lm := (select coalesce(jsonb_agg(s), '[]') from jsonb_array_elements(
-             bnx.rpt_call('bnx.q_rp16_tax_income', cred, jsonb_build_object('tax_year', ty, 'taxpayer_party_id', tp, 'ledger_version', v), sc)->'slips') s
+             bnx.rpt_call(case when two then 'bnx.q_rp16_tax_income' else 'bnx.rpt_rp16_income_v2' end, cred,                    -- 9093
+                          jsonb_build_object('tax_year', ty, 'taxpayer_party_id', tp, 'ledger_version', v), wsc)->'slips') s
             where s->>'status' = 'MISSING_EVIDENCE');
   end if;
   c := bnx.tax_package_content(tp, ty, j, v, lm);
   select coalesce(jsonb_agg(bnx.rpt_mfix(e, e->>'currency', array['amount'])
                             || jsonb_build_object('key', 'document|' || (e->>'tax_document_id'), 'row_kind', 'document',
-           'drill', jsonb_build_object('documents', jsonb_build_array(e->>'tax_document_id')))), '[]') into rows from jsonb_array_elements(docs) e;
+           'drill', jsonb_build_object('documents', jsonb_build_array(e->>'tax_document_id'))
+                    || case when two then '{"any_taxpayer": true}'::jsonb else '{}'::jsonb end)), '[]')                    -- 9093
+    into rows from jsonb_array_elements(docs) e;
   select coalesce(jsonb_agg(e || jsonb_build_object('key', concat_ws('|', 'missing', e->>'basis', e->>'doc_class', e->>'issuer', e->>'account'),
            'row_kind', 'expected_missing') order by e->>'basis', e->>'doc_class', e->>'issuer', e->>'account'), '[]')
     into miss from jsonb_array_elements(coalesce(c->'missing', '[]')) e;
@@ -412,11 +431,11 @@ begin
     'basis', 'filed tax documents of the taxpayer and year (evidence for deductions, credits and carry-forwards, by document class; '
              || 'no tax rule is applied, BR-TAX-7), the slips expected but missing, and the latest tax package');
   -- 9093 (BR-TAX-5): from definition version 2, the year's spending in tax-tagged categories; version 1 is unchanged
-  if coalesce((p->>'def_version')::int, 1) < 2 then return r; end if;
+  if not two then return r; end if;
   ts := bnx.rpt_tagged_spending(vis, sc, coalesce(p->'account_filters', '{}'), ty, tp, p->>'lang', v);
   return r || jsonb_build_object('rows', (r->'rows') || (ts->'rows'),
     'totals', (r->'totals') || jsonb_build_object('tagged_spending', ts->'totals'),
-    'flags', (r->'flags') || (ts->'flags'), 'acs', ts->'acs',
+    'flags', (r->'flags') || (ts->'flags'), 'acs', ts->'acs', 'scope', ts->'acs',
     'basis', (r->>'basis') || '; tagged spending: the year''s expense lines, by transaction date, of categories that carry a tax tag '
              || 'at this ledger version, in their own currencies, a refund reduces them; each transaction counts whole for the person '
              || 'the Owner assigned, else for the only legal owner of its account, else it is unassigned and kept apart; these are '
@@ -565,7 +584,7 @@ begin
                 'taxpayer_party_id', case when kind = 'tax' then tp end, 'mode', md, 'date_basis', basis, 'text', txt,
                 'economic_types', types, 'limit', lim, 'status', stf)),
     'filters_applied', f || jsonb_strip_nulls(jsonb_build_object('category_id', cat)), 'filters_not_applicable', to_jsonb(na),
-    'scope_account_currency_ids', to_jsonb(sc),
+    'scope_account_currency_ids', coalesce(b->'scope', to_jsonb(sc)),                                  -- 9093: RP-16/3, RP-17/2
     'rows', coalesce(b->'rows', '[]'), 'totals', coalesce(b->'totals', '{}'), 'reporting', b->'reporting',
     'extras', coalesce(b->'extras', '{}') || jsonb_strip_nulls(jsonb_build_object('matched', b->'matched')), 'basis', b->>'basis',
     'completeness', jsonb_build_object(
@@ -731,7 +750,7 @@ begin
   exception when others then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'parameters'); end;
   if lang not in ('en', 'zh-Hans') or jsonb_typeof(dr) is distinct from 'object' then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'drill'); end if;
   vis := array(select bnx.actor_visible_acs(a));
-  -- 9093: tagged spending (RP-17) is of any account in the filters, not only those with a tax allocation of the taxpayer
+  -- 9093: rows of the tax reports are the taxpayer's on any account in the filters, not only those with a tax share at the date
   sc := bnx.rpt_scope(vis, case when dr->'any_taxpayer' = 'true'::jsonb then f - 'taxpayer_party_id' else f end, d, v);
   begin
     js := array(select distinct s.j from (
