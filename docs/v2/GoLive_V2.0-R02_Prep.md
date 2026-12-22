@@ -1,9 +1,85 @@
 <!-- Copyright 2026 Walter Luo -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# V2.0-R02 go-live preparation (step 1 of 4)
+# V2.0-R02 go-live: record and preparation
 
-Status: **Proposed**, 2026-12-20 (updated 23:25 UTC after ChatGPT's stage check). Builder evidence (AUTHOR_RUNTIME_EVIDENCE), not independently verified. Nothing was
-deployed; production (V1.0-R24, schema 9060) was not read or changed.
+Status: **Deployed**, 2026-12-21, by a fresh install; scheduled backup active since 2026-12-22. Not yet **Accepted**: real use
+has not started. Everything here is builder evidence (AUTHOR_RUNTIME_EVIDENCE); ChatGPT's stage check (section 6) covers steps
+1 and 2 only, not the deployment or the backup.
+
+Section 0 is the record of what was done. Sections 1 to 7 are the preparation of 2026-12-20, kept as written except for the
+notes that say what was superseded.
+
+## 0. Go-live record (2026-12-21 and 2026-12-22, UTC)
+
+### 0.1 Route: fresh install instead of the in-place upgrade
+
+On 2026-12-21 the Owner authorized the production deployment, stated that no Owner data existed and that this was a first
+installation without backup or rollback plan (14:56), chose a fresh install on a new empty database (15:00), and chose to go
+straight to production without the rehearsal on the test instance (15:33).
+
+| Planned (sections 1, 3, 6.2) | Outcome |
+|---|---|
+| Step 3, rehearsal on the hosted test instance | **NOT_EXECUTED** (Owner, 15:33) |
+| In-place upgrade V1.0-R24 → V2.0-R02, pre-upgrade backup, PRODUCTION_DEPLOY | **NOT_EXECUTED**; not needed for a new database |
+| Clean start (ARCHIVE_MOVE, RESET) and its locked procedure for GOLIVE-R02-01 | **NOT_EXECUTED**; the new ledger started empty, so the defect could not occur in this go-live |
+| FIRST_REAL_INTAKE | **Open**: the Owner starts with bank statements after the next release is deployed |
+
+Section 3 had rejected a fresh install because of the pre-upgrade backup that the production release gate asks for. That gate
+belongs to the upgrade tool. The installer has its own checks for a real instance: the checkout is the Owner's tag, the manifest
+is signed by the key at that tag, and the Owner identity is bound only with an Owner-signed BIND_OWNER_IDENTITY statement. So no
+code change and no new release were needed.
+
+### 0.2 Deployment (2026-12-21)
+
+| Item | Result |
+|---|---|
+| Source | tag `V2.0-R02` = `ad168ce97d68b692725b7ba04c7a41c5e32cb3d0`, signed manifest required |
+| Database | new and separate PostgreSQL project; schema 9089, 101 migrations, 0 privilege violations; data class `real` |
+| Worker | deployed, health OK; the install probe was switched off after the binding |
+| Owner identity | bound with a signed statement after the Owner's written approval (18:53) |
+| Owner login | confirmed by the Owner (18:59) |
+| AI connections | Claude: checked with `sys_whoami`. ChatGPT: connected according to the Owner; its `sys_whoami` check is **NOT_TESTED** |
+| Backup keys | owner key and drill key registered by the Owner in the app |
+| First backup | VERIFIED, restore drill PASS (run by hand on the Owner's computer) |
+| Previous V1 database | not connected to, read or changed by this installation |
+
+### 0.3 Scheduled backup (authorized 2026-12-21 22:40, active since 2026-12-22 05:15)
+
+- Runs in GitHub Actions of a private operations repository at 03:15, 04:15, 05:15 and 06:15 America/Toronto, from a checkout of
+  the release commit. The first firing of the day makes the backup; the later ones only retry or do maintenance.
+- The Worker accepts the job by its GitHub identity token (`EXEC_AUDIENCE`, `EXEC_JOBS`); storing the job's secrets and
+  redeploying the Worker were approved by the Owner on 2026-12-22 at 00:38. The Owner's backup key is not in GitHub.
+- One verified copy is kept, in the Owner's Drive (Owner, 2026-12-21 23:08). Automatic copies to two Drives are planned for a
+  later version (Owner, 2026-12-22 00:37).
+
+| Run (started by hand) | Result |
+|---|---|
+| 2026-12-22 00:43 | **FAILED**: every call refused with HTTP 403 (GOLIVE-R02-02 below) |
+| 2026-12-22 00:47 | connection OK; backup not due, because the one of 2026-12-21 (Toronto date) existed |
+| 2026-12-22 05:10 | first automatic backup **VERIFIED**; one file in the Drive folder, readable by the Owner only |
+| 2026-12-22 05:13 | backup not due (`DONE_FOR_LOCAL_DATE`), maintenance ran, as designed |
+
+The first firing by the schedule itself had not happened when this was written: **NOT_TESTED**.
+
+### 0.4 Findings during go-live
+
+| Id | Finding | Handling |
+|---|---|---|
+| GOLIVE-R02-02 | Cloudflare refuses the backup program's default `Python-urllib` User-Agent (403, error 1010) before the Worker sees the call | Workaround in the private workflow, release code unchanged; code fix in PR #100, carried by the next release |
+| GOLIVE-R02-03 | The installer does not render `EXEC_AUDIENCE` and `EXEC_JOBS`; a newly rendered Worker configuration would lose them and the job would get 401 | Keep both at every deployment; open item in `WP11_Backup_Restore.md` (PR #100) |
+| GOLIVE-R02-04 | A superseded backup that was uploaded through the AI host carries no Drive file id, so maintenance cannot remove it and reports it again each day (cause read from the code, not seen in a log) | File moved to the Drive trash by hand; code fix planned for the release after V2.0-R03 |
+| GOLIVE-R02-05 | The job has no permission to write the daily log made by the AI host; its lines stay pending | The host copies the lines from `sys_oplog_lines`; the job then marks them present |
+| GOLIVE-R02-06 | A real install cannot run on native Windows (`release_sign.py` looks for git only at POSIX paths: `RELEASE_TAG_MISSING`) | Installed from WSL; issue candidate |
+| GOLIVE-R02-07 | The `verify-authorization` command rejects a BIND statement (`AUTHORIZATION_FORMAT`) | The installer's own check is not affected; issue candidate |
+
+### 0.5 Open after go-live
+
+- First scheduled firing (0.3), then the first backup made by the schedule on the following date.
+- ChatGPT `sys_whoami` check by the Owner.
+- FIRST_REAL_INTAKE, after the next release is deployed.
+- Derived Drive folders from the development period: not archived, because no clean start was run; the Owner decides.
+- At the next deployment: keep `EXEC_AUDIENCE` and `EXEC_JOBS`, move the job to the new release commit after the migrations, and
+  remove the User-Agent workaround.
 
 ## 1. The four steps (Owner said "start" 2026-12-20 21:35 UTC)
 
@@ -14,6 +90,8 @@ deployed; production (V1.0-R24, schema 9060) was not read or changed.
 | 3 | Rehearsal on the hosted test instance: V1.0-R24 → V2.0-R02 upgrade, then clean start | Claude | Owner, separately |
 | 4 | Production window (section 3) | Claude and Owner | Owner, separately for each step |
 
+Steps 1 and 2 were done. Step 3 was not executed, and step 4 was done by another route (section 0.1).
+
 ## 2. Owner decisions (2026-12-20)
 
 - 21:35 UTC: no rollback plan is needed; nothing has to be kept, because this is the real go-live.
@@ -21,7 +99,7 @@ deployed; production (V1.0-R24, schema 9060) was not read or changed.
 - 21:39 UTC: no final export of the V1 data; the Owner authorizes clearing it (it was loaded during development: seven
   accounts, one statement, two frozen drafts, per the 2026-12-04 handoff).
 
-## 3. Route: upgrade in place, then clean start
+## 3. Route: upgrade in place, then clean start (superseded 2026-12-21 by section 0.1)
 
 The Owner's goal (empty ledger, rebuilt from statements) is what the clean start of migration 9088 is for, after the
 upgrade of the runbook (`docs/v2/WP14_Production_Upgrade_Runbook.md`). This is the tested route: AT-BR-LIFE `upgrade`,
@@ -167,7 +245,7 @@ function itself in the next release (a forward migration that takes these locks 
 script as its acceptance test). Shipping the fix first would mean V2.0-R03: regression, review, the Owner's signature and a
 new tag before the rehearsal.
 
-### 6.2 Step 3 acceptance for GOLIVE-R02-01 (hosted test instance, after the Owner's authorization)
+### 6.2 Step 3 acceptance for GOLIVE-R02-01 (hosted test instance; NOT_EXECUTED, section 0.1)
 
 1. Before the clean start: `clean_start.py plan` lists the CLEAR and PARTIAL tables; the lock list is generated from
    `bnx.clean_start_class` in the same transaction, and its count is recorded.
@@ -184,8 +262,7 @@ new tag before the rehearsal.
 
 ## 7. Open items
 
-- Step 2 done (section 6). The Owner decides on the procedure for GOLIVE-R02-01 (6.1) and authorizes step 3.
-- Step 3 needs the Owner's authorization; the deployment mechanics (Worker deploy, migrator connection) are confirmed in the
-  rehearsal before production.
-- The scheduled backup (runbook step 6) is activated before the clean start, or a manual V2 backup is run.
-- The synthetic provider-session Drive folder and the five test mails stay until the Owner decides (21:33 UTC).
+The open items of 2026-12-20 are closed or replaced by section 0.5. Two remain as they were:
+
+- GOLIVE-R02-01: the code fix (locks inside `bnx.clean_start_reset`) is migration 9092, PR #101, for the next release.
+- The synthetic provider-session Drive folder and the five test mails stay until the Owner decides (2026-12-20 21:33).
