@@ -23,6 +23,8 @@ def apply(H, e):
             kw.update(kind="transfer_in_transit", counterpart_account_currency_id=H.acs[sorted(other)[0]]["account_currency_id"])
         r = H.cmd(H.owner, "open_unresolved", **kw)
         H.items[e["item"]] = r["clearing_item_id"]
+        if hasattr(H, "items0"):
+            H.items0[e["item"]] = r["clearing_item_id"]
         return r
     if t in ("resolve_transfer", "transit_second", "resolve_consumption"):
         if t == "resolve_consumption":
@@ -77,7 +79,7 @@ def flat(tree, prefix=""):
 
 def run(server, fx, exp, extra_keys=(), extra_expected=None, history=None):
     H = W2.world(server, fx)
-    H.items, H.resolutions = {}, {}
+    H.items, H.resolutions, H.items0 = {}, {}, {}             # items0: the item each name first had
     H.item_cur = {}
     try:
         steps = {}
@@ -142,6 +144,56 @@ def s23_history(H, fx):
 @R.case("AT-BR-S23", "worked", "S23_worked.json")
 def s23(server, fx, exp):
     return run(server, fx, exp, ["final.movement_count", "final.balances.B", "final.balances.D"], history=s23_history)
+
+
+def s23_undo_checks(H, fx):
+    """After every step the Unresolved Funds account equals the open items (nothing is left there unseen). What would break
+    that is refused and records nothing: correcting an explanation like a plain transaction, correcting the movement that
+    opened an explained item, a correction that puts money into Unresolved Funds. A movement nothing explains can be
+    corrected; its item is then closed. The spending reports and their drill-down show an undone explanation with its
+    reversal, zero together."""
+    import run_s4_core1 as C1x
+    ver = lambda: one("select version from bnx.ledger_state")                                                    # noqa: E731
+
+    def one(sql, *p):
+        with H.definer() as cx:
+            return cx.execute(sql, p).fetchone()[0]
+
+    def balanced():
+        led = one("select coalesce(sum(jl.amount), 0) from bnx.journal_line jl join bnx.ledger_account l on l.id = jl.ledger_account_id where l.kind = 'clearing'")
+        its = H.q(H.owner, "rp15_unresolved_funds", as_of="2026-12-31")["items"]
+        return f"{led:.2f}" == f"{sum((Decimal(i['open_amount']) * (1 if i['direction'] == 'out' else -1) for i in its), Decimal(0)):.2f}", len(its)
+
+    ac, cat = H.acs["A"], W2.category(H, "expense", "Groceries", "CAD")
+    got = {"after the fixture": balanced()}
+    prm = dict(date_from="2026-01-01", date_to="2026-12-31")
+    rows = {r["category"]: r for r in H.q(H.owner, "report", report_code="RP-07", **prm)["rows"] if r.get("category")}
+    got["RP-07"] = {n: rows[n]["own"] for n in ("Groceries", "Pharmacy")}
+    got["RP-07 journals"] = {n: len(rows[n]["drill"]["journals"]) for n in ("Groceries", "Pharmacy")}
+    got["drill-down journals"] = {n: len(H.q(H.owner, "report_drill", drill=rows[n]["drill"], date_to="2026-12-31")["journals"]) for n in ("Groceries", "Pharmacy")}
+    v0 = ver()
+    explained = H.resolutions["R3"][1]
+    opened = one("select opened_journal::text from bnx.clearing_item where id = %s", H.items0["U1"])
+    fix = lambda j, **k: H.cmd(H.owner, "correct_transaction", journal_id=j, reason="synthetic", **k)            # noqa: E731
+    clr = one("select id::text from bnx.ledger_account where kind = 'clearing' and currency = 'CAD'")
+    got["refused"] = [bool(C1x.expect_err(fix, c, j, **k)) for c, j, k in (
+        ("NOT_CORRECTABLE", explained, {}), ("NOT_CORRECTABLE", opened, {}),
+        ("VALIDATION_FAILED", one("select opened_journal::text from bnx.clearing_item where id = %s", H.items0["U2"]),
+         {"replacement": {"transaction_date": "2026-03-03", "description": "synthetic", "lines": [
+             W2.line(H, ac["ledger_account_id"], "CAD", "31.00"), W2.line(H, clr, "CAD", "-31.00")]}}))]
+    got["recorded by refusals"] = ver() - v0
+    fix(one("select opened_journal::text from bnx.clearing_item where id = %s", H.items0["U2"]))
+    got["after correcting the movement of the open item"] = balanced()
+    e = {"after the fixture": (True, 1), "RP-07": {"Groceries": "0.00", "Pharmacy": "80.00"}, "RP-07 journals": {"Groceries": 4, "Pharmacy": 1},
+         "drill-down journals": {"Groceries": 4, "Pharmacy": 1}, "refused": [True] * 3, "recorded by refusals": 0,
+         "after correcting the movement of the open item": (True, 0)}
+    R.compare(e, got, sorted(e))
+    return got
+
+
+@R.case("AT-BR-S23", "undo_category", "S23_undo_category.json")
+def s23_undo(server, fx, exp):
+    return run(server, fx, exp, ["final.movement_count"], history=s23_undo_checks)
 
 
 # ---- AT-BR-S24: opening baseline and observations (BR-ACC-8) ----

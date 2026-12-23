@@ -275,7 +275,11 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
-    "two_taxpayers"
+    "two_taxpayers",
+    "slip_name",
+    "slip_scope",
+    "slip_consent",
+    "replay_9089"
    ]
   },
   {
@@ -337,7 +341,8 @@
    "suite": "py",
    "provider_case": "The move of real Drive folders (drive scope) and the reset of the real instance are Owner steps under their own authorizations",
    "variants": [
-    "dry_run"
+    "dry_run",
+    "reset_race"
    ]
   },
   {
@@ -546,6 +551,7 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
+    "undo_category",
     "worked"
    ]
   },
@@ -1007,6 +1013,7 @@
     "gates",
     "legacy_mail",
     "upgrade_tool",
+    "upgrade_fresh_install",
     "br_gate",
     "rollback"
    ]
@@ -1168,6 +1175,24 @@
     "feed",
     "mutation",
     "worker"
+   ]
+  },
+  {
+   "id": "AT-BR-S39",
+   "title": "Tax tags of categories; tagged spending per year and taxpayer in the annual tax summary",
+   "br": [
+    "BR-TAX-5"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-TAX-5",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "clean_install",
+    "mutation",
+    "tagged_spending",
+    "upgrade_9089"
    ]
   }
  ]

@@ -151,12 +151,13 @@ RULES = [
     (r"^account_last4$", "LAST4"),
     (r"^(title|label|name|name_en|name_zh|display_name|masked_display|institution|payee|issuer_name|alias)$", "TEXT_SHORT"),
     (r"^(description|note|reason|text|migration_notes)$", "TEXT_LONG"),
-    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last|cost_unknown|grant|recompute|activate)$", "SWITCH"),
+    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last|cost_unknown|grant|recompute|activate|withdraw)$", "SWITCH"),
+    (r"^(first|second)_share$", "PERCENT"),                    # 9094: the shares of a tax-slip split
     (r"^limit$", "LIMIT"),
     (r"^(before_seq|ledger_version|config_version|observation_event_seq|size|page_no|definition_version|interval_days|anchor_day|base_version)$", "COUNT"),
     (r"^(code|institution_code)$", "CODE"),
     (r"^content_base64$", "FILE"),                            # WP12 (9085): logo image bytes; type and size checked by content
-    (r"^(kind|role|action|decision|outcome|status|state|direction|sign_convention|economic_type|classification|certainty|quality|proceeds_quality|phase|verdict|visibility|handling|lang|mime|payment_method|payment_network|evidence_kind|deployment_mode|jurisdiction|region_scope|tz|household_timezone|basis|purpose|period_rule|ownership_scope|credential_state|resolution_action|setting|provider|adapter|scope|policy|source|target|resource|command|event|coverage|coverage_home|schema|modules|scopes|document_classes|folder|folders_absent|report_code|explanation_kind|doc_class|slip_type|tax_character|regime|neon_mode|mode|date_basis|compare|cadence|economic_types|income_component|rule)$", "CHOICE"),
+    (r"^(kind|role|action|decision|outcome|status|state|direction|sign_convention|economic_type|classification|certainty|quality|proceeds_quality|phase|verdict|visibility|handling|lang|mime|payment_method|payment_network|evidence_kind|deployment_mode|jurisdiction|region_scope|tz|household_timezone|basis|purpose|period_rule|ownership_scope|credential_state|resolution_action|setting|provider|adapter|scope|policy|source|target|resource|command|event|coverage|coverage_home|schema|modules|scopes|document_classes|folder|folders_absent|report_code|explanation_kind|doc_class|slip_type|tax_tag|tax_character|regime|neon_mode|mode|date_basis|compare|cadence|economic_types|income_component|rule)$", "CHOICE"),
     (r"^(google_sub|client_id|redirect_uri|code_challenge|recipient|key_id|location_secret_ref|folder_ref|note_ref|source_ref|authorization_ref|evidence_ref|managed_reference|identifiers|taxpayer_ids|address|holder_names|evidence|mailbox_ref|message_ref|message_refs|source_fingerprint|instance_uid|gateway_origin|peer_project|public_key|printed_names)$", "TOKEN"),
     (r".", "STRUCTURED"),
 ]

@@ -5,6 +5,7 @@
 // 'typed'. 'ocr' is refused here (only the Executor performs OCR). Hits are {rule, start, end} in code-point positions of
 // the original text; values are never returned or logged.
 import SPEC from '../../../spec/sin-detector/sin_detector_v1.json' with { type: 'json' };
+import { RECORD_REFS } from './record_refs.js';
 
 export const VERSION = SPEC.version;
 export const MASK = SPEC.mask;
@@ -228,24 +229,48 @@ const hexExempt = (s, hexkey, labelled) =>
 
 const numText = (v) => JSON.stringify(v);
 
-export function scanJson(v, origin = 'native', path = '$', labelled = false, hexkey = false) {
+// SIN-UUID-01, R03-09: the declared place of a reply (record_refs.js) a value stands at. at: the path without list positions
+// ('$.rows[].key'), or null below a key that is not a plain name, so no key can spell another place
+const PLAIN_KEY = /^[a-z][a-z0-9_]*$/;
+const below = (at, k) => (at !== null && PLAIN_KEY.test(k) ? `${at}.${k}` : null);
+const REF_PART = new RegExp(`${SPEC.uuid_regex}|(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])`, 'g');   // a record id, or the SHA-256 of an artifact
+// the spans, in code points, of the record ids in a value that has the declared form of its place: only the form's capture groups
+// hold them; [] for every other value
+function refSpans(refs, at, s) {
+  const m = refs && at !== null && Object.hasOwn(refs, at) ? refs[at].exec(s) : null;
+  if (!m) return [];
+  const cp = (u) => Array.from(s.slice(0, u)).length, out = [];
+  for (const g of m.indices.slice(1)) {
+    if (g) for (const x of s.slice(g[0], g[1]).matchAll(REF_PART)) { const a = cp(g[0] + x.index); out.push([a, a + x[0].length]); }
+  }
+  return out;
+}
+const inRef = (spans, h) => h.rule !== 'R_LABEL' && spans.some(([a, b]) => a <= h.start && h.end <= b);
+
+// refs (the Worker's response guard only): at the declared places of a tool's reply, a hit wholly inside the record id the database
+// put there is set aside, unless it is a label hit (PR86-F06). Without refs the detector is unchanged (v1.1.3; the parity corpus).
+export function scanJson(v, origin = 'native', path = '$', labelled = false, hexkey = false, refs = null, at = '$') {
   const out = [];
-  if (Array.isArray(v)) v.forEach((x, i) => out.push(...scanJson(x, origin, `${path}[${i}]`, labelled, hexkey)));
+  if (Array.isArray(v)) v.forEach((x, i) => out.push(...scanJson(x, origin, `${path}[${i}]`, labelled, hexkey, refs, at === null ? null : `${at}[]`)));
   else if (v !== null && typeof v === 'object') {
     for (const [k, x] of Object.entries(v)) {
       const p = `${path}.${k}`;
       for (const h of scan(k, origin)) out.push({ ...h, path: p, part: 'key' });
-      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k)));
+      out.push(...scanJson(x, origin, p, labelled || keyIsLabel(k), keyExemption(k), refs, below(at, k)));
     }
   } else if (typeof v === 'string' || typeof v === 'number') {
     // v1.1.3: an exempt value keeps its label hits (a SIN label inside the value next to a nine-digit sequence)
     const ex = typeof v === 'string' && hexExempt(v, hexkey, labelled);
+    const sp = typeof v === 'string' ? refSpans(refs, at, v) : [];
     for (const h of scan(typeof v === 'string' ? v : numText(v), origin, labelled)) {
-      if (!ex || h.rule === 'R_LABEL') out.push({ ...h, path, part: 'value' });
+      if ((!ex || h.rule === 'R_LABEL') && !inRef(sp, h)) out.push({ ...h, path, part: 'value' });
     }
   }
   return out;
 }
+
+// the Worker's response guard C4 (MCP and the Business API for AI bearers) for one tool of the catalog
+export const scanResponse = (v, tool) => scanJson(v, 'native', '$', false, false, Object.hasOwn(RECORD_REFS, tool ?? '') ? RECORD_REFS[tool] : null);
 
 export function maskJson(v, origin = 'native', labelled = false, hexkey = false) {
   if (Array.isArray(v)) return v.map((x) => maskJson(x, origin, labelled, hexkey));

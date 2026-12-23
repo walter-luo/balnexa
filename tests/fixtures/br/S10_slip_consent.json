@@ -1,0 +1,556 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 1",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 2",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 3",
+   "kind": "bank_deposit"
+  },
+  "D": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 4",
+   "kind": "bank_deposit"
+  },
+  "E": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 5",
+   "kind": "bank_deposit"
+  },
+  "F": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 6",
+   "kind": "bank_deposit"
+  },
+  "G": {
+   "currencies": [
+    "CAD",
+    "USD"
+   ],
+   "currency": "CAD",
+   "institution": "Synthetic Bank 7",
+   "kind": "bank_deposit"
+  },
+  "H": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 8",
+   "kind": "bank_deposit"
+  },
+  "I": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 9",
+   "kind": "bank_deposit"
+  },
+  "K": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 10",
+   "kind": "bank_deposit"
+  },
+  "M": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 11",
+   "kind": "bank_deposit"
+  },
+  "Z": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank 12",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-12-31",
+ "baselines": {},
+ "description": "AT-BR-S10 slip_consent (closure review of PR #105, findings R03-N01, R03-N02): slips in another person's name, recorded one after the other, that do not change the income of the taxpayer an AI host is consented to.",
+ "events": [],
+ "literal": {
+  "slip_consent.another_character.same": "True",
+  "slip_consent.another_class.same": "True",
+  "slip_consent.another_currency.same": "True",
+  "slip_consent.another_form.same": "True",
+  "slip_consent.beside_a_joint_slip.same": "True",
+  "slip_consent.income_of_the_other.same": "True",
+  "slip_consent.no_income.same": "True",
+  "slip_consent.no_income.view.missing": "['E', 'F', 'K', 'M']",
+  "slip_consent.no_income.view.slips.A1": "PARTIAL_SCOPE",
+  "slip_consent.nobody_recorded.same": "True",
+  "slip_consent.nobody_recorded.view.unresolved.C|OUTSIDE_CONSENT|interest": "100.00",
+  "slip_consent.other_dates.same": "True",
+  "slip_consent.other_dates.view.taxable.K|interest": "10.00",
+  "slip_consent.other_dates.view.unresolved.K|OUTSIDE_CONSENT|interest": "10.00",
+  "slip_consent.split_all_to_the_taxpayer.same": "True",
+  "slip_consent.split_like_the_share.same": "True",
+  "slip_consent.start.view.taxable.A|interest": "100.00",
+  "slip_consent.still_no_sum.same": "True"
+ },
+ "slip_consent": {
+  "ai_viewer": "P1",
+  "documents": [],
+  "effective_from": "2025-01-01",
+  "income": [
+   {
+    "account": "A",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "B",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "C",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "D",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "E",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "F",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "G",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "H",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "I",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "M",
+    "amount": "100.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-12-31"
+   },
+   {
+    "account": "K",
+    "amount": "10.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-03-31"
+   },
+   {
+    "account": "K",
+    "amount": "10.00",
+    "character": "interest",
+    "currency": "CAD",
+    "date": "2025-09-30"
+   }
+  ],
+  "instruments": {},
+  "parties": {
+   "P1": "Synthetic Taxpayer One",
+   "P2": "Synthetic Taxpayer Two"
+  },
+  "regimes": {
+   "A": "taxable",
+   "B": "taxable",
+   "C": "taxable",
+   "D": "taxable",
+   "E": "taxable",
+   "F": "taxable",
+   "G": "taxable",
+   "H": "taxable",
+   "I": "taxable",
+   "K": "taxable",
+   "M": "taxable",
+   "Z": "taxable"
+  },
+  "slips": [
+   {
+    "account": "A",
+    "amounts": {
+     "interest": "90.00"
+    },
+    "name": "A1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "B",
+    "amounts": {
+     "interest": "60.00"
+    },
+    "name": "B1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "B",
+    "amounts": {
+     "interest": "10.00"
+    },
+    "name": "B2",
+    "named": [
+     "P2"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "G",
+    "amounts": {
+     "interest": "100.00"
+    },
+    "name": "G1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "H",
+    "amounts": {
+     "interest": "100.00"
+    },
+    "name": "H1",
+    "named": [
+     "P1"
+    ],
+    "slip_type": "T5"
+   },
+   {
+    "account": "I",
+    "amounts": {
+     "interest": "100.00"
+    },
+    "name": "I1",
+    "named": [
+     "P1",
+     "P2"
+    ],
+    "slip_type": "T5"
+   }
+  ],
+  "steps": [
+   {
+    "name": "another_character",
+    "slip": {
+     "account": "A",
+     "amounts": {
+      "other_income": "5.00"
+     },
+     "name": "A2",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "still_no_sum",
+    "slip": {
+     "account": "B",
+     "amends": "B2",
+     "amounts": {
+      "interest": "30.00"
+     },
+     "name": "B3",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "another_form",
+    "slip": {
+     "account": "B",
+     "amounts": {
+      "interest": "25.00"
+     },
+     "jurisdiction": "CA-QC",
+     "name": "B4",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "nobody_recorded",
+    "slip": {
+     "account": "C",
+     "amounts": {
+      "interest": "100.00"
+     },
+     "name": "C1",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "income_of_the_other",
+    "slip": {
+     "account": "D",
+     "amounts": {
+      "interest": "100.00"
+     },
+     "name": "D1",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "split_like_the_share",
+    "slip": {
+     "account": "E",
+     "amounts": {
+      "interest": "100.00"
+     },
+     "name": "E1",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5",
+     "split": {
+      "P1": "50",
+      "P2": "50"
+     }
+    }
+   },
+   {
+    "name": "split_all_to_the_taxpayer",
+    "slip": {
+     "account": "F",
+     "amounts": {
+      "interest": "100.00"
+     },
+     "name": "F1",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5",
+     "split": {
+      "P1": "100"
+     }
+    }
+   },
+   {
+    "name": "another_currency",
+    "slip": {
+     "account": "G",
+     "amounts": {
+      "interest": "40.00"
+     },
+     "currency": "USD",
+     "name": "G2",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "another_class",
+    "slip": {
+     "account": "H",
+     "amounts": {
+      "eligible_dividend": "7.00"
+     },
+     "jurisdiction": "CA-QC",
+     "name": "H2",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T3"
+    }
+   },
+   {
+    "name": "beside_a_joint_slip",
+    "slip": {
+     "account": "I",
+     "amounts": {
+      "interest": "20.00"
+     },
+     "name": "I2",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5"
+    }
+   },
+   {
+    "name": "other_dates",
+    "slip": {
+     "account": "K",
+     "amounts": {
+      "interest": "20.00"
+     },
+     "name": "K1",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5",
+     "split": {
+      "P1": "50",
+      "P2": "50"
+     }
+    }
+   },
+   {
+    "name": "no_income",
+    "slip": {
+     "account": "Z",
+     "amounts": {
+      "interest": "8.00"
+     },
+     "name": "Z1",
+     "named": [
+      "P2"
+     ],
+     "slip_type": "T5",
+     "split": {
+      "P1": "50",
+      "P2": "50"
+     }
+    }
+   }
+  ],
+  "tax_shares": {
+   "A": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100"
+    }
+   ],
+   "B": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100"
+    }
+   ],
+   "D": [
+    {
+     "from": "2025-01-01",
+     "party": "P2",
+     "share": "100"
+    }
+   ],
+   "E": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "50"
+    },
+    {
+     "from": "2025-01-01",
+     "party": "P2",
+     "share": "50"
+    }
+   ],
+   "F": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100"
+    }
+   ],
+   "G": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100"
+    }
+   ],
+   "H": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100"
+    }
+   ],
+   "I": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "50"
+    },
+    {
+     "from": "2025-01-01",
+     "party": "P2",
+     "share": "50"
+    }
+   ],
+   "K": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100",
+     "to": "2025-06-30"
+    },
+    {
+     "from": "2025-07-01",
+     "party": "P2",
+     "share": "100"
+    }
+   ],
+   "M": [
+    {
+     "from": "2025-01-01",
+     "party": "P1",
+     "share": "100"
+    }
+   ],
+   "Z": [
+    {
+     "from": "2025-01-01",
+     "party": "P2",
+     "share": "100"
+    }
+   ]
+  },
+  "tax_year": 2025
+ }
+}

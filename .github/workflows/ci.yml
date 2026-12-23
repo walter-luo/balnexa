@@ -53,7 +53,7 @@ jobs:
 
   db-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75   # the suites take 35 to 55 minutes since the BR acceptance step was added (runner speed varies)
+    timeout-minutes: 120  # the suites take 35 to 75 minutes (runner speed varies); at 75 a PG16 run was cancelled with no test failed
     strategy:
       fail-fast: false
       matrix:

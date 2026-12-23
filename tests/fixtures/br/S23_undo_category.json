@@ -1,0 +1,105 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-03-31",
+ "cutoffs": [
+  "2026-03-04"
+ ],
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2026-01-01",
+   "type": "opening"
+  },
+  {
+   "account": "A",
+   "amount": "80.00",
+   "date": "2026-03-02",
+   "item": "U1",
+   "type": "unexplained_out"
+  },
+  {
+   "account": "A",
+   "amount": "30.00",
+   "checkpoint": "open",
+   "date": "2026-03-03",
+   "item": "U2",
+   "type": "unexplained_in"
+  },
+  {
+   "amount": "50.00",
+   "category": "Groceries",
+   "checkpoint": "part_explained",
+   "date": "2026-03-05",
+   "item": "U1",
+   "movement": false,
+   "resolution": "R1",
+   "type": "resolve_consumption"
+  },
+  {
+   "checkpoint": "part_undone",
+   "date": "2026-03-05",
+   "movement": false,
+   "resolution": "R1",
+   "type": "reverse_resolution"
+  },
+  {
+   "amount": "80.00",
+   "category": "Groceries",
+   "checkpoint": "explained",
+   "date": "2026-03-06",
+   "item": "U1",
+   "movement": false,
+   "resolution": "R2",
+   "type": "resolve_consumption"
+  },
+  {
+   "checkpoint": "undone",
+   "date": "2026-03-06",
+   "movement": false,
+   "resolution": "R2",
+   "type": "reverse_resolution"
+  },
+  {
+   "amount": "80.00",
+   "category": "Pharmacy",
+   "date": "2026-03-07",
+   "item": "U1",
+   "movement": false,
+   "resolution": "R3",
+   "type": "resolve_consumption"
+  }
+ ],
+ "id": "S23",
+ "literal": {
+  "final.balances.A": "950.00",
+  "final.by_currency.CAD.consumption": "80.00",
+  "final.by_currency.CAD.known_net": "950.00",
+  "final.by_currency.CAD.unresolved_in": "30.00",
+  "final.by_currency.CAD.unresolved_out": "0.00",
+  "steps.explained.by_currency.CAD.consumption": "80.00",
+  "steps.explained.by_currency.CAD.unresolved_out": "0.00",
+  "steps.open.by_currency.CAD.consumption": "0.00",
+  "steps.open.by_currency.CAD.known_net": "950.00",
+  "steps.open.by_currency.CAD.provisional_net": "1000.00",
+  "steps.part_explained.by_currency.CAD.consumption": "50.00",
+  "steps.part_explained.by_currency.CAD.unresolved_out": "30.00",
+  "steps.part_undone.by_currency.CAD.consumption": "0.00",
+  "steps.part_undone.by_currency.CAD.provisional_net": "1000.00",
+  "steps.part_undone.by_currency.CAD.unresolved_out": "80.00",
+  "steps.undone.by_currency.CAD.consumption": "0.00",
+  "steps.undone.by_currency.CAD.provisional_net": "1000.00",
+  "steps.undone.by_currency.CAD.unresolved_out": "80.00",
+  "steps.undone.items.2026-03-31.U1.direction": "out",
+  "steps.undone.items.2026-03-31.U1.open": "80.00"
+ },
+ "note": "Synthetic. An outgoing 80.00 and an incoming 30.00 are explained into categories, partly and in full, and each explanation is undone; the last one is explained again into another category.",
+ "source": "BR V2.0 Draft-05 §4.2 (Unresolved Funds), BR-ACC-5 (a correction keeps history); AT-BR-S23",
+ "variant": "undo_category"
+}

@@ -64,18 +64,23 @@
       "slips": [{"account": "CA1", "slip_type": "T5", "currency": "CAD", "amounts": {"interest": "12.00"}}]
     },
     "cra_groups": {
-      "slips": ["bnx.cmd_record_tax_slip", "bnx.q_rp16_tax_income"],
-      "tax_package": ["bnx.cmd_create_tax_package", "bnx.cmd_file_tax_document", "bnx.q_tax_documents", "bnx.q_tax_package"],
+      "slips": ["bnx.cmd_instruct_tax_slip_split", "bnx.cmd_record_tax_slip", "bnx.q_rp16_tax_income"],
+      "tax_package": ["bnx.cmd_create_tax_package", "bnx.cmd_file_tax_document", "bnx.cmd_set_category_tax_tag", "bnx.cmd_set_transaction_taxpayer",
+                      "bnx.q_tax_documents", "bnx.q_tax_package", "bnx.q_transaction_taxpayer"],
       "cost_pools": ["bnx.cmd_record_tax_regime", "bnx.q_tax_cost_pools"]
     },
     "probes": [
       {"name": "record_tax_slip", "fn": "cmd_record_tax_slip", "group": "slips", "args": {}, "on": "NOT_FOUND"},
+      {"name": "instruct_tax_slip_split", "fn": "cmd_instruct_tax_slip_split", "group": "slips", "args": {}, "on": "VALIDATION_FAILED"},
       {"name": "rp16_tax_income", "fn": "q_rp16_tax_income", "group": "slips", "args": {"tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
       {"name": "report RP-16", "fn": "q_report", "group": "slips", "args": {"report_code": "RP-16", "tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
       {"name": "tax_documents", "fn": "q_tax_documents", "group": "tax_package", "args": {"tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
       {"name": "tax_package", "fn": "q_tax_package", "group": "tax_package", "args": {}, "on": "NOT_FOUND", "partial_view": "FORBIDDEN_SCOPE"},
       {"name": "create_tax_package", "fn": "cmd_create_tax_package", "group": "tax_package", "args": {}, "on": "VALIDATION_FAILED"},
       {"name": "file_tax_document", "fn": "cmd_file_tax_document", "group": "tax_package", "args": {}, "on": "VALIDATION_FAILED"},
+      {"name": "set_category_tax_tag", "fn": "cmd_set_category_tax_tag", "group": "tax_package", "args": {}, "on": "VALIDATION_FAILED"},
+      {"name": "set_transaction_taxpayer", "fn": "cmd_set_transaction_taxpayer", "group": "tax_package", "args": {}, "on": "NOT_AVAILABLE"},
+      {"name": "transaction_taxpayer", "fn": "q_transaction_taxpayer", "group": "tax_package", "args": {}, "on": "NOT_AVAILABLE"},
       {"name": "report RP-17", "fn": "q_report", "group": "tax_package", "args": {"report_code": "RP-17", "tax_year": 2026, "taxpayer_party_id": "$P1"}, "on": "ok"},
       {"name": "tax_cost_pools", "fn": "q_tax_cost_pools", "group": "cost_pools", "args": {"as_of": "2026-01-31"}, "on": "ok"},
       {"name": "record_tax_regime", "fn": "cmd_record_tax_regime", "group": "cost_pools", "args": {}, "on": "NOT_FOUND"}

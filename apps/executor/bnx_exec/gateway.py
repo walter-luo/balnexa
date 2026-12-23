@@ -19,6 +19,9 @@ from dataclasses import dataclass, field
 
 METADATA_IDENTITY = ("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
                      "?audience={aud}&format=full")
+# Cloudflare refuses urllib's default User-Agent ("Python-urllib/3.x") with 403 / error 1010 before the request reaches the
+# Worker (seen on the first scheduled run of a live instance), so every Gateway call names the job.
+USER_AGENT = "balnexa-executor"
 MAX_COMPLETION_BYTES = 262144          # stage_write refuses larger payloads; the Gateway refuses > 300000 bytes of body
 
 
@@ -121,7 +124,8 @@ class GatewayClient:
     def _post(self, path, body):
         data = json.dumps(body, separators=(",", ":")).encode()
         req = urllib.request.Request(self.base + path, data=data, method="POST",
-                                     headers={"content-type": "application/json", "authorization": "Bearer " + self.tokens()})
+                                     headers={"content-type": "application/json", "user-agent": USER_AGENT,
+                                              "authorization": "Bearer " + self.tokens()})
         try:
             with self._open(req, timeout=self.timeout) as r:
                 return r.status, json.loads(r.read() or b"null")

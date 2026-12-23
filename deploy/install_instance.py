@@ -19,6 +19,9 @@ instance or the reverse. The effective class is read from the database before an
 an installed instance is never taken as synthetic by default (INSTANCE_CLASS_UNKNOWN, INSTANCE_CLASS_UNREADABLE), and an
 existing real instance needs the Owner's signed release and trust anchor whether or not --data-class is given; on a real
 instance --bind-owner-sub also needs the Owner's signed BIND_OWNER_IDENTITY (--bind-authorization).
+An installed instance is never migrated here (R03-01): when its schema is not exactly this release's, a re-run is refused before it
+changes anything (UPGRADE_REQUIRED, SCHEMA_DIFFERS); deploy/upgrade_release.py upgrades it. On the release's own schema a
+re-run renders the configuration again.
 Secrets go to --secrets-dir (mode 0600, outside the repository) and are never printed.
 
 Usage:
@@ -42,7 +45,9 @@ ROLES = ["bnx_migrator", "bnx_app", "bnx_authn", "bnx_worker", "bnx_backup"]   #
 ISS = "https://accounts.google.com"
 PLACEHOLDER_SUB = "pending-owner-probe"
 sys.path.insert(0, os.path.join(ROOT, "tools", "s4"))
+sys.path.insert(0, os.path.join(ROOT, "db", "tools"))
 import release_sign  # noqa: E402
+import run_migrations as RM  # noqa: E402
 
 
 OWNER_REPOSITORY = release_sign.RELEASE_REPOSITORY   # the Owner's repository (in-process tests may point it at a synthetic one)
@@ -150,6 +155,33 @@ def instance_class(a, st):
         return "installed", dc[0], uid[0]
     raise Refused("INSTANCE_CLASS_UNREADABLE: an instance is installed in this database but its data class cannot be read as the "
                   "installer or as bnx_migrator; nothing is changed")
+
+
+def upgrade_refusal(a, st):
+    """R03-01 (BR-OPS-2, BR-OPS-4): this installer installs; it never migrates an installed instance, whatever its data class. ->
+    None when the instance's schema is exactly this release's (a re-run then only renders the configuration), else the refusal:
+    UPGRADE_REQUIRED (migrations pending) or SCHEMA_DIFFERS (newer than this release, or an applied migration is not the
+    release's file). Read only. The signed release is no authorization to upgrade: the backup, its restore drill and the
+    Owner's PRODUCTION_DEPLOY are checked by deploy/upgrade_release.py alone."""
+    bodies, hashes, names = RM.load(os.path.join(ROOT, "db", "migrations"))
+    pw = (st.get("passwords") or {}).get("bnx_migrator")
+    for dsn in [a.pg] + ([as_role(a.pg, "bnx_migrator", pw)] if pw else []):
+        try:
+            with psycopg.connect(dsn, connect_timeout=10) as cx:
+                cx.execute("set role bnx_definer")
+                pending = RM.plan(cx.cursor(), bodies, hashes, names, lambda m: None)
+                cx.rollback()
+        except psycopg.Error:
+            continue
+        except RM.Stop as e:
+            return f"SCHEMA_DIFFERS: {str(e)[5:]}; nothing is changed"
+        return None if not pending else (
+            f"UPGRADE_REQUIRED: an instance is installed in this database and {len(pending)} migration(s) of this release are not applied "
+            f"({', '.join(names[v] for v in pending[:3])}{', ...' if len(pending) > 3 else ''}); the installer never migrates an installed "
+            "instance and nothing is changed. A real instance is upgraded with deploy/upgrade_release.py (verified backup, restore drill, "
+            "the Owner's PRODUCTION_DEPLOY; docs/v2/WP14_Production_Upgrade_Runbook.md section 8); a synthetic or owner_test one "
+            "with it or with db/tools/run_migrations.py")
+    return "SCHEMA_UNREADABLE: the schema version of the installed instance cannot be read; nothing is changed"
 
 
 def bind_authorization_problems(a, uid):
@@ -282,6 +314,10 @@ def main(argv=None):
         problems = bind_authorization_problems(a, uid0)
     if problems:
         sys.exit(f"invalid installer input (data class {eff}, {state}):\n  " + "\n  ".join(problems))
+    if state == "installed" and a.bind_owner_sub is None:
+        refusal = upgrade_refusal(a, st)
+        if refusal:
+            sys.exit(refusal)
     if a.plan:
         print(plan(a))
         return
@@ -325,14 +361,17 @@ def main(argv=None):
 
     # 3. migrations
     mig = as_role(a.pg, "bnx_migrator", pw["bnx_migrator"])
-    cmd = [sys.executable, os.path.join(ROOT, "db", "tools", "run_migrations.py"), "--dsn", mig]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode == 6 and "BOOTSTRAP_MISSING: B003" in r.stdout:
-        psql_file(a.pg, os.path.join(ROOT, "db", "bootstrap", "B003_audit_owner.sql"))
+    if state == "installed":            # upgrade_refusal found nothing to apply; an installed instance is never migrated here
+        print("skip migrations (the instance is at this release's schema)")
+    else:
+        cmd = [sys.executable, os.path.join(ROOT, "db", "tools", "run_migrations.py"), "--dsn", mig]
         r = subprocess.run(cmd, capture_output=True, text=True)
-    print(r.stdout[-1500:])
-    if r.returncode:
-        sys.exit(f"migrations failed ({r.returncode}):\n{r.stderr[-2000:]}")
+        if r.returncode == 6 and "BOOTSTRAP_MISSING: B003" in r.stdout:
+            psql_file(a.pg, os.path.join(ROOT, "db", "bootstrap", "B003_audit_owner.sql"))
+            r = subprocess.run(cmd, capture_output=True, text=True)
+        print(r.stdout[-1500:])
+        if r.returncode:
+            sys.exit(f"migrations failed ({r.returncode}):\n{r.stderr[-2000:]}")
 
     # 4. install + activate
     mods = json.loads(a.modules)

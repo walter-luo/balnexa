@@ -43,9 +43,15 @@
    {"dependency": "price", "report": "RP-10", "params": {"as_of": "2026-01-31"},
     "change": {"type": "price", "instrument": "FUND1", "date": "2026-01-30", "price": "10.80"}},
    {"dependency": "definition", "report": "RP-01", "params": {"as_of": "2026-01-31"},
-    "change": {"type": "definition", "report": "RP-01"}}
-  ],
+    "change": {"type": "definition", "report": "RP-01"}},
+   {"id": "unresolved_explained.RP-01", "dependency": "unresolved_explained", "report": "RP-01", "params": {"as_of": "2026-01-31"}, "before": {"type": "unresolved", "account": "A", "amount": "7.00", "date": "2026-01-21", "item": "U1"}, "change": {"type": "explain", "item": "U1", "amount": "7.00", "date": "2026-01-22", "category": "Groceries", "name": "X1"}},
+   {"id": "unresolved_undone.RP-01", "dependency": "unresolved_undone", "report": "RP-01", "params": {"as_of": "2026-01-31"}, "change": {"type": "undo", "item": "U1", "target": "X1"}},
+   {"id": "unresolved_explained.RP-07", "dependency": "unresolved_explained", "report": "RP-07", "params": {"date_from": "2026-01-01", "date_to": "2026-01-31"}, "before": {"type": "unresolved", "account": "A", "amount": "8.00", "date": "2026-01-21", "item": "U2"}, "change": {"type": "explain", "item": "U2", "amount": "8.00", "date": "2026-01-22", "category": "Groceries", "name": "X2"}},
+   {"id": "unresolved_undone.RP-07", "dependency": "unresolved_undone", "report": "RP-07", "params": {"date_from": "2026-01-01", "date_to": "2026-01-31"}, "change": {"type": "undo", "item": "U2", "target": "X2"}},
+   {"id": "unresolved_explained.RP-15", "dependency": "unresolved_explained", "report": "RP-15", "params": {"as_of": "2026-01-31"}, "before": {"type": "unresolved", "account": "A", "amount": "9.00", "date": "2026-01-21", "item": "U3"}, "change": {"type": "explain", "item": "U3", "amount": "9.00", "date": "2026-01-22", "category": "Groceries", "name": "X3"}},
+   {"id": "unresolved_undone.RP-15", "dependency": "unresolved_undone", "report": "RP-15", "params": {"as_of": "2026-01-31"}, "change": {"type": "undo", "item": "U3", "target": "X3"}}],
   "unchanged": [
+   {"name": "Unresolved Funds explained after the report date", "report": "RP-07", "params": {"date_from": "2026-01-01", "date_to": "2026-01-31"}, "before": {"type": "unresolved", "account": "A", "amount": "5.00", "date": "2026-01-23", "item": "U9"}, "change": {"type": "explain", "item": "U9", "amount": "5.00", "date": "2026-02-03", "category": "Groceries", "name": "X9"}},
    {"name": "posting after the report date", "report": "RP-01", "params": {"as_of": "2026-01-31"},
     "change": {"type": "bank_purchase", "account": "A", "amount": "15.00", "date": "2026-02-05", "category": "Groceries"}},
    {"name": "FX quote for a native report", "report": "RP-01", "params": {"as_of": "2026-01-31"},
