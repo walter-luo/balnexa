@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # V2.0-R02 go-live: record and preparation
 
-Status on 2026-12-23: **Deployed** on 2026-12-21 by a fresh install; scheduled backup active since 2026-12-22. Not yet
-**Accepted**: real use has not started. Everything here is builder evidence (AUTHOR_RUNTIME_EVIDENCE); ChatGPT's stage check (section 6) covers steps
+Status on 2026-12-23: **closed**. V2.0-R02 was **Deployed** on 2026-12-21 by a fresh install and replaced in production by
+V2.0-R03 on 2026-12-23. It was never **Accepted**: real use had not started. Scheduled backup since 2026-12-22. Everything here is builder evidence (AUTHOR_RUNTIME_EVIDENCE); ChatGPT's stage check (section 6) covers steps
 1 and 2 only, not the deployment or the backup.
 
 Section 0 is the record of what was done. Sections 1 to 7 are the preparation of 2026-12-20, kept as written except for the
@@ -62,9 +62,10 @@ code change and no new release were needed.
 | 2026-12-22 15:54, 16:49, 17:31 and 17:58, **by the schedule** | all four succeeded; backup not due. GitHub started them 6.7 to 7.7 hours after the planned times (GOLIVE-R02-08) |
 | 2026-12-23 05:10, by hand | backup **VERIFIED**, the first one on the second Drive |
 | 2026-12-23 05:12, by hand | restore drill of that backup **FAILED** in the drill server, before any restore (GOLIVE-R02-09) |
+| 2026-12-23 12:05, by hand | restore drill of the same backup **PASS** after the fix of the drill server |
 
-So the schedule starts the job, but a backup made by a scheduled run itself is **NOT_TESTED**, and no restore drill has passed in
-this workflow yet. The only PASS drill is the one of 2026-12-21, run on the Owner's computer.
+So the schedule starts the job, but a backup made by a scheduled run itself is **NOT_TESTED**. The workflow was switched off by
+hand before the upgrade to V2.0-R03; switching it on again belongs to that upgrade.
 
 ### 0.4 Findings during go-live
 
@@ -77,17 +78,22 @@ this workflow yet. The only PASS drill is the one of 2026-12-21, run on the Owne
 | GOLIVE-R02-06 | A real install cannot run on native Windows (`release_sign.py` looks for git only at POSIX paths: `RELEASE_TAG_MISSING`) | Installed from WSL; issue candidate |
 | GOLIVE-R02-07 | The `verify-authorization` command rejects a BIND statement (`AUTHORIZATION_FORMAT`) | The installer's own check is not affected; issue candidate |
 | GOLIVE-R02-08 | GitHub started the scheduled runs of 2026-12-22 about 7 hours late. GitHub documents that such runs can be delayed or dropped | No change for now: a late run on the same Toronto date still makes that day's backup. To be watched |
-| GOLIVE-R02-09 | The workflow's drill database asks for a password, but the drill's roles have none, so a drill in the workflow always fails at login. The backup had already been fetched, decrypted and checked | Fix prepared in the private repository and tested with synthetic data; waiting for the Owner's approval. The public template needs the same fix |
+| GOLIVE-R02-09 | The workflow's drill database asks for a password, but the drill's roles have none, so a drill in the workflow always fails at login. The backup had already been fetched, decrypted and checked | Fixed in the private workflow with the Owner's approval; the drill of the same backup then passed. The public template needs the same fix |
 
-### 0.5 Open after go-live
+### 0.5 End of V2.0-R02 in production (2026-12-23)
 
-- A PASS restore drill of the backup of 2026-12-23. The upgrade to V2.0-R03 requires it.
+V2.0-R03 replaced V2.0-R02 on 2026-12-23: Worker deployed at 13:05:49, database upgraded from schema 9089 to 9094 at 13:05:57. The
+pre-upgrade backup is the one of 2026-12-23 with its PASS drill (section 0.3). The upgrade has its own record with V2.0-R03; it
+was not checked again for this document.
+
+Open points that go on with V2.0-R03:
+
 - First backup made by a scheduled run itself.
 - ChatGPT `sys_whoami` check by the Owner.
-- FIRST_REAL_INTAKE, after the next release is deployed.
+- FIRST_REAL_INTAKE.
 - Derived Drive folders from the development period: not archived, because no clean start was run; the Owner decides.
-- At the next deployment: keep `EXEC_AUDIENCE` and `EXEC_JOBS`, move the job to the new release commit after the migrations, and
-  remove the User-Agent workaround.
+- For the backup job: `EXEC_AUDIENCE` and `EXEC_JOBS` kept in the Worker configuration, the job moved to the new release commit,
+  the User-Agent workaround removed, and the schedule switched on again. Not checked for this document.
 
 ## 1. The four steps (Owner said "start" 2026-12-20 21:35 UTC)
 
