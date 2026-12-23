@@ -2,14 +2,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # V2.0-R02 go-live: record and preparation
 
-Status: **Deployed**, 2026-12-21, by a fresh install; scheduled backup active since 2026-12-22. Not yet **Accepted**: real use
-has not started. Everything here is builder evidence (AUTHOR_RUNTIME_EVIDENCE); ChatGPT's stage check (section 6) covers steps
+Status on 2026-12-23: **Deployed** on 2026-12-21 by a fresh install; scheduled backup active since 2026-12-22. Not yet
+**Accepted**: real use has not started. Everything here is builder evidence (AUTHOR_RUNTIME_EVIDENCE); ChatGPT's stage check (section 6) covers steps
 1 and 2 only, not the deployment or the backup.
 
 Section 0 is the record of what was done. Sections 1 to 7 are the preparation of 2026-12-20, kept as written except for the
 notes that say what was superseded.
 
-## 0. Go-live record (2026-12-21 and 2026-12-22, UTC)
+## 0. Go-live record (2026-12-21 to 2026-12-23; times in UTC unless a time zone is given)
 
 ### 0.1 Route: fresh install instead of the in-place upgrade
 
@@ -49,32 +49,40 @@ code change and no new release were needed.
   the release commit. The first firing of the day makes the backup; the later ones only retry or do maintenance.
 - The Worker accepts the job by its GitHub identity token (`EXEC_AUDIENCE`, `EXEC_JOBS`); storing the job's secrets and
   redeploying the Worker were approved by the Owner on 2026-12-22 at 00:38. The Owner's backup key is not in GitHub.
-- One verified copy is kept, in the Owner's Drive (Owner, 2026-12-21 23:08). Automatic copies to two Drives are planned for a
-  later version (Owner, 2026-12-22 00:37).
+- One verified copy is kept (Owner, 2026-12-21 23:08). It was first written to the project's Drive. On 2026-12-22 at 13:49 the
+  Owner decided that backups go only to a second Drive account; the job was switched by settings, without a code change. This
+  replaces the plan of copies on two Drives.
 
-| Run (started by hand) | Result |
+| Run | Result |
 |---|---|
-| 2026-12-22 00:43 | **FAILED**: every call refused with HTTP 403 (GOLIVE-R02-02 below) |
-| 2026-12-22 00:47 | connection OK; backup not due, because the one of 2026-12-21 (Toronto date) existed |
-| 2026-12-22 05:10 | first automatic backup **VERIFIED**; one file in the Drive folder, readable by the Owner only |
-| 2026-12-22 05:13 | backup not due (`DONE_FOR_LOCAL_DATE`), maintenance ran, as designed |
+| 2026-12-22 00:43, by hand | **FAILED**: every call refused with HTTP 403 (GOLIVE-R02-02 below) |
+| 2026-12-22 00:47, by hand | connection OK; backup not due, because the one of 2026-12-21 (Toronto date) existed |
+| 2026-12-22 05:10, by hand | first automatic backup **VERIFIED**; one file in the Drive folder, readable by the Owner only |
+| 2026-12-22 05:13 and 12:02, by hand | backup not due (`DONE_FOR_LOCAL_DATE`), maintenance ran, as designed |
+| 2026-12-22 15:54, 16:49, 17:31 and 17:58, **by the schedule** | all four succeeded; backup not due. GitHub started them 6.7 to 7.7 hours after the planned times (GOLIVE-R02-08) |
+| 2026-12-23 05:10, by hand | backup **VERIFIED**, the first one on the second Drive |
+| 2026-12-23 05:12, by hand | restore drill of that backup **FAILED** in the drill server, before any restore (GOLIVE-R02-09) |
 
-The first firing by the schedule itself had not happened when this was written: **NOT_TESTED**.
+So the schedule starts the job, but a backup made by a scheduled run itself is **NOT_TESTED**, and no restore drill has passed in
+this workflow yet. The only PASS drill is the one of 2026-12-21, run on the Owner's computer.
 
 ### 0.4 Findings during go-live
 
 | Id | Finding | Handling |
 |---|---|---|
-| GOLIVE-R02-02 | Cloudflare refuses the backup program's default `Python-urllib` User-Agent (403, error 1010) before the Worker sees the call | Workaround in the private workflow, release code unchanged; code fix in PR #100, carried by the next release |
+| GOLIVE-R02-02 | Cloudflare refuses the backup program's default `Python-urllib` User-Agent (403, error 1010) before the Worker sees the call | Workaround in the private workflow, release code unchanged; code fix in V2.0-R03 (PR #100, merged with PR #105) |
 | GOLIVE-R02-03 | The installer does not render `EXEC_AUDIENCE` and `EXEC_JOBS`; a newly rendered Worker configuration would lose them and the job would get 401 | Keep both at every deployment; open item in `WP11_Backup_Restore.md` (PR #100) |
 | GOLIVE-R02-04 | A superseded backup that was uploaded through the AI host carries no Drive file id, so maintenance cannot remove it and reports it again each day (cause read from the code, not seen in a log) | File moved to the Drive trash by hand; code fix planned for the release after V2.0-R03 |
-| GOLIVE-R02-05 | The job has no permission to write the daily log made by the AI host; its lines stay pending | The host copies the lines from `sys_oplog_lines`; the job then marks them present |
+| GOLIVE-R02-05 | The job has no permission to write the daily log made by the AI host; its lines stay pending | The host copies the lines from `sys_oplog_lines`. With the first Drive account the job then marked them present; the second account can only read the log, and the lines are expected to stay pending. Fix planned for a later version |
 | GOLIVE-R02-06 | A real install cannot run on native Windows (`release_sign.py` looks for git only at POSIX paths: `RELEASE_TAG_MISSING`) | Installed from WSL; issue candidate |
 | GOLIVE-R02-07 | The `verify-authorization` command rejects a BIND statement (`AUTHORIZATION_FORMAT`) | The installer's own check is not affected; issue candidate |
+| GOLIVE-R02-08 | GitHub started the scheduled runs of 2026-12-22 about 7 hours late. GitHub documents that such runs can be delayed or dropped | No change for now: a late run on the same Toronto date still makes that day's backup. To be watched |
+| GOLIVE-R02-09 | The workflow's drill database asks for a password, but the drill's roles have none, so a drill in the workflow always fails at login. The backup had already been fetched, decrypted and checked | Fix prepared in the private repository and tested with synthetic data; waiting for the Owner's approval. The public template needs the same fix |
 
 ### 0.5 Open after go-live
 
-- First scheduled firing (0.3), then the first backup made by the schedule on the following date.
+- A PASS restore drill of the backup of 2026-12-23. The upgrade to V2.0-R03 requires it.
+- First backup made by a scheduled run itself.
 - ChatGPT `sys_whoami` check by the Owner.
 - FIRST_REAL_INTAKE, after the next release is deployed.
 - Derived Drive folders from the development period: not archived, because no clean start was run; the Owner decides.
@@ -264,5 +272,5 @@ new tag before the rehearsal.
 
 The open items of 2026-12-20 are closed or replaced by section 0.5. Two remain as they were:
 
-- GOLIVE-R02-01: the code fix (locks inside `bnx.clean_start_reset`) is migration 9092, PR #101, for the next release.
+- GOLIVE-R02-01: the code fix (locks inside `bnx.clean_start_reset`) is migration 9092 in V2.0-R03 (PR #101, merged with PR #105).
 - The synthetic provider-session Drive folder and the five test mails stay until the Owner decides (2026-12-20 21:33).
