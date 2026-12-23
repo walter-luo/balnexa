@@ -1,0 +1,17 @@
+# commit 0b46644b59c23eab2cee2fbc92d922ae644af2fd
+## release_sign.py verify
+VALID
+rc=0
+## release_sign.py check-files
+migration files match the manifest
+rc=0
+## release_sign.py check-source
+executable source matches the manifest
+rc=0
+## release_manifest.py --check
+release manifest OK: worker V2.0-R02, 101 migrations, 27 dependencies
+rc=0
+## owner_release_key (tag on the Owner repository via isolated git)
+('./release/release-signing.pub', None)
+## git status --porcelain
+(end)
