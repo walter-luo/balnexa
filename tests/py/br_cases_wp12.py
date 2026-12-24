@@ -134,3 +134,27 @@ def ui_paths(server, fx, exp):
     return {"expected": {"node_cases": 1}, "actual": {"node_cases": len(r["passed"]), "names": r["passed"]},
             "negative": "a cancelled confirmation (Edit → Save, Reverse, Authorize restore) changes nothing and sends nothing; any "
                         "overflow, clipped control, target under 44 px or serious axe finding fails"}
+
+
+# ---------------------------------------------------------------------------------------------------------- AT-BR-PIC
+@R.case("AT-BR-PIC", "pwa")
+def pictures(server, fx, exp):
+    r = node_run(server, os.path.join(ROOT, "tests", "pwa"), ["pwa.test.mjs"], "^AT-BR-PIC ",
+                 ["apps/worker/node_modules", "tests/pwa/node_modules/playwright", "tests/pwa/node_modules/axe-core"])
+    if r.get("status") == "NOT_TESTED":
+        return r
+    return {"expected": {"node_cases": 1}, "actual": {"node_cases": len(r["passed"]), "names": r["passed"]},
+            "negative": "text under 4.5:1 (3:1 when large) on a picture, a label without its icon, a period cut at 500 rows, a full number "
+                        "button without the server command, and an account the reader may not see all fail"}
+
+
+# ---------------------------------------------------------------------------------------------------------- AT-BR-READ
+@R.case("AT-BR-READ", "pwa")
+def readable_reports(server, fx, exp):
+    r = node_run(server, os.path.join(ROOT, "tests", "pwa"), ["pwa.test.mjs"], "^AT-BR-READ ",
+                 ["apps/worker/node_modules", "tests/pwa/node_modules/playwright", "tests/pwa/node_modules/axe-core"])
+    if r.get("status") == "NOT_TESTED":
+        return r
+    return {"expected": {"node_cases": 1}, "actual": {"node_cases": len(r["passed"]), "names": r["passed"]},
+            "negative": "a day with only a transfer that shows 0.00, an identifier or a word of the other language on a report, a figure "
+                        "that differs from the server, a reversed date range that is sent, and a late answer over a newer period all fail"}

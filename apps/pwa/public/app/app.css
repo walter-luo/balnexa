@@ -29,8 +29,13 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; font-size: calc(100% * var(--ts)); }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.5 var(--body);
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); overflow-wrap: break-word; }
+/* the window itself never moves (Owner 2026-12-23: no floating while scrolling): only #page scrolls, header, picture and text
+   together, without a bounce at its ends; the navigation is the row below it, not a layer over it */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.5 var(--body); overflow-wrap: break-word;
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+#page { flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: none; position: relative; isolation: isolate; padding-bottom: 1rem; }
+@media print { html, body, #page { height: auto; overflow: visible; display: block; } }
 .skip { position: absolute; left: -999px; top: 0; background: var(--accent); color: var(--accent-fg); padding: .5rem .75rem; z-index: 10; }
 .skip:focus { left: .5rem; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -96,7 +101,7 @@ legend { color: var(--muted); font-weight: 600; font-size: .875rem; }
 .status.error:not(:empty)::before { content: "⚠ "; }
 
 /* bottom navigation: five labelled destinations; at a large text size a label wraps onto two lines, never clipped */
-nav#nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line);
+nav#nav { flex: none; background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
 nav#nav ul { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(var(--nav-n, 5), minmax(0, 1fr)); max-width: 60rem; }
 nav#nav a { display: flex; justify-content: center; align-items: center; text-align: center; min-height: 3.5rem; padding: .25rem .125rem;
@@ -235,3 +240,142 @@ details[open] > summary::before { transform: rotate(90deg); }
 #logo-preview, .logo-item .thumb { display: block; max-height: 4rem; max-width: 12rem; object-fit: contain; border-radius: var(--radius);
   background: var(--card); margin: .5rem 0; }
 .logo-list > li { display: block; }
+
+/* Pictures and icons (Owner 2026-12-23). Icons are drawn for Balnexa (js/icons.js): a line and a soft fill, always beside a
+   written label. */
+.ico { width: 1.5em; height: 1.5em; flex: none; vertical-align: middle; }
+.ico .line { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ico .soft { fill: currentColor; opacity: .22; }
+h1, h2 { display: flex; align-items: center; gap: .5rem; }
+h1 .ico, h2 .ico { color: var(--accent); }
+h1 > span, h2 > span { min-width: 0; overflow-wrap: anywhere; }
+h2 .ico { width: 1.25em; height: 1.25em; }
+button:has(> .ico), .btn:has(> .ico) { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; }
+nav#nav a { flex-direction: column; gap: .125rem; }
+nav#nav .ico { width: 1.625rem; height: 1.625rem; }
+.links { gap: .375rem; }
+.links a { gap: .75rem; padding: .375rem .625rem; min-height: 3.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+  color: var(--fg); text-decoration: none; }
+.links a:hover { border-color: var(--accent); }
+.links a > .ico { box-sizing: content-box; width: 1.375rem; height: 1.375rem; padding: .4375rem; border-radius: 50%; color: var(--accent); background: rgba(201, 179, 126, .13); }
+.tile .k { display: flex; align-items: center; gap: .375rem; }
+.tile .k .ico { color: var(--accent); }
+.card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; }
+.card-head h2 { margin: .5rem 0; }
+/* a round picture for a kind of account or transaction */
+.chip { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; flex: none; color: var(--k, var(--accent)); border: 1px solid currentColor; }
+.chip .ico { width: 1.5rem; height: 1.5rem; }
+.k-bank_deposit { --k: #a9cdb6; } .k-cash { --k: #b9d39a; } .k-e_wallet { --k: #9fcfd0; } .k-credit_card { --k: #e8b48f; } .k-investment { --k: #dcc684; }
+.k-loan_payable { --k: #efa08f; } .k-loan_receivable { --k: #a9c4e2; } .k-other_asset { --k: #cbbfae; }
+.t-income { --k: #a7d39a; } .t-expense { --k: #e8b48f; } .t-transfer { --k: #a9c4e2; } .t-credit_card { --k: #e8b48f; } .t-investment { --k: #dcc684; } .t-loan_payable { --k: #efa08f; }
+.rows a { display: flex; flex: 1 1 100%; align-items: center; gap: .75rem; min-width: 0; min-height: 2.75rem; }
+.rows a .name { flex: 1 1 0; }
+.rows .amts { display: grid; justify-items: end; }
+.amt.out { color: var(--fg); }
+/* account cards and the facts below them */
+.accts { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.accts > .card { margin: 0; }
+.acct { padding: .875rem 1rem; }
+.acct-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; color: var(--fg); text-decoration: none; }
+.acct-head .name { display: grid; flex: 1 1 8rem; min-width: 0; font-size: 1.125rem; font-weight: 600; }
+.acct-head .name small { color: var(--muted); font-size: .875rem; font-weight: 400; }
+.acct-head .amt { font: 400 1.5rem/1.1 var(--display); font-variant-numeric: tabular-nums; margin-left: auto; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; margin: .75rem 0 .25rem; }
+.facts > div { min-width: 0; border-top: 1px solid var(--line); padding-top: .375rem; }
+.facts > .wide { grid-column: 1 / -1; }
+.facts dt { color: var(--muted); font-size: .8125rem; }
+.facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.facts .no { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem; }
+.acct-no { font-size: 1.0625rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.acct .more { margin: .25rem 0 0; } .acct .more a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.three .facts { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+html.big .facts { grid-template-columns: minmax(0, 1fr); }
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .75rem; padding: .5rem 0; }
+.bars .amt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars meter { grid-column: 1 / -1; width: 100%; height: .375rem; border: 0; border-radius: 1rem; background: var(--line); }
+.bars meter::-webkit-meter-inner-element { display: block; }
+.bars meter::-webkit-meter-bar { height: .375rem; border: 0; border-radius: 1rem; background: var(--line); }
+.bars meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: 1rem; }
+.bars meter::-moz-meter-bar { background: var(--accent); }
+caption { min-width: 12rem; } .scroll caption { display: block; }
+
+/* a report (js/reports.js): totals, then one entry per row: heading with the main figure, the other figures by name, the transactions */
+.periods { gap: .25rem; }
+.rp-total .label { margin: .25rem 0 0; color: var(--muted); font-size: .9375rem; }
+.rp-total .figure { margin: 0; font: 400 2rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.rp-total .label::first-letter, .rp-total dt::first-letter, .rp-rows dt::first-letter { text-transform: uppercase; }
+.rows.rp-rows > li { display: block; padding: .75rem 0; }
+.rp-head { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; min-height: 2.75rem; color: var(--fg); text-decoration: none; }
+.rp-head .name { display: grid; flex: 1 1 8rem; min-width: 0; font-weight: 600; }
+.rp-head .name small { color: var(--muted); font-size: .875rem; font-weight: 400; }
+.rp-head .amt { display: grid; justify-items: end; margin-left: auto; font: 400 1.25rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.rp-head .amt small { color: var(--muted); font: 400 .8125rem/1.3 var(--body); }
+.rp-head .amt small::first-letter { text-transform: uppercase; }
+.rp-rows > .sub-row { margin-left: 1.25rem; }
+.rp-rows meter { width: 100%; height: .375rem; border: 0; border-radius: 1rem; background: var(--line); }
+.rp-rows meter::-webkit-meter-inner-element { display: block; }
+.rp-rows meter::-webkit-meter-bar { height: .375rem; border: 0; border-radius: 1rem; background: var(--line); }
+.rp-rows meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: 1rem; }
+.rp-rows meter::-moz-meter-bar { background: var(--accent); }
+ul.plain { margin: .25rem 0; padding-left: 1.25rem; }
+/* Settings: the style of the app. Four places in a two-by-two block; the two later ones are shown and cannot be chosen */
+.styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+html.big .styles { grid-template-columns: minmax(0, 1fr); }
+label.style { display: grid; gap: .375rem; align-content: start; margin: 0; padding: .625rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--fg); font-weight: 400; cursor: pointer; }
+label.style:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+label.style:has(input:disabled) { border-style: dashed; background: none; cursor: default; }
+label.style .pick { display: flex; align-items: center; gap: .5rem; min-height: 1.75rem; min-width: 0; }
+label.style .pick > span { min-width: 0; overflow-wrap: anywhere; }
+label.style small { color: var(--muted); font-size: .875rem; }
+/* a small picture of the app in that style: its ground, a title line and two cards */
+.pv { display: grid; align-content: end; gap: .3125rem; height: 7rem; padding: .5rem; border: 1px solid var(--line); border-radius: var(--radius); background: #14201a; }
+.pv i { display: block; height: 1.125rem; border: 1px solid #30463a; border-radius: 3px; background: #1c2c24; }
+.pv i:first-child { width: 45%; height: .375rem; border: 0; background: #efe9dd; }
+.pv-classic { background: linear-gradient(rgba(20, 32, 26, 0), rgba(20, 32, 26, .85) 78%), url(/app/img/home.webp) 50% 24% / 150% auto no-repeat #14201a; }
+.pv-classic i { border-color: #c9b37e; }
+.pv-later { place-items: center; align-content: center; border-style: dashed; background: none; color: var(--muted); }
+
+/* Style "classic" (Settings, html data-style; js/main.js STYLES): a classical painting behind the head of each place, half the first size (Owner 2026-12-23; js/main.js PLACE; public domain, sources in
+   docs/v2/PWA_Pictures_and_Details.md). It belongs to the page and moves with it, so nothing slides over it; further down it
+   fades into the ground. The veil and the dark cards keep every text readable; the open band above the title shows it */
+html[data-style=classic] body[data-place] { --card: rgba(20, 31, 25, .88); --sheet: min(100vw, 30rem); }
+@media (min-width: 30rem) { html[data-style=classic] body[data-place] #page::before { -webkit-mask: linear-gradient(90deg, transparent calc(50% - 15rem), #000 calc(50% - 11rem), #000 calc(50% + 11rem), transparent calc(50% + 15rem));
+  mask: linear-gradient(90deg, transparent calc(50% - 15rem), #000 calc(50% - 11rem), #000 calc(50% + 11rem), transparent calc(50% + 15rem)); } }
+html[data-style=classic] body[data-place] #page::before { content: ""; position: absolute; z-index: -1; pointer-events: none; top: 0; left: 0; right: 0; height: var(--sheet);
+  background: 50% 0 / 100% 100% no-repeat, 50% 0 / var(--sheet) var(--sheet) no-repeat;
+  background-image: linear-gradient(rgba(20, 32, 26, .2), rgba(20, 32, 26, .24) 38%, rgba(20, 32, 26, .72) 62%, #14201a), var(--pic); }
+/* light: a church rose window drawn as a network of nodes, a halo round the main figure (its face stands at the same point in all
+   pictures). It lights up once when the app opens and then stands still */
+html[data-style=classic] body[data-place] #page::after { content: ""; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: calc(var(--fy) - var(--halo) / 2);
+  width: var(--halo); height: var(--halo); margin-left: calc(var(--halo) / -2); background: url(/app/img/rose.svg) 50% / contain no-repeat; opacity: .55;
+  --halo: calc(var(--sheet) * .74); --fy: calc(var(--sheet) * .3133); animation: light 1.6s ease-out; }
+@keyframes light { from { opacity: 0; transform: rotate(-12deg) scale(.92); } }
+@media (prefers-reduced-motion: reduce) { html[data-style=classic] body[data-place] #page::after { animation: none; } }
+/* cards and the main action carry the same light: a fine edge from gold to the pale blue-green of the nodes */
+html[data-style=classic] body[data-place] { --glow: #9adfd8; }
+html[data-style=classic] body[data-place] :is(.card, .tile, .links a, .card-form) { border: 1px solid transparent; background: linear-gradient(var(--glass), var(--glass)) padding-box,
+  linear-gradient(135deg, rgba(227, 207, 155, .75), rgba(154, 223, 216, .28) 35%, rgba(48, 70, 58, .7) 65%, rgba(154, 223, 216, .5)) border-box; --glass: #17241d; }
+html[data-style=classic] body[data-place] .cta { background: linear-gradient(100deg, #c9b37e, #dcc991 55%, #a9dcd3); }
+html[data-style=classic] body[data-place] nav#nav { border-top: 1px solid transparent; background: linear-gradient(#17241d, #17241d) padding-box, linear-gradient(90deg, rgba(48, 70, 58, .7), #c9b37e 30%, #9adfd8 70%, rgba(48, 70, 58, .7)) border-box; }
+html[data-style=classic] body[data-place] nav#nav a[aria-current=page] { box-shadow: inset 0 3px 0 var(--accent), inset 0 1.5rem 1.25rem -1.25rem rgba(154, 223, 216, .4); }
+html[data-style=classic] body[data-place] .top { background: rgba(20, 32, 26, .78); border-bottom-color: rgba(201, 179, 126, .35); }
+html[data-style=classic] body[data-place] main { text-shadow: 0 1px 6px #14201a, 0 0 2px #14201a; }
+html[data-style=classic] body[data-place] main :is(.btn, .tab, .cta, button, input, select, textarea, .card, .links a, .tile) { text-shadow: none; }
+html[data-style=classic] body[data-place] main fieldset { background: var(--glass); }
+html[data-style=classic] body[data-place] main legend { background: var(--glass); border-radius: var(--radius); padding: 0 .5rem; }
+html[data-style=classic] body[data-place] main > :is(.hero, p, section) :is(.label, .sub, dt), html[data-style=classic] body[data-place] main > :is(.empty, .hint) { color: #dcdccf; }
+html[data-style=classic] body[data-place] h1 { margin-top: 5rem; font-size: 2.125rem; text-shadow: 0 1px 10px #14201a, 0 0 3px #14201a; }
+html[data-style=classic] body[data-place] :is(input, select, textarea) { background: rgba(20, 32, 26, .92); }
+/* the line under the title: a temple with six spires between two hairlines, drawn for Balnexa */
+html[data-style=classic] body[data-place] h1 { flex-wrap: wrap; }
+html[data-style=classic] body[data-place] h1::after { content: ""; flex: 0 0 100%; height: 3rem; background: url(/app/img/temple.svg) 50% 100% / 6.5rem 3rem no-repeat,
+  linear-gradient(90deg, transparent, #c9b37e) 0 100% / calc(50% - 3.25rem) 1px no-repeat, linear-gradient(270deg, transparent, #c9b37e) 100% 100% / calc(50% - 3.25rem) 1px no-repeat; }
+html[data-style=classic] body[data-place=home] { --pic: url(/app/img/home.webp); }
+html[data-style=classic] body[data-place=accounts] { --pic: url(/app/img/accounts.webp); }
+html[data-style=classic] body[data-place=add] { --pic: url(/app/img/add.webp); }
+html[data-style=classic] body[data-place=activity] { --pic: url(/app/img/activity.webp); }
+html[data-style=classic] body[data-place=review], html[data-style=classic] body[data-place=unresolved], html[data-style=classic] body[data-place=pending] { --pic: url(/app/img/review.webp); }
+html[data-style=classic] body[data-place=reports] { --pic: url(/app/img/reports.webp); }
+html[data-style=classic] body[data-place=more] { --pic: url(/app/img/menu.webp); }
+html[data-style=classic] body[data-place=settings] { --pic: url(/app/img/settings.webp); }

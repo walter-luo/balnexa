@@ -9,6 +9,8 @@ import * as offline from './offline.js';
 import * as i18n from './i18n.js';
 import { h, renderForm, renderTable, renderDetail, renderResult, codeNode } from './render.js';
 import * as fields from './fields.js';
+import { icon, taskIcon, itemIcon, typeIcon } from './icons.js';
+import { RP, isMoney, factKeys, groupOf, ordered, titleKey, TECH } from './reports.js';
 import { errorText as ruleText } from './field_check.js';
 
 const { t } = i18n;
@@ -48,12 +50,9 @@ function status(msg, kind = 'info') {
   el.className = `status ${kind}`;
   el.textContent = msg || '';
   // R21 (ISS-20261125-032): an error is never left out of sight, e.g. under a long form or an opened <details>, and never
-  // behind the fixed bottom navigation (PR #80 review): scroll to it, then lift it above the navigation if it ends there
+  // behind the bottom navigation (PR #80 review): the page scrolls above the navigation, so scrolling to it is enough
   if (kind === 'error' && msg && typeof el.scrollIntoView === 'function') {
     el.scrollIntoView({ block: 'nearest' });
-    const nav = document.getElementById('nav');
-    const over = nav ? el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top + 8 : 0;
-    if (over > 0) window.scrollBy(0, over);
   }
 }
 // a field the Gateway refused by its rule (BR-INT-3, 422 VALIDATION_FAILED with field and rule) is named with the rule's text
@@ -76,13 +75,32 @@ function textSize(v) {
 }
 let TS = textSize();
 
+// the style of the app (Owner 2026-12-24), kept on this device: same screens and same text, only the appearance changes (app.css,
+// html data-style). The choice has four places; the two without a look yet come with the next major version and cannot be chosen
+const STYLES = ['classic', 'forest', null, null];
+function styleOf(v) {
+  if (v === undefined) { try { v = localStorage.getItem('bnx.style'); } catch { v = null; } }
+  if (!v || !STYLES.includes(v)) v = STYLES[0];
+  document.documentElement.dataset.style = v;
+  try { localStorage.setItem('bnx.style', v); } catch { /* private mode: per page only */ }
+  return v;
+}
+styleOf();
+
+// each place has its own picture behind the title (app.css, body[data-place]) and its own icon
+const PLACE = { home: 'home', add: 'add', activity: 'activity', tx: 'activity', review: 'review', confirm: 'review', batch: 'review', accounts: 'accounts', account: 'accounts',
+  setup: 'accounts', reports: 'reports', report: 'reports', settings: 'settings', logo: 'settings', connections: 'settings', pending: 'pending', unresolved: 'unresolved', menu: 'more' };
+const routeName = () => (location.hash.split('/')[1] || 'home').split('?')[0];
 function screen(titleKey, ...kids) {
-  const h1 = h('h1', { tabindex: '-1' }, t(titleKey));
+  const place = PLACE[routeName()] || 'more';
+  document.body.dataset.place = place;
+  const h1 = h('h1', { tabindex: '-1' }, icon(S.me ? place : 'person'), h('span', {}, t(titleKey)));
   // figures from the last sync are labelled with its time; they are never presented as current (BR-PWA-3)
   const banner = S.cachedAt ? h('p', { class: 'note sync', id: 'sync-banner', role: 'status' }, t('offline.cached', { when: i18n.fmtTime(S.cachedAt) })) : '';
   main().replaceChildren(h1, banner, ...kids);
   document.title = `${t(titleKey)} · ${t('app.title')}`;
-  if (S.navigated) h1.focus();          // after a navigation the new heading takes focus; the first load leaves the skip link first
+  // after a navigation the new screen starts at its top and its heading takes focus; the first load leaves the skip link first
+  if (S.navigated) { document.getElementById('page').scrollTop = 0; h1.focus({ preventScroll: true }); }
   document.body.dataset.route = location.hash;
 }
 
@@ -96,7 +114,7 @@ const DEDICATED = { 'bnx.q_handoff_status': 'handoff', 'bnx.cmd_handoff_prepare'
 function taskLinks(tasks) {
   const seen = new Set(), href = (fn) => DEDICATED[fn] || `task/${fn}`;
   return tasks.filter((fn) => !seen.has(href(fn)) && seen.add(href(fn)))
-    .map((fn) => h('li', {}, h('a', { href: `#/${href(fn)}`, 'data-task': fn }, t(`task.${fn}`))));
+    .map((fn) => h('li', {}, h('a', { href: `#/${href(fn)}`, 'data-task': fn }, icon(taskIcon(fn)), h('span', {}, t(`task.${fn}`)))));
 }
 // a task whose module flags (CRA, CRA.<group>; whoami features, 9082) are off is hidden; the Core refuses it anyway
 const moduleOn = (e) => !S.me || !S.me.features || (e.module_flags || []).every((f) => S.me.features[f] !== false);
@@ -105,8 +123,8 @@ const entry = (fn) => { const e = S.cat.get(fn); return visible(e) ? e : null; }
 
 // five places at the bottom (Owner card 2026-12-17, recommended option): Home, Add, Activity, Review and More; More holds
 // Accounts, Reports, Settings and every other task of the menu (BR-PWA-4). The header has the language and text-size buttons.
-const NAV = [['home', 'nav.home'], ['add', 'nav.add'], ['activity', 'nav.activity'], ['review', 'nav.review'], ['menu', 'nav.more']];
-const UNDER_MORE = ['menu', 'accounts', 'reports', 'settings', 'task', 'setup', 'documents', 'upload', 'onboarding', 'handoff', 'connections',
+const NAV = [['home', 'nav.home', 'home'], ['add', 'nav.add', 'add'], ['activity', 'nav.activity', 'activity'], ['review', 'nav.review', 'review'], ['menu', 'nav.more', 'more']];
+const UNDER_MORE = ['menu', 'accounts', 'account', 'reports', 'report', 'settings', 'task', 'setup', 'documents', 'upload', 'onboarding', 'handoff', 'connections',
   'pending', 'unresolved', 'logo'];
 function nav() {
   let cur = (location.hash.split('/')[1] || 'home').split('?')[0];
@@ -115,12 +133,12 @@ function nav() {
   if (UNDER_MORE.includes(cur)) cur = 'menu';
   const el = document.getElementById('nav');
   el.style.setProperty('--nav-n', String(NAV.length));
-  el.replaceChildren(h('ul', {}, NAV.map(([r, k]) =>
-    h('li', {}, h('a', { href: `#/${r}`, 'aria-current': cur === r ? 'page' : null }, t(k))))));
+  el.replaceChildren(h('ul', {}, NAV.map(([r, k, ic]) =>
+    h('li', {}, h('a', { href: `#/${r}`, 'aria-current': cur === r ? 'page' : null }, icon(ic), h('span', {}, t(k)))))));
   const pct = `${Math.round(TS * 100)} %`;
   document.getElementById('user').replaceChildren(
     h('button', { type: 'button', class: 'ctl', id: 'lang', lang: i18n.other() === 'zh' ? 'zh-Hans' : 'en', 'aria-label': `${t('app.lang.label')}: ${t('app.lang')}`,
-      onclick: async () => { await i18n.load(i18n.other()); render(); } }, t('app.lang')),
+      onclick: async () => { await i18n.load(i18n.other()); render(); } }, icon('globe'), t('app.lang')),
     h('button', { type: 'button', class: 'ctl', id: 'ts', 'aria-label': `${TS >= 2 ? 'A−' : 'A+'} · ${t('app.textsize.next', { now: pct })}`,
       onclick: () => { TS = textSize(SIZES[(SIZES.indexOf(TS) + 1) % SIZES.length]); nav(); status(t('app.textsize.now', { now: `${Math.round(TS * 100)} %` }), 'ok'); } },
       TS >= 2 ? 'A−' : 'A+'));
@@ -170,10 +188,42 @@ async function report(code, extra = {}) {
   if (!entry('bnx.q_report')) return null;
   try { return await q('report', { report_code: code, lang: lng(), ...extra }); } catch { return null; }
 }
-function balanceRows(rows) {
-  return h('ul', { class: 'rows', id: 'home-balances' }, rows.map((r) => h('li', { 'data-ac': r.account_currency_id || null },
-    h('span', { class: 'name' }, dat(r.account_label), h('small', { class: 'data' }, [r.institution, r.currency].filter(Boolean).join(' · '))),
-    h('span', { class: 'amt' }, money(r.currency, r.balance)))));
+// An account number: the last four characters, on every screen (project rule on privacy)
+const last4 = (ref) => String(ref || '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
+const accountNumber = (a) => h('span', { class: 'acct-no data' }, `•••• ${last4(a.reference_display)}`);
+const kindName = (k) => t(`kind.${k}`);
+const facts = (rows) => h('dl', { class: 'facts' }, rows.filter(Boolean).map(([k, v, cls]) => h('div', { class: cls || null }, h('dt', {}, k), h('dd', {}, v))));
+// the movements of one account in transactions already read, newest first: [transaction, its line on the account]
+const movesOf = (rows, ac) => rows.map((r) => [r, (r.lines || []).find((l) => l.account_currency_id === ac)]).filter(([, l]) => l).reverse();
+const amount2 = (v, cur) => { const sc = fields.scaleOf(cur), [i, f = ''] = String(v).split('.'); return f.slice(sc).replace(/0/g, '') ? String(v) : (sc ? `${i}.${f.slice(0, sc).padEnd(sc, '0')}` : i); };
+const signed = (cur, v) => h('span', { class: `amt ${String(v).startsWith('-') ? 'out' : 'pos'}` }, `${String(v).startsWith('-') ? '' : '+'}${amount2(v, cur)} ${cur}`);
+// exact decimal addition of amounts the server returned (no floating point)
+const addUp = (list, cur) => { const sc = 8, n = list.reduce((x, v) => { const neg = String(v).startsWith('-'), [i, f = ''] = String(v).replace('-', '').split('.');
+  const u = BigInt(i + f.slice(0, sc).padEnd(sc, '0')); return neg ? x - u : x + u; }, 0n);
+  const a = String(n < 0n ? -n : n).padStart(sc + 1, '0'); return amount2(`${n < 0n ? '-' : ''}${a.slice(0, -sc)}.${a.slice(-sc)}`, cur); };
+// transactions as rows: icon, what, date, type, category, the account(s), the amount on the account
+const lineCat = (L, n) => { const c = ((L && L.categories) || []).find((x) => x.name_en === n); return (c && i18n.current() === 'zh' && c.name_zh) || n; };
+function txRows(rows, L, { ac = null, id = null, dated = true } = {}) {
+  const name = (x) => { const a = L && L.accounts.find((y) => y.account_currency_id === x); return a ? a.label : null; };
+  return h('ul', { class: 'rows tx-rows', id }, rows.map((r) => {
+    const mine = (r.lines || []).filter((l) => l.account_currency_id && (!ac || l.account_currency_id === ac));
+    const cat = (r.lines || []).filter((l) => l.ledger_account).map((l) => lineCat(L, l.ledger_account));
+    const accs = [...new Set((r.lines || []).filter((l) => l.account_currency_id).map((l) => name(l.account_currency_id)).filter(Boolean))];
+    return h('li', {}, h('a', { href: `#/tx/${r.journal_id}?d=${r.posting_date || r.transaction_date}` }, h('span', { class: `chip t-${typeIcon(r.economic_type)}` }, icon(typeIcon(r.economic_type))),
+      h('span', { class: 'name' }, dat(r.description), h('small', {}, dated ? `${r.transaction_date} · ` : '', codeNode(r.economic_type), cat.length ? [' · ', dat(cat.join(', '))] : ''),
+        accs.length ? h('small', {}, dat(accs.join(' ⇄ '))) : ''),
+      h('span', { class: 'amts' }, mine.map((l) => signed(l.currency, l.amount)))));
+  }));
+}
+function balanceRows(rows, L) {
+  const info = new Map(((L && L.accounts) || []).map((a) => [a.account_currency_id, a]));
+  return h('ul', { class: 'rows', id: 'home-balances' }, rows.map((r) => {
+    const a = info.get(r.account_currency_id) || {}, no = a.reference_display ? accountNumber(a) : null;
+    return h('li', { 'data-ac': r.account_currency_id || null }, h('a', { href: `#/account/${r.account_currency_id}` },
+      h('span', { class: `chip k-${r.account_kind}` }, icon(r.account_kind)),
+      h('span', { class: 'name' }, dat(r.account_label), h('small', {}, kindName(r.account_kind), r.institution ? [' · ', dat(r.institution)] : ''), no ? h('small', {}, no) : ''),
+      h('span', { class: 'amt' }, money(r.currency, r.balance))));
+  }));
 }
 async function home() {
   const hello = h('p', { class: 'hint', id: 'home-hello' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) }));
@@ -187,6 +237,8 @@ async function home() {
   if (entry('bnx.q_backup_status') && S.tier >= 3) jobs.push(want('backup', api.query('backup_status', { limit: 5 })));
   if (entry('bnx.q_f1_balances')) jobs.push(want('bal', q('f1_balances', { as_of: today() })));
   if (entry('bnx.q_upcoming')) jobs.push(want('up', q('upcoming', { lang: lng() })));
+  jobs.push(want('acc', ledger()));
+  if (entry('bnx.q_f2_transactions')) jobs.push(want('tx', recent()));
   jobs.push(want('unsent', offline.unsent()));
   jobs.push(want('nw', report('RP-01', { as_of: today() })), want('spend', report('RP-07', { date_from: M.from, date_to: today() })),
     want('cards', report('RP-09', { as_of: today() })), want('uf', report('RP-15', { as_of: today() })));
@@ -194,6 +246,7 @@ async function home() {
   if (jobs.length && Object.entries(got).every(([k, v]) => k === 'unsent' || v === null) && !navigator.onLine) return status(t('app.offline'), 'error');
   const kids = [];
   if (got.unsent) kids.push(h('a', { class: 'cta', href: '#/pending', id: 'home-pending' }, h('span', {}, t('pending.home', { n: got.unsent })), h('span', { 'aria-hidden': 'true' }, '›')));
+  const bal = got.bal ? got.bal.rows : null;
   // net worth: the largest figure is the first currency; the others follow on their own line, unconverted
   const nw = got.nw && got.nw.totals ? Object.entries(got.nw.totals) : [];
   if (nw.length) {
@@ -205,6 +258,7 @@ async function home() {
       h('h2', { class: 'label', id: 'nw-h' }, t('home.networth', { date: today() })),
       h('p', { class: 'figure', 'data-currency': c0 }, money(c0, x0.known_net)),
       ...nw.filter(([c]) => c !== c0).map(([c, x]) => h('p', { class: 'sub', 'data-currency': c }, money(c, x.known_net))),
+      h('div', { class: 'three' }, facts([[t('home.assets'), money(c0, x0.assets)], [t('home.liabilities'), money(c0, x0.liabilities)], bal ? [t('home.accounts_n'), String(bal.length)] : null])),
       partial ? h('p', { class: 'sub' }, t('home.networth.partial')) : '',
       scoped ? h('p', { class: 'sub', id: 'home-scope' }, t('home.networth.scope')) : ''));
   }
@@ -212,22 +266,34 @@ async function home() {
   if (n) kids.push(h('a', { class: 'cta', href: '#/review', id: 'home-review' }, h('span', {}, t('home.review', { n })), h('span', { 'aria-hidden': 'true' }, '›')));
   if (got.notes && got.notes.notifications.length) kids.push(h('p', {}, h('a', { href: '#/task/bnx.q_notifications' }, t('home.notifications', { n: got.notes.notifications.length }))));
   // balances as rows; the full table with filter and CSV is on Accounts
-  const bal = got.bal ? got.bal.rows : null;
-  if (bal) kids.push(h('section', { class: 'card', 'aria-labelledby': 'bal-h' }, h('h2', { id: 'bal-h' }, t('home.balances')),
-    bal.length ? balanceRows(bal) : (entry('bnx.cmd_create_account') ? h('p', {}, h('a', { href: '#/setup' }, t('setup.start'))) : h('p', { class: 'empty' }, t('accounts.none'))),
+  const balList = bal && bal.length ? balanceRows(bal, got.acc) : null;
+  if (bal) kids.push(h('section', { class: 'card', 'aria-labelledby': 'bal-h' }, h('h2', { id: 'bal-h' }, icon('accounts'), h('span', {}, t('home.balances'))),
+    balList ? balList : (entry('bnx.cmd_create_account') ? h('p', {}, h('a', { href: '#/setup' }, t('setup.start'))) : h('p', { class: 'empty' }, t('accounts.none'))),
     h('p', {}, h('a', { href: '#/accounts', id: 'home-accounts' }, t('home.all_accounts')))));
   // this month at a glance; each tile opens its report
-  const tile = (id, k, v, href) => h('a', { class: 'tile', id, href }, h('span', { class: 'k' }, t(k)), h('span', { class: 'v' }, v || '—'));
-  const rp = (code, extra) => `#/task/bnx.q_report?${new URLSearchParams({ report_code: code, ...extra })}`;
+  const tile = (id, k, v, href) => h('a', { class: 'tile', id, href }, h('span', { class: 'k' }, icon({ 'tile-spend': 'expense', 'tile-cards': 'credit_card', 'tile-income': 'income' }[id] || 'unresolved'), t(k)), h('span', { class: 'v' }, v || '—'));
+  const rp = (code, extra) => `#/report/${code}?${new URLSearchParams(extra)}`;
   const tiles = [];
   if (got.spend) tiles.push(tile('tile-spend', 'home.spend', byCur(got.spend.totals, 'expense') || t('home.nothing'), rp('RP-07', { date_from: M.from, date_to: today() })));
   if (got.cards) tiles.push(tile('tile-cards', 'home.cards', byCur(got.cards.totals, 'owed') || t('home.nothing'), rp('RP-09', { as_of: today() })));
   if (got.uf) tiles.push(tile('tile-unresolved', 'home.unresolved', String((got.uf.rows || []).length),
     entry('bnx.q_unresolved_notes') ? '#/unresolved' : rp('RP-15', { as_of: today() })));
   if (tiles.length) kids.push(h('div', { class: 'tiles', role: 'group', 'aria-label': t('home.month', { month }) }, tiles));
+  // where this month's money went (RP-07, the report's own figures) and the latest transactions
+  const top = got.spend ? (got.spend.rows || []).filter((x) => x.row_kind === 'category' && !x.parent_id && Number(x.total) > 0).sort((x, y) => Number(y.total) - Number(x.total)).slice(0, 5) : [];
+  if (top.length) {
+    const max = Number(top[0].total);
+    kids.push(h('section', { class: 'card', 'aria-labelledby': 'top-h' }, h('h2', { id: 'top-h' }, icon('reports'), h('span', {}, t('home.top_spend'))),
+      h('ul', { class: 'bars', id: 'home-top' }, top.map((x) => h('li', {}, h('span', {}, dat(x.category)), h('span', { class: 'amt' }, money(x.currency, x.total)),
+        h('meter', { min: 0, max, value: Number(x.total), 'aria-hidden': 'true' }))))));
+  }
+  const latest = got.tx ? [...got.tx.rows].reverse().slice(0, 5) : [];
+  for (const r of latest) S.rows.set(r.journal_id, r);
+  if (latest.length) kids.push(h('section', { class: 'card', 'aria-labelledby': 'last-h' }, h('h2', { id: 'last-h' }, icon('activity'), h('span', {}, t('home.latest'))),
+    txRows(latest, got.acc, { id: 'home-latest' }), h('p', {}, h('a', { href: '#/activity' }, t('home.all_activity')))));
   // Upcoming (BR-PWA-4, BR-RCR-3; V2.1 CR-07): the open reminders of active recurring series, by due date; forecasts only
   const up = got.up;
-  if (up) kids.push(h('section', { class: 'card', 'aria-labelledby': 'up-h' }, h('h2', { id: 'up-h' }, t('home.upcoming')),
+  if (up) kids.push(h('section', { class: 'card', 'aria-labelledby': 'up-h' }, h('h2', { id: 'up-h' }, icon('calendar'), h('span', {}, t('home.upcoming'))),
     up.items.length ? h('ul', { id: 'home-upcoming', class: 'rows upcoming' }, up.items.map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date },
       h('span', { class: 'name' }, dat(x.payee), h('small', {}, `${x.due_date} · `, dat(x.account_label), x.category ? ` · ${x.category}` : '')),
       h('span', { class: 'amt' }, `${x.currency} ${x.expected_amount}`))))
@@ -243,16 +309,79 @@ async function home() {
 // ---------------------------------------------------------------------------------------------------------- accounts
 // Accounts (BR-PWA-4): every account-currency with its balance today (F1, filter and CSV), adding an account, and the
 // account tasks of the menu
+const KIND_ORDER = ['bank_deposit', 'cash', 'e_wallet', 'credit_card', 'investment', 'loan_payable', 'loan_receivable', 'other_asset'];
+const daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA');
+// the recent transactions, whole: the query returns the oldest rows first and at most 500, so a period with more is shortened, and
+// null means that even a week has more (no count, sum or latest transaction is shown then, rather than a wrong one)
+async function recent(args = {}) {
+  for (const days of [90, 30, 7]) {
+    const r = await q('f2_transactions', { ...args, date_from: daysAgo(days), date_to: today(), limit: 500 });
+    if (r.rows.length < 500) return { rows: r.rows, days };
+  }
+  return null;
+}
 async function accounts() {
-  let bal;
+  let bal, L = null, rc = null;
   try { bal = (await q('f1_balances', { as_of: today() })).rows; } catch (e) { return fail(e); }
+  try { L = await ledger(); } catch { /* without it a card shows what the balance report knows */ }
+  try { rc = await recent(); } catch { /* no recent transactions shown */ }
+  const info = new Map(((L && L.accounts) || []).map((a) => [a.account_currency_id, a]));
   const cols = (r) => ({ account: r.account_label, institution: r.institution, currency: r.currency, balance: r.balance, status: r.status });
   const it = S.menu.items.find((x) => x.id === 'accounts');
   const tasks = it ? it.tasks.filter((fn) => entry(fn)) : [];
-  screen('accounts.title', bal.length ? renderTable(bal.map(cols), { caption: t('home.balances'), name: `balances-${today()}` }) : h('p', { class: 'empty' }, t('accounts.none')),
+  const card = (r) => {
+    const a = info.get(r.account_currency_id) || {}, no = a.reference_display ? accountNumber(a) : null;
+    const mv = rc ? movesOf(rc.rows, r.account_currency_id) : [], last = mv[0];
+    return h('li', { class: 'card acct', 'data-ac': r.account_currency_id },
+      h('a', { class: 'acct-head', href: `#/account/${r.account_currency_id}` }, h('span', { class: `chip k-${r.account_kind}` }, icon(r.account_kind)),
+        h('span', { class: 'name' }, dat(r.account_label), h('small', {}, r.institution ? dat(r.institution) : kindName(r.account_kind))),
+        h('span', { class: 'amt' }, money(r.currency, r.balance))),
+      facts([[t('acct.number'), no || t('acct.no_number'), 'wide'],
+        [t('acct.kind'), kindName(r.account_kind)], [t('add.currency'), r.currency],
+        [t('acct.state'), codeNode(r.account_state || 'active', { words: true })], rc ? [t('acct.count', { n: rc.days }), String(mv.length)] : null,
+        last ? [t('acct.last'), [`${last[0].transaction_date} `, dat(last[0].description), ' ', signed(r.currency, last[1].amount)], 'wide'] : null]),
+      h('p', { class: 'more' }, h('a', { href: `#/account/${r.account_currency_id}` }, t('acct.open'))));
+  };
+  const groups = KIND_ORDER.map((k) => [k, bal.filter((r) => r.account_kind === k)]).filter(([, rs]) => rs.length);
+  screen('accounts.title', ...(bal.length ? groups.map(([k, rs]) => h('section', { 'aria-labelledby': `k-${k}` },
+    h('h2', { id: `k-${k}` }, icon(k), h('span', {}, `${kindName(k)} (${rs.length})`)), h('ul', { class: 'accts' }, rs.map(card)))) : [h('p', { class: 'empty' }, t('accounts.none'))]),
+    bal.length ? h('details', { id: 'acc-table' }, h('summary', {}, t('acct.table')), renderTable(bal.map(cols), { caption: t('home.balances'), name: `balances-${today()}` })) : '',
     h('ul', { class: 'links' }, [
-      ...(entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', id: 'acc-setup' }, t('setup.title')))] : []),
+      ...(entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', id: 'acc-setup' }, icon('add'), h('span', {}, t('setup.title'))))] : []),
       ...taskLinks(tasks)]));
+}
+// one account with everything Balnexa keeps about it: identity, balance, statements and their checks, balances seen, transactions
+async function account(ac) {
+  let bal, L;
+  try { bal = (await q('f1_balances', { as_of: today() })).rows; } catch (e) { return fail(e); }
+  try { L = await ledger(); } catch { L = { accounts: [], categories: [] }; }          // a viewer has no list of accounts to post to
+  const r = bal.find((x) => x.account_currency_id === ac), a = L.accounts.find((x) => x.account_currency_id === ac) || {};
+  if (!r) return go('accounts');
+  const got = {}, get = async (k, name, args) => { if (entry(`bnx.q_${name}`) && !offlineNow()) try { got[k] = await api.query(name, args); } catch { /* the part is left out */ } };
+  let rc = null;
+  try { rc = await recent({ account_currency_id: ac }); } catch { /* no recent transactions shown */ }
+  got.tx = rc ? rc.rows : [];
+  await get('cov', 'reconciliation_coverage', { account_currency_id: ac });               // one after another: few connections at a time
+  await get('obs', 'balance_observations', { account_currency_id: ac });
+  await get('who', 'consent_choices', {});
+  for (const x of got.tx) S.rows.set(x.journal_id, x);
+  const people = new Map(((got.who && got.who.taxpayers) || []).map((p) => [p.party_id, p.display_name]));
+  const holders = Array.isArray(r.holders) && r.holders.length ? r.holders.map((x) => `${people.get(x.party_id) || '?'}${x.share ? ` ${Number(x.share)} %` : ''}`).join(', ') : null;
+  const no = a.reference_display ? accountNumber(a) : null;
+  const sts = (got.cov && got.cov.statements) || [], lastSt = sts[sts.length - 1], obs = (got.obs && got.obs.observations) || [], lastOb = obs[obs.length - 1];
+  const mv = movesOf(got.tx, ac), flow = mv.filter(([x]) => !/opening/.test(x.economic_type)).map(([, l]) => String(l.amount));
+  screen('acct.title', h('section', { class: 'card acct' },
+    h('div', { class: 'acct-head' }, h('span', { class: `chip k-${r.account_kind}` }, icon(r.account_kind)), h('span', { class: 'name' }, dat(r.account_label), h('small', {}, dat(r.institution || ''))),
+      h('span', { class: 'amt' }, money(r.currency, r.balance))),
+    facts([[t('acct.number'), no || t('acct.no_number'), 'wide'],
+      [t('acct.kind'), kindName(r.account_kind)], [t('add.currency'), r.currency], [t('acct.state'), codeNode(r.account_state || 'active', { words: true })],
+      [t('acct.holders'), holders ? dat(holders) : t('acct.not_recorded')], [t('acct.opening'), got.cov && got.cov.anchor_date ? got.cov.anchor_date : t('acct.not_recorded')],
+      ...(rc ? [[t('acct.count', { n: rc.days }), String(flow.length)], [t('acct.in', { n: rc.days }), `${addUp(flow.filter((v) => !v.startsWith('-')), r.currency)} ${r.currency}`], [t('acct.out', { n: rc.days }), `${addUp(flow.filter((v) => v.startsWith('-')).map((v) => v.slice(1)), r.currency)} ${r.currency}`]] : []),
+      [t('acct.last_statement'), lastSt ? `${lastSt.period_start || '?'} – ${lastSt.period_end || '?'}` : t('acct.not_recorded')], [t('acct.statements'), String(sts.length)],
+      lastOb ? [t('acct.last_seen'), `${amount2(lastOb.amount, lastOb.currency)} ${lastOb.currency} (${String(lastOb.observed_at).slice(0, 10)})`, 'wide'] : null,
+      got.cov && got.cov.gaps.length ? [t('acct.gaps'), got.cov.gaps.map((g) => `${g.from} – ${g.to}`).join(', '), 'wide'] : null])),
+  h('section', { class: 'card', 'aria-labelledby': 'acct-tx' }, h('h2', { id: 'acct-tx' }, icon('activity'), h('span', {}, rc ? t('acct.recent', { n: rc.days }) : t('nav.activity'))),
+    !rc ? h('p', {}, h('a', { href: '#/activity' }, t('home.all_activity'))) : mv.length ? txRows(mv.map(([x]) => x), L, { ac }) : h('p', { class: 'empty' }, t('activity.none'))));
 }
 const lng = () => (i18n.current() === 'zh' ? 'zh-Hans' : 'en');
 
@@ -516,10 +645,19 @@ function monthRange(m) {
   return { from: `${m}-01`, to: `${m}-${String(last).padStart(2, '0')}`, y, mo, last };
 }
 const moves = (r) => r.lines.filter((l) => l.account_currency_id);
+// what the days and the rows of a list add up to, per currency: money that only went from one of the accounts to another is shown as
+// moved ("⇄ CAD 600.00"), never as 0.00; what came in or went out (a fee on a transfer included) is the net. Exact decimals.
+const minus = (v) => (String(v).startsWith('-') ? String(v).slice(1) : `-${v}`);
 function totals(rows) {
-  const out = {};
-  for (const r of rows) for (const l of moves(r)) out[l.currency] = (out[l.currency] || 0) + Number(l.amount);
-  return Object.entries(out).map(([c, v]) => `${c} ${v.toFixed(2)}`).join(' · ');
+  const net = new Map(), moved = new Map(), put = (m, c, v) => m.set(c, addUp([m.get(c) || '0', v], c));
+  for (const r of rows) for (const c of new Set(moves(r).map((l) => l.currency))) {
+    const vs = moves(r).filter((l) => l.currency === c).map((l) => String(l.amount));
+    const inn = addUp(vs.filter((v) => !v.startsWith('-')), c), out = addUp(vs.filter((v) => v.startsWith('-')).map(minus), c), sum = addUp(vs, c);
+    const both = Number(inn) > 0 && Number(out) > 0;
+    if (both) put(moved, c, sum.startsWith('-') ? inn : out);
+    if (!both || Number(sum) !== 0) put(net, c, sum);
+  }
+  return [...[...net].map(([c, v]) => `${c} ${v}`), ...[...moved].map(([c, v]) => `⇄ ${c} ${v}`)].join(' · ');
 }
 
 async function activity(params) {
@@ -533,8 +671,13 @@ async function activity(params) {
     h('input', { id: mid, type: 'month', value: m, 'data-field': 'ui.month', onchange: (e) => go(`activity?m=${e.target.value}&mode=${mode}`) }),
     h('div', { role: 'group', 'aria-label': t('activity.title') },
       ['list', 'calendar'].map((k) => h('a', { class: 'tab', href: `#/activity?m=${m}&mode=${k}`, 'aria-current': mode === k ? 'page' : null }, t(`activity.${k}`)))));
-  const list = (rs) => (rs.length ? renderTable(rs.map((r) => ({ date: r.transaction_date, description: r.description, type: r.economic_type,
-    amount: totals([r]), corrected: r.corrected, journal_id: r.journal_id })), { caption: t('activity.title'), name: `activity-${m}`, onRow: (r) => go(`tx/${r.journal_id}`) })
+  let L = null;
+  try { L = await ledger(); } catch { /* rows without account names */ }
+  const days = (rs) => [...new Set(rs.map((r) => r.transaction_date))].sort().reverse().map((d) => h('section', { class: 'card', 'aria-label': d }, h('h2', { class: 'day' }, icon('calendar'), h('span', {}, d)),
+    txRows(rs.filter((r) => r.transaction_date === d), L, { dated: false })));
+  const list = (rs) => (rs.length ? h('div', {}, mode === 'calendar' ? h('div', { class: 'card' }, txRows(rs, L, { dated: false })) : days(rs), h('details', {}, h('summary', {}, t('acct.table')), table(rs))) : h('p', { class: 'empty' }, t('activity.none')));
+  const table = (rs) => (rs.length ? renderTable(rs.map((r) => ({ date: r.transaction_date, description: r.description, type: r.economic_type,
+    amount: totals([r]), corrected: r.corrected, journal_id: r.journal_id })), { caption: t('activity.title'), name: `activity-${m}`, onRow: (r) => go(`tx/${r.journal_id}?d=${(S.rows.get(r.journal_id) || {}).posting_date || r.date}`) })
     : h('p', { class: 'empty' }, t('activity.none')));
   if (mode !== 'calendar') return screen('activity.title', picker, list(rows));
   const byDay = new Map();
@@ -616,7 +759,12 @@ function editForm(r, ed, L) {
   });
   return f;
 }
-async function tx(id) {
+async function tx(id, params) {
+  // opened from a report, a bookmark or after a reload: the transactions of its day are read first
+  const d = params && params.get('d');
+  if (!S.rows.has(id) && /^\d{4}-\d\d-\d\d$/.test(d || '')) {
+    try { for (const x of (await q('f2_transactions', { date_from: d, date_to: d, limit: 500 })).rows) S.rows.set(x.journal_id, x); } catch (e) { return fail(e); }
+  }
   const r = S.rows.get(id);
   if (!r) return go('activity');
   const kids = [renderDetail(r, { name: 'transaction' })];
@@ -694,8 +842,8 @@ async function review() {
   screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []), ...rec,
     plans.length ? renderTable(plans, { caption: t('review.title'), name: 'review', onRow: (p) => go(`confirm/${p.plan_id}`) })
     : (props.length || rec.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
-    entry('bnx.q_r30_review_queue') ? h('p', {}, h('a', { href: '#/task/bnx.q_r30_review_queue' }, t('task.bnx.q_r30_review_queue'))) : '',
-    entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('p', {}, h('a', { href: '#/batch', id: 'rv-batch' }, t('batch.title'))) : '');
+    entry('bnx.q_r30_review_queue') ? h('ul', { class: 'links' }, taskLinks(['bnx.q_r30_review_queue'])) : '',
+    entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('ul', { class: 'links' }, h('li', {}, h('a', { href: '#/batch', id: 'rv-batch' }, icon('review'), h('span', {}, t('batch.title'))))) : '');
 }
 
 // G5 (9055): batch approval of one account's drafts. The list shows each draft waiting for approval with its statement period,
@@ -1017,9 +1165,13 @@ async function reviewLines(d) {
 async function reports() {
   if (offlineNow()) return screen('reports.title', h('p', { class: 'note', id: 'reports-offline' }, t('offline.no_reports')));
   const kids = [];
+  const old = h('ul', { class: 'links' });
+  if (entry('bnx.q_report')) kids.push(h('ul', { class: 'links', id: 'report-list' }, Object.keys(RP).filter(reportOn).map((c) =>
+    h('li', {}, h('a', { href: `#/report/${c}`, 'data-report': c }, icon(RP[c].icon), h('span', {}, t(`report.${c}`)))))));
   const fam = ['q_f1_balances', 'q_f2_transactions', 'q_f3_income_expense', 'q_f4_investments', 'q_f5_networth', 'q_f6_cards', 'q_f7_reconciliation',
     'q_cashflow_statement', 'q_r28_loan_position', 'q_evidence_trace'].map((n) => `bnx.${n}`).filter((n) => entry(n));
-  kids.push(h('ul', { class: 'links' }, fam.map((n) => h('li', {}, h('a', { href: `#/task/${n}` }, t(`task.${n}`))))));
+  old.append(...fam.map((n) => h('li', {}, h('a', { href: `#/task/${n}` }, icon(taskIcon(n)), h('span', {}, t(`task.${n}`))))));
+  if (fam.length) kids.push(kids.length ? h('details', { id: 'reports-old' }, h('summary', {}, t('reports.more')), old) : old);
   if (entry('bnx.cmd_create_report_snapshot')) {
     let key = api.newKey();
     const f = h('form', { class: 'task-form inline' }, h('div', { class: 'field' }, h('label', { for: 'snap-asof' }, t('reports.as_of')),
@@ -1046,17 +1198,140 @@ async function reports() {
   screen('reports.title', ...kids);
 }
 
+// One report of the catalog, written to be read on a phone (Owner 2026-12-24): the totals per currency, one entry per row with its main
+// figure and the others below it by name, what is missing in words, the transactions behind a figure on request, and the complete table
+// with CSV last. The figures are the server's (js/reports.js says which is which); identifiers stay in the table's second step.
+const reportOn = (c) => Object.hasOwn(RP, c) && (!RP[c].flag || !S.me.features || (S.me.features.CRA !== false && S.me.features[RP[c].flag] !== false));
+const isoDay = (v, or) => (/^\d{4}-\d\d-\d\d$/.test(v || '') ? v : or);
+const named = (prefix, code) => (i18n.has(`${prefix}.${code}`) ? t(`${prefix}.${code}`) : codeNode(code, { words: true }));
+async function reportScreen(code, params) {
+  if (!entry('bnx.q_report') || !reportOn(code)) return screen('task.not_found');
+  if (offlineNow()) return screen('reports.title', h('p', { class: 'note', id: 'reports-offline' }, t('offline.no_reports')));
+  const rp = RP[code], kind = rp.kind, now = today(), y = Number(now.slice(0, 4));
+  const back = h('p', {}, h('a', { href: '#/reports' }, t('reports.all')));
+  let people = [];
+  if (kind === 'tax' && entry('bnx.q_consent_choices')) try { people = (await api.query('consent_choices')).taxpayers; } catch { /* no person to choose */ }
+  const v = kind === 'point' ? { as_of: isoDay(params.get('as_of'), now) }
+    : kind === 'period' ? { date_from: isoDay(params.get('date_from'), `${now.slice(0, 7)}-01`), date_to: isoDay(params.get('date_to'), now) }
+      : { tax_year: /^\d{4}$/.test(params.get('tax_year') || '') ? params.get('tax_year') : String(y - 1), taxpayer_party_id: params.get('taxpayer_party_id') || (people[0] || {}).party_id || '' };
+  const to = (x) => `#/report/${code}?${new URLSearchParams(x)}`;
+  // the period: usual ones by one tap, any other by its dates
+  const pm = new Date(Date.UTC(y, Number(now.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7), P = monthRange(pm);
+  const quick = kind === 'period' ? [['month', { date_from: `${now.slice(0, 7)}-01`, date_to: now }], ['last_month', { date_from: P.from, date_to: P.to }],
+    ['year', { date_from: `${y}-01-01`, date_to: now }], ['last_year', { date_from: `${y - 1}-01-01`, date_to: `${y - 1}-12-31` }]]
+    : kind === 'point' ? [['today', { as_of: now }], ['month_end', { as_of: P.to }], ['year_end', { as_of: `${y - 1}-12-31` }]] : [];
+  const field = (id, lab, el) => h('div', { class: 'field' }, h('label', { for: id }, t(lab)), el);
+  const f = h('form', { class: 'task-form inline', id: 'rp-when', novalidate: true },
+    kind === 'point' ? field('rp-d', 'reports.as_of', h('input', { id: 'rp-d', name: 'as_of', type: 'date', required: true, value: v.as_of, 'data-field': 'q_report.as_of' })) : '',
+    kind === 'period' ? [field('rp-0', 'reports.from', h('input', { id: 'rp-0', name: 'date_from', type: 'date', required: true, value: v.date_from, 'data-field': 'q_report.date_from' })),
+      field('rp-1', 'reports.to', h('input', { id: 'rp-1', name: 'date_to', type: 'date', required: true, value: v.date_to, 'data-field': 'q_report.date_to' }))] : '',
+    kind === 'tax' ? [field('rp-y', 'reports.tax_year', h('input', { id: 'rp-y', name: 'tax_year', inputmode: 'numeric', required: true, value: v.tax_year, 'data-field': 'q_report.tax_year' })),
+      field('rp-p', 'reports.person', h('select', { id: 'rp-p', name: 'taxpayer_party_id', required: true, 'data-field': 'q_report.taxpayer_party_id' },
+        people.map((p) => h('option', { value: p.party_id, class: 'data', selected: p.party_id === v.taxpayer_party_id }, p.display_name))))] : '',
+    h('button', { type: 'submit' }, t('reports.show')));
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    const x = Object.fromEntries(Object.keys(v).map((k) => [k, f.elements[k].value]));
+    if (x.date_from && x.date_from > x.date_to) return status(t('reports.range'), 'error');
+    if (to(x) === location.hash) render(); else location.hash = to(x);
+  });
+  const same = (x) => Object.entries(x).every(([k, w]) => v[k] === w);
+  const top = [back, quick.length ? h('div', { class: 'toolbar periods', role: 'group', 'aria-label': t('reports.period') }, quick.map(([k, x]) => h('a', { class: 'tab', href: to(x), 'aria-current': same(x) ? 'page' : null }, t(`reports.q_${k}`)))) : '', f];
+  if (kind === 'tax' && !v.taxpayer_party_id) return screen(`report.${code}`, ...top, h('p', { class: 'empty', id: 'rp-none' }, t('reports.no_person')));
+  screen(`report.${code}`, ...top, h('p', { class: 'hint' }, t('app.loading')));
+  const here = location.hash, left = () => location.hash !== here;   // a slow answer never replaces the period chosen after it
+  let r, L = null;
+  try { r = await api.query('report', { report_code: code, lang: lng(), ...v }); } catch (e) { if (left()) return; screen(`report.${code}`, ...top); return fail(e); }
+  try { L = await ledger(); } catch { /* accounts are then not named in the notes */ }
+  if (left()) return;
+  const accName = (ac) => { const a = L && L.accounts.find((x) => x.account_currency_id === ac), b = (r.rows || []).find((x) => x.account_currency_id === ac); return a ? `${a.label} · ${a.currency}` : b ? `${b.account_label} · ${b.currency}` : null; };
+  const val = (k, x, cur) => (x === null || x === undefined ? null
+    : k === 'gaps' ? (x.length ? x.map((g) => `${g.from} – ${g.to}`).join(', ') : t('reports.nothing_missing'))
+      : k === 'interest_and_charges' ? (x.length ? x.flatMap((c, i) => [i ? ', ' : '', dat(c.category), ` ${money(cur, c.amount)}`]) : null)
+        : Array.isArray(x) ? String(x.length)
+          : k === 'statement' ? `${money(cur, x.closing_balance)} (${x.period_end})`
+            : k === 'last_charge' ? `${money(cur, x.amount)} (${x.date})`
+              : typeof x === 'object' ? null
+                : typeof x === 'boolean' || /_(status|state|quality|kind|type|class|tag)$|^(direction|kind|cadence|basis|reason_code)$/.test(k) ? (k === 'cadence' && i18n.has(`cadence.${x}`) ? t(`cadence.${x}`) : codeNode(x, { words: true }))
+                  : k === 'allocation_pct' ? `${x} %` : isMoney(k, x) ? money(cur, x) : typeof x === 'number' || /^[\d.:+ -]+$/.test(x) ? String(x) : dat(x));
+  const list = (r0, ks) => facts(ks.flatMap((k) => (k === 'components' ? Object.entries(r0[k] || {}).filter(([, x]) => Number(x) !== 0) : [[k, r0[k]]])
+    .map(([n, x]) => [n, val(n, x, r0.currency)]).filter(([, n]) => n !== null).map(([n, node]) => [i18n.label(n), node, n === 'gaps' || n === 'interest_and_charges' ? 'wide' : null])));
+  // totals per currency; some reports count things instead
+  const tot = Object.entries(r.totals || {}), perCur = tot.filter(([k, x]) => /^[A-Z]{3}$/.test(k) && x && typeof x === 'object');
+  const plainKeys = (x) => Object.keys(x).filter((k) => k !== rp.top && !TECH.test(k) && !['complete', 'reconciles'].includes(k) && x[k] !== null && typeof x[k] !== 'object' && !(['eliminated_r28', 'market_adjustment', 'unresolved_in', 'unresolved_out'].includes(k) && Number(x[k]) === 0));
+  const counts = tot.filter(([, x]) => typeof x === 'number');
+  const sums = perCur.map(([c, x]) => h('section', { class: 'card rp-total', 'data-currency': c, 'aria-label': c },
+    rp.top && x[rp.top] !== undefined ? [h('p', { class: 'label' }, i18n.label(rp.top)), h('p', { class: 'figure' }, money(c, x[rp.top]))] : h('h2', {}, c),
+    plainKeys(x).length ? list({ ...x, currency: c }, plainKeys(x)) : '',
+    x.complete === false ? h('p', { class: 'hint' }, t('home.networth.partial')) : ''));
+  if (counts.length) sums.push(h('section', { class: 'card rp-total', 'aria-label': t('reports.totals') }, facts(counts.map(([k, x]) => [i18n.label(k), String(x)]))));
+  // what is missing, in words
+  const c = r.completeness || {}, gaps = (c.statement_coverage && c.statement_coverage.gaps) || [];
+  const flags = (c.flags || []).filter((x) => x !== 'COVERAGE_GAP');
+  const notes = gaps.length || flags.length ? h('section', { class: 'card', id: 'rp-notes', 'aria-labelledby': 'rp-notes-h' }, h('h2', { id: 'rp-notes-h' }, icon('bell'), h('span', {}, t('reports.notes'))),
+    h('ul', { class: 'plain' }, flags.map((x) => h('li', {}, named('rflag', x))), gaps.length ? h('li', {}, t('reports.gaps', { n: new Set(gaps.map((g) => g.account_currency_id)).size })) : ''),
+    gaps.length ? h('details', {}, h('summary', {}, t('reports.gaps_list')), h('ul', { class: 'plain' }, gaps.map((g) => h('li', {}, dat(accName(g.account_currency_id) || '?'), ` ${g.from} – ${g.to}`)))) : '') : h('p', { class: 'hint', id: 'rp-complete' }, t('reports.complete'));
+  // the transactions behind a figure, read when they are asked for
+  const asTx = (j) => ({ ...j, lines: (j.lines || []).map((l) => (l.label ? { ...l, ledger_account: l.label } : l)) });
+  const drill = (x) => {
+    const d = x.drill || {};
+    if (!entry('bnx.q_report_drill') || !['journals', 'acs', 'items'].some((k) => (d[k] || []).length)) return '';
+    const box = h('div', { 'aria-live': 'polite' }), el = h('details', { class: 'drill' }, h('summary', {}, t('reports.drill')), box);
+    let asked = false;
+    el.addEventListener('toggle', async () => {
+      if (!el.open || asked) return;
+      asked = true; box.replaceChildren(h('p', { class: 'hint' }, t('app.loading')));
+      try {
+        const a = await api.query('report_drill', { drill: d, lang: lng(), ledger_version: r.ledger_version, ...(v.as_of ? { as_of: v.as_of } : v.date_to ? { date_to: v.date_to } : {}) });
+        const js = (a.journals || []).map(asTx).reverse();
+        box.replaceChildren(js.length ? txRows(js, L) : h('p', { class: 'empty' }, t('reports.drill_none')), a.journal_count > js.length ? h('p', { class: 'hint' }, t('reports.drill_limit', { n: a.journal_count, shown: js.length })) : '');
+      } catch (e) { asked = false; el.open = false; fail(e); }
+    });
+    return el;
+  };
+  const span = (x) => (x.from && x.to ? `${x.from} – ${x.to}` : null);
+  const rowTitle = (x) => { const k = titleKey(x); return k ? (k === 'period' ? x.period : dat(x[k])) : x.flow_class ? named('flow', x.flow_class) : x.kind ? codeNode(x.kind, { words: true }) : x.slip_type ? x.slip_type : x.doc_class ? codeNode(x.doc_class, { words: true }) : span(x) || x.currency || named('rgroup', groupOf(x)); };
+  const entryOf = (x, depth, max) => {
+    const k = titleKey(x), main = rp.main && x[rp.main] !== undefined && x[rp.main] !== null ? x[rp.main] : null;
+    const keys = factKeys(rp, x).filter((n) => !(n === 'own' && x.own === x.total) && !(n === 'closing' && main === null));
+    const lead = main !== null ? main : x.closing !== undefined ? x.closing : null;
+    const sub = [x.institution ? dat(x.institution) : null, x.account_kind ? kindName(x.account_kind) : null, x.period && k !== 'period' ? x.period : null, k !== 'category' && x.category && x.category !== x[k] ? dat(x.category) : null].filter(Boolean);
+    const head = [x.account_kind ? h('span', { class: `chip k-${x.account_kind}` }, icon(x.account_kind)) : '',
+      h('span', { class: 'name' }, h('span', {}, rowTitle(x)), sub.length ? h('small', {}, sub.flatMap((n, i) => (i ? [' · ', n] : [n]))) : ''),
+      code === 'RP-14' ? h('span', { class: `amt st ${x.complete ? 'st-ok' : 'st-held'}` }, t(x.complete ? 'reports.full' : 'reports.incomplete')) : lead !== null ? h('span', { class: 'amt' }, h('span', {}, isMoney(rp.main, lead) ? money(x.currency, lead) : String(lead)), rp.named ? h('small', {}, i18n.label(main !== null ? rp.main : 'closing')) : '') : x[rp.main] === null ? h('span', { class: 'amt' }, h('small', {}, t('reports.unknown'))) : ''];
+    return h('li', { class: depth ? 'sub-row' : null, 'data-key': x.key || null }, x.account_currency_id && x.account_label ? h('a', { class: 'rp-head', href: `#/account/${x.account_currency_id}` }, head) : h('div', { class: 'rp-head' }, head),
+      max > 0 && Number(main) > 0 ? h('meter', { min: 0, max, value: Number(main), 'aria-hidden': 'true' }) : '',
+      keys.length ? list(x, keys) : '', drill(x));
+  };
+  let body;
+  if (!(r.rows || []).length) body = [h('p', { class: 'empty', id: 'rp-none' }, t('reports.empty'))];
+  else if (rp.journals) body = [h('section', { class: 'card', 'aria-label': t('nav.activity') }, txRows([...r.rows].reverse().map((x) => ({ ...x, journal_id: x.key,
+    lines: [...(x.amounts || []), ...(x.categories || []).map((y) => ({ ledger_account: y.category, currency: y.currency, amount: y.amount }))] })), L, { id: 'rp-rows' }))];
+  else {
+    const kinds = [...new Set(r.rows.map(groupOf))];
+    body = kinds.map((g) => { const rows = ordered(code, r.rows.filter((x) => groupOf(x) === g));
+      const max = rp.share ? Math.max(0, ...rows.map(([x]) => Number(x[rp.main]) || 0)) : 0;
+      return h('section', { class: 'card rp-group', 'data-group': g || null, 'aria-label': g ? null : t(`report.${code}`) }, g ? h('h2', {}, h('span', {}, named('rgroup', g))) : '', h('ul', { class: 'rows rp-rows' }, rows.map(([x, d]) => entryOf(x, d, max)))); });
+  }
+  // everything the report holds, for a spreadsheet or a closer look: built when it is opened
+  const all = h('details', { id: 'rp-all' }, h('summary', {}, t('acct.table'))), rest = Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'rows'));
+  all.addEventListener('toggle', () => { if (all.open && all.children.length === 1) all.append(renderTable(r.rows || [], { caption: t(`report.${code}`), name: `${code}-${v.as_of || v.date_to || v.tax_year}`, lean: true }),
+    h('details', {}, h('summary', {}, t('reports.technical')), renderDetail(rest, { name: 'report' }))); }, true);
+  screen(`report.${code}`, ...top, ...sums, notes, ...body, all, h('p', { class: 'hint' }, t('reports.version', { v: r.ledger_version })));
+}
+
 // --------------------------------------------------------------------------------------------------------- menu / task
 function menu() {
   const top = h('ul', { class: 'links', id: 'more-top' }, [['accounts', 'nav.accounts'], ['reports', 'nav.reports'], ['settings', 'nav.settings'],
     ...(offline.active() ? [['pending', 'pending.title']] : [])]
-    .map(([r, k]) => h('li', {}, h('a', { href: `#/${r}`, 'data-route': r }, t(k)))));
+    .map(([r, k]) => h('li', {}, h('a', { href: `#/${r}`, 'data-route': r }, icon(r), h('span', {}, t(k))))));
   const kids = S.menu.items.map((it) => {
     const tasks = it.tasks.filter((fn) => entry(fn));
     if (!tasks.length) return null;                                 // an item with nothing the caller may do is not shown
-    return h('section', { 'aria-labelledby': `m-${it.id}`, 'data-item': it.id }, h('h2', { id: `m-${it.id}` }, t(`menu.${it.id}`)),
+    return h('section', { 'aria-labelledby': `m-${it.id}`, 'data-item': it.id }, h('h2', { id: `m-${it.id}` }, icon(itemIcon(it.id)), h('span', {}, t(`menu.${it.id}`))),
       h('ul', { class: 'links' }, [
-        ...(it.id === 'accounts' && entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', 'data-route': 'setup' }, t('setup.title')))] : []),
+        ...(it.id === 'accounts' && entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', 'data-route': 'setup' }, icon('add'), h('span', {}, t('setup.title'))))] : []),
         ...taskLinks(tasks)]));
   });
   screen('menu.title', top, ...kids);
@@ -1065,6 +1340,8 @@ function menu() {
 // generic forms of risky commands ask first as well (BR-PWA-2)
 const RISKY = { 'bnx.cmd_authorize_restore': 'restore', 'bnx.cmd_correct_transaction': 'correct', 'bnx.cmd_draft_withdraw': 'withdraw',
   'bnx.cmd_approve_plan': 'approve' };
+// the answers of report functions keep identifiers and hashes behind one more step (render.js lean)
+const REPORT_FN = /^bnx\.q_(report$|f[1-7]_|rp\d|r28_|cashflow_)/;
 async function task(fn, params) {
   const e = entry(fn);
   if (!e) return screen('task.not_found');
@@ -1083,7 +1360,7 @@ async function task(fn, params) {
       const r = await api.call(e, body, key);
       if (e.kind === 'command') { key = api.newKey(); S.ledger = null; }   // R21 (ISS-035): a command may change the accounts
       status(t('task.done'), 'ok');
-      out.replaceChildren(h('h2', { id: 'res-h' }, t('task.result')), renderResult(r, api.restName(e)));
+      out.replaceChildren(h('h2', { id: 'res-h' }, t('task.result')), renderResult(r, api.restName(e), { lean: REPORT_FN.test(fn) }));
     } catch (err) { fail(err); }
   });
   const desc = i18n.taskDesc(fn, e.description);
@@ -1194,8 +1471,13 @@ async function settings() {
     [['en', 'English'], ['zh', '中文']].map(([k, lab]) => h('label', { class: 'radio', lang: k === 'zh' ? 'zh-Hans' : 'en' },
       h('input', { type: 'radio', name: 'lang', value: k, checked: i18n.current() === k, 'data-field': 'ui.lang',
         onchange: async () => { await i18n.load(k); render(); } }), lab)));
-  const kids = [h('h2', {}, t('settings.display')), sizes, langs, h('p', { class: 'hint', id: 'set-who' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) })),
-    h('button', { type: 'button', id: 'signout', onclick: signOut }, t('settings.signout'))];
+  const styles = h('fieldset', { id: 'set-style' }, h('legend', {}, t('settings.style')), h('div', { class: 'styles' }, STYLES.map((v, i) => h('label', { class: 'style' },
+    v ? h('span', { class: `pv pv-${v}`, 'aria-hidden': 'true' }, h('i'), h('i'), h('i')) : h('span', { class: 'pv pv-later', 'aria-hidden': 'true' }, icon('picture')),
+    h('span', { class: 'pick' }, h('input', { type: 'radio', name: 'style', value: v || `later${i + 1}`, checked: v === document.documentElement.dataset.style, disabled: !v, 'data-field': 'ui.style',
+      onchange: () => { styleOf(v); status(t('settings.style.now', { name: t(`settings.style.${v}`) }), 'ok'); } }), h('span', {}, t(v ? `settings.style.${v}` : 'settings.style.later', { n: i + 1 }))),
+    h('small', {}, t(v ? `settings.style.${v}.about` : 'settings.style.later.about'))))));
+  const kids = [h('h2', {}, t('settings.display')), styles, sizes, langs, h('p', { class: 'hint', id: 'set-who' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) })),
+    h('button', { type: 'button', id: 'signout', onclick: signOut }, icon('signout'), t('settings.signout'))];
   if (entry('bnx.q_config_status')) {
     try { kids.push(h('h2', {}, t('settings.config')), renderDetail(await api.query('config_status'), { name: 'config' })); } catch (e) { fail(e); }
   }
@@ -1569,7 +1851,7 @@ async function unresolved() {
   };
   screen('unresolved.title', h('p', { class: 'hint' }, t('unresolved.hint', { date: r.as_of })),
     r.items.length ? h('ul', { class: 'rows uf-list', id: 'uf-list' }, r.items.map(item)) : h('p', { class: 'empty', id: 'uf-none' }, t('unresolved.none')),
-    entry('bnx.q_report') && !offlineNow() ? h('p', {}, h('a', { href: `#/task/bnx.q_report?${new URLSearchParams({ report_code: 'RP-15', as_of: today() })}` }, t('unresolved.report'))) : '');
+    entry('bnx.q_report') && !offlineNow() ? h('p', {}, h('a', { href: `#/report/RP-15?as_of=${today()}` }, t('unresolved.report'))) : '');
 }
 
 // ---------------------------------------------------------------------------------------------------------------- logo
@@ -1673,11 +1955,14 @@ async function render() {
   try {
     if (r === 'add') return await add();
     if (r === 'activity') return await activity(params);
-    if (r === 'tx') return await tx(arg);
+    if (r === 'tx') return await tx(arg, params);
     if (r === 'review') return await review();
     if (r === 'confirm') return await confirm(arg, params);
     if (r === 'reports') return await reports();
+    if (r === 'report') return await reportScreen(arg, params);
+    if (r === 'task' && arg === 'bnx.q_report' && RP[params.get('report_code')]) return await reportScreen(params.get('report_code'), params);   // links of older releases
     if (r === 'accounts') return await accounts();
+    if (r === 'account') return await account(arg);
     if (r === 'menu') return menu();
     if (r === 'task') return await task(decodeURIComponent(arg), params);
     if (r === 'settings') return await settings();

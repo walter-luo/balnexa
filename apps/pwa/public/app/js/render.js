@@ -4,6 +4,7 @@
 // records (filter, sort, CSV export), and a detail view for any record. Every task in the closed menu that has no daily
 // screen of its own is served by these three, so no menu entry is a dead end (OR-U-01, "smallest reusable UI").
 import { t, label, labelKnown, fmtTime, isTimestamp, value, code, localize, current } from './i18n.js';
+import { TECH } from './reports.js';
 
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -141,20 +142,24 @@ export function csv(rows, cols) {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';
 }
 
-export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
+// lean (reports): identifiers, hashes, nested records and empty columns are left out until "all columns" is pressed; the CSV has them always
+export function renderTable(raw, { caption, name = 'export', onRow, lean = false } = {}) {
   const rows = raw.map(localize);                        // one language: a name in both languages shows the chosen one
   const back = new Map(rows.map((r, i) => [r, raw[i]]));
   const cols = [];
   for (const r of rows.slice(0, 200)) for (const [k, v] of Object.entries(r)) if (!cols.includes(k) && (scalar(v) || v === undefined)) cols.push(k);
   for (const r of rows.slice(0, 50)) for (const [k, v] of Object.entries(r)) if (!cols.includes(k) && !scalar(v)) cols.push(k);
+  const every = cols, useful = lean ? cols.filter((c) => !TECH.test(c) && rows.some((r) => scalar(r[c]) && r[c] !== null && r[c] !== undefined && r[c] !== '')) : cols;
+  let shown = useful.length ? useful : cols;
   let view = rows, sortCol = null, dir = 1;
   const tbody = h('tbody'), count = h('p', { class: 'hint', 'aria-live': 'polite' });
   const fid = uid('filter');
   const filter = h('input', { id: fid, type: 'search', oninput: () => draw(), 'data-field': 'ui.filter', 'aria-label': t('table.filter') });
-  const thead = h('thead', {}, h('tr', {}, cols.map((c) => {
+  const heads = () => h('tr', {}, shown.map((c) => {
     const btn = h('button', { type: 'button', class: 'sort', onclick: () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); } }, labelNode(c));
     return h('th', { scope: 'col', 'aria-sort': 'none', 'data-col': c }, btn);
-  })));
+  }));
+  const thead = h('thead', {}, heads());
   function draw() {
     const q = filter.value.trim().toLowerCase();
     // the filter matches what the cell shows (local time) and what is stored (PR #80 review)
@@ -162,7 +167,7 @@ export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
     if (sortCol) view = [...view].sort((a, b) => show(a[sortCol]).localeCompare(show(b[sortCol]), undefined, { numeric: true }) * dir);
     for (const th of thead.querySelectorAll('th')) th.setAttribute('aria-sort', th.dataset.col === sortCol ? (dir > 0 ? 'ascending' : 'descending') : 'none');
     tbody.replaceChildren(...view.map((r) => h('tr', onRow ? { tabindex: '0', class: 'clickable', onclick: () => onRow(back.get(r)), onkeydown: (e) => { if (e.key === 'Enter') onRow(back.get(r)); } } : {},
-      cols.map((c) => {
+      shown.map((c) => {
         const v = r[c], s = show(v);
         const cls = (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(s)) ? 'n' : STATUS_COLS.test(c) ? `st st-${s}` : null;
         return h('td', { class: cls, 'data-label': label(c), title: isTimestamp(v) ? v : null }, cell(v, c));
@@ -170,7 +175,7 @@ export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
     count.textContent = t('table.rows', { n: view.length });
   }
   const exportCsv = () => {
-    const blob = new Blob(['﻿', csv(view, cols)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['﻿', csv(view, every)], { type: 'text/csv;charset=utf-8' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `${name}.csv` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -178,26 +183,28 @@ export function renderTable(raw, { caption, name = 'export', onRow } = {}) {
   if (!rows.length) return h('p', { class: 'empty' }, t('table.empty'));
   return h('div', { class: 'table' },
     h('div', { class: 'table-tools' }, h('label', { for: fid }, t('table.filter')), filter,
-      h('button', { type: 'button', onclick: exportCsv }, t('table.csv'))),
+      h('button', { type: 'button', onclick: exportCsv }, t('table.csv')),
+      shown.length < every.length ? h('button', { type: 'button', class: 'all-cols', onclick: (e) => { shown = every; thead.replaceChildren(heads()); draw(); e.target.remove(); } }, t('table.all_columns')) : ''),
     count,
     h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': caption || label(name) },
       h('table', {}, caption ? h('caption', {}, caption) : null, thead, tbody)));
 }
 
 // -------------------------------------------------------------------------------------------------------------- detail
-export function renderDetail(obj, { name = 'result', depth = 0 } = {}) {
+export function renderDetail(obj, { name = 'result', depth = 0, lean = false } = {}) {
   if (scalar(obj)) return h('p', {}, cell(obj, name));
   if (Array.isArray(obj)) {
-    if (obj.length && obj.every(isObj)) return renderTable(obj, { caption: label(name), name });
+    if (obj.length && obj.every(isObj)) return renderTable(obj, { caption: label(name), name, lean });
     if (!obj.length) return h('p', {}, t('table.empty'));
     // scalars of a code list are codes; of any other list, data (a person's text that happens to equal a code stays as typed)
     const each = obj.map((x) => (scalar(x) && x !== null && typeof x !== 'number' && CODE_LISTS.test(name) ? codeNode(x)
-      : isObj(x) || Array.isArray(x) ? renderDetail(x, { name, depth: depth + 1 }) : cell(x, null)));
+      : isObj(x) || Array.isArray(x) ? renderDetail(x, { name, depth: depth + 1, lean }) : cell(x, null)));
     return h('p', {}, each.flatMap((n, i) => (i ? [', ', n] : [n])));
   }
   if (depth > 20) return h('pre', { class: 'mono block data' }, JSON.stringify(obj, null, 1));   // never reached by real results
-  const dl = h('dl', { class: depth ? 'detail nested' : 'detail' });
+  const dl = h('dl', { class: depth ? 'detail nested' : 'detail' }), tech = {};
   for (const [k, v] of Object.entries(localize(obj))) {
+    if (lean && !depth && TECH.test(k)) { tech[k] = v; continue; }
     if (typeof v === 'string' && !isCode(v, k) && (v.length > 160 || v.includes('\n'))) {   // a prompt or a document text: verbatim, copyable
       const pre = h('pre', { class: 'mono block data', tabindex: '0' }, v);
       dl.append(h('dt', {}, labelNode(k)), h('dd', {}, pre, h('button', { type: 'button', onclick: async (e) => {
@@ -206,12 +213,13 @@ export function renderDetail(obj, { name = 'result', depth = 0 } = {}) {
       continue;
     }
     dl.append(h('dt', {}, labelNode(k)), h('dd', {}, scalar(v) ? h('span', { class: STATUS_COLS.test(k) ? `st st-${v}` : null }, cell(v, k))
-      : renderDetail(v, { name: k, depth: depth + 1 })));
+      : renderDetail(v, { name: k, depth: depth + 1, lean })));
   }
+  if (Object.keys(tech).length) return h('div', {}, dl, h('details', {}, h('summary', {}, t('reports.technical')), renderDetail(tech, { name, depth: 1 })));
   return dl;
 }
 
 // a command or query result: the first list of records becomes the table, the rest stays a detail view
-export function renderResult(r, name) {
-  return renderDetail(r, { name });
+export function renderResult(r, name, { lean = false } = {}) {
+  return renderDetail(r, { name, lean });
 }

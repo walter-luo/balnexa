@@ -192,6 +192,7 @@ UI_FIELDS = {
     "ui.filter": ("TEXT_SHORT", "filter box above a table"),
     "ui.text_size": ("CHOICE", "Settings: text size, 100 % to 200 %"),
     "ui.lang": ("CHOICE", "Settings: language"),
+    "ui.style": ("CHOICE", "Settings: the style of the app"),
     "ui.month": ("MONTH", "Activity: calendar month"),
     "ui.account": ("PICK_ID", "an account picker that opens a screen (batch confirmation, review lines)"),
     "ui.select": ("PICK_IDS", "check boxes that select rows for a batch"),

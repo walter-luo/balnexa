@@ -1105,6 +1105,7 @@ export const FIELDS = {
 "ui.onb_start": "CHOICE",
 "ui.raw_json": "STRUCTURED",
 "ui.select": "PICK_IDS",
+"ui.style": "CHOICE",
 "ui.term": "MONEY",
 "ui.term_days": "COUNT",
 "ui.term_pct": "PERCENT",
