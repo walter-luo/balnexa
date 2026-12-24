@@ -209,6 +209,12 @@ When a step fails:
 | A check of step 9 fails on the data (fingerprint, version other than the expected one, journals, identity, audit chain, a report) | The database is at 9094; the V2.0-R02 Worker does not serve it | Nothing may be entered. Go back, with the Owner's separate authorization: restore the backup of step 3 into a new database at exactly 9089, or take the provider's own history of the minute before step 8; check it against the notes of step 3; bind it; put the V2.0-R02 Worker back |
 | The backup run of step 10 fails | Production serves 9094; the newest backup is the one of step 3 | Keep the schedule off, correct the job and run it again. No first real intake before a VERIFIED backup and a PASS drill at 9094 |
 
+**Restoring a backup at 9061 to 9094 (UPG-R03-04).** Applies to every restore in this runbook when the backup holds an account with last
+four characters or a managed reference: before the load, run `alter table bnx.account disable trigger t_account_reference_initial` in the
+empty target database (as its owner); after the load and before the database is bound, `alter table bnx.account enable trigger
+t_account_reference_initial`. Without the first statement the load stops with `LOAD_FAILED`. The first statement is proven by the production
+drill of 2026-12-24; the second is NOT_TESTED. The step is dropped when a release carries the fix.
+
 Rehearsed on synthetic households (AT-BR-LIFE): `upgrade_fresh_install` (installed at 9089, every refusal, a failing last
 migration, a copy of the same instance, 9089 → 9094, the recorded facts), `upgrade_tool` (a concurrent writer, a lost
 connection, failures injected after the record, after the migrations and before the commit, what other sessions see during the
