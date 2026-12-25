@@ -324,7 +324,7 @@ MUTANTS = [
     ("the reversal of a corrected transaction is missing", ASSIGNED, "select c.reversal_journal_id, d.p", "select c.reversal_journal_id, null::uuid"),
     ("a loan payment assigned to none still counts", JOURNALS, "not exists (select 1 from a where a.journal_id = k.journal_id)", "true"),
     ("payments of the loan do not count", JOURNALS, "where k.property_id = p_property and not exists", "where false and not exists"),
-    ("property tax inside a payment counts as interest", RENTAL, "or exists (select 1 from bnx.loan_contracts_at(j.loan_id, p_v) c where c.interest_category_id = la.id)", "or true"),
+    ("another charge inside a payment counts as interest", RENTAL, "or exists (select 1 from bnx.loan_contracts_at(j.loan_id, p_v) c where c.interest_category_id = la.id)", "or true"),
     ("a hidden transaction is counted", RENTAL, "where j.seen and", "where"),
     ("nothing says that something is hidden", VIEW, "part := true; continue;", "continue;"),
     ("a day too few per use", "bnx.property_uses(bnx.property_event,date,date)", "greatest(a, x.f) + 1", "greatest(a, x.f)"),

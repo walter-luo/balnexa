@@ -388,6 +388,19 @@
     }
    },
    {
+    "do": "post",
+    "name": "H4",
+    "type": "loan_principal_repayment",
+    "date": "2024-10-15",
+    "lines": {
+     "A": "-1025.00",
+     "H": "1000.00"
+    },
+    "cats": {
+     "Bank Fees": "25.00"
+    }
+   },
+   {
     "do": "assign",
     "journal": "X1",
     "property": null
@@ -478,6 +491,13 @@
     "valued_on": "2024-03-15",
     "source": "own_estimate",
     "amount": "500000.00"
+   },
+   {
+    "do": "value",
+    "property": "condo",
+    "valued_on": "2023-06-30",
+    "source": "own_estimate",
+    "amount": "431000.00"
    },
    {
     "do": "withdraw_value",
