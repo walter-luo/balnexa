@@ -113,7 +113,17 @@ export function styleOf(v = keep('style')) {
 }
 // the AI host of the hand-over button: Claude unless ChatGPT was chosen (Owner 2026-12-24)
 export const AI = { claude: ['Claude', 'https://claude.ai/new'], chatgpt: ['ChatGPT', 'https://chatgpt.com/'] };
-export const aiHost = (v) => { const x = v === undefined ? keep('ai') : keep('ai', v); return Object.hasOwn(AI, x || '') ? x : 'claude'; };
+// the choice belongs to the sign-in (BR-MEM-7): the server's answer counts, this device's own choice only where there is none yet
+export const aiHost = (v) => {
+  if (v !== undefined) {
+    keep('ai', v);
+    if (S.me) { S.me.ai_host = v; if (entry('bnx.cmd_set_my_ai')) api.command('set_my_ai', { ai_host: v }).catch(fail); }
+  }
+  const x = (S.me && S.me.ai_host) || keep('ai');
+  return Object.hasOwn(AI, x || '') ? x : 'claude';
+};
+// with one AI for the household the Owner alone uses it, and a viewer has none: no AI button and no AI choice
+export const mayAi = () => !!S.me && S.me.role !== 'viewer' && (S.me.role === 'owner' || S.me.ai_setup !== 'one_ai');
 textSize(); styleOf();
 
 // ------------------------------------------------------------------------------------------------------------- the catalog
@@ -146,7 +156,8 @@ export const ROUTES = new Map();                                              //
 // which menu entry a route belongs to; a route not named here belongs to Settings
 const UNDER = { tx: 'activity', account: 'accounts', setup: 'accounts', confirm: 'review', batch: 'review', unresolved: 'review', pending: 'review', report: 'reports',
   documents: 'files', upload: 'files', onboarding: 'files', connections: 'family' };
-// a module takes its entry of the menu: { id, routes: { route: draw }, under: [routes], show: () => bool, sub: () => text, badge: () => number }
+// a module takes its entry of the menu: { id, routes: { route: draw }, under: [routes], show: () => bool, sub: () => text, badge: () => number,
+// notice: () => a node shown at the top of every screen, or '' }
 export function register({ id, routes = {}, under = [], ...own }) {
   const m = MENU.find((x) => x.id === id);
   if (m) Object.assign(m, own);
@@ -206,7 +217,7 @@ function header() {
     h('button', { type: 'button', class: 'ctl', id: 'ts', 'aria-label': `${TS >= 2 ? 'A−' : 'A+'} · ${t('app.textsize.next', { now: pct(TS) })}`,
       onclick: () => { textSize(SIZES[(SIZES.indexOf(TS) + 1) % SIZES.length]); nav(); document.getElementById('ts').focus(); status(t('app.textsize.now', { now: pct(TS) }), 'ok'); } },
       TS >= 2 ? 'A−' : 'A+'),
-    ...(S.me ? [h('button', { type: 'button', class: 'ctl primary', id: 'to-ai', 'aria-label': t('ai.button'), onclick: aiSheet }, icon('spark'), h('span', {}, t('ai.button')))] : []));
+    ...(mayAi() ? [h('button', { type: 'button', class: 'ctl primary', id: 'to-ai', 'aria-label': t('ai.button'), onclick: aiSheet }, icon('spark'), h('span', {}, t('ai.button')))] : []));
 }
 // the active logo (BR-PWA-7) in the header only; without one the header shows the name. The image is the Gateway's
 // same-origin /app/logo for a signed-in session, kept by the service worker for offline display and removed at sign-out;
@@ -225,13 +236,14 @@ function logo() {
 
 // ------------------------------------------------------------------------------------------------- the hand-over to the AI
 // Balnexa never calls an AI. The button prepares a request in words, the person copies it and opens the AI host's own website; the AI
-// reads the ledger through its own connection, and what it proposes comes back to Review. The text names the screen and the period
-// only: no name, account or amount leaves the page, and the link carries nothing (Owner 2026-12-24; AT-NOAI-00)
+// reads the ledger through its own connection, and what it proposes comes back to Review. The text names the person, the screen
+// and the period only (the person, so that an AI connected as somebody else stops, BR-MEM-7); the page sends nothing, and the link
+// carries nothing (Owner 2026-12-24; AT-NOAI-00)
 function aiSheet() {
   const host = aiHost(), [name, url] = AI[host];
   const at = S.title || t('app.title');
   const text = h('textarea', { id: 'ai-text', rows: 6, 'data-field': 'ui.ai_text' });
-  text.value = t('ai.request', { screen: at, period: period().name });
+  text.value = `${t('ai.identity', { name: S.me.display_name })}\n${t('ai.request', { screen: at, period: period().name })}`;
   sheet('ai-sheet', t('ai.title'), h('p', {}, t('ai.how', { host: name })), h('div', { class: 'field' }, h('label', { for: 'ai-text' }, t('ai.text')), text),
     h('div', { class: 'row' }, h('button', { type: 'button', id: 'ai-copy', onclick: async (e) => {
       try { await navigator.clipboard.writeText(text.value); } catch { text.select(); document.execCommand('copy'); }
@@ -321,7 +333,7 @@ export function screen(head, ...kids) {
   const own = MENU.find((m) => m.id === place);
   const h1 = h('h1', { tabindex: '-1' }, icon(S.me && own ? own.icon : 'person'), h('span', {}, o.name ? dat(o.name) : t(o.title)));
   // figures from the last sync are labelled with its time; they are never presented as current (BR-PWA-3)
-  main().replaceChildren(h('div', { id: 'band' }, h1, keys(o.keys || [])), o.year ? yearBand() : '', h('div', { class: 'view' }, syncNote(), kids));
+  main().replaceChildren(h('div', { id: 'band' }, h1, keys(o.keys || [])), o.year ? yearBand() : '', h('div', { class: 'view' }, syncNote(), S.me ? MENU.map((m) => (m.notice ? m.notice() : '')) : '', kids));
   S.title = t(o.title);                                                  // the name of the screen without any household text (aiSheet)
   document.title = `${o.name || S.title} · ${t('app.title')}`;
   // after a navigation the new screen starts at its top and its heading takes focus; the first load leaves the skip link first. After a

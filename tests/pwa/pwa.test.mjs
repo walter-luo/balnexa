@@ -2247,6 +2247,137 @@ test('AT-BR-READ PWA (BR-PWA-1, BR-RPT-7): a transfer shows its amount in the ca
   assert.deepEqual([...p.errors, ...q.errors], []);
 });
 
+test('AT-BR-FAM PWA (BR-0.3, BR-MEM-1/3/7/8): the Owner adds a member by Gmail in the app; the member signs in with that address, reads the notice once, sees only the own part, has the own AI choice; individual and family figures; two sides of a transfer are matched; one AI for the household hides the AI from members; suspension ends the session', async () => {
+  const found = {}, axe = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8');
+  // every screen of the module: one language at a time, no overflow on a phone, no serious accessibility violation
+  const check = async (p, name) => {
+    for (const lang of ['en', 'zh']) {
+      await setLang(p, lang); await open(p, name);
+      const v = await langViolations(p, lang);
+      const wide = await p.evaluate(() => [document.documentElement.clientWidth, Math.max(document.documentElement.scrollWidth, document.getElementById('page').scrollWidth)]);
+      if (wide[1] > wide[0] + 1) v.push(`wide ${wide}`);
+      await p.evaluate(axe);
+      v.push(...(await p.evaluate(() => window.axe.run('main', { resultTypes: ['violations'] }))).violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => `${x.id} ${x.nodes[0].html.slice(0, 120)}`));
+      v.push(...await p.$$eval('main input, main select, main textarea', (es) => es.filter((e) => !e.dataset.rule).map((e) => `no rule ${e.name}`)));
+      if (v.length) found[`${lang} ${name}`] = v;
+      if (process.env.BNX_SHOTS) await p.screenshot({ path: path.join(process.env.BNX_SHOTS, `${lang}-${name.replace(/[^a-z-]+/g, '_').slice(0, 24)}-${p.viewportSize().width}.png`), fullPage: false });
+    }
+    await setLang(p, 'en');
+  };
+  const phone = { viewport: { width: 390, height: 844 } }, day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+  const o = await page(owner, phone); o.setDefaultTimeout(10000);
+  await open(o, 'member/new');
+  // the form: a wrong address never leaves the page
+  await o.fill('#m-name', 'Synthetic Mia'); await o.selectOption('#m-type', 'international'); await o.fill('#m-gmail', 'mia at example');
+  const adds = () => o.context().log.requests.filter((x) => x.includes('/commands/define_member')).length;
+  await o.click('#m-form button[type=submit]'); await o.waitForTimeout(200);
+  assert.equal(adds(), 0, 'an address that is no address is not sent');
+  await o.fill('#m-gmail', 'Synthetic.Mia@gmail.com'); await o.selectOption('#m-ai', 'chatgpt'); await o.fill('#m-note', 'own account');
+  await o.click('#m-form button[type=submit]');
+  await o.waitForSelector('#m-edit');
+  assert.match(await statusText(o), /sign-in is open until \d{4}-\d{2}-\d{2}/);
+  let mia = (await S.q(owner, 'members')).members.find((m) => m.display_name === 'Synthetic Mia');
+  assert.deepEqual([mia.account_type, mia.gmail, mia.ai_host, mia.invite_state], ['international', 'synthetic.mia@gmail.com', 'chatgpt', 'open']);
+  await o.click('#m-cancel'); await o.waitForSelector('#family-rows');
+  assert.match(await statusText(o), /cancelled/);
+  await assert.rejects(S.login('g-synthetic-mia', 'synthetic.mia@gmail.com'), 'a cancelled invitation opens nothing');
+  // the person is still there and is added again, with a wrong address that is put right before the first sign-in
+  await o.click('#fam-add'); await o.waitForSelector('#m-who');
+  await o.selectOption('#m-who', mia.party_id); assert.equal(await o.isVisible('#m-name'), false);
+  await o.selectOption('#m-type', 'international'); await o.fill('#m-gmail', 'synthetic.may@gmail.com'); await o.selectOption('#m-ai', 'chatgpt'); await o.click('#m-form button[type=submit]');
+  await o.waitForSelector('#i-gmail');
+  mia = (await S.q(owner, 'members')).members.find((m) => m.display_name === 'Synthetic Mia');
+  await o.fill('#i-gmail', 'synthetic.mia@gmail.com'); await o.click('#m-renew');
+  await o.waitForFunction(() => /open until/.test(document.querySelector('#status').textContent));
+  await assert.rejects(S.login('g-synthetic-may', 'synthetic.may@gmail.com'), 'the first address opens nothing any more');
+  // accounts: Mia alone, Mia with the Owner's person (30 : 70), and one of the Owner's person alone
+  const me = (await S.q(owner, 'members')).members.find((m) => m.role === 'owner'), other = me.party_id || (await S.cmd(owner, 'create_party', { kind: 'person', display_name: 'Synthetic Olive' })).party_id;
+  const make = async (label, amount, shares) => {
+    const a = await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label, currencies: ['CAD'], institution_id: S.info.institution_id });
+    await S.cmd(owner, 'record_ownership', { account_id: a.account_id, evidence_kind: 'document', events: shares.map(([party_id, share]) => ({ party_id, kind: 'legal_owner', event: 'set', share, effective_from: '2026-01-01' })) });
+    await S.cmd(owner, 'set_opening', { account_currency_id: a.account_currencies[0].account_currency_id, anchor_date: '2026-01-01', amount });
+    return a.account_currencies[0];
+  };
+  const own = await make('Synthetic Mia chequing', '400.00', [[mia.party_id, '100']]);
+  await make('Synthetic joint savings', '1000.00', [[mia.party_id, '30'], [other, '70']]);
+  const olive = await make('Synthetic Olive chequing', '900.00', [[other, '100']]);
+  // the member: first sign-in by address, notice once, the own part only
+  const mc = await S.login('g-synthetic-mia', 'synthetic.mia@gmail.com');
+  const m = await page(mc, phone); m.setDefaultTimeout(10000);
+  await open(m, 'home');
+  assert.match(await m.textContent('#fam-notice'), /The Owner sees everything you enter here/);
+  await m.click('#fam-notice-ok'); await open(m, 'accounts');
+  assert.equal(await m.locator('#fam-notice').count(), 0, 'read once');
+  const seen = await m.textContent('main');
+  assert.ok(seen.includes('Synthetic Mia chequing') && seen.includes('Synthetic joint savings') && !seen.includes('Synthetic Olive chequing') && !seen.includes('Joint chequing'), seen.slice(0, 400));
+  await open(m, `person/${mia.party_id}`);
+  assert.match(await m.textContent('#pv-total'), /700\.00/, '400.00 + 30 % of 1,000.00');
+  assert.equal(await m.locator('#pv-family').count(), 0, 'a member gets no family figure');
+  assert.equal(await m.locator('#who-bar').count(), 0);
+  await open(m, `person/${other}`);
+  assert.ok(!(await m.textContent('main')).includes('Synthetic Olive'), 'nobody else opens by address');
+  await open(m, 'family');
+  assert.equal(await m.locator('#fam-add, #fam-setup, #family-rows').count(), 0, 'nothing of the Owner');
+  // the AI of this sign-in: chosen by the Owner, changed by the member, the same on another device, the Owner's unchanged
+  await open(m, 'my-ai');
+  assert.equal(await m.textContent('#mcp-url'), `${S.base}/mcp`);
+  assert.equal(await m.locator('#my-host input:checked').getAttribute('value'), 'chatgpt');
+  await m.click('#to-ai');
+  assert.match(await m.inputValue('#ai-text'), /This request is from Synthetic Mia\. First check with sys_whoami/);
+  assert.equal(await m.getAttribute('#ai-open', 'href'), 'https://chatgpt.com/');
+  await m.keyboard.press('Escape');
+  const hostSet = m.waitForResponse((r) => r.url().endsWith('/commands/set_my_ai')); await m.click('#my-host input[value=claude]'); await hostSet;
+  await m.waitForFunction(() => document.querySelector('#status').textContent.includes('Claude'));
+  const m2 = await page(mc, phone);
+  await open(m2, 'home'); await m2.click('#to-ai');
+  assert.equal(await m2.getAttribute('#ai-open', 'href'), 'https://claude.ai/new', 'the choice is of the person, not of the device');
+  // the Owner: any person, the family beside it; the family figure counts the joint account once
+  await open(o, `person/${mia.party_id}`);
+  assert.match(await o.textContent('#pv-total'), /700\.00/);
+  assert.match(await o.textContent('#pv-rows'), /30 %/);
+  const fam = await S.q(owner, 'person_view', { party_id: mia.party_id, as_of: day, reporting_currency: 'CAD' });
+  assert.ok((await o.textContent('main')).includes(fam.family.totals_by_currency.CAD.replace(/\B(?=(\d{3})+(?!\d))/g, ',')), 'family total');
+  await o.selectOption('#who', other); await o.waitForFunction((x) => location.hash === `#/person/${x}`, other);
+  // a transfer between two members that stands on both sides as unresolved is matched with one tap
+  // the member records the own side in the app and is not told where the money came from
+  await S.cmd(owner, 'open_unresolved', { kind: 'transfer_in_transit', family_transfer: true, account_currency_id: olive.account_currency_id, amount: '-250.00', transaction_date: day, description: 'Synthetic e-transfer' });
+  await open(m, 'family'); await m.click('#fam-transfer'); await m.waitForSelector('#t-form');
+  assert.equal(await m.locator('#t-acc option').count(), 2, 'the own accounts only');
+  await m.selectOption('#t-acc', own.account_currency_id); await m.click('#t-form input[value=in]'); await m.fill('#t-amt', '250.00'); await m.fill('#t-desc', 'Synthetic e-transfer');
+  await m.click('#t-form button[type=submit]'); await m.waitForFunction(() => /waits for the other side/.test(document.querySelector('#status').textContent));
+  await check(m, 'family-transfer');
+  await open(o, 'family');
+  assert.equal(await o.locator('[data-pair]').count(), 1);
+  await check(o, 'family');
+  await open(o, 'family'); await o.click('[data-pair] button');
+  await o.waitForFunction(() => document.querySelector('#family-rows') && !document.querySelector('[data-pair]') && /matched/.test(document.querySelector('#status').textContent));
+  for (const r of ['member/new', `member/${mia.member_id}`, `person/${mia.party_id}`, 'my-ai']) await check(o, r);
+  for (const r of ['family', `person/${mia.party_id}`, 'my-ai']) await check(m, r);
+  const w = await page(owner, { viewport: { width: 1280, height: 860 } });
+  for (const r of ['family', `person/${mia.party_id}`, 'my-ai']) await check(w, r);
+  // one AI for the household: asked first; the member has no AI button and no AI choice any more
+  await open(o, 'family'); await o.click('#fam-setup input[value=one_ai]'); await o.waitForSelector('dialog.confirm');
+  await o.click('dialog.confirm button:not(.primary)'); await o.waitForFunction(() => document.querySelector('#fam-setup input[value=per_person]')?.checked);
+  assert.equal((await S.q(owner, 'my_ai')).ai_setup, 'per_person', 'a cancelled question changes nothing');
+  await o.click('#fam-setup input[value=one_ai]'); await o.waitForSelector('dialog.confirm'); await o.click('dialog.confirm button.primary, dialog.confirm button.danger');
+  await o.waitForFunction(() => document.querySelector('#status').textContent.includes('Saved'));
+  await open(m, 'family');
+  assert.equal(await m.locator('#to-ai').count(), 0); assert.match(await m.textContent('main'), /This household uses one AI, the Owner's/);
+  await open(m, 'settings'); assert.equal(await m.locator('#set-ai').count(), 0);
+  assert.equal(await o.locator('#to-ai').count(), 1, 'the Owner keeps the button');
+  await check(m, 'family'); await check(o, 'member/new');
+  await S.cmd(owner, 'set_ai_setup', { ai_setup: 'per_person' });
+  // name and type are changed later; suspension asks first and ends the session at the next request
+  await open(o, `member/${mia.member_id}`); await o.selectOption('#e-type', 'standard'); await o.click('#m-edit button[type=submit]');
+  await o.waitForFunction(() => /Saved/.test(document.querySelector('#status').textContent));
+  await o.waitForSelector('#m-stop'); await o.click('#m-stop'); await o.waitForSelector('dialog.confirm'); await o.click('dialog.confirm button.primary, dialog.confirm button.danger');
+  await o.waitForSelector('#m-back');
+  assert.equal((await S.call('/api/v1/queries/whoami', { body: {}, cookie: mc })).status, 401);
+  if (process.env.BNX_LANG_REPORT) fs.writeFileSync(process.env.BNX_LANG_REPORT, JSON.stringify(found, null, 1));
+  assert.deepEqual(found, {});
+  assert.deepEqual([...o.errors, ...m.errors, ...m2.errors, ...w.errors], []);
+});
+
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
   const external = contexts.flatMap((c) => c.log.external);
   const ai = contexts.flatMap((c) => c.log.ai);

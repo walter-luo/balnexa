@@ -23,10 +23,10 @@ export async function start({ server = process.env.BNX_SERVER || 'pg16', py = pr
   const srv = await serve(env);
   const base = `http://localhost:${srv.address().port}`;
   env.APP_ORIGIN = base;                                   // the page's own origin: commands are same-origin (CSRF check)
-  const idToken = (sub) => {
+  const idToken = (sub, email) => {
     const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT' }));
     const now = Math.floor(Date.now() / 1000);
-    const p = b64u(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'test-client', sub, iat: now, exp: now + 600, email_verified: true }));
+    const p = b64u(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'test-client', sub, iat: now, exp: now + 600, email_verified: true, ...(email ? { email } : {}) }));
     return `${h}.${p}.${b64u(crypto.sign('RSA-SHA256', Buffer.from(`${h}.${p}`), kp.privateKey))}`;
   };
   async function call(p, { body, cookie, method = 'POST', key } = {}) {
@@ -39,8 +39,8 @@ export async function start({ server = process.env.BNX_SERVER || 'pg16', py = pr
     let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
     return { status: r.status, json, text, headers: r.headers };
   }
-  async function login(sub) {
-    const r = await call('/auth/google/callback', { body: { id_token: idToken(sub) } });
+  async function login(sub, email) {
+    const r = await call('/auth/google/callback', { body: { id_token: idToken(sub, email) } });
     if (r.status !== 200) throw new Error(`login ${sub}: ${r.status} ${r.text}`);
     return decodeURIComponent(/bnx_session=([^;]+)/.exec(r.headers.get('set-cookie'))[1]);
   }
