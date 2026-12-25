@@ -278,7 +278,7 @@ jobs:
   full-run-result:
     # sets merge-gate to its final value; "success" is written only here
     needs: [plan, secret-scan, db-tests, executor-image]
-    if: always() && needs.plan.outputs.full == 'true'
+    if: ${{ !cancelled() && needs.plan.outputs.full == 'true' }}    # a run stopped on purpose is no failure: merge-gate stays pending
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
