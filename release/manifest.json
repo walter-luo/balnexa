@@ -1214,7 +1214,7 @@
    },
    {
     "path": "deploy/backup/backup.yml",
-    "sha256": "02b67546526e1abd706ae196f4f8c19d599d6626c40a1c7942bb35269c334c28"
+    "sha256": "32593ccc2f5ba136ccdd5fd0aecc1fabcfc326f0cf577726c9a1ad4b81dff03a"
    },
    {
     "path": "deploy/clean_start.py",

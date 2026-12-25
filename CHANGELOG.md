@@ -15,6 +15,7 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Planner statistics (9096; BR-OPS-4).** The migration runner and `deploy/upgrade_release.py` refresh the database's statistics after the migrations; small tables are analyzed automatically from then on. A failure there is reported and never undoes an upgrade.
 - Migration 9096. Worker range core 0109, extension 9094–9096.
 - **Parallel calls no longer answer 503 for a minute (UPG-R03-02).** When the Worker could not get a database connection for its start check, it refused every request for 60 seconds. It now asks once more, and never keeps a lost connection as a mismatch; the log names the error code. A new instance gives `bnx_worker` 30 connections instead of 10. No migration. `docs/v2/UPG_R03_02_Worker_Connections.md`.
+- **The backup workflow template can drill one named backup (BR-BKP-5, BKP-TPL-01).** A manual run takes the optional input `drill_run_id`, and the drill server lets the roles of a restore log in; before, every drill of a job copied from the template failed. The workflow of an existing ops repository does not change by itself: compare it with the template. No migration. `docs/v2/WP11_Backup_Restore.md`.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

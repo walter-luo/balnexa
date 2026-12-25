@@ -6,6 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
 import { bindings, evaluate } from '../../apps/worker/src/binding.js';
@@ -582,6 +585,35 @@ test('UT-GH-OIDC-01 WP11: a GitHub Actions OIDC token leases only for the pinned
   await assert.rejects(verifyGithubJobToken(tok({}, 'unknown'), opt), AuthError);
   await assert.rejects(verifyGithubJobToken(tok(), { ...opt, pin: { ...pin, issuer: undefined } }), AuthError, 'a Google pin never accepts a GitHub token');
   await assert.rejects(verifyGithubJobToken(tok({ event_name: 'push' }), { ...opt, pin: { ...pin, event_names: ['schedule', 'workflow_dispatch'] } }), AuthError);
+});
+
+test('UT-BKP-TPL-01 the backup workflow template drills one named backup on request, and its drill server lets the roles of a restore log in (BR-BKP-5, BKP-TPL-01)', () => {
+  const yml = fs.readFileSync(new URL('../../deploy/backup/backup.yml', import.meta.url), 'utf8');
+  assert.match(yml, /\n {2}workflow_dispatch:[^\n]*\n {4}inputs:\n {6}drill_run_id:\n/, 'a manual run takes drill_run_id');
+  // the drill logs in as bnx_migrator, bnx_backup and bnx_auth, which have no password; so the port is open to the runner only
+  assert.match(yml, /\n {10}POSTGRES_HOST_AUTH_METHOD: trust\b/);
+  assert.match(yml, /\n {8}ports: \['127\.0\.0\.1:5432:5432'\]/);
+  // the value of the input reaches the script through the environment only, never as text of the script
+  const step = yml.slice(yml.indexOf('- name: Scheduled backup run'), yml.indexOf('- name: Remove the drill identity'));
+  assert.match(step, /\n {10}DRILL_RUN_ID: \$\{\{ inputs\.drill_run_id \}\}/);
+  const script = step.slice(step.indexOf('run: |\n') + 7).split('\n').map((l) => l.slice(10)).join('\n');
+  assert.ok(!script.includes('${{'), script);
+  // the step itself, with a python that only prints how it was called
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bkp-tpl-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'python'), '#!/bin/sh\necho "PYTHONPATH=$PYTHONPATH $*"\n', { mode: 0o755 });
+    const run = (id) => spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, BNX_SCRATCH: path.join(dir, 'scratch'), DRILL_RUN_ID: id } });
+    const id = '7f0c2a52-9b1e-4c56-8a51-3b2d9c0e1f10';
+    const normal = run(''), drill = run(id);
+    assert.deepEqual([normal.status, normal.stdout.trim()], [0, 'PYTHONPATH= tools/s4/scheduled_backup.py'], normal.stderr);
+    assert.deepEqual([drill.status, drill.stdout.trim()], [0, `PYTHONPATH=apps/executor -m bnx_exec run --kind RESTORE_DRILL --item ${id}`], drill.stderr);
+    for (const bad of ['latest', `${id} --kind BACKUP`, `${id}\n${id}`, id.toUpperCase(), '$(id)']) {
+      const r = run(bad);
+      assert.deepEqual([r.status, r.stdout.trim()], [2, 'drill_run_id is not a uuid'], bad);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the backup watch runs on backstop ticks only; release range', async () => {

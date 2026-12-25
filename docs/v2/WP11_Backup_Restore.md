@@ -167,6 +167,15 @@ never gets a lease.
 5. A first `workflow_dispatch` run while the Owner watches `q_backup_status`, then a restore with `bkp_restore.py` and the
    Owner key on a machine of the Owner's choice.
 
+A manual run with the input `drill_run_id` does only the restore drill of that VERIFIED backup. An upgrade needs it: the drill
+must be of the pre-upgrade backup, while the scheduled run drills once a month and picks the reference itself.
+
+Correction (BKP-TPL-01, after V2.0-R03): the template lacked this input, and its drill server asked for a password that the
+roles of a restore (`bnx_migrator`, `bnx_backup`, `bnx_auth`) do not have, so every drill of a job copied from it failed at
+login. The server now accepts them without one; its port is bound to the runner's loopback address and it is discarded with
+the job. Both settings come from the household's working copy, where a drill passed on 2026-12-23. Test: UT-BKP-TPL-01
+(`tests/blackbox/unit.test.mjs`). The template itself has not run on GitHub: NOT_TESTED there.
+
 Correction (2026-12-22, first live activation on V2.0-R02): the Executor sent Python's default User-Agent, which Cloudflare
 refuses (403, error 1010) before the Worker sees the request; the local tests use a Gateway double and could not show it. The
 `GatewayClient` now sends `User-Agent: balnexa-executor` (AT-EXEC-04 checks it). A job that runs V2.0-R02 code sets the header

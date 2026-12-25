@@ -14,7 +14,8 @@
 # date; a firing after the day's verified backup does nothing but maintenance), then the monthly RESTORE_DRILL into the
 # job's own postgres service when the work order says a drill is due. Missed or failed days are detected by the Worker's
 # backstop tick (wrk_backup_watch), not by this workflow. GitHub schedules may be delayed or dropped under load; the later
-# firings and the watch cover that.
+# firings and the watch cover that. A manual run with the input drill_run_id does one thing only: the restore drill of that
+# VERIFIED backup, for example the one before an upgrade (docs/v2/WP14_Production_Upgrade_Runbook.md, section 8).
 #
 # Never in logs or artifacts: household rows, dump or backup plaintext, document text, credentials. The script prints one
 # JSON line per step (counts, codes, ids). No artifact is uploaded. The Owner's age identity is never here: the job
@@ -31,7 +32,13 @@ on:
       timezone: 'America/Toronto'
     - cron: '15 6 * * *'
       timezone: 'America/Toronto'
-  workflow_dispatch: {}            # a manual catch-up run by the Owner (same pin; the database decides what is due)
+  workflow_dispatch:               # a manual catch-up run by the Owner (same pin; the database decides what is due)
+    inputs:
+      drill_run_id:
+        description: 'Only a restore drill of this VERIFIED backup run (uuid). Empty: the normal backup run.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -50,7 +57,8 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_PASSWORD: drill-only-${{ github.run_id }}
-        ports: ['5432:5432']
+          POSTGRES_HOST_AUTH_METHOD: trust          # the drill logs in as bnx_migrator, bnx_backup and bnx_auth, which have no password
+        ports: ['127.0.0.1:5432:5432']              # reachable from this runner only
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
@@ -97,9 +105,16 @@ jobs:
           BNX_NEON_PROJECT_ID: ${{ vars.BNX_NEON_PROJECT_ID }}
           BNX_NEON_BRANCH_ID: ${{ vars.BNX_NEON_BRANCH_ID }}
           BNX_SCRATCH: ${{ runner.temp }}/bnx
+          DRILL_RUN_ID: ${{ inputs.drill_run_id }}                      # empty on every scheduled firing
         run: |
           mkdir -p "$BNX_SCRATCH"
-          python tools/s4/scheduled_backup.py
+          if [ -z "$DRILL_RUN_ID" ]; then
+            python tools/s4/scheduled_backup.py
+          elif [[ "$DRILL_RUN_ID" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]; then
+            PYTHONPATH=apps/executor python -m bnx_exec run --kind RESTORE_DRILL --item "$DRILL_RUN_ID"
+          else
+            echo "drill_run_id is not a uuid"; exit 2
+          fi
       - name: Remove the drill identity and scratch
         if: always()
         run: rm -rf "$RUNNER_TEMP/drill.key" "$RUNNER_TEMP/bnx"
