@@ -7,9 +7,9 @@
 #   every push            the static checks (secret-scan) and quick-tests: only the tests related to that push, in minutes
 #   the full suite        db-tests on the three databases and the Executor image: when a pull request to main is ready for
 #                         review (not a draft), every night on main if main changed, and by hand on any branch
-#   merge-gate            the one check that main requires. It exists only after a full run and passes only if every part
-#                         passed. GitHub counts a skipped job as passed, so without a full run the job carries another name
-#                         ("full tests NOT run") and the required check stays missing: the merge is blocked.
+#   merge-gate            the one status that main requires, set on the head commit of a pull request. It is pending ("full tests
+#                         not run") until a full run started by the pull request itself has passed in every part. It is a commit
+#                         status, not a job, because GitHub counts a skipped job as passed.
 # Collect fixes on a draft; mark it ready for review when they are complete. Turning it back into a draft stops the full run.
 name: ci
 on:
@@ -19,7 +19,7 @@ on:
     branches: [main]
   schedule:
     - cron: '23 7 * * *'          # 02:23 or 03:23 in Toronto
-  workflow_dispatch:              # a full run of any branch; it does not count for merge-gate (GitHub: pull_request runs only)
+  workflow_dispatch:              # a full run of any branch, for information: it does not set merge-gate
 permissions:
   contents: read
 concurrency:
@@ -34,6 +34,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      statuses: write
     outputs:
       full: ${{ steps.mode.outputs.full }}
       base: ${{ steps.mode.outputs.base }}
@@ -59,7 +60,7 @@ jobs:
           case "$EVENT" in
             workflow_dispatch) full=true; why="started by hand" ;;
             schedule)
-              n=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=merge-gate&per_page=100" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+              n=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=full-run-result&per_page=100" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
               if [ "$n" = 0 ]; then full=true; why="nightly run, this commit has no full run yet"; else why="nightly run, nothing new since the last full run"; base=HEAD; fi ;;
             push) why="push to $GITHUB_REF_NAME; the nightly run tests it in full" ;;
             pull_request)
@@ -75,6 +76,11 @@ jobs:
           printf 'full=%s\nbase=%s\nhead=%s\n' "$full" "$base" "$head" >> "$GITHUB_OUTPUT"
           if [ "$full" = true ]; then m="Full test run: $why."; else m="**The full tests do not run here**: $why. A merge into $MAIN needs a full run."; fi
           echo "$m" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT" = pull_request ]; then      # first of all: whatever happens later, the merge stays closed until a full run passes
+            if [ "$full" = true ]; then d="Full tests are running"; else d="Full tests NOT run: $why"; fi
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=merge-gate -f description="$d" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+          fi
       - name: related tests
         id: related
         if: steps.mode.outputs.full == 'false'
@@ -227,7 +233,7 @@ jobs:
   quick-tests:
     needs: plan
     if: needs.plan.outputs.quick == 'true'
-    name: quick-tests
+    name: ${{ 'quick-tests' }}    # an expression: without it the matrix value is added to the name
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -269,17 +275,26 @@ jobs:
           rc=0; docker run --rm bnx-exec:ci run --kind DOC_PROCESS || rc=$?
           test "$rc" -eq 2                                                     # configuration error: no gateway configured
 
-  merge-gate:
-    # Required on main. Never make this job pass, or keep its name, without a full run.
-    name: ${{ needs.plan.outputs.full == 'true' && 'merge-gate' || 'full tests NOT run' }}
+  full-run-result:
+    # sets merge-gate to its final value; "success" is written only here
     needs: [plan, secret-scan, db-tests, executor-image]
     if: always() && needs.plan.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      statuses: write
     steps:
       - name: every part of the full run passed
         env:
           RESULTS: ${{ needs.plan.result }} ${{ needs.secret-scan.result }} ${{ needs.db-tests.result }} ${{ needs.executor-image.result }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "plan, secret-scan, db-tests, executor-image: $RESULTS"
-          test "$RESULTS" = "success success success success"
+          if [ "$RESULTS" = "success success success success" ]; then state=success; d="Full tests passed"; else state=failure; d="Full tests did not pass"; fi
+          if [ "$EVENT" = pull_request ]; then
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=$state -f context=merge-gate -f description="$d" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+          fi
+          test $state = success

@@ -22,9 +22,9 @@ import argparse, ast, glob, importlib, json, os, re, signal, subprocess, sys, te
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PY = os.path.join(ROOT, "tests", "py")
 CASE_LIMIT = 180                       # seconds for one unit; longer ones belong to the full run
-APP_CASES = 12                         # app cases of one quick run (about 15 seconds each); they share one browser
-SLOW = {("AT-BR-S38", "mutation"), ("AT-BR-S39", "mutation"), ("AT-BR-FIELD", "pwa"), ("AT-BR-UI", "pwa_paths")}   # over CASE_LIMIT
-BASIC_APP = ("AT-UI-00", "AT-NOAI-03", "AT-MENU-01/02", "AT-UI-03", "AT-UI-04", "AT-UI-06")
+SLOW = {("br", "AT-BR-S38", "mutation"), ("br", "AT-BR-S39", "mutation"), ("br", "AT-BR-FIELD", "pwa"), ("br", "AT-BR-UI", "pwa_paths"),
+        ("app", "AT-UI-03"), ("app", "AT-BR-FIELD"), ("app", "AT-BR-UI")}       # 3 to 11 minutes each: only in the full run
+BASIC_APP = ("AT-UI-00", "AT-NOAI-03", "AT-MENU-01/02", "AT-UI-03b", "AT-UI-04", "AT-UI-06")
 IGNORED = ("docs/", "EVIDENCE/", "governance/", "out/", "release/", ".github/ISSUE_TEMPLATE/", "tests/br/", "tests/sql/")
 COMMON = {"index", "main", "app", "package", "package-lock", "requirements", "Dockerfile", "README", "SKILL", "MANIFEST", "__init__",
           "harness", "fixture", "run_br_acceptance"}
@@ -148,7 +148,11 @@ def related(files, base_text, all_units):
         for k in all_units:
             if k[0] == "app" and k[2].startswith(tuple(b + " " for b in BASIC_APP)):
                 score[k] = score.get(k, 0) + 50
-    return sorted(((s, k) for k, s in score.items() if k in all_units), key=lambda x: (x[1][1:] in SLOW, -x[0], x[1]))
+    return sorted(((s, k) for k, s in score.items() if k in all_units), key=lambda x: (slow(x[1]), -x[0], x[1]))
+
+
+def slow(k):
+    return k in SLOW or (k[0] == "app" and ("app", k[2].split(" ")[0]) in SLOW)
 
 
 def label(k):
@@ -190,7 +194,9 @@ def run_br(server, wanted):
 
 
 def run_all(order, a):
-    t0, results, lock = time.monotonic(), {}, threading.Lock()
+    t0, lock = time.monotonic(), threading.Lock()
+    results = {label(k): ("LEFT", 0) for _, k in order if slow(k)}
+    order = [x for x in order if not slow(x[1])]
     left = lambda: a.budget - (time.monotonic() - t0)      # noqa: E731
 
     def one(name, cmd, env, cwd=ROOT, limit=CASE_LIMIT):
@@ -213,11 +219,8 @@ def run_all(order, a):
     def app_lane():
         env = {"BNX_PY": sys.executable, "BNX_SERVER": a.app_server}
         one("black-box API and Worker units", ["node", "--test", "tests/blackbox/api.test.mjs", "tests/blackbox/unit.test.mjs"], env)
-        chosen = [k for _, k in order if k[0] == "app"]
-        for k in chosen[APP_CASES:]:
-            results[label(k)] = ("LEFT", 0)
-        for f in sorted({k[1] for k in chosen[:APP_CASES]}):
-            titles = [k[2] for k in chosen[:APP_CASES] if k[1] == f]
+        for f in sorted({k[1] for _, k in order if k[0] == "app"}):
+            titles = [k[2] for _, k in order if k[0] == "app" and k[1] == f]
             pattern = "^(" + "|".join(re.escape(t).replace("/", r"\/") for t in titles) + ")$"
             one(f"{f}: " + "; ".join(t.split(" (")[0].split(":")[0][:40] for t in titles),
                 ["node", "--test", "--test-concurrency=1", "--test-name-pattern", pattern, f], env, os.path.join(ROOT, "tests", "pwa"), a.budget)
@@ -225,7 +228,7 @@ def run_all(order, a):
     lanes = [threading.Thread(target=x) for x in (db_lane, app_lane)]
     [x.start() for x in lanes]
     [x.join() for x in lanes]
-    words = {"PASS": "passed", "FAIL": "**FAILED**", "TIME": "stopped, too slow for the quick run", "LEFT": "not started, no time left"}
+    words = {"PASS": "passed", "FAIL": "**FAILED**", "TIME": "stopped, too slow for the quick run", "LEFT": "left for the full run"}
     lines = ["## Quick tests: only what is related to this change", "",
              "This is **not** the full test run. The full suite runs once the pull request is ready for review.", "",
              "| Test | Result | Seconds |", "|---|---|---|"]
@@ -244,7 +247,7 @@ def self_test():
     top = lambda files, old=lambda p: now(p): [k for _, k in related(files, old, u)]       # noqa: E731
     kinds = {k[0] for k in u}
     assert kinds == {"suite", "br", "app"}, kinds
-    missing = {("br", *s) for s in SLOW} - set(u)
+    missing = {s for s in SLOW if not any(slow(k) and (k == s or k[2].split(" ")[0] == s[1]) for k in u if k[0] == s[0])}
     assert not missing, f"SLOW names unknown cases: {missing}"
     reg = json.load(open(os.path.join(ROOT, "tests", "br", "registry.json")))
     lost = {("br", t["id"], v) for t in reg["tests"] for v in t.get("variants") or []} - set(u)

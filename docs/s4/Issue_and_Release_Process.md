@@ -75,7 +75,7 @@ The repository is public, so whatever reporters write can be read by anyone.
 - **Each push** runs the static checks and the quick tests: only the tests related to that push, in a few minutes. `.github/scripts/related_tests.py` chooses them and lists what it left for the full run. The same command works locally: `python .github/scripts/related_tests.py --base origin/main --run`.
 - **A draft pull request never runs the full suite.** It runs when a pull request to `main` is marked **Ready for review**. Each further push to a ready pull request starts it again, so turn the pull request back into a draft before fixing findings. That also stops a full run that is still going.
 - **Every night** the full suite runs on `main` if the commit has no full run yet. A full run of any branch can be started by hand (Actions → ci → Run workflow); it is for information and does not open the merge.
-- **The full suite must pass before a merge.** The check `merge-gate` exists only after a full run and passes only if every part of it passed. Without a full run it is missing and the job is shown as "full tests NOT run".
+- **The full suite must pass before a merge.** The status `merge-gate` stays pending ("Full tests NOT run") until a full run started by the pull request has passed in every part. A new push starts it again from pending.
 
 ## 6. What the Owner decides
 
