@@ -202,7 +202,7 @@ jobs:
           done
           exit $rc
       - name: BR V2.0 acceptance (AT-BR-*, Draft-05 §8.1; oracle self-check first)
-        if: always()
+        if: ${{ !cancelled() }}    # also after a failed suite, but not when the run is stopped
         run: |
           set -o pipefail
           mkdir -p ci-evidence
