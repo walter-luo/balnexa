@@ -51,7 +51,6 @@ The encrypted backup holds the table. S44 `backup` runs the backup job, searches
 3. The number is not encrypted a second time inside the database. The database administrator can read it, as every other field.
 4. The number is entered by the AI only, as decided. The app offers no field to type it.
 5. After a new last four is recorded for an account, the stored number is listed among the earlier ones until the new number is approved.
-6. The restore of an account created with its last four needs 9100 (PR #110). The backup test records the last four as a separate reference, because this branch does not contain 9100.
 
 ## Tests
 
