@@ -14,16 +14,33 @@ run; it is never reported as passed.
 Usage:  related_tests.py --base REV [--head REV] --list    the selection for what changed from base to head (default: the
                                                            working tree), nothing is run
         related_tests.py --base REV --run [--budget 480]   run it; exit 1 if a test failed
+        related_tests.py --tests "NAMES" --server pg16|pg17 [--list]    run the tests somebody names, without a time budget
         related_tests.py --self-test
-The tests run on the checked-out tree. Servers as in tests/py/harness.py: database suites on pg17,
+NAMES, separated by spaces or commas:
+  AT-BR-S42  AT-BR-S42:isolation     a BR acceptance leaf, or one variant of it
+  AT-CAT-01  run_s4_core14  run_g0   one test of a database suite, or a whole suite
+  AT-UI-04                           an app case, by the start of its title
+  blackbox  sim                      the API and Worker unit tests; the dispatch simulation
+  fx-live-check  fx-live-transition  fx-live-perf    the real Bank of Canada download, into a synthetic ledger
+  reset-race                         concurrent writes during the clean-start reset
+  tests/repro/my_case.py             a test file of the commit itself, for a reproduction of one's own: a .py file is started
+                                     with --server pg16|pg17, a .mjs file with node --test; exit code 0 means passed
+The tests run on the checked-out tree (or on BNX_TREE). Servers as in tests/py/harness.py: for --run, database suites on pg17,
 app and API cases on pg16 (--db-server, --app-server), side by side."""
 import argparse, ast, glob, importlib, json, os, re, signal, subprocess, sys, tempfile, threading, time
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+ROOT = os.path.abspath(os.environ.get("BNX_TREE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PY = os.path.join(ROOT, "tests", "py")
 CASE_LIMIT = 180                       # seconds for one unit; longer ones belong to the full run
 SLOW = {("br", "AT-BR-S38", "mutation"), ("br", "AT-BR-S39", "mutation"), ("br", "AT-BR-FIELD", "pwa"), ("br", "AT-BR-UI", "pwa_paths"),
         ("app", "AT-UI-03"), ("app", "AT-BR-FIELD"), ("app", "AT-BR-UI")}       # 3 to 11 minutes each: only in the full run
+EXTRA = {"blackbox": ["node", "--test", "tests/blackbox/api.test.mjs", "tests/blackbox/unit.test.mjs"],
+         "sim": ["node", "tests/sim/dispatch_sim.mjs"],
+         "fx-live-check": ["{py}", "tools/fx_feed_live/check.py", "--server", "{server}"],
+         "fx-live-transition": ["{py}", "tools/fx_feed_live/transition.py", "--server", "{server}"],
+         "fx-live-perf": ["{py}", "tools/fx_feed_live/perf.py", "--server", "{server}"],
+         "reset-race": ["{py}", "tests/py/golive_reset_race.py", "--server", "{server}", "--out", "{ev}"]}      # only by name
+RACE_LOST = r'"committed_write_lost_outside_final_archive": true|"error":'       # that script reports, it does not judge
 BASIC_APP = ("AT-UI-00", "AT-NOAI-03", "AT-MENU-01/02", "AT-UI-03b", "AT-UI-04", "AT-UI-06")
 IGNORED = ("docs/", "EVIDENCE/", "governance/", "out/", "release/", ".github/ISSUE_TEMPLATE/", "tests/br/", "tests/sql/")
 COMMON = {"index", "main", "app", "package", "package-lock", "requirements", "Dockerfile", "README", "SKILL", "MANIFEST", "__init__",
@@ -179,7 +196,7 @@ def run(cmd, env, limit, cwd=ROOT):
     return ("PASS" if rc == 0 else "FAIL"), text
 
 
-def run_br(server, wanted):
+def run_br(server, wanted, evidence=None):
     """one BR leaf variant through the real runner (tests/py/run_br_acceptance.py), its other variants left out"""
     sys.path.insert(0, PY)
     R = importlib.import_module("run_br_acceptance")
@@ -189,7 +206,8 @@ def run_br(server, wanted):
     R.CASES[leaf] = [c for c in R.CASES.get(leaf, []) if c[0] == variant]
     if not R.CASES[leaf]:
         raise SystemExit(f"{leaf} [{variant}] is in no module of CASE_MODULES")
-    sys.argv = ["run_br_acceptance.py", "--server", server, "--only", leaf, "--evidence", tempfile.mkdtemp(prefix="bnx_quick_")]
+    sys.argv = ["run_br_acceptance.py", "--server", server, "--only", leaf,
+                "--evidence", evidence or tempfile.mkdtemp(prefix="bnx_quick_")]
     R.main()
 
 
@@ -241,6 +259,77 @@ def run_all(order, a):
     return 1 if count["FAIL"] or len(results) == 0 else 0
 
 
+def named(text, all_units):
+    """([(label, command kind, detail)], [names nobody knows]) for the tests somebody names"""
+    found, unknown = [], []
+    for name in dict.fromkeys(re.split(r"[\s,]+", text.strip())):
+        leaf, _, variant = name.partition(":")
+        br = [k for k in all_units if k[0] == "br" and k[1] == leaf and variant in ("", k[2])]
+        app = [k for k in all_units if k[0] == "app" and re.match(re.escape(name) + r"(?![\w-])", k[2])]
+        suite = f"tests/py/{name}.py"
+        inside = [k for k in all_units if k[0] == "suite" and re.search(rf"@test\(\s*[\"']{re.escape(name)}[\"']", all_units[k])]
+        path = os.path.normpath(name)
+        if name in EXTRA:
+            new = [(name, "extra", EXTRA[name])]
+        elif ("suite", suite) in all_units:
+            new = [(name, "suite", (suite, None))]
+        elif br:
+            new = [(label(k), "br", k[1:]) for k in br]
+        elif inside:
+            new = [(f"{name} ({os.path.basename(k[1])})", "suite", (k[1], name)) for k in inside]
+        elif app:
+            new = [(label(k), "app", k[1:]) for k in app]
+        elif path.startswith(("tests/", "tools/")) and path.endswith((".py", ".mjs")) and os.path.isfile(os.path.join(ROOT, path)):
+            new = [(path, "file", path)]
+        else:
+            new = []
+            unknown.append(name)
+        found += [x for x in new if x not in found]
+    return found, unknown
+
+
+def run_named(found, server):
+    """the named tests one after the other on one server (they share its clusters); outputs under ci-evidence/"""
+    top, rows = os.path.join(ROOT, "ci-evidence"), []
+    print(f"commit {git('rev-parse', 'HEAD').strip()}, tree " + (git("status", "--porcelain").strip() or "clean"))
+    for i, (name, kind, x) in enumerate(found):
+        ev = os.path.join(top, f"{i + 1:02d}_" + re.sub(r"[^A-Za-z0-9]+", "_", name)[:60])
+        os.makedirs(ev)
+        env, cwd = {"BNX_PY": sys.executable, "BNX_SERVER": server}, ROOT
+        if kind == "extra":
+            cmd = [c.format(py=sys.executable, server=server, ev=ev) for c in x]
+        elif kind == "suite":
+            cmd = [sys.executable, x[0], "--server", server, "--evidence", ev] + (["--only", x[1]] if x[1] else [])
+        elif kind == "br":
+            cmd = [sys.executable, os.path.abspath(__file__), "--br", *x, "--db-server", server, "--evidence", ev]
+        elif kind == "app":
+            cwd = os.path.join(ROOT, "tests", "pwa")
+            cmd = ["node", "--test", "--test-name-pattern", "^" + re.escape(x[1]).replace("/", r"\/") + "$", x[0]]
+        else:
+            cmd = [sys.executable, x, "--server", server] if x.endswith(".py") else ["node", "--test", os.path.basename(x)]
+            cwd = ROOT if x.endswith(".py") else os.path.dirname(os.path.join(ROOT, x))
+        t = time.monotonic()
+        st, text = run(cmd, env, 3000, cwd)
+        ran = re.search(r"(?m)^# pass (\d+)$", text)
+        if st == "PASS" and ((ran and ran.group(1) == "0") or re.search(r"(?m)^== pg1[67]: 0 PASS", text)):
+            st, text = "FAIL", text + "\nno test ran\n"
+        if name == "reset-race" and re.search(RACE_LOST, text):
+            st = "FAIL"
+        open(os.path.join(ev, "output.txt"), "w").write(text)
+        rows.append((name, st, time.monotonic() - t))
+        print(f"::group::{st} {name} ({rows[-1][2]:.0f} s)\n{text[-60000:]}\n::endgroup::", flush=True)
+    for f in git("ls-files", "--others", "--exclude-standard", "--", "EVIDENCE").split("\n")[:-1]:      # what a live check wrote
+        subprocess.run(["cp", os.path.join(ROOT, f), top], check=True)
+    words = {"PASS": "passed", "FAIL": "**FAILED**", "TIME": "**stopped after 50 minutes**"}
+    lines = [f"## Chosen tests on {server}, commit `{git('rev-parse', 'HEAD').strip()}`", "",
+             "Only the tests named by hand. This is **not** the full test run and does not open a merge.", "",
+             "| Test | Result | Seconds |", "|---|---|---|"] + [f"| {n.replace('|', '/')} | {words[s]} | {t:.0f} |" for n, s, t in rows]
+    print("\n".join(lines))
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(lines) + "\n")
+    return 0 if rows and all(s == "PASS" for _, s, _ in rows) else 1
+
+
 def self_test():
     """the rules above on made-up changes, with the real test files"""
     u = units()
@@ -263,6 +352,9 @@ def self_test():
     got = top([f], lambda p: now(p).replace(f"def {fn}(", f"def {fn}_before("))
     assert ("br", *case) in got and len(got) < len(br_cases(now(f))[0]), got
     assert set(top([f], lambda p: "")) == {("br", *k) for k in br_cases(now(f))[0]}, "a new module runs all its cases"
+    got, unknown = named(f"{case[0]}:{case[1]}, AT-CAT-01 run_g0 AT-UI-04 reset-race tests/py/golive_reset_race.py AT-NONE-99 ../x.py", u)
+    assert [k for _, k, _ in got] == ["br", "suite", "suite", "app", "extra", "file"] and unknown == ["AT-NONE-99", "../x.py"], (got, unknown)
+    assert len(named(case[0], u)[0]) == sum(1 for k in u if k[:2] == ("br", case[0])), "a leaf means all its variants"
     st, _ = run([sys.executable, "-c", "print('PASS a'); print('FAIL b', flush=True); import time; time.sleep(60)"], {}, 2)
     assert st == "FAIL", "a failure printed before the time limit stays a failure"
     st, _ = run([sys.executable, "-c", "import time; time.sleep(60)"], {}, 1)
@@ -278,6 +370,9 @@ def main():
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--br", nargs=2, metavar=("LEAF", "VARIANT"))
+    ap.add_argument("--tests")
+    ap.add_argument("--server", default="pg17", choices=["pg16", "pg17"])
+    ap.add_argument("--evidence")
     ap.add_argument("--budget", type=int, default=480)
     ap.add_argument("--db-server", default="pg17")
     ap.add_argument("--app-server", default="pg16")
@@ -285,7 +380,13 @@ def main():
     if a.self_test:
         return self_test()
     if a.br:
-        return run_br(a.db_server, a.br)
+        return run_br(a.db_server, a.br, a.evidence)
+    if a.tests is not None:
+        found, unknown = named(a.tests, units())
+        print("\n".join(f"  {kind:6} {name}" for name, kind, _ in found))
+        if unknown or not found:
+            raise SystemExit("no such test: " + (", ".join(unknown) or "(none named)"))
+        return 0 if a.list else run_named(found, a.server)
     base = git("rev-parse", "--verify", a.base + "^{commit}").strip()
     files = git("diff", "--name-only", "--no-renames", base, *([a.head] if a.head else [])).split("\n")[:-1]
     tested = [f for f in files if not f.startswith(IGNORED) and not (f.endswith(".md") and not f.startswith("skills/"))]

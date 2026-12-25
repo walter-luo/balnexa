@@ -8,7 +8,7 @@
 |---|---|---|
 | Reporter | Anyone who runs or tries Balnexa (instance operators, household members, contributors) | Files an issue with a form; answers questions on it |
 | Owner (maintainer) | The project Owner | Triages, decides what is fixed and in which release, publishes releases. Only the Owner changes `main` and publishes a release |
-| AI developer | Claude Code sessions working for the Owner | Proposes triage, fixes issues in pull requests ("Fixes #n"), runs the full regression, drafts the release notes. Merges and releases only on the Owner's explicit request |
+| AI developer | Claude Code sessions working for the Owner | Proposes triage, fixes issues in pull requests ("Fixes #n"), has the tests run on GitHub (section 5), drafts the release notes. Merges and releases only on the Owner's explicit request |
 
 ## 2. Where problems are recorded
 
@@ -64,17 +64,20 @@ The repository is public, so whatever reporters write can be read by anyone.
    - committed migrations are never edited;
    - a new migration bumps the release.
 4. **Release** (only on the Owner's explicit request):
-   1. All PRs of the milestone are merged, and a full run is green on the `main` commit to be tagged (the nightly run, or Actions → ci → Run workflow).
+   1. All PRs of the milestone are merged, and a full run is green on the `main` commit to be tagged (the nightly run, or Actions → ci → Run workflow → `full suite`). Its regression records are then written without a new test run: Run workflow → `regression record`, with the number of that run. The workflow pushes the branch `evidence/regression-<commit>`, and a pull request brings it to `main`. `tools/s4/release_gate.py` needs these records.
    2. `CHANGELOG.md`: the release's section lists each change with its issue number, the migrations, and any action an operator must take.
    3. Tag the `main` commit with the release string itself (for example `V1.0-R02`; OD-REL-1), and publish a GitHub Release with the CHANGELOG section. `release/manifest.json` records the migration digests. The milestone is closed, and its issues get `status:released`.
 5. **Upgrade:** instance operators follow the upgrade procedure in `docs/s4/M0A_Deployment_Runbook.md`. The release notes say which migrations run and whether the Worker must be deployed with them. B3 refuses a Worker whose schema range does not cover the database.
 
-### When which tests run (Owner rule, 2026-12-25)
+### When which tests run (Owner rules, 2026-12-25)
 
+- **All tests run on GitHub**, never in an AI's own environment: the full suite, the tests related to a change, and the tests of the independent reviewer. A test that GitHub cannot run is reported to the Owner as NOT_TESTED with the reason. Generating files (release manifest, field rule table) and checking the form of a file is not a test.
 - **Do not run the full suite for every change.** Collect about ten fixes, then run it once. Fix what it finds together, and run it again.
-- **Each push** runs the static checks and the quick tests: only the tests related to that push, in a few minutes. `.github/scripts/related_tests.py` chooses them and lists what it left for the full run. The same command works locally: `python .github/scripts/related_tests.py --base origin/main --run`.
+- **Each push** runs the static checks and the quick tests: only the tests related to that push, in a few minutes. `.github/scripts/related_tests.py` chooses them and lists what it left for the full run.
 - **A draft pull request never runs the full suite.** It runs when a pull request to `main` is marked **Ready for review**. Each further push to a ready pull request starts it again, so turn the pull request back into a draft before fixing findings. That also stops a full run that is still going.
-- **Every night** the full suite runs on `main` if the commit has no full run yet. A full run of any branch can be started by hand (Actions → ci → Run workflow); it is for information and does not open the merge.
+- **Every night** the full suite runs on `main` if the commit has no full run yet. A full run of any branch can be started by hand (Actions → ci → Run workflow → `full suite`); it is for information and does not open the merge.
+- **Chosen tests by hand:** Actions → ci → Run workflow → `chosen tests`, with the names, the commit and the database (PG17 C, PG16 C or PG17 ICU). The reviewer ticks `reviewer`, which marks the evidence. For a reproduction of your own, push a test file to a branch and give its path and commit. All forms of a name are at the top of `.github/scripts/related_tests.py`. With `gh`: `gh workflow run ci.yml --ref main -f what='chosen tests' -f tests='AT-BR-S42' -f commit=<full commit id> -f server=pg17`.
+- **Not on GitHub:** a real iPhone (the app cases use Chromium), a real AI host reading Drive and mail through its own connectors, and the real Cloudflare, Neon and Drive accounts.
 - **The full suite must pass before a merge.** The status `merge-gate` stays pending ("Full tests NOT run") until a full run started by the pull request has passed in every part. A new push starts it again from pending.
 
 ## 6. What the Owner decides
