@@ -1135,6 +1135,31 @@ const balOf = async () => {
 const notesOf = async (kind) => (await call('/api/v1/queries/notifications', { body: {}, cookie: S.owner })).json.notifications
   .filter((x) => x.metadata && x.metadata.kind === kind);
 
+test('AT-BR-S40 sign-in by Gmail address (BR-MEM-3): the verified address of the ID token opens the invitation once; a missing, unverified, foreign or later address opens nothing; the address is in no answer', async () => {
+  const k = (s) => ({ 'idempotency-key': `bb-sforty-${s}` });
+  const signIn = (claims) => call('/auth/google/callback', { body: { id_token: idToken(claims) }, headers: { origin: ORIGIN } });
+  const cookieOf = (r) => decodeURIComponent(r.headers.get('set-cookie').match(/bnx_session=([^;]+)/)[1]);
+  const def = await cmd('define_member', { display_name: 'BB Family', account_type: 'standard', gmail: 'bb.family@gmail.com', ai_host: 'claude' }, S.owner, k('fam'));
+  assert.equal(def.status, 200, def.text);
+  assert.ok(!def.text.includes('bb.family@'), 'the answer does not repeat the address');
+  const twice = await cmd('define_member', { display_name: 'BB Family Two', account_type: 'standard', gmail: 'BB.Family@gmail.com', ai_host: 'claude' }, S.owner, k('fam2'));
+  assert.deepEqual([twice.status, twice.json.error], [409, 'GMAIL_IN_USE']);
+  const refused = [await signIn({ sub: 'g-bb-fam' }), await signIn({ sub: 'g-bb-fam', email: 'other.family@gmail.com' }), await signIn({ sub: 'g-bb-fam', email: 'bb.family@gmail.com', email_verified: false }),
+    await signIn({ sub: 'g-bb-fam', email: 'bb.family@example.com' }), await signIn({ sub: 'g-bb-fam', email: ['bb.family@gmail.com'] })];
+  for (const [i, r] of refused.entries()) { assert.equal(r.status, 401, `case ${i}: ${r.text}`); assert.equal(r.headers.get('set-cookie'), null); }
+  const ok = await signIn({ sub: 'g-bb-fam', email: 'bb.family@gmail.com' });
+  assert.equal(ok.status, 200, ok.text);
+  const me = await call('/api/v1/queries/whoami', { body: {}, cookie: cookieOf(ok) });
+  assert.deepEqual([me.json.display_name, me.json.role, me.json.account_type, me.json.ai_setup], ['BB Family', 'member', 'standard', 'per_person']);
+  assert.ok(!me.text.includes('bb.family@'));
+  // from now on the Google account number identifies the member: another account with the same address opens nothing, the first one
+  // signs in whatever address it has
+  assert.equal((await signIn({ sub: 'g-bb-fam-2', email: 'bb.family@gmail.com' })).status, 401);
+  assert.equal((await signIn({ sub: 'g-bb-fam', email: 'renamed.family@gmail.com' })).status, 200);
+  const list = await call('/api/v1/queries/members', { body: {}, cookie: cookieOf(ok) });
+  assert.deepEqual([list.status, list.json.error], [403, 'FORBIDDEN_ROLE']);
+});
+
 test('AT-BR-INT-3 gateway (BR-INT-3): unknown command, query and tool refused; malformed bodies refused without effect, never 500; concurrent exact retries post once; a changed body conflicts', async () => {
   const b0 = await balOf();
   // unknown names: 404 on REST, "Unknown tool" on MCP

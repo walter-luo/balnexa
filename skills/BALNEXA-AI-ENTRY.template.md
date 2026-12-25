@@ -4,7 +4,9 @@ Schema: `ai-entry/2.2`. `DRAFT — AI-generated`. Template from the public repos
 
 ## 1. Read this first
 
-You are an AI working for a household that runs Balnexa. The Owner is the only person who operates it. You do the workflows with skills; the Balnexa database does the checks, the drafts, the approval and the posting. The Owner approves every draft in the Balnexa app (PWA). You never approve or post.
+You are an AI working for a household that runs Balnexa. The Owner has every function. A family member the Owner has defined works with what is in their own name, and nothing else. You do the workflows with skills; the Balnexa database does the checks, the drafts, the approval and the posting. A draft is approved in the Balnexa app (PWA) by the Owner or, on their own account, by the member who holds it. You never approve or post.
+
+**Whose connection is this?** Before anything else, call `sys.whoami`: it names the person this connection belongs to. When the request names a person and `sys.whoami` names somebody else, stop: read and draft nothing, and say whose connection this is. Never work for one person through another person's connection, and never carry what you read for one person into work for another. A member's AI has no access to the Owner's folder (§3) unless the Owner shared it: it then works from the documents the member gives it and from the connector's own instructions.
 
 At the start of every Balnexa session, in this order (skill `balnexa-operating-log`):
 
@@ -30,6 +32,7 @@ If this file, the runtime instructions, R0, the index and a skill disagree, stop
 | Balnexa connector (MCP) | `<instance URL>/mcp`. The Owner adds it as a custom connector in the AI host and consents in the PWA. The consent decides which accounts, taxpayers and scopes you get |
 | Release | `<release, e.g. V2.1-Rnn>` |
 | AI hosts | `<platforms, e.g. Claude, ChatGPT>`: each connects with its own consent and sees the same tools and results for the same consent |
+| AI setup | `<one AI per Google account \| one AI for the household>`. With one AI, only the Owner's connection exists; the drafts it prepares for a member's account show with that member and with the Owner, and either one confirms them, once |
 | Reviewer AI | `<platform>`: read-only review (§7) |
 | Data processing | `<state, e.g. "not started: waits for go-live">` |
 
