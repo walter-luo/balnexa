@@ -17,6 +17,7 @@ import { S, t, dat, holdStr, holdText, tn, lng, today, main, body, offlineNow, q
   taskLinks, entry, ROUTES, nav, isQuiet, monthRange, screen } from './shell.js';
 import { ledger, catName, catOptions, money, amountText, lineCat, totals, facts, table, txTable, signedFig, figCur, kindName } from './parts.js';
 import * as screens from './screens.js';
+import './modules.js';
 
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
 const TRACKER = 'https://github.com/walter-luo/balnexa';   // the public project's issue tracker
