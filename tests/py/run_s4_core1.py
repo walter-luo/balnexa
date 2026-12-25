@@ -132,7 +132,7 @@ def t_b002_and_unregistered(server, ev):
     d = tempfile.mkdtemp()
     for f in os.listdir(MIG):
         shutil.copy(os.path.join(MIG, f), d)
-    open(os.path.join(d, "9101_test_noop.sql"), "w").write("set role bnx_definer;\nselect 1;\n")
+    open(os.path.join(d, "9990_test_noop.sql"), "w").write("set role bnx_definer;\nselect 1;\n")
     r = h.migrate(server, db, check=False, mdir=d, log=os.path.join(ev, "AT-MIG-09_violation_blocks_runner.log"))
     check(r.returncode == 6 and "privilege audit" in r.stdout, r.stdout[-600:])
     with psycopg.connect(h.dsn(server, "postgres", db), autocommit=True) as cx:
@@ -822,7 +822,7 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.ai_tax_all", "bnx.snapshot_reasons_for", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
     # 9130 BR-INV-4 loan contracts, schedules, payment proposals and the calculator
     "bnx.loan_contract_event", "bnx.loan_payment_plan", "bnx.loan_per_year", "bnx.loan_due", "bnx.loan_period_rate", "bnx.loan_level_payment",
-    "bnx.loan_rate_at", "bnx.loan_day_interest", "bnx.loan_contract_problem", "bnx.loan_schedule_row", "bnx.loan_schedule",
+    "bnx.loan_rate_at", "bnx.loan_day_interest", "bnx.loan_contract_problem", "bnx.loan_schedule",
     "bnx.loan_schedule_summary", "bnx.loan_schedule_years", "bnx.loan_schedule_detail", "bnx.loan_months_between", "bnx.loan_contracts_at",
     "bnx.loan_contract_json", "bnx.loan_plan", "bnx.loan_journals", "bnx.loan_paid", "bnx.loan_dues", "bnx.loan_due_split", "bnx.loan_for",
     "bnx.loan_asof", "bnx.loan_projection", "bnx.loan_open_dues", "bnx.loan_contract_view", "bnx.loan_statement", "bnx.q_loans",
