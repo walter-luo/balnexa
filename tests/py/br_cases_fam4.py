@@ -71,15 +71,14 @@ def s40_own_tax(server, fx, exp):
                         "two_reads_it": W.attempt(two, "q_tax_package", {"package_id": k["package_id"]})[0],
                         "for_two": code(W, "one", "create_tax_package", taxpayer_party_id=P["two"], tax_year=2025)}
 
-        # the own name, tax regime and opening
+        # the tax regime and the opening of the own account; another name of a person only the Owner records (9160)
         al, tr = dict(alias="T M One"), dict(regime="tfsa", effective_from="2025-01-01")
-        H.cmd(one, "record_party_alias", party_id=P["one"], **al)
         H.cmd(one, "record_tax_regime", account_id=A["one"], **tr)
         for amt in ("100.00", "120.00"):
             H.cmd(one, "set_opening", account_currency_id=W.acid("one"), anchor_date="2026-01-01", amount=amt)
         bal = {b["account_currency_id"]: b["amount"] for b in H.q(one, "balances")["balances"]}
-        e["own"] = {"alias_other": "NOT_AVAILABLE", "regime_other": "NOT_FOUND", "regime_view_only": "NOT_POSTABLE", "opening_revised": 120.0, "opening_other": "NOT_POSTABLE"}
-        a["own"] = {"alias_other": code(W, "one", "record_party_alias", party_id=P["two"], **al), "regime_other": code(W, "one", "record_tax_regime", account_id=A["two"], **tr),
+        e["own"] = {"alias_own": "FORBIDDEN_ROLE", "alias_other": "FORBIDDEN_ROLE", "regime_other": "NOT_FOUND", "regime_view_only": "NOT_POSTABLE", "opening_revised": 120.0, "opening_other": "NOT_POSTABLE"}
+        a["own"] = {"alias_own": code(W, "one", "record_party_alias", party_id=P["one"], **al), "alias_other": code(W, "one", "record_party_alias", party_id=P["two"], **al), "regime_other": code(W, "one", "record_tax_regime", account_id=A["two"], **tr),
                     "regime_view_only": code(W, "one", "record_tax_regime", account_id=A["owner"], **tr), "opening_revised": float(bal[W.acid("one")]),
                     "opening_other": code(W, "one", "set_opening", account_currency_id=W.acid("two"), anchor_date="2026-01-01", amount="1.00")}
 

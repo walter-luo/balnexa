@@ -25,6 +25,7 @@ import run_s4_core2 as C2
 import run_s4_core3 as C3
 import run_s4_core4 as C4
 from br_cases_wp12b import refused
+from fixture import new_key
 
 FUNCS = os.path.join(h.ROOT, "tests", "br", "member_functions.json")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -261,7 +262,7 @@ def rest(F, G):
         "cmd_mail_read_start": dict(batch_id=F["batch"], mailbox_ref="m-gmail", provider="gmail"), "cmd_mail_read_end": dict(read_id=x, outcome="complete"),
         "cmd_mail_record_message": dict(read_id=x, message_ref="m1", kind="not_financial", received_on=d),
         "cmd_mail_record_page": dict(read_id=x, folder="Bank", page_no=1, message_refs=["m1"], is_last=True),
-        "cmd_match_transfer_sides": dict(out_clearing_item_id=x, in_clearing_item_id=F["item"]), "cmd_record_party_alias": dict(party_id=F["party"], alias="Syn Alias"),
+        "cmd_match_transfer_sides": dict(out_clearing_item_id=x, in_clearing_item_id=F["item"]),
         "cmd_create_tax_package": dict(taxpayer_party_id=F["party"], tax_year=2025), "cmd_record_tax_regime": dict(account_id=F["account"], regime="tfsa", effective_from="2025-01-01"),
         "cmd_match_clearing": dict(source_txn_id=x, clearing_item_id=F["item"]), "cmd_match_receipt": dict(receipt_id=F["receipt"]),
         "cmd_match_source_rows": dict(ac, date_from="2026-01-01", date_to="2026-12-31"), "cmd_notification_read": dict(notification_id=F["notice"]),
@@ -669,7 +670,7 @@ def s40_draft_both(server, fx, exp):
                     gate.wait()
                     try:
                         cx.execute("select bnx.cmd_approve_plan(%s::jsonb, %s::jsonb)", (json.dumps(W.cred[who]), json.dumps(
-                            {"idempotency_key": "tst-" + uuid.uuid4().hex, "plan_id": p["plan_id"], "plan_hash": p["plan_hash"], "scope_digest": p["scope_digest"]})))
+                            {"idempotency_key": new_key(), "plan_id": p["plan_id"], "plan_hash": p["plan_hash"], "scope_digest": p["scope_digest"]})))
                         res[who] = "ok"
                     except psycopg.Error as x:
                         res[who] = x.diag.message_primary
