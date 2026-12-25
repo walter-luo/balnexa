@@ -10,7 +10,7 @@ import { icon } from './icons.js';
 import { RP } from './reports.js';
 import { S, t, q, read, dat, tn, lng, today, entry, taskLinks, go, fail, screen, setKeys, period, yearFlow, mainCur, monthRange, nav, reminder,
   isQuiet, setQuiet, daysTo, errText, again } from './shell.js';
-import { ledger, addUp, minus, kindName, movesOf, totals, totalsOf, last4, rep, fig, figCur, each, link, sec, part, empty, facts, tag, row, table, bars, line, persons, holderText,
+import { ledger, addUp, minus, kindName, movesOf, balances, totals, totalsOf, last4, rep, fig, figCur, each, link, sec, part, empty, facts, tag, row, table, bars, line, persons, holderText,
   accountTable, txTable, covers, coverOf, coverGrid, txOf } from './parts.js';
 
 const accs = () => ledger().catch(() => ({ accounts: [], categories: [] }));   // a viewer has no list of accounts to post to
@@ -51,7 +51,7 @@ export function home() {
   const partial = h('p', { class: 'hint', hidden: true });
   screen({ title: 'home.title', year: true }, partial, two([
     sec('review', t('home.todo'), todo),
-    entry('bnx.q_f1_balances') ? part('accounts', t('home.balances'), () => Promise.all([q('f1_balances', { as_of: P.to }), accs()]), ([b, L]) => (b.rows.length
+    entry('bnx.q_f1_balances') ? part('accounts', t('home.balances'), () => Promise.all([balances(P.to), accs()]), ([b, L]) => (b.rows.length
       ? h('div', { id: 'home-balances' }, accountTable(b.rows, L))
       : entry('bnx.cmd_create_account') ? h('p', { class: 'empty', id: 'home-balances' }, link('setup', t('setup.start'))) : empty(t('accounts.none'))), { id: 'home-acc', more: link('accounts', t('home.all_accounts'), { id: 'home-accounts' }) }) : '',
     entry('bnx.q_f2_transactions') ? part('activity', t('home.latest'), () => Promise.all([txOf(monthOf(P)), accs()]), async ([r, L]) => {
@@ -100,9 +100,9 @@ function backupLine() {
 // ------------------------------------------------------------------------------------------------------------- Accounts
 export async function accounts() {
   const P = period();
-  screen({ title: 'accounts.title', year: true }, empty(t('app.loading')));
+  screen({ title: 'accounts.title', year: true }, h('p', { class: 'hint wait' }, t('app.loading')));
   let bal, L;
-  try { [bal, L] = await Promise.all([q('f1_balances', { as_of: P.to }).then((r) => r.rows), accs()]); } catch (e) { return fail(e); }
+  try { [bal, L] = await Promise.all([balances(P.to).then((r) => r.rows), accs()]); } catch (e) { return fail(e); }
   const sum = (kinds) => { const m = {}; for (const r of bal) if (kinds.includes(r.account_kind) && r.balance !== null) (m[r.currency] = m[r.currency] || []).push(r.balance);
     return each(Object.fromEntries(Object.entries(m).map(([c, v]) => [c, { v: addUp(v, c) }])), 'v'); };
   const key = (k, kinds, cls) => { const l = sum(kinds); return l.length ? [t(k), perCur(l), cls] : null; };
@@ -119,7 +119,8 @@ export async function accounts() {
   if (!bal.length) return undefined;
   // holders, last transaction, number of transactions and the state of the statements come after the balances
   const [map, tx, cov] = await Promise.all([persons(), entry('bnx.q_f2_transactions') ? txOf(P).catch(() => null) : null, covers(P.to).catch(() => null)]);
-  const last = tx && new Map(bal.map((r) => { const m = movesOf(tx.rows, r.account_currency_id); return [r.account_currency_id, m.length ? [m[0][0], m[0][1], m.length] : null]; }));
+  const last = tx && !tx.cut && new Map(bal.map((r) => { const all = movesOf(tx.rows, r.account_currency_id), m = all.filter(([y]) => !/opening/.test(y.economic_type)), x = m[0] || all[0];   // the opening balance is no transaction
+    return [r.account_currency_id, x ? [x[0], x[1], m.length] : null]; }));
   const cover = cov && new Map(cov.rows.map((r) => { const c = coverOf(r, P.y), n = c.filter((x) => x === 'gone' || x === 'part').length;
     return [r.account_currency_id, n ? tag('bad', t('cover.missing', { n })) : c.includes('got') ? tag('ok', t('cover.complete')) : tag('off', t('cover.none'))]; }));
   if (box.isConnected) box.replaceChildren(accountTable(bal, L, { full: true, id: 'acc-rows', map, last, cover }));
@@ -130,7 +131,7 @@ export async function accounts() {
 export async function account(ac) {
   const P = period();
   let bal, L;
-  try { [bal, L] = await Promise.all([q('f1_balances', { as_of: P.to }).then((r) => r.rows), accs()]); } catch (e) { return fail(e); }
+  try { [bal, L] = await Promise.all([balances(P.to).then((r) => r.rows), accs()]); } catch (e) { return fail(e); }
   const r = bal.find((x) => x.account_currency_id === ac), a = L.accounts.find((x) => x.account_currency_id === ac) || {};
   if (!r) return go('accounts');
   const cur = r.currency, on = entry('bnx.q_f2_transactions');
@@ -138,7 +139,7 @@ export async function account(ac) {
   const obs = entry('bnx.q_balance_observations') && !S.offline ? read('balance_observations', { account_currency_id: ac }).catch(() => null) : Promise.resolve(null);
   const list = on ? txOf(P, { account_currency_id: ac }) : Promise.resolve(null);
   const before = new Date(Date.parse(P.from) - 864e5).toISOString().slice(0, 10);
-  const start = on ? q('f1_balances', { as_of: before }).then((x) => { const y = x.rows.find((z) => z.account_currency_id === ac); return y ? y.balance : null; }).catch(() => null) : Promise.resolve(null);
+  const start = on ? balances(before).then((x) => { const y = x.rows.find((z) => z.account_currency_id === ac); return y ? y.balance : null; }).catch(() => null) : Promise.resolve(null);
   let shown = 60;
   // the balance after each transaction is worked out from the last balance backwards and is shown only when it meets the ledger's own
   // balance before the first transaction: what does not add up is left out, not estimated
@@ -147,7 +148,7 @@ export async function account(ac) {
   screen({ title: 'acct.title', name: r.account_label, year: true, keys: [big(r.balance)] }, two([
     !on ? '' : part('activity', t('nav.activity'), () => Promise.all([list, start]), ([x, first]) => {
       const mv = movesOf(x.rows, ac), rows = mv.map(([y]) => y), vs = mv.filter(([y]) => !/opening/.test(y.economic_type)).map(([, l]) => String(l.amount));
-      setKeys([big(r.balance), [t('acct.in'), figCur(addUp(vs.filter((v) => !v.startsWith('-')), cur), cur), 'pos', 'acct-in'], [t('acct.out'), figCur(addUp(vs.filter((v) => v.startsWith('-')).map((v) => v.slice(1)), cur), cur), '', 'acct-out'], [t('acct.items'), String(vs.length), '', 'acct-n']]);
+      setKeys(x.cut ? [big(r.balance)] : [big(r.balance), [t('acct.in'), figCur(addUp(vs.filter((v) => !v.startsWith('-')), cur), cur), 'pos', 'acct-in'], [t('acct.out'), figCur(addUp(vs.filter((v) => v.startsWith('-')).map((v) => v.slice(1)), cur), cur), '', 'acct-out'], [t('acct.items'), String(vs.length), '', 'acct-n']]);
       if (!rows.length) return empty(t('activity.none'));
       const end = x.cut ? null : runs(x.rows, first), box = h('div'), draw = () => box.replaceChildren(txTable(rows.slice(0, shown), L, { ac, end, id: 'acct-rows' }),
         rows.length > shown ? h('button', { type: 'button', class: 'btn', onclick: () => { shown += 100; draw(); } }, t('activity.more', { n: rows.length - shown })) : '');
@@ -203,7 +204,7 @@ export async function activity(params) {
       l.length ? h('p', { class: 'hint', id: 'act-count' }, t('activity.count', { n: l.length })) : '');
   };
   const views = h('div', { class: 'tabs view-tabs', role: 'group', 'aria-label': t('activity.view') }, ['list', 'calendar'].map((k) => h('a', { class: 'tab', href: `#/activity?${new URLSearchParams({ ...(P.m || k === 'calendar' ? { m: `${P.y}-${String(P.m || Number(P.to.slice(5, 7))).padStart(2, '0')}` } : {}), mode: k })}`, 'aria-current': mode === k ? 'page' : null }, t(`activity.${k}`))));
-  const keyList = (rs) => [[t('activity.items'), String(rs.length), '', 'act-n']];
+  const keyList = (rs) => (cut ? [] : [[t('activity.items'), String(rs.length), '', 'act-n']]);
   const plain = (rs) => (rs.length ? h('details', { class: 'plain' }, h('summary', {}, t('acct.table')), renderTable(rs.map((r) => ({ date: r.transaction_date, description: r.description, type: r.economic_type,
     amount: totals([r]), corrected: r.corrected, journal_id: r.journal_id })), { caption: t('activity.title'), name: `activity-${P.from}-${P.to}`, onRow: (r) => go(`tx/${r.journal_id}?d=${(S.rows.get(r.journal_id) || {}).posting_date || r.date}`) })) : '');
   const head = { title: 'activity.title', year: true, keys: keyList(all) };
@@ -222,7 +223,7 @@ export async function activity(params) {
   for (let dd = 1; dd <= R.last; dd++) {
     const date = `${mm}-${String(dd).padStart(2, '0')}`, rs = byDay.get(date) || [];
     cells.push(h('li', { class: rs.length ? 'has' : null, 'data-date': date }, rs.length ? h('a', { href: `#/activity?m=${mm}&mode=calendar&day=${date}`, 'aria-current': day === date ? 'date' : null, 'aria-label': t('activity.day', { date, n: rs.length }) },
-      h('span', { class: 'd' }, dd), h('span', { class: 'c' }, `${rs.length}×`), h('span', { class: 'tt' }, dayFigures(rs))) : h('span', { class: 'd' }, dd)));
+      h('span', { class: 'd' }, dd), h('span', { class: 'c' }, `${rs.length}×${rs.length >= 500 ? '+' : ''}`), h('span', { class: 'tt' }, rs.length >= 500 ? '' : dayFigures(rs))) : h('span', { class: 'd' }, dd)));
   }
   const wd = new Intl.DateTimeFormat(i18n.current() === 'zh' ? 'zh-Hans' : 'en', { weekday: 'short', timeZone: 'UTC' });
   const dayRows = byDay.get(day) || [];
@@ -242,15 +243,16 @@ export async function bills(params) {
   const tab = params.get('show') === 'quiet' ? 'quiet' : 'open', L = r.items.filter((x) => isQuiet(x) === (tab === 'quiet'));
   const soon = r.items.filter((x) => daysTo(x.due_date) >= 0 && daysTo(x.due_date) <= 30), late = r.items.filter((x) => daysTo(x.due_date) < 0);
   const sums = [...new Set(soon.map((x) => x.currency))].map((c) => [c, addUp(soon.filter((x) => x.currency === c).map((x) => x.expected_amount), c)]);
+  const quiet = (x) => h('button', { type: 'button', class: 'btn', onclick: () => { setQuiet(x, tab === 'open'); again('bills', bills, params); } }, t(tab === 'open' ? 'bills.quiet' : 'bills.again'));
   screen({ title: 'bills.title', keys: [[t('bills.key.open'), String(r.items.length)], late.length ? [t('bills.key.late'), String(late.length), 'neg'] : null, sums.length ? [t('bills.key.sum'), perCur(sums)] : null] },
     h('p', { class: 'hint' }, t('home.upcoming.note')),
     h('div', { class: 'tools' }, h('div', { class: 'tabs', role: 'group', 'aria-label': t('bills.title') }, ['open', 'quiet'].map((k) => h('a', { class: 'tab', href: `#/bills?show=${k}`, 'aria-current': tab === k ? 'page' : null }, t(`bills.tab.${k}`))))),
     L.length ? table([
       { name: t('bills.due'), cls: 'day', cell: (x) => [h('b', {}, x.due_date), h('small', {}, dueText(x))] },
-      { name: t('bills.payee'), cell: (x) => [dat(x.payee), h('small', { class: 'm1' }, dat(x.account_label))] },
+      { name: t('bills.payee'), cell: (x) => [dat(x.payee), h('small', { class: 'm1' }, dat(x.account_label)), h('span', { class: 'm1' }, quiet(x))] },
       { name: t('add.category'), cls: 'o2', cell: (x) => (x.category ? dat(x.category) : '') }, { name: t('add.account'), cls: 'o1', cell: (x) => dat(x.account_label) },
       { name: t('bills.amount'), cls: 'num', cell: (x) => figCur(x.expected_amount, x.currency) },
-      { name: t('bills.reminder'), cls: 'num act', cell: (x) => h('button', { type: 'button', class: 'btn', onclick: () => { setQuiet(x, tab === 'open'); again('bills', bills, params); } }, t(tab === 'open' ? 'bills.quiet' : 'bills.again')) },
+      { name: t('bills.reminder'), cls: 'num o1', cell: quiet },
     ], L, { id: 'bills-open', name: t('bills.title') }) : empty(t(tab === 'open' ? 'home.upcoming.none' : 'bills.quiet.none')),
     h('p', { class: 'hint' }, t('bills.quiet.about')),
     entry('bnx.q_recurring_series') && !S.offline ? part('calendar', t('bills.series'), () => read('recurring_series', { status: 'active', lang: lng() }), (x) => (x.series.length ? table([
@@ -266,7 +268,7 @@ export async function bills(params) {
 const charges = (x) => (Array.isArray(x.interest_and_charges) ? (x.interest_and_charges.length ? addUp(x.interest_and_charges.map((c) => c.amount), x.currency) : null) : x.interest_and_charges);
 const kv = (r, ks) => facts(ks.filter((k) => r[k] !== null && r[k] !== undefined && r[k] !== '').map((k) => [t(`field.${k}`), /_status$/.test(k) ? codeNode(r[k], { words: true }) : /^\d/.test(String(r[k])) || /^-\d/.test(String(r[k])) ? fig(r[k], r.currency) : dat(String(r[k]))]));
 const sumOf = (rows, k) => { const m = {}, val = typeof k === 'function' ? k : (r) => r[k]; for (const r of rows) { const v = val(r); if (v !== null && v !== undefined) (m[r.currency] = m[r.currency] || []).push(String(v)); } return each(Object.fromEntries(Object.entries(m).map(([c, v]) => [c, { v: addUp(v, c) }])), 'v'); };
-const byKind = async (P, kinds) => { const [b, L] = await Promise.all([q('f1_balances', { as_of: P.to }), accs()]); return [b.rows.filter((r) => kinds.includes(r.account_kind)), L]; };
+const byKind = async (P, kinds) => { const [b, L] = await Promise.all([balances(P.to), accs()]); return [b.rows.filter((r) => kinds.includes(r.account_kind)), L]; };
 export function property() {
   const P = period();
   screen({ title: 'property.title', year: true },
@@ -340,7 +342,7 @@ export async function tax(on) {
 
 // ---------------------------------------------------------------------------------------------------------------------- Family
 export function family() {
-  screen('family.title', part('person', t('family.members'), () => Promise.all([persons(), q('f1_balances', { as_of: today() })]), ([map, b]) => (map.size ? table([
+  screen('family.title', part('person', t('family.members'), () => Promise.all([persons(), balances(today())]), ([map, b]) => (map.size ? table([
     { name: t('family.name'), cell: ([, name]) => h('span', { class: 'nm' }, icon('person'), dat(name)) },
     { name: t('family.accounts'), cls: 'num', cell: ([id]) => String(b.rows.filter((r) => Array.isArray(r.holders) && r.holders.some((x) => x.party_id === id)).length) }], [...map], { id: 'family-rows', name: t('family.members') }) : empty(t('family.none')))),
   entry('bnx.q_ai_connections') || itemTasks('identity').length ? sec('link', t('family.access'), h('ul', { class: 'links' }, taskLinks([...(entry('bnx.q_ai_connections') ? ['bnx.q_ai_connections'] : []), ...itemTasks('identity')]))) : '');

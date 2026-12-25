@@ -2473,7 +2473,7 @@
  "acct.trend": "Balance trend",
  "activity.all_accounts": "All accounts",
  "activity.count": "{n} transaction(s) match.",
- "activity.cut": "One month has more than 500 transactions. Only the first 500 of that month are listed, and no running balance is shown.",
+ "activity.cut": "One day has more than 500 transactions. Only the first 500 of that day are listed, so no totals and no running balance are shown.",
  "activity.find": "Search transactions",
  "activity.items": "Number of transactions",
  "activity.more": "Show more ({n} left)",

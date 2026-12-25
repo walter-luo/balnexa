@@ -6,7 +6,11 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 
 ## Next release (after V2.0-R03) — in development; not reviewed, not tagged, not deployed
 
-- **Pictures, icons, fuller screens and a choice of styles (BR-PWA-1, BR-PWA-7).** Settings has four places for a style: classical paintings (default) and plain dark green now, two more with the next major version. An icon stands beside every label, accounts show type, institution, last four, balance and flows, and nothing floats when a page is scrolled. `docs/v2/PWA_Pictures_and_Details.md`.
+- **New layout and main menu (BR-PWA-1).** Thirteen entries on one level, each with its own screen; a year band with its months; key figures at the top; tables instead of cards. Home is drawn part by part, so a slow report does not hold the others. `docs/v2/PWA_Layout_2026-12.md`.
+- **Four styles, pictures, icons and a new install icon (BR-PWA-1, BR-PWA-7).** Classical gallery (default), temple blue, engraving brown and autumn town. The app installs as Balnexa in both languages. Nothing floats when a page is scrolled. `docs/v2/PWA_Pictures_and_Details.md`.
+- **Work with AI.** A button prepares a request in words and opens the website of Claude or ChatGPT. Balnexa itself calls no AI.
+- **Due reminders.** A payment due within three days is announced on every screen until it is closed or set to "Do not remind again".
+- **No partial figures.** A list cut at 500 rows shows no sum or count, and an account without an opening balance shows a dash.
 - **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
 - **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
 - No migration.

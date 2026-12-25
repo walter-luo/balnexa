@@ -8,7 +8,7 @@
 // sets it), so a changed file always installs into a new, complete cache; old and new files never share one. An install that
 // fails part way deletes its cache and leaves the old worker and its cache in place. The fetch handler never writes the shell
 // cache: offline, every file comes from the one complete cache of the worker that serves it.
-const VERSION = 'bnx-shell-V2.0-R03-821411687e4b';
+const VERSION = 'bnx-shell-V2.0-R03-df63e78a6655';
 const LOGO = 'bnx-logo';
 const SHELL = ['/app/', '/app/index.html', '/app/app.css', '/app/js/main.js', '/app/js/shell.js', '/app/js/parts.js', '/app/js/screens.js', '/app/js/modules.js', '/app/js/api.js', '/app/js/i18n.js', '/app/js/render.js', '/app/js/queue.js',
   '/app/js/offline.js', '/app/js/fields.js', '/app/js/icons.js', '/app/js/reports.js', '/app/js/field_check.js', '/app/js/field_rules.js',
@@ -18,7 +18,8 @@ const SHELL = ['/app/', '/app/index.html', '/app/app.css', '/app/js/main.js', '/
   '/app/i18n/en.json', '/app/i18n/zh-Hans.json', '/app/menu.json', '/app/manifest.webmanifest', '/app/manifest.zh-Hans.webmanifest', '/app/icon.svg',
   '/app/img/home.webp', '/app/img/accounts.webp', '/app/img/add.webp', '/app/img/activity.webp', '/app/img/review.webp',
   '/app/img/reports.webp', '/app/img/menu.webp', '/app/img/settings.webp',
-  '/app/img/icon-192.png', '/app/img/rose.svg', '/app/img/temple.svg'];
+  '/app/img/t-temple.webp', '/app/img/t-tabernacle.webp', '/app/img/t-wagons.webp', '/app/img/t-sermon.webp', '/app/img/engraving.svg',
+  '/app/img/w-town.webp', '/app/img/w-harvest.webp', '/app/img/w-lake.webp', '/app/img/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION)

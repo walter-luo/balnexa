@@ -24,6 +24,7 @@ automated screenshot, contrast and touch-target tests check against them. Logo: 
 Base size 16 px, adjustable to 200 % with no clipped control; touch targets at least 44 px; text contrast at least
 4.5:1 on `--bg` and `--card`. Fonts are self-hosted in the PWA (no request to a font CDN at run time).
 
-On 2026-12-23 the Owner asked for pictures and icons, and on 2026-12-24 for a choice of styles in Settings: the paintings (default) or
-the plain dark green of Style B; two more places are kept for the next major version. Style B keeps its tokens; the paintings, the
-icons, the switch and their rules are in PWA_Pictures_and_Details.md. Text over a picture meets the same contrast, measured on the rendered screen (AT-BR-PIC).
+On 2026-12-25 the Owner replaced the single style by four: classical gallery (default), temple blue, engraving brown and autumn town. Each has its own
+tokens in `app.css`; the table above is the record of Style B, whose type, base size, touch targets, contrast rule and logo rule stay in force for all
+four. PWA_Layout_2026-12.md describes the layout, PWA_Pictures_and_Details.md the pictures and their sources. Text over a picture meets the same
+contrast, measured on the rendered page (AT-BR-PIC).
