@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""Keep the record of one full local regression run in the repository (Owner instruction 2026-11-12 16:08: "自我测试不要减少，
+"""Keep the record of one full regression run in the repository (Owner instruction 2026-11-12 16:08: "自我测试不要减少，
 测试记录要保留，保留在GitHub" — do not reduce self-testing; keep the test records, in GitHub, so that tests are not repeated
 after go-live).
 
-Input: the output directory of one regression run (scratchpad regrun.sh: <suite>.txt per server and suite, blackbox.txt,
+Since 2026-12-25 the run is a full CI run, and .github/scripts/ci_record.py calls this tool (Owner rule: all tests run on GitHub).
+
+Input: the output directory of one regression run (<suite>.txt per server and suite, blackbox.txt,
 pwa_<server>.txt, sim.txt, ev/<server>/<suite>/*_results.json). Output: EVIDENCE/regression/<date>_<short sha>/ with the raw
 outputs, the per-suite result JSON files and INDEX.md (commit, the SHA-256 of the release manifest at that commit, branch,
 time, whether the tested tree was clean (from each server's BR run: commit and git status; PR86-C04), per-suite
@@ -14,7 +16,7 @@ pass/fail/skip, totals). The BR summaries are kept under results/<server>/br/.
 Only text outputs and result JSON are kept (database dumps and other large artefacts are not); files over 2 MiB are skipped
 and listed. The repository SIN scan (guard C6) must stay clean before the record is committed.
 
-Usage: record_regression.py --from DIR --sha FULLSHA --branch NAME [--note TEXT]"""
+Usage: record_regression.py --from DIR --sha FULLSHA --branch NAME [--label TEXT] [--runner TEXT] [--note TEXT]"""
 import argparse, datetime as dt, glob, hashlib, json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -53,6 +55,8 @@ def main():
     ap.add_argument("--branch", required=True)
     ap.add_argument("--note", default="")
     ap.add_argument("--label", default="", help="optional suffix for a second record of the same commit, e.g. icu-en-US")
+    ap.add_argument("--runner", default="local PostgreSQL 16 and 17, Node black-box and Playwright PWA suites, dispatcher simulation "
+                    "(scratchpad `regrun.sh`)", help="where the run took place")
     a = ap.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", a.sha):
         sys.exit("--sha must be a full commit id")
@@ -101,8 +105,7 @@ def main():
         shutil.copyfile(p, os.path.join(out, "results", rel))
     lines = [f"# Regression record {when:%Y-%m-%d %H:%M} UTC — commit `{a.sha}`", "",
              f"- Branch: `{a.branch}`", f"- Commit: `{a.sha}`", f"- Manifest: `{manifest_sha(a.sha)}`", f"- Finished: {when.isoformat()}", tree, f"- Label: `{a.label}`" if a.label else "",
-             "- Runner: author (`AUTHOR_RUNTIME_EVIDENCE`); local PostgreSQL 16 and 17, Node black-box and Playwright PWA suites, "
-             "dispatcher simulation (scratchpad `regrun.sh`)", f"- Note: {a.note}" if a.note else "", "",
+             f"- Runner: author (`AUTHOR_RUNTIME_EVIDENCE`); {a.runner}", f"- Note: {a.note}" if a.note else "", "",
              f"**Totals:** {tot['pass']} pass, {tot['fail']} fail, {tot['skip']} skip", "",
              "| Suite | Pass | Fail | Skip |", "|---|---|---|---|"]
     lines += [f"| {n} | {p} | {f} | {s} |" for n, p, f, s in rows]
@@ -114,7 +117,7 @@ def main():
     open(os.path.join(out, "INDEX.md"), "w").write("\n".join(x for x in lines if x is not None) + "\n")
     idx = os.path.join(ROOT, "EVIDENCE", "regression", "README.md")
     entry = f"| {when:%Y-%m-%d %H:%M} | `{a.sha[:7]}` | `{a.branch}`" + (f" ({a.label})" if a.label else "") + " |" + f" {tot['pass']} | {tot['fail']} | {tot['skip']} | [{os.path.basename(out)}]({os.path.basename(out)}/INDEX.md) |"
-    head = ["# Regression records", "", "One row per full local regression run kept in the repository (Owner instruction 2026-11-12).", "",
+    head = ["# Regression records", "", "One row per full regression run kept in the repository (Owner instruction 2026-11-12).", "",
             "| Finished (UTC) | Commit | Branch | Pass | Fail | Skip | Record |", "|---|---|---|---|---|---|---|"]
     body = [l for l in (open(idx).read().splitlines()[len(head):] if os.path.exists(idx) else []) if l.strip() and f"[{os.path.basename(out)}]" not in l]   # one row per record folder
     open(idx, "w").write("\n".join(head + sorted(body + [entry])) + "\n")

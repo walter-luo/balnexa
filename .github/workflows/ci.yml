@@ -7,6 +7,8 @@
 #   every push            the static checks (secret-scan) and quick-tests: only the tests related to that push, in minutes
 #   the full suite        db-tests on the three databases and the Executor image: when a pull request to main is ready for
 #                         review (not a draft), every night on main if main changed, and by hand on any branch
+#   chosen tests          by hand: the named tests on one commit and one database, also for the independent reviewer
+#   regression record     by hand: no test; writes the release's records from a full run that has already passed
 #   merge-gate            the one status that main requires, set on the head commit of a pull request. It is pending ("full tests
 #                         not run") until a full run started by the pull request itself has passed in every part. It is a commit
 #                         status, not a job, because GitHub counts a skipped job as passed.
@@ -19,11 +21,33 @@ on:
     branches: [main]
   schedule:
     - cron: '23 7 * * *'          # 02:23 or 03:23 in Toronto
-  workflow_dispatch:              # a full run of any branch, for information: it does not set merge-gate
+  workflow_dispatch:              # by hand (Actions -> ci -> Run workflow); it never sets merge-gate
+    inputs:
+      what:
+        description: What to run
+        type: choice
+        options: [chosen tests, full suite, regression record]
+        default: chosen tests
+      tests:
+        description: 'chosen tests: names, for example AT-BR-S42:isolation AT-CAT-01 AT-UI-04 (all forms: .github/scripts/related_tests.py)'
+      commit:
+        description: 'chosen tests: full commit id or branch to test (empty: the branch above)'
+      server:
+        description: 'chosen tests: database'
+        type: choice
+        options: [pg17, pg16, pg17-icu]
+        default: pg17
+      reviewer:
+        description: 'chosen tests: run of the independent reviewer (marked so in the evidence)'
+        type: boolean
+        default: false
+      run:
+        description: 'regression record: number of a green full run of the release commit (the number in its address)'
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('{0} {1}{2}', inputs.what, inputs.tests, inputs.run) || '' }}
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.what != 'full suite' && github.run_id || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -54,11 +78,12 @@ jobs:
           MAIN: ${{ github.event.repository.default_branch }}
           BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          WHAT: ${{ inputs.what }}
           GH_TOKEN: ${{ github.token }}
         run: |
           full=false; base=HEAD^1; head=HEAD
           case "$EVENT" in
-            workflow_dispatch) full=true; why="started by hand" ;;
+            workflow_dispatch) why="$WHAT, started by hand"; if [ "$WHAT" = "full suite" ]; then full=true; fi ;;
             schedule)
               n=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=full-run-result&per_page=100" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
               if [ "$n" = 0 ]; then full=true; why="nightly run, this commit has no full run yet"; else why="nightly run, nothing new since the last full run"; base=HEAD; fi ;;
@@ -83,16 +108,19 @@ jobs:
           fi
       - name: related tests
         id: related
-        if: steps.mode.outputs.full == 'false'
+        if: steps.mode.outputs.full == 'false' && github.event_name != 'workflow_dispatch'
         run: python3 .github/scripts/related_tests.py --base "${{ steps.mode.outputs.base }}" --head "${{ steps.mode.outputs.head }}" --list
 
   secret-scan:
+    if: github.event_name != 'workflow_dispatch' || inputs.what == 'full suite'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: selection of the quick and the chosen tests (self-test, a few seconds)
+        run: python3 .github/scripts/related_tests.py --self-test
       - name: Owner-private sources are never committed
         run: |
           if git log --all --name-only --format= | grep -i 'owner_sources'; then
@@ -104,8 +132,6 @@ jobs:
         run: python3 tools/s4/pan_repo_scan.py --all-history
       - name: public tracker privacy guard (issue-guard self-test; synthetic values built at run time)
         run: python3 tools/s4/issue_guard.py --self-test
-      - name: selection of the quick tests (self-test)
-        run: python3 .github/scripts/related_tests.py --self-test
       - name: license headers (CR-3; holder from NOTICE)
         run: python3 tools/s4/license_headers.py --check
       - name: skill index (AI-first §5; skills/INDEX.csv matches every SKILL.md, which is well formed and generic)
@@ -209,14 +235,17 @@ jobs:
           python tests/oracle/br_oracle.py
           python tests/py/run_br_acceptance.py --server "$BNX_SERVER" --evidence ci-evidence/br | tee ci-evidence/br.txt
       - name: Black-box API
+        shell: bash .github/scripts/keep_output.sh blackbox {0}
         run: BNX_PY="$(which python)" node --test tests/blackbox/api.test.mjs tests/blackbox/unit.test.mjs
       - name: PWA headless suite (CORE-9; all AI routes and other hosts blocked)
+        shell: bash ../../.github/scripts/keep_output.sh pwa {0}
         working-directory: tests/pwa
         # AT-BR-FIELD PWA, AT-BR-UI, AT-BR-PIC, AT-BR-READ, AT-BR-HOME, AT-BR-S14 PWA, AT-BR-S20, AT-BR-S35 and AT-OFF-01 ran in the BR step (same code, same server):
         # not run twice. property.test.mjs (AT-BR-S50 PWA, AT-BR-S51 PWA) also ran there
         run: BNX_SERVER="$BNX_SERVER" BNX_PY="$(which python)" node --test --test-concurrency=1 --test-skip-pattern "^(AT-BR-(FIELD PWA|UI|PIC PWA|READ PWA|HOME PWA|S14 PWA|S20|S35)|AT-OFF-01) " pwa.test.mjs
       - name: Dispatch simulation
         if: matrix.pg == '16'
+        shell: bash .github/scripts/keep_output.sh sim {0}
         run: node tests/sim/dispatch_sim.mjs
       - name: Server log on failure
         if: failure()
@@ -254,6 +283,90 @@ jobs:
       - *pwa
       - name: tests related to this change
         run: python .github/scripts/related_tests.py --base "${{ needs.plan.outputs.base }}" --head "${{ needs.plan.outputs.head }}" --run
+
+  chosen-tests:
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'chosen tests'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        collation: ["${{ inputs.server == 'pg17-icu' && 'icu-en-US' || 'c' }}"]     # read by the shared step that starts the clusters
+    env:
+      TESTS: ${{ inputs.tests }}
+      SERVER: ${{ inputs.server == 'pg17-icu' && 'pg17' || inputs.server }}
+      BNX_REVIEWER_RUN: ${{ inputs.reviewer && '1' || '' }}
+      BNX_TREE: ${{ github.workspace }}
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - name: the named tests exist in this commit
+        # the script of the branch this was started from: the tested commit may be older than the script
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:.github/scripts/related_tests.py" > "$RUNNER_TEMP/chosen_tests.py"
+          python3 "$RUNNER_TEMP/chosen_tests.py" --tests "$TESTS" --list
+      - *postgres
+      - *clusters
+      - *python
+      - *psycopg
+      - *signing
+      - *executor
+      - *node
+      - *worker
+      - *pwa
+      - name: the chosen tests
+        run: python "$RUNNER_TEMP/chosen_tests.py" --tests "$TESTS" --server "$SERVER"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: chosen-tests
+          path: |
+            ci-evidence
+            !ci-evidence/**/*.dump
+          retention-days: 30
+
+  regression-record:
+    # writes no file of the program and runs no test; the records reach main only through a pull request
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'regression record'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          pattern: evidence-*
+          path: ${{ runner.temp }}/evidence
+      - name: the three records, recounted as the release gate does
+        id: record
+        run: python3 .github/scripts/ci_record.py --repo "$GITHUB_REPOSITORY" --run "$RUN" --from "$RUNNER_TEMP/evidence"
+      - name: no SIN and no card number in the records
+        run: |
+          git add EVIDENCE/regression
+          python3 tools/s4/sin_repo_scan.py
+          python3 tools/s4/pan_repo_scan.py
+      - name: branch with the records
+        if: steps.record.outputs.trial == 'false'
+        env:
+          SHA: ${{ steps.record.outputs.sha }}
+        run: |
+          B="evidence/regression-${SHA:0:7}"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Regression records of $SHA from CI run $RUN"
+          git push origin "HEAD:refs/heads/$B"
+          echo "Pushed to branch \`$B\`. Open a pull request from it to main." >> "$GITHUB_STEP_SUMMARY"
 
   executor-image:
     needs: plan
