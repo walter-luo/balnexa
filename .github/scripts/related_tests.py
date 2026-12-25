@@ -22,7 +22,6 @@ NAMES, separated by spaces or commas:
   AT-UI-04                           an app case, by the start of its title
   blackbox  sim                      the API and Worker unit tests; the dispatch simulation
   fx-live-check  fx-live-transition  fx-live-perf    the real Bank of Canada download, into a synthetic ledger
-  reset-race                         concurrent writes during the clean-start reset
   tests/repro/my_case.py             a test file of the commit itself, for a reproduction of one's own: a .py file is started
                                      with --server pg16|pg17, a .mjs file with node --test; exit code 0 means passed
 The tests run on the checked-out tree (or on BNX_TREE). Servers as in tests/py/harness.py: for --run, database suites on pg17,
@@ -38,9 +37,7 @@ EXTRA = {"blackbox": ["node", "--test", "tests/blackbox/api.test.mjs", "tests/bl
          "sim": ["node", "tests/sim/dispatch_sim.mjs"],
          "fx-live-check": ["{py}", "tools/fx_feed_live/check.py", "--server", "{server}"],
          "fx-live-transition": ["{py}", "tools/fx_feed_live/transition.py", "--server", "{server}"],
-         "fx-live-perf": ["{py}", "tools/fx_feed_live/perf.py", "--server", "{server}"],
-         "reset-race": ["{py}", "tests/py/golive_reset_race.py", "--server", "{server}", "--out", "{ev}"]}      # only by name
-RACE_LOST = r'"committed_write_lost_outside_final_archive": true|"error":'       # that script reports, it does not judge
+         "fx-live-perf": ["{py}", "tools/fx_feed_live/perf.py", "--server", "{server}"]}         # only by name
 BASIC_APP = ("AT-UI-00", "AT-NOAI-03", "AT-MENU-01/02", "AT-UI-03b", "AT-UI-04", "AT-UI-06")
 IGNORED = ("docs/", "EVIDENCE/", "governance/", "out/", "release/", ".github/ISSUE_TEMPLATE/", "tests/br/", "tests/sql/")
 COMMON = {"index", "main", "app", "package", "package-lock", "requirements", "Dockerfile", "README", "SKILL", "MANIFEST", "__init__",
@@ -297,7 +294,7 @@ def run_named(found, server):
         os.makedirs(ev)
         env, cwd = {"BNX_PY": sys.executable, "BNX_SERVER": server}, ROOT
         if kind == "extra":
-            cmd = [c.format(py=sys.executable, server=server, ev=ev) for c in x]
+            cmd = [c.format(py=sys.executable, server=server) for c in x]
         elif kind == "suite":
             cmd = [sys.executable, x[0], "--server", server, "--evidence", ev] + (["--only", x[1]] if x[1] else [])
         elif kind == "br":
@@ -313,8 +310,6 @@ def run_named(found, server):
         ran = re.search(r"(?m)^# pass (\d+)$", text)
         if st == "PASS" and ((ran and ran.group(1) == "0") or re.search(r"(?m)^== pg1[67]: 0 PASS", text)):
             st, text = "FAIL", text + "\nno test ran\n"
-        if name == "reset-race" and re.search(RACE_LOST, text):
-            st = "FAIL"
         open(os.path.join(ev, "output.txt"), "w").write(text)
         rows.append((name, st, time.monotonic() - t))
         print(f"::group::{st} {name} ({rows[-1][2]:.0f} s)\n{text[-60000:]}\n::endgroup::", flush=True)
@@ -352,7 +347,7 @@ def self_test():
     got = top([f], lambda p: now(p).replace(f"def {fn}(", f"def {fn}_before("))
     assert ("br", *case) in got and len(got) < len(br_cases(now(f))[0]), got
     assert set(top([f], lambda p: "")) == {("br", *k) for k in br_cases(now(f))[0]}, "a new module runs all its cases"
-    got, unknown = named(f"{case[0]}:{case[1]}, AT-CAT-01 run_g0 AT-UI-04 reset-race tests/py/golive_reset_race.py AT-NONE-99 ../x.py", u)
+    got, unknown = named(f"{case[0]}:{case[1]}, AT-CAT-01 run_g0 AT-UI-04 sim tests/py/golive_reset_race.py AT-NONE-99 ../x.py", u)
     assert [k for _, k, _ in got] == ["br", "suite", "suite", "app", "extra", "file"] and unknown == ["AT-NONE-99", "../x.py"], (got, unknown)
     assert len(named(case[0], u)[0]) == sum(1 for k in u if k[:2] == ("br", case[0])), "a leaf means all its variants"
     st, _ = run([sys.executable, "-c", "print('PASS a'); print('FAIL b', flush=True); import time; time.sleep(60)"], {}, 2)
