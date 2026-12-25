@@ -1194,6 +1194,26 @@
     "tagged_spending",
     "upgrade_9089"
    ]
+  },
+  {
+   "id": "AT-BR-S41",
+   "title": "Balances by date and version and the net worth trend on a growing ledger; planner statistics after an upgrade",
+   "br": [
+    "BR-RPT-1",
+    "BR-RPT-4",
+    "BR-OPS-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PERF-01",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "balances",
+    "cost",
+    "mutation",
+    "statistics"
+   ]
   }
  ]
 }

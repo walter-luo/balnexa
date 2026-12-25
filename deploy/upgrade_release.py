@@ -64,6 +64,10 @@ schema whose head is not the one the newest ended run recorded (migrations appli
 (manifest rule R3): the Worker of the release is deployed first; it refuses requests until the upgrade commits, because it does
 not support the old schema (fail closed), so the upgrade runs in a quiet window.
 
+After the commit, and again when the release is found UP_TO_DATE, the planner statistics are refreshed in a transaction of
+their own (bnx.refresh_statistics(), 9096); "statistics" in the result says REFRESHED or FAILED: a failure never undoes the
+upgrade, and running the same command again repeats the refresh.
+
 Usage:
   upgrade_release.py --dsn "host=… dbname=… user=bnx_migrator …" --release V2.0-R01 --commit SHA40 --authorization FILE [--lock-timeout 15s]
   upgrade_release.py --dsn … --release V2.0-R01 --commit SHA40 --first-upgrade --authorization FILE [--lock-timeout 15s]
@@ -403,7 +407,8 @@ def upgrade(cx, a, now, target, out, first, runs=()):
              "schema_head": at, "rolled_back": at is not None or step != "commit", "applied": []})
         return 1
     out({"result": "UPGRADED", "release": a.release, "from": now, "to": target, "run_id": r["run_id"],
-         "auth_source": r["auth_source"], "auth_id": r["auth_id"], "applied": [x[:4] for x in applied], "atomic": True})
+         "auth_source": r["auth_source"], "auth_id": r["auth_id"], "applied": [x[:4] for x in applied], "atomic": True,
+         "statistics": RM.refresh_statistics(cx)})       # after the commit: a failure is reported, the upgrade stands
     return 0
 
 
@@ -438,7 +443,9 @@ def run(a, out):
                 raise Refused(f"UPGRADE_UNRECORDED: the schema is at {now}, the newest upgrade run ended at {ended['schema_head']}; "
                               "migrations were applied without the upgrade tool: restore the pre-upgrade backup")
             if now == target and any(r["state"] == "COMPLETED" and r["release"] == a.release and r["to_head"] == target for r in runs):
-                out({"result": "UP_TO_DATE", "release": a.release, "schema_head": now, "runs": len(runs)})
+                cx.rollback()
+                out({"result": "UP_TO_DATE", "release": a.release, "schema_head": now, "runs": len(runs),
+                     "statistics": RM.refresh_statistics(cx)})
                 return 0
         if not a.authorization:
             raise Refused("SIGNED_AUTHORIZATION_REQUIRED: --authorization FILE, the Owner's signed statement the release gate checked "

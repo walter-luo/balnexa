@@ -4,6 +4,12 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
+## Next release (after V2.0-R03) — in development; not reviewed, not tagged, not deployed
+
+- **The app answers in time on a growing ledger (9096; BR-RPT-1, BR-RPT-4).** Each balance re-read the whole ledger, and the net worth trend (RP-02) called a function for every ledger line, period and currency. Both now read only the lines they need. Every figure is the same as before. `docs/v2/Balance_Performance.md`.
+- **Planner statistics (9096; BR-OPS-4).** The migration runner and `deploy/upgrade_release.py` refresh the database's statistics after the migrations; small tables are analyzed automatically from then on. A failure there is reported and never undoes an upgrade.
+- Migration 9096. Worker range core 0109, extension 9094–9096.
+
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
 Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fresh). Includes the fixes of the independent review (R03-01 to R03-11) and of its closure review (R03-N01 to R03-N04). Issues fixed: none cited; the release names its BR ids. Release note: `docs/v2/V2.0-R03_Release.md`.

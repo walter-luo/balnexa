@@ -1,0 +1,298 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "credit_card"
+  },
+  "D": {
+   "currency": "USD",
+   "institution": "Synthetic US Bank",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2026-06-30",
+ "balance_history": {
+  "bulk": {
+   "accounts": 12,
+   "journals": 1200
+  },
+  "dates": [
+   "2025-12-14",
+   "2025-12-15",
+   "2025-12-31",
+   "2026-01-01",
+   "2026-01-30",
+   "2026-01-31",
+   "2026-02-02",
+   "2026-02-10",
+   "2026-02-15",
+   "2026-02-27",
+   "2026-02-28",
+   "2026-03-01",
+   "2026-03-15",
+   "2026-03-31",
+   "2026-04-01",
+   "2026-04-02",
+   "2026-04-15",
+   "2026-06-30"
+  ],
+  "timeline": [
+   {
+    "account": "A",
+    "amount": "1000.00",
+    "date": "2026-01-01",
+    "id": "opening_A",
+    "type": "opening"
+   },
+   {
+    "account": "B",
+    "amount": "500.00",
+    "date": "2026-01-01",
+    "id": "opening_B",
+    "type": "opening"
+   },
+   {
+    "account": "C",
+    "amount": "0.00",
+    "date": "2026-01-01",
+    "id": "opening_C",
+    "type": "opening"
+   },
+   {
+    "account": "D",
+    "amount": "80.00",
+    "date": "2026-02-15",
+    "id": "opening_D",
+    "type": "opening"
+   },
+   {
+    "date": "2026-01-30",
+    "expense": "Groceries",
+    "id": "purchase_P1",
+    "lines": {
+     "A": "-40.00"
+    },
+    "name": "P1",
+    "type": "post"
+   },
+   {
+    "date": "2026-02-27",
+    "expense": "Groceries",
+    "id": "purchase_P2",
+    "lines": {
+     "A": "-25.50"
+    },
+    "name": "P2",
+    "type": "post"
+   },
+   {
+    "date": "2026-03-31",
+    "id": "transfer_T1",
+    "lines": {
+     "A": "-200.00",
+     "B": "200.00"
+    },
+    "name": "T1",
+    "type": "post"
+   },
+   {
+    "date": "2026-03-15",
+    "expense": "Groceries",
+    "id": "card_K1",
+    "lines": {
+     "C": "-60.00"
+    },
+    "name": "K1",
+    "type": "post"
+   },
+   {
+    "date": "2026-02-02",
+    "id": "P1_confirmed_in_february",
+    "name": "P1",
+    "type": "confirm"
+   },
+   {
+    "date": "2026-01-31",
+    "id": "P1_confirmed_again_in_january",
+    "name": "P1",
+    "type": "confirm"
+   },
+   {
+    "date": "2026-04-02",
+    "id": "T1_confirmed_in_april",
+    "name": "T1",
+    "type": "confirm"
+   },
+   {
+    "date": "2026-04-15",
+    "id": "income_I1",
+    "income": "Salary",
+    "lines": {
+     "A": "300.00"
+    },
+    "name": "I1",
+    "type": "post"
+   },
+   {
+    "date": "2026-02-27",
+    "expense": "Groceries",
+    "id": "P2_corrected",
+    "lines": {
+     "A": "-30.00"
+    },
+    "name": "P2",
+    "replacement": "P2N",
+    "reversal": "P2R",
+    "type": "correct"
+   },
+   {
+    "date": "2026-04-01",
+    "id": "K1_confirmed_in_april",
+    "name": "K1",
+    "type": "confirm"
+   },
+   {
+    "date": "2026-03-15",
+    "expense": "Groceries",
+    "id": "K1_corrected_after_confirmation",
+    "lines": {
+     "C": "-66.00"
+    },
+    "name": "K1",
+    "replacement": "K1N",
+    "reversal": "K1R",
+    "type": "correct"
+   },
+   {
+    "batch": "B1",
+    "id": "batch_B1_sealed",
+    "journals": [
+     {
+      "date": "2026-02-10",
+      "expense": "Groceries",
+      "lines": {
+       "A": "-11.00"
+      },
+      "name": "B1a"
+     },
+     {
+      "date": "2026-03-01",
+      "expense": "Groceries",
+      "lines": {
+       "D": "-7.25"
+      },
+      "name": "B1b"
+     }
+    ],
+    "type": "batch"
+   },
+   {
+    "batch": "B1",
+    "event": "activated",
+    "id": "batch_B1_activated",
+    "type": "batch_end"
+   },
+   {
+    "batch": "B2",
+    "id": "batch_B2_sealed",
+    "journals": [
+     {
+      "date": "2026-02-11",
+      "expense": "Groceries",
+      "lines": {
+       "A": "-999.00"
+      },
+      "name": "B2a"
+     }
+    ],
+    "type": "batch"
+   },
+   {
+    "batch": "B2",
+    "event": "voided",
+    "id": "batch_B2_voided",
+    "type": "batch_end"
+   },
+   {
+    "date": "2026-03-01",
+    "id": "B1a_confirmed_in_march",
+    "name": "B1a",
+    "type": "confirm"
+   },
+   {
+    "account": "B",
+    "amount": "550.00",
+    "date": "2025-12-15",
+    "id": "opening_B_revised",
+    "type": "opening"
+   }
+  ],
+  "trend": [
+   {
+    "compare": "month",
+    "date_from": "2026-01-01",
+    "date_to": "2026-06-30"
+   },
+   {
+    "compare": "month",
+    "date_from": "2025-12-20",
+    "date_to": "2026-04-10"
+   },
+   {
+    "compare": "year",
+    "date_from": "2025-06-01",
+    "date_to": "2026-06-30"
+   },
+   {
+    "compare": "year",
+    "date_from": "2026-02-02",
+    "date_to": "2026-04-01"
+   }
+  ]
+ },
+ "events": [],
+ "id": "AT-BR-S41",
+ "institutions": {
+  "Synthetic Bank One": {
+   "jurisdiction": "CA",
+   "kind": "bank"
+  },
+  "Synthetic US Bank": {
+   "jurisdiction": "US",
+   "kind": "bank"
+  }
+ },
+ "literal": {
+  "balance_history.B1a_confirmed_in_march.A.2026-02-28": "930.00",
+  "balance_history.K1_confirmed_in_april.C.2026-03-31": "0.00",
+  "balance_history.K1_corrected_after_confirmation.C.2026-03-31": "-66.00",
+  "balance_history.K1_corrected_after_confirmation.C.2026-04-01": "-66.00",
+  "balance_history.P1_confirmed_again_in_january.A.2026-01-31": "960.00",
+  "balance_history.P1_confirmed_in_february.A.2026-01-31": "1000.00",
+  "balance_history.P1_confirmed_in_february.A.2026-02-02": "960.00",
+  "balance_history.P2_corrected.A.2026-02-27": "930.00",
+  "balance_history.T1_confirmed_in_april.B.2026-03-31": "500.00",
+  "balance_history.batch_B1_activated.D.2026-06-30": "72.75",
+  "balance_history.batch_B1_sealed.D.2026-06-30": "80.00",
+  "balance_history.batch_B2_voided.A.2026-06-30": "1019.00",
+  "balance_history.card_K1.A.2026-01-31": "960.00",
+  "balance_history.card_K1.B.2025-12-31": "BEFORE_OPENING",
+  "balance_history.opening_B_revised.B.2025-12-15": "550.00",
+  "balance_history.purchase_P2.A.2026-02-28": "934.50"
+ },
+ "name": "Balances by date and ledger version, and the net worth trend, on a growing ledger (BR-RPT-1, BR-RPT-4)",
+ "note": "All names, amounts and dates are synthetic. After the whole timeline is posted, every balance is asked for again at the ledger version of each step.",
+ "source": "Found in use 2026-12-25: every balance re-read the whole ledger; docs/v2/Balance_Performance.md",
+ "variant": "balances"
+}

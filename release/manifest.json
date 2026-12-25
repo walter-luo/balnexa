@@ -642,6 +642,12 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
+  },
+  {
+   "file": "9096_v2_balance_performance.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "70b466a3f0dd42c781f142588fda989d23ee4894ca316b1459c7ae5e45c3db5e",
+   "version": "9096"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R03-b88b4d1e853e",
@@ -1172,7 +1178,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
+    "sha256": "0a6e19054b35c6a3b92d4dd0ac5e237235b778cfb3b596b74de8d96251a4beba"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1200,7 +1206,7 @@
    },
    {
     "path": "db/tools/run_migrations.py",
-    "sha256": "323e26bb730b8bc0944ba5558577a8853af5ba725b8c548153581d39de846d35"
+    "sha256": "b509f8c9573311bc4a30a880b235efba6277483faff23c4737b1e07ec79a1f09"
    },
    {
     "path": "deploy/README_owner_deploy_zh.txt",
@@ -1236,7 +1242,7 @@
    },
    {
     "path": "deploy/upgrade_release.py",
-    "sha256": "8a54dedeaf9779f5e788df51ab5f05e763f2456d13e56a77063ebac7893e81f8"
+    "sha256": "4199f35ba8d713bada083162b172a39c836f1a28a3f13a7b954f36f8d299e233"
    },
    {
     "path": "spec/sin-detector/sin_detector_v1.json",
@@ -1261,7 +1267,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
+  "sha256": "0ece6cd62caaa83c84716874f9da61697798f06431fabcb2fbc08749c263691b"
  },
  "worker": {
   "supports_schema": {
@@ -1270,8 +1276,8 @@
     "0109"
    ],
    "extension": [
-    "9093",
-    "9094"
+    "9094",
+    "9096"
    ]
   },
   "version": "V2.0-R03",
