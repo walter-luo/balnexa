@@ -9,7 +9,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Pictures, icons, fuller screens and a choice of styles (BR-PWA-1, BR-PWA-7).** Settings has four places for a style: classical paintings (default) and plain dark green now, two more with the next major version. An icon stands beside every label, accounts show type, institution, last four, balance and flows, and nothing floats when a page is scrolled. `docs/v2/PWA_Pictures_and_Details.md`.
 - **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
 - **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
-- No migration.
+- **Property and loans (9130, 9131; BR-INV-4, BR-AST-1 to BR-AST-3).** A page for homes and loans: the lender's contract, the split of every payment into interest, principal and tax, the schedule beside what was paid, the comparison with the lender's statement, a calculator, property values, costs, owners, the owned part and the rental result. A payment is prepared as a draft and posted only after approval; Balnexa pays nothing. Net worth shows a home at its latest confirmed value beside its cost. Six new read or draft tools for an AI host. Also corrects the position of a loan the household only borrows (9012), which was refused once a payment was linked. `docs/v2/BR_AST_Property_Loans.md`.
+- Migrations 9130 and 9131 (property and loans). The other items above add none. Worker range for this branch: extension 9130–9131.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

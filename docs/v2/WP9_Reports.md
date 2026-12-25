@@ -105,7 +105,7 @@ their 9062–9075 queries stay for the callers that use them) and its en / zh-Ha
 
 | Report | Shows | Kind |
 |---|---|---|
-| RP-01 Net worth / balance sheet | assets, liabilities, known net, provisional net with Unresolved Funds, book value with market value beside it, optional reporting currency | as of |
+| RP-01 Net worth / balance sheet | assets, liabilities, known net, provisional net with Unresolved Funds, book value with market value beside it (since 9131 also a property with a confirmed value, `BR_AST_Property_Loans.md`), optional reporting currency | as of |
 | RP-02 Net worth trend | RP-01 endpoints per period (month by default) and the change explained by counterpart kind; closings chain to openings and the last closing equals RP-01 | period |
 | RP-03 Account balances | balance or amount owed per account-currency, status, latest statement | as of |
 | RP-04 Transactions | journals with amounts, categories, sources; list or calendar; `date_basis` posting or transaction; text and type filters; at most 500 rows | period |
@@ -116,7 +116,7 @@ their 9062–9075 queries stay for the callers that use them) and its en / zh-Ha
 | RP-09 Credit cards | owed, charges, payments, refunds, fees, interest, annual fee per card; `DUE_DATE_UNKNOWN` (not modelled) | period |
 | RP-10 Investment holdings | positions at book value with market value, price quality | as of |
 | RP-11 Investment performance | contributions, withdrawals, income, realized (confirmed or estimated) and unrealized change, maturities | period |
-| RP-12 Loans and mortgages | balance, principal repaid or collected, interest and charges, new borrowing or lending; terms flagged `TERMS_UNVERIFIED` | period |
+| RP-12 Loans and mortgages | balance, principal repaid or collected, interest and charges, new borrowing or lending; terms flagged `TERMS_UNVERIFIED`; since 9130 the recorded contract of a loan | period |
 | RP-13 Currency position | known, unresolved and provisional per currency; conversions with their legs | as of |
 | RP-14 Statement coverage and reconciliation | statements, gaps, overlaps, unmatched source rows and open exceptions per account-currency | as of |
 | RP-15 Unresolved Funds | open items with age, history, totals | as of |
