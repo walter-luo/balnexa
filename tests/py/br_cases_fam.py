@@ -65,7 +65,7 @@ class Fam:
             self.account(n, shares)
 
     def account(self, n, shares=None, cur="CAD", kind="bank_deposit", since="2025-01-01", cred=None, **kw):
-        r = self.H.cmd(cred or self.H.owner, "create_account", kind=kind, **self.H.inst("Synthetic Bank"), label=f"Fam {n}", currencies=[cur], **kw)
+        r = self.H.cmd(cred or self.H.owner, "create_account", kind=kind, **({} if kind == "other_asset" else self.H.inst("Synthetic Bank")), label=f"Fam {n}", currencies=[cur], **kw)
         self.acc[n], self.ac[n] = r["account_id"], r["account_currencies"][0]
         if shares:
             self.holders(n, shares, since)
@@ -208,9 +208,10 @@ def reads(W, ids):
 
 # not personal data: the household's version counters and the shared list of categories
 SHARED_KEYS = {"ledger_version", "as_of_ledger_version", "head_version", "current_ledger_version", "fx_snapshot_ref", "categories"}
-# five commands answer a foreign record's id with their refusal of rights instead of "unknown"; an id is random (122 bits) and no
+# six commands answer a foreign record's id with their refusal of rights instead of "unknown"; an id is random (122 bits) and no
 # answer shows a foreign one, so nothing can be learned with it. Any other function in this list is a failure
-TOLD_APART = {"cmd_set_opening", "cmd_post_transaction", "cmd_record_investment_lot", "cmd_correct_transaction", "cmd_record_observation"}
+TOLD_APART = {"cmd_set_opening", "cmd_post_transaction", "cmd_record_investment_lot", "cmd_correct_transaction", "cmd_record_observation",
+              "cmd_declare_loan"}
 
 
 def calm(x, top=True):
@@ -286,6 +287,34 @@ def rest(F, G):
 REFUSED = {"NOT_AVAILABLE", "NOT_FOUND", "NOT_POSTABLE", "FORBIDDEN_ROLE", "FORBIDDEN_CHANNEL", "SCOPE_NOT_CONSENTED", "PLAN_NOT_APPROVABLE", "OUTSIDE_CONSENT"}
 
 
+def house(W, who, cash, mark, category):
+    """this person's own property and mortgage (9130, 9131): every loan and property function is used once"""
+    H, c = W.H, W.cred[who]
+    home, debt = f"home_{who}", f"debt_{who}"
+    W.account(home, {who: "100"}, kind="other_asset")
+    W.account(debt, {who: "100"}, kind="loan_payable")
+    H.cmd(c, "set_opening", account_currency_id=W.acid(home), anchor_date="2026-01-01", amount="423456.78")
+    H.cmd(c, "set_opening", account_currency_id=W.acid(debt), anchor_date="2026-01-01", amount="-234567.89")
+    lender = H.cmd(H.owner, "create_party", kind="organization", display_name=f"{mark} lender")["party_id"]
+    loan = H.cmd(c, "declare_loan", currency="CAD", principal="234567.89", start="2026-01-01", lender_party_id=lender, borrower_party_id=W.party[who],
+                 payable_account_currency_id=W.acid(debt), evidence_ref={"doc": f"synthetic-mortgage-{who}"})["loan_id"]
+    H.cmd(c, "record_loan_contract", loan_id=loan, effective_from="2026-01-01", method="level_payment", compounding="half_yearly", frequency="monthly",
+          principal="234567.89", amortization_months=300, term_end="2031-01-01", payment="1364.27", rates=[{"from": "2026-01-01", "annual_rate": "0.05"}],
+          interest_category_id=category)
+    prop = H.cmd(c, "record_property", account_currency_id=W.acid(home), name=mark, city="Sampleton", region="ON", country="CA", building="detached",
+                 uses=[{"from": "2026-01-01", "use": "home"}])["property_id"]
+    H.cmd(c, "record_property_value", property_id=prop, valued_on="2026-03-01", source="own_estimate", amount="456789.12", note=f"{mark} value")
+    H.cmd(c, "record_property_cost", property_id=prop, kind="improvement", spent_on="2026-02-01", amount="3456.78", description=f"{mark} cost")
+    H.cmd(c, "link_property_loan", property_id=prop, loan_id=loan, event="linked")
+    H.cmd(c, "set_transaction_property", property_id=prop, journal_id=W.spend(who, who, 61.13, "2026-02-09", f"{mark} repair"))
+    H.cmd(c, "draft_loan_payment", loan_id=loan, cash_account_currency_id=cash, payment_date="2026-02-01", due_date="2026-02-01", amount="1364.27",
+          description=f"{mark} payment")
+    H.q(c, "loans", as_of="2026-06-30")
+    H.q(c, "loan_schedule", loan_id=loan, as_of="2026-06-30")
+    H.q(c, "properties", as_of="2026-06-30")
+    H.q(c, "property", property_id=prop, as_of="2026-06-30")
+
+
 def others(W, server, s19):
     """member Two and the Owner use the household: the S-19 household (accounts of every kind, owners, tax allocation, recurring
     series, statements, investments, prices, tax documents) and whatever it leaves out"""
@@ -333,6 +362,7 @@ def others(W, server, s19):
         H.q(c, "f2_transactions", account_currency_id=a, date_from="2026-01-01", date_to="2026-12-31")
         H.q(c, "evidence_trace", journal_id=j)
         H.q(c, "transaction_taxpayer", journal_id=j)
+        house(W, who, a, f"{mark} house", g)
         ho = H.cmd(c, "handoff_prepare", journal_id=j, recipient={"label": f"{mark} recipient", "system_code": "TCFO"})
         H.q(c, "audit_trail", limit=50)
         H.q(c, "review_queue")
