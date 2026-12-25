@@ -831,6 +831,20 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.member_accept", "bnx.member_invite", "bnx.member_invite_open", "bnx.own_account_or_fail", "bnx.own_person_or_fail",
     "bnx.person_shown", "bnx.q_members", "bnx.q_my_ai", "bnx.q_person_view", "bnx.q_transfer_sides", 
     "bnx.tax_account_own", "bnx.tax_limited",
+    # 9130 BR-INV-4 loan contracts, schedules, payment proposals and the calculator
+    "bnx.loan_contract_event", "bnx.loan_payment_plan", "bnx.loan_per_year", "bnx.loan_due", "bnx.loan_period_rate", "bnx.loan_level_payment",
+    "bnx.loan_rate_at", "bnx.loan_day_interest", "bnx.loan_contract_problem", "bnx.loan_schedule",
+    "bnx.loan_schedule_summary", "bnx.loan_schedule_years", "bnx.loan_schedule_detail", "bnx.loan_months_between", "bnx.loan_contracts_at",
+    "bnx.loan_contract_json", "bnx.loan_plan", "bnx.loan_journals", "bnx.loan_paid", "bnx.loan_dues", "bnx.loan_due_split", "bnx.loan_for",
+    "bnx.loan_asof", "bnx.loan_projection", "bnx.loan_open_dues", "bnx.loan_contract_view", "bnx.loan_statement", "bnx.q_loans",
+    "bnx.q_loan_schedule", "bnx.q_loan_calculate", "bnx.cmd_record_loan_contract", "bnx.cmd_draft_loan_payment", "bnx.loan_report_part",
+    # 9131 BR-AST properties: records, values, costs, linked loans, rental result
+    "bnx.property", "bnx.property_event", "bnx.property_value_event", "bnx.property_cost_event", "bnx.property_loan_event",
+    "bnx.journal_property_event", "bnx.property_text_ok", "bnx.property_problem", "bnx.property_at", "bnx.property_values_at",
+    "bnx.property_costs_at", "bnx.property_loans_at", "bnx.property_value_at", "bnx.property_assigned", "bnx.property_journals",
+    "bnx.journal_property_at", "bnx.property_uses", "bnx.property_rental", "bnx.property_view", "bnx.property_owners", "bnx.property_for",
+    "bnx.q_properties", "bnx.q_property", "bnx.cmd_record_property", "bnx.cmd_record_property_value", "bnx.cmd_record_property_cost",
+    "bnx.cmd_link_property_loan", "bnx.cmd_set_transaction_property",
 }
 
 

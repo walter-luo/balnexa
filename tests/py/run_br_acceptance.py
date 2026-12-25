@@ -32,7 +32,7 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures", "br")
 MANIFEST = os.path.join(FIXTURES, "MANIFEST.sha256")
 NT_REGISTER = os.path.join(ROOT, "tests", "br", "not_tested_register.json")
 CASE_MODULES = ["br_cases_wp1", "br_cases_wp2", "br_cases_wp3", "br_cases_wp4", "br_cases_int4", "br_cases_wp7", "br_cases_wp8", "br_cases_s08", "br_cases_wp6", "br_cases_wp9", "br_cases_wp10", "br_cases_wp5", "br_cases_wp11", "br_cases_wp12", "br_cases_wp12b", "br_cases_wp13", "br_cases_wp13b", "br_cases_wp13c", "br_cases_wp14", "br_cases_cr10",
-                "br_cases_clean_start_lock", "br_cases_tax5", "br_cases_backup_trash", "br_cases_restore_reference", "br_cases_balance_perf", "br_cases_clean_group", "br_cases_fam", "br_cases_fam2", "br_cases_fam3", "br_cases_fam4"]
+                "br_cases_clean_start_lock", "br_cases_tax5", "br_cases_backup_trash", "br_cases_restore_reference", "br_cases_balance_perf", "br_cases_clean_group", "br_cases_fam", "br_cases_fam2", "br_cases_fam3", "br_cases_fam4", "br_cases_loans", "br_cases_property"]
 
 CASES = {}          # leaf id -> list of (variant, fixture file or None, fn)
 
@@ -228,7 +228,7 @@ def main():
                 fx = exp = None
                 if fx_name:
                     fx, rec["fixture_sha256"] = br_oracle.load(os.path.join(FIXTURES, fx_name))
-                    exp = br_oracle.expected(fx) if ("events" in fx or "federation" in fx or "international" in fx) else None
+                    exp = br_oracle.expected(fx) if ("events" in fx or "federation" in fx or "international" in fx or "loans" in fx or "property" in fx) else None
                     lit = br_oracle.check_literals(fx, exp) if exp else []
                     if lit:
                         raise Mismatch("oracle does not reproduce the BR literal values: " + "; ".join(lit))

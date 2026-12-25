@@ -473,7 +473,9 @@ def t_matrix(server, ev):
              "account_history_state",                 # 9012d: onboarding history of one account-currency
              "account_tax_regime_event",              # 9070: tax regime of an investment account (WP7, AT-BR-S11)
              "investment_distribution", "tax_slip",   # 9072: distributions and tax slips (WP6, AT-BR-S27)
-             "tax_document"}                          # 9073: tax document index (WP6, AT-BR-S10)
+             "tax_document",                          # 9073: tax document index (WP6, AT-BR-S10)
+             "loan_contract_event", "loan_payment_plan",   # 9130: account-scoped through the loan (AT-BR-S50)
+             "property", "property_loan_event"}       # 9131: account-scoped through the property's account / the loan (AT-BR-S51)
     check(set(present) <= set(got) and set(extra) - later == {"account_holder_event", "ai_connection", "card_link_event", "posting_plan"},
           f"{got} vs {present}; extra {extra}")
     return (f"generated matrix covers all {len(present)} §4.4.1 tables that exist; not yet created (trigger due in their migration): {absent}; "

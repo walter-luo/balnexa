@@ -5,6 +5,7 @@
 // and its own line in the SHELL list of sw.js.
 
 // property and loans: js/property.js, texts property.*
+import './property.js';
 
 // family members and AI links: js/family.js, texts family.*
 import './family.js';

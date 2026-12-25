@@ -23,7 +23,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
 - **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
 - **Family members and AI links (9110 to 9114; BR V2.4, CR-FAM; BR-MEM-1…4, 7, 8).** The Owner adds family members by name, account type (Standard Canada or International), Gmail address and AI choice. Each member uses the same screens for what is in their own name only; the Owner sees everything. Each Google sign-in links its own AI, or the Owner sets one AI for the instance. A draft an AI prepares for a member's account is confirmed by the member or the Owner, once. New family and individual views; joint accounts count by share. `docs/v2/CR_FAM_Family_Members.md`.
-- Migrations 9095, 9096, 9100, 9101, 9102, 9110, 9111, 9112, 9113, 9114. Worker range core 0109, extension 9113–9114.
+- **Property and loans (9130, 9131; BR-INV-4, BR-AST-1 to BR-AST-3).** A page for homes and loans: the lender's contract, the split of every payment into interest, principal and tax, the schedule beside what was paid, the comparison with the lender's statement, a calculator, property values, costs, owners, the owned part and the rental result. A payment is prepared as a draft and posted only after approval; Balnexa pays nothing. Net worth shows a home at its latest confirmed value beside its cost. Six new read or draft tools for an AI host. Also corrects the position of a loan the household only borrows (9012), which was refused once a payment was linked. `docs/v2/BR_AST_Property_Loans.md`.
+- Migrations 9095, 9096, 9100, 9101, 9102, 9110, 9111, 9112, 9113, 9114, 9130, 9131. Worker range core 0109, extension 9130–9131.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

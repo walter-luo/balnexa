@@ -59,7 +59,17 @@
     "bnx.cmd_create_party",
     "bnx.cmd_record_party_alias",
     "bnx.cmd_record_account_reference",
-    "bnx.q_account_resolve"
+    "bnx.q_account_resolve",
+    "bnx.q_loans",
+    "bnx.q_loan_schedule",
+    "bnx.q_loan_calculate",
+    "bnx.cmd_record_loan_contract",
+    "bnx.q_properties",
+    "bnx.q_property",
+    "bnx.cmd_record_property",
+    "bnx.cmd_record_property_value",
+    "bnx.cmd_record_property_cost",
+    "bnx.cmd_link_property_loan"
    ]
   },
   {
@@ -109,7 +119,9 @@
     "bnx.cmd_link_allocation",
     "bnx.cmd_release_allocation",
     "bnx.q_unresolved_notes",
-    "bnx.cmd_set_unresolved_note"
+    "bnx.cmd_set_unresolved_note",
+    "bnx.cmd_draft_loan_payment",
+    "bnx.cmd_set_transaction_property"
    ]
   },
   {
