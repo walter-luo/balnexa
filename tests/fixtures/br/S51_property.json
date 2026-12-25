@@ -1,0 +1,516 @@
+{
+ "case": "S-51",
+ "schema": "br-fixture/1",
+ "institutions": {
+  "Synthetic Bank One": {
+   "jurisdiction": "CA",
+   "kind": "bank"
+  }
+ },
+ "accounts": {
+  "A": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "institution": "Synthetic Bank One"
+  },
+  "G": {
+   "kind": "loan_payable",
+   "currency": "CAD",
+   "institution": "Synthetic Bank One"
+  },
+  "H": {
+   "kind": "loan_payable",
+   "currency": "CAD",
+   "institution": "Synthetic Bank One"
+  },
+  "P1": {
+   "kind": "other_asset",
+   "currency": "CAD"
+  },
+  "P2": {
+   "kind": "other_asset",
+   "currency": "CAD"
+  }
+ },
+ "property": {
+  "accounts": {
+   "A": {
+    "kind": "bank_deposit",
+    "currency": "CAD"
+   },
+   "G": {
+    "kind": "loan_payable",
+    "currency": "CAD"
+   },
+   "H": {
+    "kind": "loan_payable",
+    "currency": "CAD"
+   },
+   "P1": {
+    "kind": "other_asset",
+    "currency": "CAD"
+   },
+   "P2": {
+    "kind": "other_asset",
+    "currency": "CAD"
+   }
+  },
+  "owners": {
+   "P1": {
+    "Synthetic Ash": "61.5",
+    "Synthetic Birch": "38.5"
+   },
+   "P2": {
+    "Synthetic Ash": "33.3333",
+    "Synthetic Birch": "33.3333",
+    "Synthetic Cedar": "33.3334"
+   }
+  },
+  "income_categories": [
+   "Rental Income",
+   "Capital Gains"
+  ],
+  "member_sees": [
+   "A",
+   "P1",
+   "P2"
+  ],
+  "timeline": [
+   {
+    "do": "opening",
+    "account": "A",
+    "date": "2023-12-31",
+    "amount": "80000.00"
+   },
+   {
+    "do": "opening",
+    "account": "H",
+    "date": "2023-12-31",
+    "amount": "-300000.00"
+   },
+   {
+    "do": "opening",
+    "account": "G",
+    "date": "2023-12-31",
+    "amount": "-40000.00"
+   },
+   {
+    "do": "opening",
+    "account": "P1",
+    "date": "2023-12-31",
+    "amount": "410000.00"
+   },
+   {
+    "do": "opening",
+    "account": "P2",
+    "date": "2023-12-31",
+    "amount": "220000.00"
+   },
+   {
+    "do": "loan",
+    "name": "home",
+    "account": "H",
+    "principal": "400000.00",
+    "start": "2018-05-01"
+   },
+   {
+    "do": "loan",
+    "name": "roof",
+    "account": "G",
+    "principal": "40000.00",
+    "start": "2023-12-31"
+   },
+   {
+    "do": "contract",
+    "loan": "home",
+    "terms": {
+     "effective_from": "2023-12-31",
+     "method": "level_payment",
+     "compounding": "half_yearly",
+     "frequency": "monthly",
+     "principal": "300000.00",
+     "amortization_months": 300,
+     "term_end": "2026-12-31",
+     "tax_per_payment": "200.00",
+     "rates": [
+      {
+       "from": "2023-12-31",
+       "annual_rate": "0.0525"
+      }
+     ],
+     "interest_category": "Mortgage Interest",
+     "tax_category": "Property Tax"
+    }
+   },
+   {
+    "do": "property",
+    "name": "condo",
+    "account": "P1",
+    "label": "Synthetic condo",
+    "city": "Toronto",
+    "region": "Ontario",
+    "country": "CA",
+    "building": "condominium",
+    "uses": [
+     {
+      "from": "2018-05-01",
+      "use": "home"
+     },
+     {
+      "from": "2024-07-15",
+      "use": "rental"
+     }
+    ]
+   },
+   {
+    "do": "property",
+    "name": "cottage",
+    "account": "P2",
+    "label": "Synthetic cottage",
+    "city": "Huntsville",
+    "region": "Ontario",
+    "country": "CA",
+    "building": "detached",
+    "uses": [
+     {
+      "from": "2015-06-30",
+      "use": "second_home"
+     }
+    ],
+    "land_cost": "90000.00"
+   },
+   {
+    "do": "cost",
+    "property": "condo",
+    "name": "c1",
+    "kind": "purchase_price",
+    "spent_on": "2018-05-01",
+    "amount": "400000.00"
+   },
+   {
+    "do": "cost",
+    "property": "condo",
+    "name": "c2",
+    "kind": "closing_cost",
+    "spent_on": "2018-05-01",
+    "amount": "9500.55",
+    "checkpoints": [
+     {
+      "name": "no_value",
+      "as_of": "2024-01-01",
+      "year": 2024
+     }
+    ]
+   },
+   {
+    "do": "value",
+    "property": "condo",
+    "valued_on": "2024-01-01",
+    "source": "municipal_assessment",
+    "amount": "455000.00"
+   },
+   {
+    "do": "value",
+    "property": "condo",
+    "valued_on": "2024-03-15",
+    "source": "appraisal",
+    "amount": "480333.33"
+   },
+   {
+    "do": "value",
+    "property": "cottage",
+    "valued_on": "2024-06-30",
+    "source": "own_estimate",
+    "amount": "245000.00"
+   },
+   {
+    "do": "pay",
+    "name": "H1",
+    "loan": "home",
+    "cash": "A",
+    "date": "2024-01-31",
+    "amount": "1986.72"
+   },
+   {
+    "do": "secure",
+    "loan": "home",
+    "property": "condo"
+   },
+   {
+    "do": "secure",
+    "loan": "roof",
+    "property": "condo",
+    "checkpoints": [
+     {
+      "name": "march_14",
+      "as_of": "2024-03-14",
+      "year": 2024
+     },
+     {
+      "name": "march_15",
+      "as_of": "2024-03-15",
+      "year": 2024
+     }
+    ]
+   },
+   {
+    "do": "pay",
+    "name": "H2",
+    "loan": "home",
+    "cash": "A",
+    "date": "2024-07-31",
+    "amount": "1986.72"
+   },
+   {
+    "do": "pay",
+    "name": "H3",
+    "loan": "home",
+    "cash": "A",
+    "date": "2024-08-31",
+    "amount": "1986.72",
+    "interest": "1300.10"
+   },
+   {
+    "do": "pay",
+    "name": "HX",
+    "loan": "home",
+    "cash": "A",
+    "date": "2024-09-10",
+    "amount": "5000.00",
+    "principal_only": true
+   },
+   {
+    "do": "post",
+    "name": "R1",
+    "type": "income",
+    "date": "2024-08-01",
+    "lines": {
+     "A": "2400.00"
+    },
+    "cats": {
+     "Rental Income": "-2400.00"
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "R1",
+    "property": "condo"
+   },
+   {
+    "do": "post",
+    "name": "R2",
+    "type": "income",
+    "date": "2024-09-01",
+    "lines": {
+     "A": "2400.00"
+    },
+    "cats": {
+     "Rental Income": "-2400.00"
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "R2",
+    "property": "condo"
+   },
+   {
+    "do": "post",
+    "name": "F1",
+    "type": "consumption_expense",
+    "date": "2024-08-20",
+    "lines": {
+     "A": "-350.00"
+    },
+    "cats": {
+     "Home Maintenance": "350.00"
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "F1",
+    "property": "condo"
+   },
+   {
+    "do": "post",
+    "name": "X1",
+    "type": "consumption_expense",
+    "date": "2024-08-21",
+    "lines": {
+     "A": "-99.99"
+    },
+    "cats": {
+     "Home Maintenance": "99.99"
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "X1",
+    "property": "condo"
+   },
+   {
+    "do": "post",
+    "name": "C1",
+    "type": "consumption_expense",
+    "date": "2024-08-22",
+    "lines": {
+     "A": "-610.00"
+    },
+    "cats": {
+     "Property Tax": "610.00"
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "C1",
+    "property": "cottage",
+    "checkpoints": [
+     {
+      "name": "rented",
+      "as_of": "2024-12-31",
+      "year": 2024,
+      "trend": 2024
+     }
+    ]
+   },
+   {
+    "do": "correct",
+    "journal": "F1",
+    "replacement": {
+     "name": "F2",
+     "type": "consumption_expense",
+     "date": "2024-08-20",
+     "lines": {
+      "A": "-385.00"
+     },
+     "cats": {
+      "Home Maintenance": "385.00"
+     }
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "X1",
+    "property": null
+   },
+   {
+    "do": "assign",
+    "journal": "H1",
+    "property": null
+   },
+   {
+    "do": "correct",
+    "journal": "H3",
+    "checkpoints": [
+     {
+      "name": "corrected",
+      "as_of": "2024-12-31",
+      "year": 2024
+     }
+    ]
+   },
+   {
+    "do": "property",
+    "name": "cottage",
+    "account": "P2",
+    "label": "Synthetic cottage",
+    "city": "Huntsville",
+    "region": "Ontario",
+    "country": "CA",
+    "building": "detached",
+    "uses": [
+     {
+      "from": "2015-06-30",
+      "use": "second_home"
+     }
+    ],
+    "land_cost": "90000.00",
+    "sale_date": "2025-02-10",
+    "sale_price": "251000.00",
+    "checkpoints": [
+     {
+      "name": "sold_not_posted",
+      "as_of": "2025-02-10",
+      "year": 2025
+     },
+     {
+      "name": "day_before",
+      "as_of": "2025-02-09",
+      "year": 2024
+     }
+    ]
+   },
+   {
+    "do": "post",
+    "name": "S2",
+    "type": "internal_transfer",
+    "date": "2025-02-10",
+    "lines": {
+     "A": "220000.00",
+     "P2": "-220000.00"
+    },
+    "cats": {}
+   },
+   {
+    "do": "post",
+    "name": "S3",
+    "type": "income",
+    "date": "2025-02-10",
+    "lines": {
+     "A": "31000.00"
+    },
+    "cats": {
+     "Capital Gains": "-31000.00"
+    }
+   },
+   {
+    "do": "assign",
+    "journal": "S3",
+    "property": "cottage"
+   },
+   {
+    "do": "release",
+    "loan": "roof",
+    "property": "condo"
+   },
+   {
+    "do": "value",
+    "property": "condo",
+    "valued_on": "2024-03-15",
+    "source": "own_estimate",
+    "amount": "500000.00"
+   },
+   {
+    "do": "withdraw_value",
+    "property": "condo",
+    "valued_on": "2024-01-01",
+    "source": "municipal_assessment"
+   },
+   {
+    "do": "withdraw_cost",
+    "property": "condo",
+    "name": "c2"
+   },
+   {
+    "do": "cost",
+    "property": "condo",
+    "name": "c3",
+    "kind": "improvement",
+    "spent_on": "2025-01-05",
+    "amount": "12000.00",
+    "checkpoints": [
+     {
+      "name": "end",
+      "as_of": "2025-03-31",
+      "year": 2025,
+      "trend": 2024
+     },
+     {
+      "name": "back",
+      "as_of": "2024-02-01",
+      "year": 2024
+     }
+    ]
+   }
+  ]
+ }
+}

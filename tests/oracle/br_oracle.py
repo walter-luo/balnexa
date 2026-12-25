@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.35"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -101,6 +101,8 @@ ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer si
                                             # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
                                             #       names only somebody else; several forms of a person that may overlap leave the
                                             #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
+                                            # 1.35: loan contracts, repayment schedules, split of payments, statement comparison
+                                            #       and calculator, in loan_reference.py (AT-BR-S50); properties in property_reference.py (AT-BR-S51)
 ZERO = Decimal("0")
 
 
@@ -301,6 +303,12 @@ def expected(fixture):
         return {"international": international(fixture)}
     if "tax_tags" in fixture:
         return {"tax_tags": tax_tags(fixture)}
+    if "loans" in fixture:
+        import loan_reference
+        return {"loans": loan_reference.expected(fixture)}
+    if "property" in fixture:
+        import property_reference
+        return {"property": property_reference.expected(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -566,8 +574,13 @@ def ownership_history(fixture):
 
 
 def oracle_sha256():
-    with open(os.path.abspath(__file__), "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
+    """the oracle as a whole: this file and the loan reference it dispatches to"""
+    d = hashlib.sha256()
+    for p in (os.path.abspath(__file__), os.path.join(os.path.dirname(os.path.abspath(__file__)), "loan_reference.py"),
+              os.path.join(os.path.dirname(os.path.abspath(__file__)), "property_reference.py")):
+        with open(p, "rb") as f:
+            d.update(f.read())
+    return d.hexdigest()
 
 
 # ---- BR-ACC-2 / BR-ACC-3 account identity (AT-BR-S07a…d) ----

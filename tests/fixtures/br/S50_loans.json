@@ -1,0 +1,1393 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "F": {
+   "currency": "CAD",
+   "institution": "FAMILY",
+   "kind": "loan_payable"
+  },
+  "H": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
+  "K": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
+  "L": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
+  "N": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
+  "Z": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  }
+ },
+ "id": "S50",
+ "institutions": {
+  "Synthetic Bank One": {
+   "jurisdiction": "CA",
+   "kind": "bank"
+  }
+ },
+ "literal": {
+  "loans.calculations.fcac.plan.regular_payment": "581.60"
+ },
+ "literal_source": "FCAC mortgage example: 100,000, 25 years, monthly 581.60 (5% compounded half-yearly inferred)",
+ "loans": {
+  "calculations": {
+   "accelerated_biweekly": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "accelerated_biweekly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "accelerated_weekly": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "accelerated_weekly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "biweekly": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "biweekly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "ending_difference": {
+    "amortization_months": 300,
+    "balance": "88000.00",
+    "comparison_rate": "0.025",
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "ending_date": "2027-02-10",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "ending_no_comparison": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "ending_date": "2027-02-10",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "ending_three_months": {
+    "amortization_months": 300,
+    "comparison_rate": "0.0485",
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "ending_date": "2027-02-10",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "equal_principal": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "equal_principal",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "extras": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "extra_each": "100.00",
+    "extra_yearly": "2000",
+    "frequency": "monthly",
+    "lump_sum": "5000.00",
+    "lump_sum_date": "2025-02-01",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "fcac": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "interest_only": {
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "interest_only_daily",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     },
+     {
+      "annual_rate": "0.0625",
+      "from": "2025-06-10"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "lender_payment": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "payment": "600.00",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "tax_per_payment": "155.55",
+    "term_end": "2029-01-31"
+   },
+   "monthly_compounding": {
+    "amortization_months": 300,
+    "compounding": "monthly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "rate_above_payment": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "payment_on_rate_change": "keep",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     },
+     {
+      "annual_rate": "0.09",
+      "from": "2025-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "rate_up_new_payment": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "accelerated_biweekly",
+    "method": "level_payment",
+    "payment_on_rate_change": "recalculate",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     },
+     {
+      "annual_rate": "0.0625",
+      "from": "2025-06-10"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "rate_up_same_payment": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "payment_on_rate_change": "keep",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     },
+     {
+      "annual_rate": "0.0625",
+      "from": "2025-06-10"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "renewal": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "renewal_rate": "0.0389",
+    "term_end": "2029-01-31"
+   },
+   "semimonthly": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "semimonthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "weekly": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "weekly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0.05",
+      "from": "2024-01-01"
+     }
+    ],
+    "term_end": "2029-01-31"
+   },
+   "zero_rate": {
+    "amortization_months": 300,
+    "compounding": "half_yearly",
+    "currency": "CAD",
+    "detail_year": 2024,
+    "effective_from": "2024-01-31",
+    "frequency": "monthly",
+    "method": "level_payment",
+    "principal": "100000.00",
+    "rates": [
+     {
+      "annual_rate": "0",
+      "from": "2024-01-31"
+     }
+    ],
+    "term_end": "2029-01-31"
+   }
+  },
+  "refused_calculations": [
+   [
+    "method",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "balloon",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "compounding",
+    {
+     "amortization_months": 300,
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "frequency",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "yearly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "frequency",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "accelerated_weekly",
+     "method": "equal_principal",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "effective_from",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-02-30",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "principal",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "0",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "principal",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100.001",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "amortization_months",
+    {
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "amortization_months",
+    {
+     "amortization_months": 601,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "term_end",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2024-01-31"
+    }
+   ],
+   [
+    "payment",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "payment": "-1",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "tax_per_payment",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "tax_per_payment": "x",
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "rates",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "rates",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-02-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "rates",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "5.0",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "payment_on_rate_change",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      },
+      {
+       "annual_rate": "0.0625",
+       "from": "2025-06-10"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "extra_each",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "extra_each": "-5",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "lump_sum_date",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "lump_sum": "5",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "renewal_rate",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "renewal_rate": "4",
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "ending_date",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "CAD",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "ending_date": "2030-01-01",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ],
+   [
+    "currency",
+    {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "currency": "ZZZ",
+     "detail_year": 2024,
+     "effective_from": "2024-01-31",
+     "frequency": "monthly",
+     "method": "level_payment",
+     "principal": "100000.00",
+     "rates": [
+      {
+       "annual_rate": "0.05",
+       "from": "2024-01-01"
+      }
+     ],
+     "term_end": "2029-01-31"
+    }
+   ]
+  ],
+  "timeline": [
+   {
+    "account": "A",
+    "amount": "60000.00",
+    "date": "2026-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "H",
+    "amount": "-300000.00",
+    "date": "2026-01-15",
+    "do": "opening"
+   },
+   {
+    "account": "L",
+    "amount": "-20000.00",
+    "date": "2026-01-15",
+    "do": "opening"
+   },
+   {
+    "account": "K",
+    "amount": "-11500.00",
+    "date": "2026-02-20",
+    "do": "opening"
+   },
+   {
+    "account": "F",
+    "amount": "-5000.00",
+    "date": "2026-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "N",
+    "amount": "-700.00",
+    "date": "2026-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "Z",
+    "amount": "-1200.00",
+    "date": "2026-04-10",
+    "do": "opening"
+   },
+   {
+    "account": "H",
+    "do": "loan",
+    "name": "home",
+    "principal": "300000.00",
+    "start": "2026-01-15"
+   },
+   {
+    "account": "L",
+    "do": "loan",
+    "name": "line",
+    "principal": "20000.00",
+    "start": "2026-01-15"
+   },
+   {
+    "account": "K",
+    "do": "loan",
+    "name": "car",
+    "principal": "12000.00",
+    "start": "2026-02-01"
+   },
+   {
+    "account": "F",
+    "do": "loan",
+    "due_date": "2026-12-31",
+    "name": "family",
+    "principal": "5000.00",
+    "simple": true,
+    "start": "2026-01-01"
+   },
+   {
+    "account": "N",
+    "do": "loan",
+    "name": "unknown",
+    "principal": "700.00",
+    "start": "2026-01-01"
+   },
+   {
+    "checkpoints": [
+     {
+      "as_of": "2026-01-31",
+      "name": "no_contract",
+      "schedules": []
+     }
+    ],
+    "do": "r28_terms",
+    "events": [
+     {
+      "effective_from": "2026-01-01",
+      "term_kind": "RATE",
+      "value": {
+       "annual_rate": "0.03"
+      }
+     },
+     {
+      "term_kind": "DAY_COUNT",
+      "value": {
+       "code": "ACT/365F"
+      }
+     },
+     {
+      "term_kind": "PERIOD_RULE",
+      "value": {
+       "code": "start_inclusive_end_exclusive"
+      }
+     },
+     {
+      "term_kind": "INTEREST_MODEL",
+      "value": {
+       "code": "simple"
+      }
+     },
+     {
+      "term_kind": "WATERFALL",
+      "value": {
+       "code": "interest_then_principal"
+      }
+     },
+     {
+      "term_kind": "ROUNDING",
+      "value": {
+       "event": "payment_and_as_of",
+       "mode": "HALF_UP"
+      }
+     }
+    ],
+    "loan": "family"
+   },
+   {
+    "do": "contract",
+    "loan": "home",
+    "terms": {
+     "amortization_months": 300,
+     "compounding": "half_yearly",
+     "effective_from": "2026-01-15",
+     "frequency": "monthly",
+     "interest_category": "Mortgage Interest",
+     "method": "level_payment",
+     "principal": "300000.00",
+     "rates": [
+      {
+       "annual_rate": "0.045",
+       "from": "2026-01-15"
+      }
+     ],
+     "tax_category": "Property Tax",
+     "tax_per_payment": "250.00",
+     "term_end": "2026-08-15"
+    }
+   },
+   {
+    "do": "contract",
+    "loan": "line",
+    "terms": {
+     "effective_from": "2026-01-15",
+     "frequency": "monthly",
+     "interest_category": "Interest Charges",
+     "method": "interest_only_daily",
+     "principal": "20000.00",
+     "rates": [
+      {
+       "annual_rate": "0.07",
+       "from": "2026-01-15"
+      },
+      {
+       "annual_rate": "0.0675",
+       "from": "2026-03-04"
+      }
+     ]
+    }
+   },
+   {
+    "checkpoints": [
+     {
+      "as_of": "2026-01-31",
+      "name": "start",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       },
+       {
+        "loan": "home",
+        "year": 2051
+       },
+       {
+        "loan": "line",
+        "year": 2026
+       },
+       {
+        "loan": "car",
+        "year": 2027
+       }
+      ]
+     }
+    ],
+    "do": "contract",
+    "loan": "car",
+    "terms": {
+     "amortization_months": 24,
+     "compounding": "monthly",
+     "effective_from": "2026-02-01",
+     "frequency": "semimonthly",
+     "interest_category": "Interest Charges",
+     "method": "equal_principal",
+     "principal": "12000.00",
+     "rates": [
+      {
+       "annual_rate": "0.0599",
+       "from": "2026-02-01"
+      }
+     ]
+    }
+   },
+   {
+    "amount": "1909.29",
+    "by": "ai",
+    "cash": "A",
+    "date": "2026-02-16",
+    "do": "pay",
+    "loan": "home",
+    "name": "H1"
+   },
+   {
+    "amount": "118.90",
+    "by": "owner",
+    "cash": "A",
+    "date": "2026-02-15",
+    "do": "pay",
+    "loan": "line",
+    "name": "L1"
+   },
+   {
+    "date": "2026-02-25",
+    "do": "post",
+    "lines": {
+     "A": "3000.00",
+     "L": "-3000.00"
+    },
+    "name": "LB",
+    "type": "loan_disbursement"
+   },
+   {
+    "amount": "1909.29",
+    "by": "owner",
+    "cash": "A",
+    "date": "2026-03-19",
+    "do": "pay",
+    "interest": "1110.00",
+    "loan": "home",
+    "name": "H2"
+   },
+   {
+    "amount": "200.00",
+    "by": "ai",
+    "cash": "A",
+    "date": "2026-03-16",
+    "do": "pay",
+    "due": "2026-03-15",
+    "loan": "line",
+    "name": "L2"
+   },
+   {
+    "amount": "300.00",
+    "by": "ai",
+    "cash": "A",
+    "date": "2026-03-01",
+    "do": "pay",
+    "loan": "car",
+    "name": "K1"
+   },
+   {
+    "date": "2026-03-10",
+    "do": "post",
+    "lines": {
+     "A": "-500.00",
+     "F": "500.00"
+    },
+    "name": "F1",
+    "type": "loan_principal_repayment"
+   },
+   {
+    "checkpoints": [
+     {
+      "as_of": "2026-03-31",
+      "name": "march",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       },
+       {
+        "loan": "line",
+        "year": 2026
+       },
+       {
+        "loan": "car",
+        "year": 2026
+       }
+      ]
+     }
+    ],
+    "do": "link",
+    "journal": "F1",
+    "loan": "family"
+   },
+   {
+    "amount": "2909.29",
+    "by": "owner",
+    "cash": "A",
+    "date": "2026-04-15",
+    "do": "pay",
+    "loan": "home",
+    "name": "H3"
+   },
+   {
+    "amount": "5000.00",
+    "by": "owner",
+    "cash": "A",
+    "date": "2026-05-20",
+    "do": "pay",
+    "loan": "home",
+    "name": "HX",
+    "principal_only": true
+   },
+   {
+    "account": "Z",
+    "do": "loan",
+    "name": "phone",
+    "principal": "1200.00",
+    "start": "2026-04-10"
+   },
+   {
+    "do": "contract",
+    "loan": "phone",
+    "terms": {
+     "amortization_months": 12,
+     "compounding": "monthly",
+     "effective_from": "2026-04-10",
+     "frequency": "monthly",
+     "interest_category": "Interest Charges",
+     "method": "equal_principal",
+     "principal": "1200.00",
+     "rates": [
+      {
+       "annual_rate": "0",
+       "from": "2026-04-10"
+      }
+     ]
+    }
+   },
+   {
+    "amount": "100.00",
+    "by": "owner",
+    "cash": "A",
+    "date": "2026-05-10",
+    "do": "pay",
+    "loan": "phone",
+    "name": "Z1"
+   },
+   {
+    "amount": "150.00",
+    "by": "owner",
+    "cash": "A",
+    "date": "2026-06-11",
+    "do": "pay",
+    "loan": "phone",
+    "name": "ZX",
+    "principal_only": true
+   },
+   {
+    "cats": {
+     "Mortgage Interest": "1059.29",
+     "Property Tax": "250.00"
+    },
+    "date": "2026-06-15",
+    "do": "post",
+    "lines": {
+     "A": "-1909.29",
+     "H": "600.00"
+    },
+    "name": "H5",
+    "type": "loan_principal_repayment"
+   },
+   {
+    "account": "H",
+    "checkpoints": [
+     {
+      "as_of": "2026-06-30",
+      "name": "june",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       },
+       {
+        "loan": "phone",
+        "year": 2026
+       }
+      ]
+     }
+    ],
+    "date": "2026-06-30",
+    "do": "observe",
+    "owed": "291500.00"
+   },
+   {
+    "do": "correct",
+    "journal": "H5",
+    "replacement": {
+     "cats": {
+      "Mortgage Interest": "1069.00",
+      "Property Tax": "250.00"
+     },
+     "date": "2026-06-15",
+     "lines": {
+      "A": "-1909.29",
+      "H": "590.29"
+     },
+     "name": "H5n",
+     "type": "loan_principal_repayment"
+    }
+   },
+   {
+    "checkpoints": [
+     {
+      "as_of": "2026-06-30",
+      "name": "corrected",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       },
+       {
+        "loan": "line",
+        "year": 2026
+       }
+      ]
+     }
+    ],
+    "do": "correct",
+    "journal": "L2"
+   },
+   {
+    "checkpoints": [
+     {
+      "as_of": "2026-08-20",
+      "name": "renewed",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       },
+       {
+        "loan": "home",
+        "year": 2031
+       }
+      ]
+     },
+     {
+      "as_of": "2026-08-14",
+      "name": "before_renewal",
+      "schedules": []
+     }
+    ],
+    "do": "contract",
+    "loan": "home",
+    "terms": {
+     "amortization_months": 293,
+     "compounding": "half_yearly",
+     "effective_from": "2026-08-15",
+     "frequency": "accelerated_biweekly",
+     "interest_category": "Mortgage Interest",
+     "method": "level_payment",
+     "principal": "293000.00",
+     "rates": [
+      {
+       "annual_rate": "0.0399",
+       "from": "2026-08-15"
+      }
+     ],
+     "tax_per_payment": "0.00",
+     "term_end": "2031-08-15"
+    }
+   },
+   {
+    "amount": "900.00",
+    "by": "ai",
+    "cash": "A",
+    "date": "2026-08-28",
+    "do": "pay",
+    "loan": "home",
+    "name": "H9"
+   },
+   {
+    "do": "contract",
+    "loan": "home",
+    "terms": {
+     "amortization_months": 293,
+     "compounding": "half_yearly",
+     "effective_from": "2026-08-15",
+     "frequency": "accelerated_biweekly",
+     "interest_category": "Mortgage Interest",
+     "method": "level_payment",
+     "payment": "650.00",
+     "principal": "293000.00",
+     "rates": [
+      {
+       "annual_rate": "0.0399",
+       "from": "2026-08-15"
+      }
+     ],
+     "tax_per_payment": "0.00",
+     "term_end": "2031-08-15"
+    }
+   },
+   {
+    "do": "withdraw",
+    "effective_from": "2026-02-01",
+    "loan": "car"
+   },
+   {
+    "amount": "23000.00",
+    "by": "owner",
+    "cash": "A",
+    "checkpoints": [
+     {
+      "as_of": "2026-10-05",
+      "name": "end",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       },
+       {
+        "loan": "line",
+        "year": 2026
+       }
+      ]
+     },
+     {
+      "as_of": "2026-05-01",
+      "name": "backdated",
+      "schedules": [
+       {
+        "loan": "home",
+        "year": 2026
+       }
+      ]
+     }
+    ],
+    "date": "2026-09-15",
+    "do": "pay",
+    "loan": "line",
+    "name": "Lx",
+    "principal_only": true
+   }
+  ]
+ }
+}

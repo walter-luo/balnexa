@@ -83,7 +83,13 @@
   "cmd_withdraw_owner_authorization": "Owner, in the app only: withdraw an available authorization (auth_id) with a reason",
   "cmd_set_category_tax_tag": "Set or remove (null) the tax tag of an expense category; its spending then shows under that tag in the annual tax summary (RP-17) of every year (PWA only)",
   "cmd_set_transaction_taxpayer": "Assign a transaction with spending to the person it counts for in the annual tax summary (RP-17), or go back to the account's owner (null) (PWA only)",
-  "q_transaction_taxpayer": "For whom a transaction counts in the annual tax summary and why (assigned, account owner or unassigned), its tax tags, and the household's persons (PWA only)"
+  "q_transaction_taxpayer": "For whom a transaction counts in the annual tax summary and why (assigned, account owner or unassigned), its tax tags, and the household's persons (PWA only)",
+  "cmd_record_loan_contract": "In the app only: record the lender's contract of a loan the household owes, from a day on: kind of repayment, compounding, frequency, amortization, end of the term, rates by date, the lender's own payment, property tax with the payment and the categories of interest and tax. A renewal is a second contract from a later day; the same day recorded again replaces it. Nothing is posted (PWA only)",
+  "cmd_record_property": "In the app only: record a property on an account for other assets, or change it: name, city, region, country (never a street address), kind of building, its uses by date, land cost and a sale. Posts nothing (PWA only)",
+  "cmd_record_property_value": "In the app only: record, replace or remove the value of a property on a day, with its source (appraisal, municipal assessment or own estimate). From its day on the property counts in net worth at this value (PWA only)",
+  "cmd_record_property_cost": "In the app only: record, change or remove one cost of a property: purchase price, closing cost or improvement. Posts nothing (PWA only)",
+  "cmd_link_property_loan": "In the app only: link a loan the household owes to a property, or remove the link (PWA only)",
+  "cmd_set_transaction_property": "In the app only: assign a transaction with income or spending to a property for its rental result, or remove the assignment (PWA only)"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -112,7 +118,8 @@
   "cmd_draft_validate": "draft_confirm",
   "q_draft_get_for_confirmation": "draft_confirm",
   "cmd_draft_withdraw": "status",
-  "cmd_draft_statement": "draft_confirm"
+  "cmd_draft_statement": "draft_confirm",
+  "cmd_draft_loan_payment": "draft_confirm"
  },
  "note_ui_cards": "AIH-4 (UA V1.2 §12.3; AIH §8): MCP tools whose result the host renders with the one MCP App resource ui://balnexa/cards/v1, by card profile. Display only: the card opens the sealed PWA link and never calls a tool (in-card approval off, OD-40).",
  "schemas": {
@@ -8416,6 +8423,3118 @@
        "string",
        "null"
       ]
+     }
+    }
+   }
+  },
+  "q_loans": {
+   "description": "Loans and mortgages the connection sees: balance, contract, next payment, unrecorded due dates, end of the term and the lender's latest statement. Interest shown as next payment is calculated, not posted.",
+   "input": {
+    "type": "object",
+    "properties": {
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the figures (default: today)"
+     },
+     "ledger_version": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^-?[0-9]{1,18}$",
+      "description": "Read at this ledger version (replay); default: current"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "as_of",
+     "ledger_version",
+     "items",
+     "totals"
+    ],
+    "properties": {
+     "as_of": {
+      "type": "string",
+      "format": "date"
+     },
+     "ledger_version": {
+      "type": "integer",
+      "description": "Cite this ledger version with every figure"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "loan_id",
+        "account_currency_id",
+        "account_label",
+        "currency",
+        "side",
+        "status",
+        "balance_status",
+        "balance",
+        "opening_date",
+        "original_principal",
+        "start_date",
+        "can_change",
+        "can_record_contract",
+        "loan",
+        "simple",
+        "statement"
+       ],
+       "properties": {
+        "loan_id": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid",
+         "description": "Null for a loan account without a declared loan"
+        },
+        "account_currency_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "account_label": {
+         "type": "string"
+        },
+        "currency": {
+         "type": "string",
+         "pattern": "^[A-Z]{3}$"
+        },
+        "side": {
+         "type": "string",
+         "enum": [
+          "owed",
+          "lent"
+         ]
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "CONTRACT",
+          "SIMPLE",
+          "TERMS_UNVERIFIED"
+         ],
+         "description": "TERMS_UNVERIFIED: say so; it is never zero interest"
+        },
+        "balance_status": {
+         "type": "string",
+         "enum": [
+          "ok",
+          "NO_OPENING",
+          "BEFORE_OPENING"
+         ]
+        },
+        "balance": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+         "description": "Principal outstanding in the ledger; null when balance_status is not ok"
+        },
+        "opening_date": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date"
+        },
+        "original_principal": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "start_date": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date"
+        },
+        "can_change": {
+         "type": "boolean"
+        },
+        "can_record_contract": {
+         "type": "boolean"
+        },
+        "loan": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "required": [
+          "contract",
+          "annual_rate",
+          "next_payment",
+          "not_recorded",
+          "term_end",
+          "days_to_term_end",
+          "balance_at_term_end",
+          "payoff_date",
+          "projection",
+          "paid_in_year",
+          "markers"
+         ],
+         "properties": {
+          "contract": {
+           "type": "object",
+           "required": [
+            "effective_from",
+            "method",
+            "compounding",
+            "frequency",
+            "principal",
+            "amortization_months",
+            "term_end",
+            "payment",
+            "tax_per_payment",
+            "rates",
+            "payment_on_rate_change",
+            "interest_category_id",
+            "tax_category_id"
+           ],
+           "properties": {
+            "effective_from": {
+             "type": "string",
+             "format": "date"
+            },
+            "method": {
+             "type": "string",
+             "enum": [
+              "level_payment",
+              "equal_principal",
+              "interest_only_daily"
+             ]
+            },
+            "compounding": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "enum": [
+              "half_yearly",
+              "monthly",
+              null
+             ],
+             "description": "Null only for interest by the day"
+            },
+            "frequency": {
+             "type": "string",
+             "enum": [
+              "monthly",
+              "semimonthly",
+              "biweekly",
+              "weekly",
+              "accelerated_biweekly",
+              "accelerated_weekly"
+             ]
+            },
+            "principal": {
+             "type": "string",
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "amortization_months": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "term_end": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "date"
+            },
+            "payment": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+             "description": "The lender's own payment; null: calculated"
+            },
+            "tax_per_payment": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "rates": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "from",
+               "annual_rate"
+              ],
+              "properties": {
+               "from": {
+                "type": "string",
+                "format": "date"
+               },
+               "annual_rate": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                "description": "Fraction: 0.05 is 5%"
+               }
+              }
+             }
+            },
+            "payment_on_rate_change": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "enum": [
+              "keep",
+              "recalculate",
+              null
+             ]
+            },
+            "interest_category_id": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "uuid"
+            },
+            "tax_category_id": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "uuid"
+            }
+           }
+          },
+          "annual_rate": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+           "description": "Rate in force, as a fraction"
+          },
+          "next_payment": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "required": [
+            "due_date",
+            "annual_rate",
+            "interest",
+            "principal",
+            "tax",
+            "total"
+           ],
+           "properties": {
+            "due_date": {
+             "type": "string",
+             "format": "date"
+            },
+            "annual_rate": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "interest": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "principal": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "tax": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "total": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            }
+           },
+           "description": "The next payment as calculated from the contract; an estimate until it is posted"
+          },
+          "not_recorded": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "format": "date"
+           },
+           "description": "Due dates already passed without a recorded payment"
+          },
+          "term_end": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date"
+          },
+          "days_to_term_end": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          },
+          "balance_at_term_end": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "payoff_date": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date"
+          },
+          "projection": {
+           "type": "string",
+           "enum": [
+            "PAID_OFF",
+            "NOT_COMPUTED",
+            "INTEREST_ONLY",
+            "PAYMENT_TOO_LOW",
+            "OK"
+           ]
+          },
+          "paid_in_year": {
+           "type": "object",
+           "required": [
+            "year",
+            "interest",
+            "principal",
+            "tax"
+           ],
+           "properties": {
+            "year": {
+             "type": "integer"
+            },
+            "interest": {
+             "type": "string",
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "principal": {
+             "type": "string",
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "tax": {
+             "type": "string",
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            }
+           },
+           "description": "What the ledger shows as paid in the year of as_of"
+          },
+          "markers": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "PARTIAL_SCOPE"
+            ]
+           },
+           "description": "PARTIAL_SCOPE: the view does not cover everything, label the answer as partial"
+          }
+         },
+         "description": "The recorded contract and what follows from it; null when no contract is recorded: say the terms are unverified, never zero interest"
+        },
+        "simple": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "required": [
+          "principal_outstanding",
+          "interest_outstanding",
+          "outstanding_total",
+          "due_date"
+         ],
+         "properties": {
+          "principal_outstanding": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "interest_outstanding": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "outstanding_total": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "due_date": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date"
+          }
+         },
+         "description": "A loan with simple interest terms (private loan)"
+        },
+        "statement": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "required": [
+          "date",
+          "balance",
+          "ledger_balance",
+          "difference"
+         ],
+         "properties": {
+          "date": {
+           "type": "string",
+           "format": "date"
+          },
+          "balance": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "ledger_balance": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "difference": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+           "description": "Statement minus ledger; the lender's statement counts"
+          }
+         }
+        }
+       }
+      }
+     },
+     "totals": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "owed",
+        "lent"
+       ],
+       "properties": {
+        "owed": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "lent": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        }
+       }
+      },
+      "description": "Per currency, accounts with a known balance only"
+     }
+    }
+   }
+  },
+  "q_loan_schedule": {
+   "description": "Repayment schedule of one loan beside what the ledger shows as paid, by calendar year, with one year in detail.",
+   "input": {
+    "type": "object",
+    "required": [
+     "loan_id"
+    ],
+    "properties": {
+     "loan_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A declared loan"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the figures (default: today)"
+     },
+     "ledger_version": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^-?[0-9]{1,18}$",
+      "description": "Read at this ledger version (replay); default: current"
+     },
+     "detail_year": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^[0-9]{4}$",
+      "description": "Calendar year shown in detail (default: the year of as_of)"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "loan_id",
+     "currency",
+     "as_of",
+     "ledger_version",
+     "opening_date",
+     "status",
+     "loan",
+     "detail_year",
+     "contracts",
+     "by_year",
+     "rows"
+    ],
+    "properties": {
+     "loan_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date"
+     },
+     "ledger_version": {
+      "type": "integer",
+      "description": "Cite this ledger version with every figure"
+     },
+     "opening_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "CONTRACT",
+       "TERMS_UNVERIFIED"
+      ]
+     },
+     "loan": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "required": [
+       "contract",
+       "annual_rate",
+       "next_payment",
+       "not_recorded",
+       "term_end",
+       "days_to_term_end",
+       "balance_at_term_end",
+       "payoff_date",
+       "projection",
+       "paid_in_year",
+       "markers"
+      ],
+      "properties": {
+       "contract": {
+        "type": "object",
+        "required": [
+         "effective_from",
+         "method",
+         "compounding",
+         "frequency",
+         "principal",
+         "amortization_months",
+         "term_end",
+         "payment",
+         "tax_per_payment",
+         "rates",
+         "payment_on_rate_change",
+         "interest_category_id",
+         "tax_category_id"
+        ],
+        "properties": {
+         "effective_from": {
+          "type": "string",
+          "format": "date"
+         },
+         "method": {
+          "type": "string",
+          "enum": [
+           "level_payment",
+           "equal_principal",
+           "interest_only_daily"
+          ]
+         },
+         "compounding": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "half_yearly",
+           "monthly",
+           null
+          ],
+          "description": "Null only for interest by the day"
+         },
+         "frequency": {
+          "type": "string",
+          "enum": [
+           "monthly",
+           "semimonthly",
+           "biweekly",
+           "weekly",
+           "accelerated_biweekly",
+           "accelerated_weekly"
+          ]
+         },
+         "principal": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "amortization_months": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "term_end": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date"
+         },
+         "payment": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "description": "The lender's own payment; null: calculated"
+         },
+         "tax_per_payment": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "rates": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "from",
+            "annual_rate"
+           ],
+           "properties": {
+            "from": {
+             "type": "string",
+             "format": "date"
+            },
+            "annual_rate": {
+             "type": "string",
+             "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+             "description": "Fraction: 0.05 is 5%"
+            }
+           }
+          }
+         },
+         "payment_on_rate_change": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "keep",
+           "recalculate",
+           null
+          ]
+         },
+         "interest_category_id": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         },
+         "tax_category_id": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         }
+        }
+       },
+       "annual_rate": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "description": "Rate in force, as a fraction"
+       },
+       "next_payment": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "required": [
+         "due_date",
+         "annual_rate",
+         "interest",
+         "principal",
+         "tax",
+         "total"
+        ],
+        "properties": {
+         "due_date": {
+          "type": "string",
+          "format": "date"
+         },
+         "annual_rate": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "interest": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "principal": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "tax": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "total": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         }
+        },
+        "description": "The next payment as calculated from the contract; an estimate until it is posted"
+       },
+       "not_recorded": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "format": "date"
+        },
+        "description": "Due dates already passed without a recorded payment"
+       },
+       "term_end": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date"
+       },
+       "days_to_term_end": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "balance_at_term_end": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "payoff_date": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date"
+       },
+       "projection": {
+        "type": "string",
+        "enum": [
+         "PAID_OFF",
+         "NOT_COMPUTED",
+         "INTEREST_ONLY",
+         "PAYMENT_TOO_LOW",
+         "OK"
+        ]
+       },
+       "paid_in_year": {
+        "type": "object",
+        "required": [
+         "year",
+         "interest",
+         "principal",
+         "tax"
+        ],
+        "properties": {
+         "year": {
+          "type": "integer"
+         },
+         "interest": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "principal": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "tax": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         }
+        },
+        "description": "What the ledger shows as paid in the year of as_of"
+       },
+       "markers": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "PARTIAL_SCOPE"
+         ]
+        },
+        "description": "PARTIAL_SCOPE: the view does not cover everything, label the answer as partial"
+       }
+      },
+      "description": "The recorded contract and what follows from it; null when no contract is recorded: say the terms are unverified, never zero interest"
+     },
+     "detail_year": {
+      "type": "integer"
+     },
+     "contracts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "effective_from",
+        "method",
+        "compounding",
+        "frequency",
+        "principal",
+        "amortization_months",
+        "term_end",
+        "payment",
+        "tax_per_payment",
+        "rates",
+        "payment_on_rate_change",
+        "interest_category_id",
+        "tax_category_id",
+        "recorded_version"
+       ],
+       "properties": {
+        "effective_from": {
+         "type": "string",
+         "format": "date"
+        },
+        "method": {
+         "type": "string",
+         "enum": [
+          "level_payment",
+          "equal_principal",
+          "interest_only_daily"
+         ]
+        },
+        "compounding": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "enum": [
+          "half_yearly",
+          "monthly",
+          null
+         ],
+         "description": "Null only for interest by the day"
+        },
+        "frequency": {
+         "type": "string",
+         "enum": [
+          "monthly",
+          "semimonthly",
+          "biweekly",
+          "weekly",
+          "accelerated_biweekly",
+          "accelerated_weekly"
+         ]
+        },
+        "principal": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "amortization_months": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "term_end": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date"
+        },
+        "payment": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+         "description": "The lender's own payment; null: calculated"
+        },
+        "tax_per_payment": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "rates": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "from",
+           "annual_rate"
+          ],
+          "properties": {
+           "from": {
+            "type": "string",
+            "format": "date"
+           },
+           "annual_rate": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "description": "Fraction: 0.05 is 5%"
+           }
+          }
+         }
+        },
+        "payment_on_rate_change": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "enum": [
+          "keep",
+          "recalculate",
+          null
+         ]
+        },
+        "interest_category_id": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid"
+        },
+        "tax_category_id": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid"
+        },
+        "recorded_version": {
+         "type": "integer"
+        }
+       }
+      },
+      "description": "Every recorded contract; a renewal is a second one"
+     },
+     "by_year": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "year",
+        "planned_payments",
+        "planned_interest",
+        "planned_principal",
+        "planned_tax",
+        "planned_balance",
+        "paid_interest",
+        "paid_principal",
+        "paid_tax"
+       ],
+       "properties": {
+        "year": {
+         "type": "integer"
+        },
+        "planned_payments": {
+         "type": "integer"
+        },
+        "planned_interest": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "planned_principal": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "planned_tax": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "planned_balance": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "paid_interest": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "paid_principal": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "paid_tax": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        }
+       }
+      }
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "n",
+        "due_date",
+        "annual_rate",
+        "interest",
+        "principal",
+        "tax",
+        "total",
+        "balance",
+        "note",
+        "journal_id",
+        "paid_on",
+        "paid_interest",
+        "paid_principal",
+        "state"
+       ],
+       "properties": {
+        "n": {
+         "type": "integer"
+        },
+        "due_date": {
+         "type": "string",
+         "format": "date"
+        },
+        "annual_rate": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "interest": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "principal": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "tax": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "total": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "balance": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "journal_id": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid"
+        },
+        "paid_on": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date"
+        },
+        "paid_interest": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "paid_principal": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "state": {
+         "type": "string",
+         "enum": [
+          "RECORDED",
+          "BEFORE_OPENING",
+          "NOT_RECORDED",
+          "PLANNED"
+         ]
+        }
+       }
+      },
+      "description": "The payments due in detail_year"
+     }
+    }
+   }
+  },
+  "q_loan_calculate": {
+   "description": "Loan calculator: repayment schedule, total interest, extra payments, renewal at another rate and an estimate for ending early, from terms you pass in. Reads no household data and changes nothing; every figure is an estimate.",
+   "input": {
+    "type": "object",
+    "required": [
+     "currency",
+     "principal",
+     "effective_from",
+     "method",
+     "frequency",
+     "rates"
+    ],
+    "properties": {
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "principal": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Amount borrowed or still owed"
+     },
+     "effective_from": {
+      "type": "string",
+      "format": "date",
+      "description": "Day the interest starts; the first payment follows one period later"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "level_payment",
+       "equal_principal",
+       "interest_only_daily"
+      ],
+      "description": "level_payment: the same payment; equal_principal: the same principal; interest_only_daily: interest by the day"
+     },
+     "compounding": {
+      "type": "string",
+      "enum": [
+       "half_yearly",
+       "monthly"
+      ],
+      "description": "From the contract, never assumed; Canadian fixed-rate mortgages are usually half_yearly. Leave out for interest_only_daily"
+     },
+     "frequency": {
+      "type": "string",
+      "enum": [
+       "monthly",
+       "semimonthly",
+       "biweekly",
+       "weekly",
+       "accelerated_biweekly",
+       "accelerated_weekly"
+      ]
+     },
+     "amortization_months": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^[1-9][0-9]{0,2}$",
+      "description": "Up to 600; leave out for interest_only_daily"
+     },
+     "term_end": {
+      "type": "string",
+      "format": "date",
+      "description": "End of the lender's term, if any"
+     },
+     "payment": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "The lender's own payment, if it differs from the calculated one"
+     },
+     "tax_per_payment": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Property tax collected with each payment"
+     },
+     "rates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 60,
+      "items": {
+       "type": "object",
+       "required": [
+        "from",
+        "annual_rate"
+       ],
+       "properties": {
+        "from": {
+         "type": "string",
+         "format": "date"
+        },
+        "annual_rate": {
+         "type": "string",
+         "pattern": "^0(\\.[0-9]{1,8})?$",
+         "description": "Fraction: 0.05 is 5%"
+        }
+       }
+      },
+      "description": "Annual rates by date, the first from effective_from or earlier"
+     },
+     "payment_on_rate_change": {
+      "type": "string",
+      "enum": [
+       "keep",
+       "recalculate"
+      ],
+      "description": "Needed with more than one rate and level payments"
+     },
+     "extra_each": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Extra principal with every payment"
+     },
+     "extra_yearly": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Extra principal once a year"
+     },
+     "lump_sum": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "One extra payment"
+     },
+     "lump_sum_date": {
+      "type": "string",
+      "format": "date"
+     },
+     "renewal_rate": {
+      "type": "string",
+      "pattern": "^0(\\.[0-9]{1,8})?$",
+      "description": "Rate after term_end, as a fraction"
+     },
+     "ending_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Ends the loan on this day, before term_end"
+     },
+     "balance": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Balance on ending_date, if known"
+     },
+     "comparison_rate": {
+      "type": "string",
+      "pattern": "^0(\\.[0-9]{1,8})?$",
+      "description": "The lender's rate for the rest of the term, for the rate difference"
+     },
+     "detail_year": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^[0-9]{4}$",
+      "description": "Calendar year shown in detail (default: the year of as_of)"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "currency",
+     "estimate",
+     "plan",
+     "without_extra",
+     "interest_saved",
+     "payments_saved",
+     "balance_at_term_end",
+     "renewal",
+     "early_ending",
+     "by_year",
+     "detail_year",
+     "rows"
+    ],
+    "properties": {
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "estimate": {
+      "type": "boolean",
+      "description": "Always true: say it is an estimate"
+     },
+     "plan": {
+      "type": "object",
+      "required": [
+       "status",
+       "regular_payment",
+       "first_payment",
+       "payments",
+       "payoff_date",
+       "total_interest",
+       "total_principal",
+       "total_tax"
+      ],
+      "properties": {
+       "status": {
+        "type": "string",
+        "enum": [
+         "OK",
+         "INTEREST_ONLY",
+         "PAYMENT_TOO_LOW"
+        ]
+       },
+       "regular_payment": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "first_payment": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "payments": {
+        "type": "integer"
+       },
+       "payoff_date": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date"
+       },
+       "total_interest": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "total_principal": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "total_tax": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       }
+      }
+     },
+     "without_extra": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "required": [
+       "status",
+       "regular_payment",
+       "first_payment",
+       "payments",
+       "payoff_date",
+       "total_interest",
+       "total_principal",
+       "total_tax"
+      ],
+      "properties": {
+       "status": {
+        "type": "string",
+        "enum": [
+         "OK",
+         "INTEREST_ONLY",
+         "PAYMENT_TOO_LOW"
+        ]
+       },
+       "regular_payment": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "first_payment": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "payments": {
+        "type": "integer"
+       },
+       "payoff_date": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date"
+       },
+       "total_interest": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "total_principal": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "total_tax": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       }
+      },
+      "description": "The same loan without the extra payments"
+     },
+     "interest_saved": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "payments_saved": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "balance_at_term_end": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "renewal": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "required": [
+       "annual_rate",
+       "balance",
+       "remaining_payments",
+       "regular_payment"
+      ],
+      "properties": {
+       "annual_rate": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "balance": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "remaining_payments": {
+        "type": "integer"
+       },
+       "regular_payment": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       }
+      }
+     },
+     "early_ending": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "required": [
+       "date",
+       "balance",
+       "months_left",
+       "annual_rate",
+       "three_months_interest",
+       "comparison_rate",
+       "rate_difference",
+       "estimate",
+       "rule"
+      ],
+      "properties": {
+       "date": {
+        "type": "string",
+        "format": "date"
+       },
+       "balance": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "months_left": {
+        "type": "integer"
+       },
+       "annual_rate": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "three_months_interest": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "comparison_rate": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "rate_difference": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "estimate": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "rule": {
+        "type": "string"
+       }
+      },
+      "description": "Estimate only; the lender's own figure decides"
+     },
+     "by_year": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "year",
+        "payments",
+        "interest",
+        "principal",
+        "extra",
+        "tax",
+        "closing_balance"
+       ],
+       "properties": {
+        "year": {
+         "type": "integer"
+        },
+        "payments": {
+         "type": "integer"
+        },
+        "interest": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "principal": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "extra": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "tax": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "closing_balance": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        }
+       }
+      }
+     },
+     "detail_year": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "n",
+        "due_date",
+        "annual_rate",
+        "interest",
+        "principal",
+        "extra",
+        "tax",
+        "total",
+        "balance"
+       ],
+       "properties": {
+        "n": {
+         "type": "integer"
+        },
+        "due_date": {
+         "type": "string",
+         "format": "date"
+        },
+        "annual_rate": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "interest": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "principal": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "extra": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "tax": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "total": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "balance": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "cmd_draft_loan_payment": {
+   "description": "Propose a payment of a loan the household owes, split into interest, principal and property tax. Give the lender's interest from the statement when there is one; otherwise it is calculated from the recorded contract. Nothing is posted until it is approved in the Balnexa app, and no money is moved.",
+   "input": {
+    "type": "object",
+    "required": [
+     "loan_id",
+     "cash_account_currency_id",
+     "payment_date",
+     "amount"
+    ],
+    "properties": {
+     "loan_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A declared loan the household owes"
+     },
+     "cash_account_currency_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The account the payment left"
+     },
+     "payment_date": {
+      "type": "string",
+      "format": "date"
+     },
+     "amount": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "The whole payment as it left the account"
+     },
+     "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "The due date it pays (default: the nearest one)"
+     },
+     "interest": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Interest from the lender's statement"
+     },
+     "tax": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "pattern": "^[0-9]{1,14}(\\.[0-9]{1,8})?$",
+      "description": "Property tax collected with the payment"
+     },
+     "principal_only": {
+      "type": "boolean",
+      "description": "An extra payment of principal only"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Short description; no account, card or government ID numbers"
+     },
+     "source_fingerprint": {
+      "type": "string",
+      "maxLength": 128
+     },
+     "evidence_sha256": {
+      "type": "string",
+      "description": "SHA-256 of the statement"
+     },
+     "evidence_file_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "plan_id",
+     "plan_hash",
+     "scope_digest",
+     "kind",
+     "frozen_at_version",
+     "hold_reasons",
+     "validation_result",
+     "replayed",
+     "loan_id",
+     "due_date",
+     "currency",
+     "amount",
+     "interest",
+     "principal",
+     "tax",
+     "extra_principal",
+     "balance_before",
+     "balance_after",
+     "interest_source"
+    ],
+    "properties": {
+     "plan_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The draft (posting plan)"
+     },
+     "plan_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32,128}$",
+      "description": "Hash of this exact version; the approval in the Balnexa app binds to it"
+     },
+     "scope_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32,128}$",
+      "description": "Digest of the draft's scope (account-currency, date range, evidence)"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "ai_draft",
+       "member_draft"
+      ],
+      "description": "ai_draft when an AI host created it"
+     },
+     "frozen_at_version": {
+      "type": "integer",
+      "description": "Ledger version the draft was validated against"
+     },
+     "hold_reasons": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Why the draft cannot be approved yet; empty when none"
+     },
+     "validation_result": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Validation checks V-01…V-10: 'ok', 'n/a' or 'HOLD:<reason>'"
+     },
+     "replayed": {
+      "type": "boolean",
+      "description": "True when this answer replays an earlier call with the same idempotency key"
+     },
+     "loan_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "due_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "amount": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "interest": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "principal": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "tax": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "extra_principal": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "balance_before": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+     },
+     "balance_after": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+      "description": "After approval and posting"
+     },
+     "interest_source": {
+      "type": "string",
+      "enum": [
+       "NONE",
+       "LENDER",
+       "CALCULATED"
+      ],
+      "description": "CALCULATED: from the recorded contract; say it is not the lender's own figure"
+     }
+    }
+   }
+  },
+  "q_properties": {
+   "description": "Homes, rental properties and land the connection sees: latest value, cost, loans on them and the part owned. No street address is kept.",
+   "input": {
+    "type": "object",
+    "properties": {
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the figures (default: today)"
+     },
+     "ledger_version": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^-?[0-9]{1,18}$",
+      "description": "Read at this ledger version (replay); default: current"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "as_of",
+     "ledger_version",
+     "items",
+     "totals",
+     "accounts_without_record"
+    ],
+    "properties": {
+     "as_of": {
+      "type": "string",
+      "format": "date"
+     },
+     "ledger_version": {
+      "type": "integer",
+      "description": "Cite this ledger version with every figure"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "property_id",
+        "account_currency_id",
+        "account_label",
+        "currency",
+        "name",
+        "city",
+        "region",
+        "country",
+        "building",
+        "use",
+        "sale",
+        "value",
+        "counts_at",
+        "counted",
+        "book_status",
+        "book",
+        "recorded_cost",
+        "cost_difference",
+        "change",
+        "change_against",
+        "loans",
+        "owed",
+        "owned",
+        "owned_percent",
+        "markers",
+        "can_change"
+       ],
+       "properties": {
+        "property_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "account_currency_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "account_label": {
+         "type": "string"
+        },
+        "currency": {
+         "type": "string",
+         "pattern": "^[A-Z]{3}$"
+        },
+        "name": {
+         "type": "string"
+        },
+        "city": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "region": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "country": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "building": {
+         "type": "string",
+         "enum": [
+          "detached",
+          "semi_detached",
+          "townhouse",
+          "condominium",
+          "multi_unit",
+          "land",
+          "other"
+         ]
+        },
+        "use": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "enum": [
+          "home",
+          "rental",
+          "second_home",
+          "land",
+          null
+         ]
+        },
+        "sale": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "required": [
+          "date",
+          "price"
+         ],
+         "properties": {
+          "date": {
+           "type": "string",
+           "format": "date"
+          },
+          "price": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+         }
+        },
+        "value": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "required": [
+          "amount",
+          "valued_on",
+          "source"
+         ],
+         "properties": {
+          "amount": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "valued_on": {
+           "type": "string",
+           "format": "date"
+          },
+          "source": {
+           "type": "string",
+           "enum": [
+            "appraisal",
+            "municipal_assessment",
+            "own_estimate"
+           ],
+           "description": "own_estimate: say it is the owner's estimate"
+          }
+         },
+         "description": "The latest recorded value at the date"
+        },
+        "counts_at": {
+         "type": "string",
+         "enum": [
+          "SOLD",
+          "VALUE",
+          "COST",
+          "UNKNOWN"
+         ],
+         "description": "How the property counts in net worth: at its latest value, else at book cost"
+        },
+        "counted": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "book_status": {
+         "type": "string",
+         "enum": [
+          "ok",
+          "NO_OPENING",
+          "BEFORE_OPENING"
+         ]
+        },
+        "book": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+         "description": "Balance of the property's ledger account"
+        },
+        "recorded_cost": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "cost_difference": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "change": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "change_against": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "enum": [
+          "RECORDED_COST",
+          "BOOK",
+          null
+         ]
+        },
+        "loans": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "loan_id",
+           "account_currency_id",
+           "account_label",
+           "start_date",
+           "balance_status",
+           "balance"
+          ],
+          "properties": {
+           "loan_id": {
+            "type": "string",
+            "format": "uuid"
+           },
+           "account_currency_id": {
+            "type": "string",
+            "format": "uuid"
+           },
+           "account_label": {
+            "type": "string"
+           },
+           "start_date": {
+            "type": "string",
+            "format": "date"
+           },
+           "balance_status": {
+            "type": "string",
+            "enum": [
+             "ok",
+             "NO_OPENING",
+             "BEFORE_OPENING"
+            ]
+           },
+           "balance": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+           }
+          }
+         }
+        },
+        "owed": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "owned": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+         "description": "Counted value less the loans on it"
+        },
+        "owned_percent": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "markers": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "enum": [
+           "PARTIAL_SCOPE",
+           "LOAN_BALANCE_UNKNOWN",
+           "BOOK_UNKNOWN",
+           "BOOK_AFTER_SALE"
+          ]
+         },
+         "description": "PARTIAL_SCOPE: the view does not cover everything, label the answer as partial"
+        },
+        "can_change": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "totals": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "counted",
+        "owed",
+        "owned",
+        "partial"
+       ],
+       "properties": {
+        "counted": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "owed": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "owned": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "partial": {
+         "type": "boolean"
+        }
+       }
+      },
+      "description": "Per currency, without sold properties"
+     },
+     "accounts_without_record": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "account_currency_id",
+        "account_label",
+        "currency",
+        "can_change"
+       ],
+       "properties": {
+        "account_currency_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "account_label": {
+         "type": "string"
+        },
+        "currency": {
+         "type": "string",
+         "pattern": "^[A-Z]{3}$"
+        },
+        "can_change": {
+         "type": "boolean"
+        }
+       }
+      },
+      "description": "Accounts for other assets that have no property record"
+     }
+    }
+   }
+  },
+  "q_property": {
+   "description": "One property: values, costs, loans, owners' shares, rental result by calendar year and its transactions in one year. The rental result is not a tax calculation.",
+   "input": {
+    "type": "object",
+    "required": [
+     "property_id"
+    ],
+    "properties": {
+     "property_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A property from fin.property.list"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the figures (default: today)"
+     },
+     "ledger_version": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^-?[0-9]{1,18}$",
+      "description": "Read at this ledger version (replay); default: current"
+     },
+     "detail_year": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "pattern": "^[0-9]{4}$",
+      "description": "Calendar year shown in detail (default: the year of as_of)"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "as_of",
+     "ledger_version",
+     "detail_year",
+     "property",
+     "owners",
+     "values",
+     "costs",
+     "rental",
+     "transactions"
+    ],
+    "properties": {
+     "as_of": {
+      "type": "string",
+      "format": "date"
+     },
+     "ledger_version": {
+      "type": "integer",
+      "description": "Cite this ledger version with every figure"
+     },
+     "detail_year": {
+      "type": "integer"
+     },
+     "property": {
+      "type": "object",
+      "required": [
+       "property_id",
+       "account_currency_id",
+       "account_label",
+       "currency",
+       "name",
+       "city",
+       "region",
+       "country",
+       "building",
+       "use",
+       "sale",
+       "value",
+       "counts_at",
+       "counted",
+       "book_status",
+       "book",
+       "recorded_cost",
+       "cost_difference",
+       "change",
+       "change_against",
+       "loans",
+       "owed",
+       "owned",
+       "owned_percent",
+       "markers",
+       "can_change",
+       "uses",
+       "land_cost"
+      ],
+      "properties": {
+       "property_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "account_currency_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "account_label": {
+        "type": "string"
+       },
+       "currency": {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+       },
+       "name": {
+        "type": "string"
+       },
+       "city": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "region": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "country": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "building": {
+        "type": "string",
+        "enum": [
+         "detached",
+         "semi_detached",
+         "townhouse",
+         "condominium",
+         "multi_unit",
+         "land",
+         "other"
+        ]
+       },
+       "use": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "home",
+         "rental",
+         "second_home",
+         "land",
+         null
+        ]
+       },
+       "sale": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "required": [
+         "date",
+         "price"
+        ],
+        "properties": {
+         "date": {
+          "type": "string",
+          "format": "date"
+         },
+         "price": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         }
+        }
+       },
+       "value": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "required": [
+         "amount",
+         "valued_on",
+         "source"
+        ],
+        "properties": {
+         "amount": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         },
+         "valued_on": {
+          "type": "string",
+          "format": "date"
+         },
+         "source": {
+          "type": "string",
+          "enum": [
+           "appraisal",
+           "municipal_assessment",
+           "own_estimate"
+          ],
+          "description": "own_estimate: say it is the owner's estimate"
+         }
+        },
+        "description": "The latest recorded value at the date"
+       },
+       "counts_at": {
+        "type": "string",
+        "enum": [
+         "SOLD",
+         "VALUE",
+         "COST",
+         "UNKNOWN"
+        ],
+        "description": "How the property counts in net worth: at its latest value, else at book cost"
+       },
+       "counted": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "book_status": {
+        "type": "string",
+        "enum": [
+         "ok",
+         "NO_OPENING",
+         "BEFORE_OPENING"
+        ]
+       },
+       "book": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "description": "Balance of the property's ledger account"
+       },
+       "recorded_cost": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "cost_difference": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "change": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "change_against": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "RECORDED_COST",
+         "BOOK",
+         null
+        ]
+       },
+       "loans": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "loan_id",
+          "account_currency_id",
+          "account_label",
+          "start_date",
+          "balance_status",
+          "balance"
+         ],
+         "properties": {
+          "loan_id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "account_currency_id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "account_label": {
+           "type": "string"
+          },
+          "start_date": {
+           "type": "string",
+           "format": "date"
+          },
+          "balance_status": {
+           "type": "string",
+           "enum": [
+            "ok",
+            "NO_OPENING",
+            "BEFORE_OPENING"
+           ]
+          },
+          "balance": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+         }
+        }
+       },
+       "owed": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "owned": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "description": "Counted value less the loans on it"
+       },
+       "owned_percent": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       },
+       "markers": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "PARTIAL_SCOPE",
+          "LOAN_BALANCE_UNKNOWN",
+          "BOOK_UNKNOWN",
+          "BOOK_AFTER_SALE"
+         ]
+        },
+        "description": "PARTIAL_SCOPE: the view does not cover everything, label the answer as partial"
+       },
+       "can_change": {
+        "type": "boolean"
+       },
+       "uses": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "from",
+          "use"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date"
+          },
+          "use": {
+           "type": "string",
+           "enum": [
+            "home",
+            "rental",
+            "second_home",
+            "land"
+           ]
+          }
+         }
+        }
+       },
+       "land_cost": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+       }
+      }
+     },
+     "owners": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "party_id",
+        "name",
+        "share",
+        "counted",
+        "owed",
+        "owned"
+       ],
+       "properties": {
+        "party_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "name": {
+         "type": "string"
+        },
+        "share": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+         "description": "Percent"
+        },
+        "counted": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "owed": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "owned": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        }
+       }
+      }
+     },
+     "values": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "valued_on",
+        "source",
+        "amount",
+        "note"
+       ],
+       "properties": {
+        "valued_on": {
+         "type": "string",
+         "format": "date"
+        },
+        "source": {
+         "type": "string",
+         "enum": [
+          "appraisal",
+          "municipal_assessment",
+          "own_estimate"
+         ]
+        },
+        "amount": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
+     },
+     "costs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "cost_id",
+        "kind",
+        "spent_on",
+        "amount",
+        "description"
+       ],
+       "properties": {
+        "cost_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "purchase_price",
+          "closing_cost",
+          "improvement"
+         ]
+        },
+        "spent_on": {
+         "type": "string",
+         "format": "date"
+        },
+        "amount": {
+         "type": "string",
+         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        },
+        "description": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
+     },
+     "rental": {
+      "type": "object",
+      "required": [
+       "years",
+       "partial",
+       "basis"
+      ],
+      "properties": {
+       "years": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "year",
+          "currency",
+          "income",
+          "costs",
+          "loan_interest",
+          "result",
+          "days",
+          "categories"
+         ],
+         "properties": {
+          "year": {
+           "type": "integer"
+          },
+          "currency": {
+           "type": "string",
+           "pattern": "^[A-Z]{3}$"
+          },
+          "income": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "costs": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "loan_interest": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "result": {
+           "type": "string",
+           "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "days": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "integer"
+           },
+           "description": "Days per use in the year"
+          },
+          "categories": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "part",
+             "category_id",
+             "name_en",
+             "name_zh",
+             "amount"
+            ],
+            "properties": {
+             "part": {
+              "type": "string",
+              "enum": [
+               "income",
+               "costs",
+               "loan_interest"
+              ]
+             },
+             "category_id": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "name_en": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "name_zh": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "amount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "partial": {
+        "type": "boolean",
+        "description": "True: some entries are not visible, label the answer as partial"
+       },
+       "basis": {
+        "type": "string"
+       }
+      }
+     },
+     "transactions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "journal_id",
+        "date",
+        "description",
+        "basis",
+        "amounts"
+       ],
+       "properties": {
+        "journal_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "date": {
+         "type": "string",
+         "format": "date"
+        },
+        "description": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "basis": {
+         "type": "string",
+         "enum": [
+          "ASSIGNED",
+          "LOAN"
+         ]
+        },
+        "amounts": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+         }
+        }
+       }
+      }
      }
     }
    }
