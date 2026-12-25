@@ -658,19 +658,19 @@
   {
    "file": "9112_v2_members.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "e783c938a54fc3101ab8e24ec654e77b1efd79cf83df030241f8bbafd2ac3dcf",
+   "sha256": "bbce5739f45bf5e36a7648e32f9a72a0ef4e3b760e620d7155df34ea3cced7ff",
    "version": "9112"
   },
   {
    "file": "9113_v2_ai_link_person_view.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "30a0f41d1453c93b22ef1f3484555aa7cd4830b2f886de6ee721d42f6c15d311",
+   "sha256": "5dacdbd3035fbbc69682c0eef36e26f1f620130017e28b58249a0c917bf2eed1",
    "version": "9113"
   },
   {
    "file": "9114_v2_member_own_records.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "cbf36bdbbc4a5edd0db40d0480475e8bc4a8dc25c954d4762c4b87aac683f2e2",
+   "sha256": "b3714fb5552c4e395dbc087fd641d1f9cb102262026bc7fc22ca85d2b8f8fa45",
    "version": "9114"
   }
  ],

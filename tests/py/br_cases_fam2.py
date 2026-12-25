@@ -87,7 +87,10 @@ def s40_gmail(server, fx, exp):
         t("other account, same address", NEVER, word(W.sign("g-thief", "test.member.one@gmail.com")))
         t("address twice", "GMAIL_IN_USE", refused(W.define, "Test Member Two", "testmemberone@gmail.com")[1])
         # an account that is a member already does not take a second entry
-        W.define("Test Member Two", "two.test@gmail.com")
+        # nine digits that pass the check digit of a SIN: it is an address, so it is accepted, and it is stored in the entry only
+        W.define("Test Member Two", "two" + "0464" + "54286" + "@gmail.com")
+        two = [m for m in H.q(H.owner, "members")["members"] if m["display_name"] == "Test Member Two"][0]
+        H.cmd(H.owner, "member_invite", member_id=two["member_id"], action="renew", gmail="two.test@gmail.com")
         t("a member's account and another entry", [one["member_id"], "invited"], [
             H.q(W.sign("g-one", "two.test@gmail.com"), "whoami")["member_id"],
             next(x["state"] for x in H.q(H.owner, "members")["members"] if x["display_name"] == "Test Member Two")])

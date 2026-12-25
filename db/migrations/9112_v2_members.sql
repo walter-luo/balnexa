@@ -5,7 +5,7 @@
 -- number (sub), which alone identifies the member afterwards. The Owner renews or cancels the entry. Standard (Canada) limits what
 -- a member opens or is recorded to hold; changing the type deletes nothing. The address is kept in bnx.member_invite only: no audit
 -- subject, no receipt and no error text carries it.
--- NEW member.account_type, ai_host, ai_note; member_invite; gmail_key, account_type_allows, member_invite_open, member_accept;
+-- NEW member.account_type, ai_host, ai_note; member_invite; gmail_key, gmail_blanked, account_type_allows, member_invite_open, member_accept;
 --     cmd_define_member, cmd_change_member, cmd_member_invite, q_members
 -- MODIFY (create or replace; changed lines are marked 9112)
 --   authn_begin_session, cmd_set_member_state, cmd_create_account, cmd_record_ownership, cmd_propose_account_from_statement
@@ -51,6 +51,13 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select not exists (select 1 from bnx.member m where m.id = p_member and m.account_type = 'standard')
       or (coalesce(p_region, 'UNKNOWN') in ('CA', 'NONE') and p_currencies <@ array['CAD']) $$;
 
+-- the command as the idempotency check and its guards see it: the address stands as its digest, so it is kept nowhere but in
+-- bnx.member_invite, and an address with nine digits in a row is not taken for a government number
+create or replace function bnx.gmail_blanked(p_cmd jsonb) returns jsonb
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select (p_cmd - 'gmail') || case when p_cmd->>'gmail' is null then '{}'::jsonb
+                                   else jsonb_build_object('gmail_sha256', encode(bnx.h(lower(btrim(p_cmd->>'gmail'))), 'hex')) end $$;
+
 -- opens the entry of an address: 14 days. The address itself goes into no audit subject and no error text
 create or replace function bnx.member_invite_open(p_member uuid, p_gmail text, p_by uuid) returns timestamptz
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
@@ -71,7 +78,7 @@ declare a bnx.actor := bnx.resolve_actor(cred); rc jsonb; m uuid := gen_random_u
         p record; x timestamptz; pid uuid;
 begin
   if bnx.require(a, 3) <> 'owner' then perform bnx.fail('FORBIDDEN_ROLE', 'P0403', 'the Owner defines family members'); end if;
-  rc := bnx.idem_begin(a, 'define_member', cmd); if rc is not null then return rc; end if;
+  rc := bnx.idem_begin(a, 'define_member', bnx.gmail_blanked(cmd)); if rc is not null then return rc; end if;
   if length(nm) not between 1 and 120 then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'display_name'); end if;
   if coalesce(cmd->>'account_type', '') not in ('standard', 'international') then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'account_type'); end if;
   if coalesce(cmd->>'ai_host', 'claude') not in ('claude', 'chatgpt') then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'ai_host'); end if;
@@ -94,7 +101,7 @@ begin
   else update bnx.party set member_id = m where id = pid; end if;
   x := bnx.member_invite_open(m, cmd->>'gmail', a.member_id);
   perform bnx.audit(a, 'define_member', jsonb_build_object('member_id', m, 'party_id', pid, 'account_type', cmd->>'account_type'), cmd - 'gmail' - 'ai_note', null);
-  return bnx.idem_end(a, 'define_member', cmd, jsonb_build_object('member_id', m, 'party_id', pid, 'state', 'invited', 'expires_at', x));
+  return bnx.idem_end(a, 'define_member', bnx.gmail_blanked(cmd), jsonb_build_object('member_id', m, 'party_id', pid, 'state', 'invited', 'expires_at', x));
 end $$;
 
 create or replace function bnx.cmd_change_member(cred jsonb, cmd jsonb) returns jsonb
@@ -127,7 +134,7 @@ language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare a bnx.actor := bnx.resolve_actor(cred); rc jsonb; m record; act text := cmd->>'action'; x timestamptz; g text;
 begin
   if bnx.require(a, 3) <> 'owner' then perform bnx.fail('FORBIDDEN_ROLE', 'P0403', 'the Owner invites family members'); end if;
-  rc := bnx.idem_begin(a, 'member_invite', cmd); if rc is not null then return rc; end if;
+  rc := bnx.idem_begin(a, 'member_invite', bnx.gmail_blanked(cmd)); if rc is not null then return rc; end if;
   if coalesce(act, '') not in ('renew', 'cancel') then perform bnx.fail('VALIDATION_FAILED', 'P0422', 'action'); end if;
   select * into m from bnx.member where id::text = cmd->>'member_id' for update;
   if not found then perform bnx.fail('NOT_FOUND', 'P0404'); end if;
@@ -143,7 +150,7 @@ begin
     perform bnx.grants_sync(null, null);
   end if;
   perform bnx.audit(a, 'member_invite', jsonb_build_object('member_id', m.id, 'action', act), cmd - 'gmail', null);
-  return bnx.idem_end(a, 'member_invite', cmd, jsonb_strip_nulls(jsonb_build_object('member_id', m.id,
+  return bnx.idem_end(a, 'member_invite', bnx.gmail_blanked(cmd), jsonb_strip_nulls(jsonb_build_object('member_id', m.id,
            'state', case act when 'renew' then 'invited' else 'cancelled' end, 'expires_at', x)));
 end $$;
 
