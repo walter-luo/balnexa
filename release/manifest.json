@@ -644,7 +644,7 @@
    "version": "9094"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-e7956d52c43a",
+ "pwa_shell": "bnx-shell-V2.0-R03-821411687e4b",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -996,7 +996,7 @@
    },
    {
     "path": "apps/pwa/public/app/app.css",
-    "sha256": "c9db2b64a6c4ac3f5408aad09941f3e33c590fa36df304b546b66cc6fd8a9d7b"
+    "sha256": "e07f44d10fe357127674efeed3928648bbd8afe0a8f5717db4eeaaa450c0dfde"
    },
    {
     "path": "apps/pwa/public/app/fonts/OFL-DM-Serif-Display.txt",
@@ -1032,15 +1032,15 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "9b99c62018c96331195bd01b6872407d83620bb828c5c55299dfc047519f2c4c"
+    "sha256": "896a7a4abd006f315ac16a84df974abe305d1f3e5323e56cadba448091a99673"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "8cf633611bb2eec0ae6db910b631176f2cc0a2187300d936d805a9072dd736b6"
+    "sha256": "5993b29d0f240cb46479dd6180378889f777d2913fad1d4627b5be13cf26b406"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
-    "sha256": "5ec2281061ab9870e0efd8a87daa502f2b54687fd3c7d63afa27579708ebf208"
+    "sha256": "8e391aefbcc3133d4c192936b0706525a6e6749a93da3cfffaf4b0d2731e3619"
    },
    {
     "path": "apps/pwa/public/app/img/accounts.webp",
@@ -1056,11 +1056,19 @@
    },
    {
     "path": "apps/pwa/public/app/img/apple-touch-icon.png",
-    "sha256": "e0317c8152ae8df0fce539abf0e1d79bd47d3ba0dc1138f66e92f2d7d8fb95bb"
+    "sha256": "d115727b3f7b250f2266bcf00469e975e38fb91bef75f0b3856757ca22cd4204"
    },
    {
     "path": "apps/pwa/public/app/img/home.webp",
     "sha256": "6f3474a5a0faa8320bd68652dc2ad73893d41404a29b2692fac8e5f6a33e2dab"
+   },
+   {
+    "path": "apps/pwa/public/app/img/icon-192.png",
+    "sha256": "5aae10cb39c04dcdbbf6514f272fc3f3634dce94bc9ddb5060e37a0c85547077"
+   },
+   {
+    "path": "apps/pwa/public/app/img/icon-512.png",
+    "sha256": "f77e59f4cb0995da22cd5cd1bf7be46a5b4a5ea85b8c536d858b11cdabb1b675"
    },
    {
     "path": "apps/pwa/public/app/img/menu.webp",
@@ -1088,11 +1096,11 @@
    },
    {
     "path": "apps/pwa/public/app/index.html",
-    "sha256": "4e98fee8efa7bb806d4ae6f75e7d381ff64c1b110cab5c2d9da7edfa1e883163"
+    "sha256": "b6301a0226da776a624a7082f82117fc2888c69acb893fd139518874dc15c9ce"
    },
    {
     "path": "apps/pwa/public/app/js/api.js",
-    "sha256": "65247f10dfeff55869beab91a5bf37b9920cabb969088d5c317e5ae7bde24fd1"
+    "sha256": "1a76af74ba9b85b4f4d6804547eeef19bee4cc6502cba57ecae7f5abd19135c7"
    },
    {
     "path": "apps/pwa/public/app/js/field_check.js",
@@ -1100,7 +1108,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/field_rules.js",
-    "sha256": "875c713f88eb8be87a4612ad6d4c796be1bffca4e6c86e10aed795e4d102c589"
+    "sha256": "b1941e8eb2a60f04de9faa6af1476726ca25a4098163c04ae5e2e41d6ff05791"
    },
    {
     "path": "apps/pwa/public/app/js/fields.js",
@@ -1112,15 +1120,19 @@
    },
    {
     "path": "apps/pwa/public/app/js/icons.js",
-    "sha256": "dc857eefe59ecb404669695262193a7a2b0d142a2b42df20462e59d4e101e408"
+    "sha256": "9f013adb1ff9d5c40cc6f9653774cd35a72bac308a38ef03882be7bd35edce1f"
    },
    {
     "path": "apps/pwa/public/app/js/main.js",
-    "sha256": "40365976aad88ac53aef65c041a75d2f0858ced13b98b546b5bdf77529429380"
+    "sha256": "ebce3832d842eed7e0bc60cc669fe1f5597f5c725b450d4c5a17e17def79ed28"
    },
    {
     "path": "apps/pwa/public/app/js/offline.js",
     "sha256": "57c13c869f88238325ae691c208775f2f853877ae03e8f9b0d32fa06f08b2eb0"
+   },
+   {
+    "path": "apps/pwa/public/app/js/parts.js",
+    "sha256": "6c7c24109c858ce589242785cf6e1df22f503e701cc87d542e3cfad558013724"
    },
    {
     "path": "apps/pwa/public/app/js/queue.js",
@@ -1135,12 +1147,20 @@
     "sha256": "8c4316a2485889d61596d3038a8d604296595dac99d699b5d32bb4203a6518ec"
    },
    {
+    "path": "apps/pwa/public/app/js/screens.js",
+    "sha256": "cbeaa122b296364c8414cccb09ab8c07fdfc30b11f6b5db133a10164ddc161c7"
+   },
+   {
+    "path": "apps/pwa/public/app/js/shell.js",
+    "sha256": "05fe8666c210d4a1f81f92ab1b1f303ba2cf7f12519a48a465d36249ebb13ee1"
+   },
+   {
     "path": "apps/pwa/public/app/manifest.webmanifest",
-    "sha256": "39f27b08685e1988ac620c9f8aa278cf74342a13226cf8ea2449b36c5b5817d4"
+    "sha256": "f640956ba08474c5e627dce55c9e5482d30aa1545c8061b50d30e02e198b1883"
    },
    {
     "path": "apps/pwa/public/app/manifest.zh-Hans.webmanifest",
-    "sha256": "2916f1b6b1ad637d4de88b17e6d23f57cadf1a44faf27432a4c1f686468757af"
+    "sha256": "bd87c40e89ce6c9e2c5f50673d0b743140afb30335a3affa7fb9259ea59e8383"
    },
    {
     "path": "apps/pwa/public/app/menu.json",
@@ -1148,7 +1168,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "afbb7023876f88912b240dc7632cac0a3a715abc2c9de3527de7687cf868b73a"
+    "sha256": "db8d7a2a0b1cd3f5ae919dc7c866f48687ee64aef7505aa88750d5410bd9f336"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1192,7 +1212,7 @@
    },
    {
     "path": "apps/worker/src/field_rules.js",
-    "sha256": "875c713f88eb8be87a4612ad6d4c796be1bffca4e6c86e10aed795e4d102c589"
+    "sha256": "b1941e8eb2a60f04de9faa6af1476726ca25a4098163c04ae5e2e41d6ff05791"
    },
    {
     "path": "apps/worker/src/http.js",
@@ -1313,7 +1333,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "8e7f1c11b945503ba0cb58d03a6436b1f04cb4eba9dcef6470e7b4ee8eb674f3"
+  "sha256": "3c7b43f1dbad9e64c5ef09e55adc92b303ebb1402020fd07b9fee8c159bd6453"
  },
  "worker": {
   "supports_schema": {
