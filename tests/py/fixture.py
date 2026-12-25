@@ -49,7 +49,7 @@ class Household:
         self.member = self.login("g-member")
         self.viewer = self.login("g-viewer")
         r = self.cmd(self.owner, "create_account", kind="bank_deposit", **self.inst("Synthetic Bank"), label="Joint chequing",
-                     currencies=["CAD", "USD"])
+                     currencies=["CAD", "USD"], visibility="household")     # 9111: without it a new account is the Owner's and its holders' only
         self.acc = r["account_id"]
         self.cad = next(x for x in r["account_currencies"] if x["currency"] == "CAD")
         self.usd = next(x for x in r["account_currencies"] if x["currency"] == "USD")

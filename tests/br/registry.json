@@ -1194,6 +1194,30 @@
     "tagged_spending",
     "upgrade_9089"
    ]
+  },
+  {
+   "id": "AT-BR-S40",
+   "title": "Family members see and change their own part only; access follows the recorded holder",
+   "br": [
+    "BR-0.3",
+    "BR-MEM-1",
+    "BR-MEM-2",
+    "BR-MEM-3",
+    "BR-MEM-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-FAM",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "classified",
+    "draft_both",
+    "holder_access",
+    "isolation",
+    "owner_only",
+    "self_grant"
+   ]
   }
  ]
 }
