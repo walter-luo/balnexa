@@ -25,6 +25,7 @@ import run_s4_core2 as C2
 import run_s4_core3 as C3
 import run_s4_core4 as C4
 from br_cases_wp12b import refused
+from fixture import new_key
 
 FUNCS = os.path.join(h.ROOT, "tests", "br", "member_functions.json")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -669,7 +670,7 @@ def s40_draft_both(server, fx, exp):
                     gate.wait()
                     try:
                         cx.execute("select bnx.cmd_approve_plan(%s::jsonb, %s::jsonb)", (json.dumps(W.cred[who]), json.dumps(
-                            {"idempotency_key": "tst-" + uuid.uuid4().hex, "plan_id": p["plan_id"], "plan_hash": p["plan_hash"], "scope_digest": p["scope_digest"]})))
+                            {"idempotency_key": new_key(), "plan_id": p["plan_id"], "plan_hash": p["plan_hash"], "scope_digest": p["scope_digest"]})))
                         res[who] = "ok"
                     except psycopg.Error as x:
                         res[who] = x.diag.message_primary
