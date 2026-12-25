@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.35"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -101,6 +101,9 @@ ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer si
                                             # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
                                             #       names only somebody else; several forms of a person that may overlap leave the
                                             #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
+                                            # 1.35: the individual view: each account by the person's share on the day, accounts
+                                            #       without a holder apart, the family once (AT-BR-S41); a tax document of no
+                                            #       account is shown to the person it belongs to (AT-BR-S19, BR-MEM-1)
 ZERO = Decimal("0")
 
 
@@ -2298,10 +2301,11 @@ def _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
 def _rp17(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
     tp = prm["taxpayer_party_id"]
     juris = flt.get("jurisdiction", "CA")
-    # a document of no account belongs to the taxpayer, not to an account a grant can cover: a partial view does not show it
+    # a document of no account belongs to the taxpayer: the Owner sees it, and so does the taxpayer. A member asks for their own
+    # person only (V2.3, BR-MEM-1), so every reader of this report is one of the two
     docs = [f"{d['doc_class']}|{d['issuer_name']}|{_m(D(d['amount']))}" for d in L.fx.get("tax_documents", [])
             if d["taxpayer"] == tp and d["tax_year"] == int(d1[:4]) and d.get("jurisdiction", "CA") == juris
-            and (d.get("account") in sc if d.get("account") else not prm["partial_view"])]
+            and (d.get("account") in sc if d.get("account") else True)]
     missing = sorted(f"LEDGER_INCOME|{L.fx['accounts'][a]['institution']}|Synthetic {a}"
                      for a in _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab)["slips"]) if juris == "CA" else []
     # BR-TAX-5 (1.30): tagged spending reads every account of the filters, whatever its tax allocation, so the completeness
@@ -3730,6 +3734,53 @@ def tax_tags(fixture):
                                     "persons": {j: list(b.person(j)) for j in sorted(b.journals)}}
     saved = {x["name"]: x["reasons"] for x in T["saved_reports"]}
     return {"checkpoints": cps, "saved_reports": saved, "default_tags": T["default_tags"], "tags": T["tags"]}
+
+
+
+# ---- BR-MEM-8 the individual view (AT-BR-S41) ----
+def person_view(fixture, day, reporting, own=False):
+    """What each person's own view shows on `day`: an account counts by the person's recorded share (the beneficial share where
+    one is recorded, else the legal one), an account with no holder on record stands apart and is not counted, and the family
+    counts every account once. own: as that person sees it, only accounts they are the recorded (legal) holder of, and nothing
+    about the family. Rounding (half even) happens on what is shown, never before adding up."""
+    from decimal import ROUND_HALF_EVEN
+    m = lambda x: f"{x.quantize(D('0.01'), ROUND_HALF_EVEN)}"  # noqa: E731
+    usd_cad = D(fixture["usd_cad"][day])
+    rate = {(c, c): D(1) for c in ("CAD", "USD")}
+    rate["USD", "CAD"], rate["CAD", "USD"] = usd_cad, (D(1) / usd_cad).quantize(Decimal(1).scaleb(-10), ROUND_HALF_EVEN)
+    bal = {n: D(x["opening"]) for n, x in fixture["accounts"].items()}
+    for t in fixture["transfers"]:
+        if t["date"] <= day:
+            bal[t["from"]] -= D(t["amount"])
+            bal[t["to"]] += D(t["amount"])
+
+    def shares(x):
+        last = {}
+        for h in x.get("holders", []):                         # a later record replaces the shares of the same kind
+            if h["from"] <= day:
+                last[h["kind"]] = h["shares"]
+        kind = "beneficial_owner" if "beneficial_owner" in last else "legal_owner"
+        return kind, {p: D(s) for p, s in last.get(kind, {}).items()}
+
+    fam, fam_rc, out = {}, ZERO, {}
+    for n, x in fixture["accounts"].items():
+        fam[x["currency"]] = fam.get(x["currency"], ZERO) + bal[n]
+        fam_rc += bal[n] * rate[x["currency"], reporting]
+    apart = sorted(n for n, x in fixture["accounts"].items() if not shares(x)[1])
+    for who in ("one", "two", "owner"):
+        acc, tot, tot_rc = {}, {}, ZERO
+        for n, x in fixture["accounts"].items():
+            kind, sh = shares(x)
+            if who not in sh or own and not any(who in h["shares"] for h in x["holders"] if h["kind"] == "legal_owner"):
+                continue
+            part = bal[n] * sh[who] / 100
+            conv = part * rate[x["currency"], reporting]
+            tot[x["currency"]] = tot.get(x["currency"], ZERO) + part
+            tot_rc += conv
+            acc[n] = [format(sh[who].normalize(), "f"), kind, len(sh) > 1, m(bal[n]), m(part), m(conv)]
+        out[who] = {"accounts": acc, "apart": [] if own else apart, "totals": {c: m(v) for c, v in tot.items()}, "total": m(tot_rc),
+                    "family": None if own else {"totals_by_currency": {c: m(v) for c, v in fam.items()}, "total_reporting": m(fam_rc)}}
+    return out
 
 
 

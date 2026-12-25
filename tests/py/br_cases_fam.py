@@ -184,6 +184,7 @@ def reads(W, ids):
         "q_fx_contexts": [{"base": "USD", "quote": "CAD", "date": "2024-06-30", "amount": "100.00"}], "q_fx_rate": [{"base": "USD", "quote": "CAD", "date": "2024-06-30"}],
         "q_institutions_search": [{"text": "Royal Bank", "lang": "en"}], "q_intake_batch": [{"batch_id": ids["batch"]}],
         "q_investment_maturities": [{"as_of": "2026-06-30"}], "q_investment_position": [{"account_currency_id": ac, "as_of": "2026-06-30"}],
+        "q_my_ai": [{}], "q_person_view": [{"as_of": "2026-06-30"}, {"as_of": "2026-06-30", "reporting_currency": "USD"}, {"as_of": "2026-06-30", "party_id": W.party["one"]}],
         "q_onboarding_job": [{"job_id": ids["job"]}], "q_oplog_entry_check": [{"entry": "Session synthetic (test)\nOperating events\nnone"}],
         "q_r28_loan_position": [{"loan_id": str(uuid.UUID(int=8)), "as_of": "2026-06-30"}], "q_reconciliation_coverage": both, "q_reconciliation_exceptions": both,
         "q_recurring_candidates": [d], "q_replay_snapshot": [{"snapshot_id": ids["snapshot"], "recompute": True}],
@@ -326,6 +327,7 @@ def others(W, server, s19):
         ss = H.cmd(bot, "ai_session_start", log_month="2026-12", log_revision_id="r1", log_export_sha256=digest("log" + mark))
         H.cmd(c, "fx_valuation_run", base="USD", quote="CAD", date="2026-01-30", amount="617.13", basis="reference")
         H.cmd(c, "create_party", kind="person", display_name=f"{mark} friend")
+        H.cmd(c, "set_my_ai", ai_host="chatgpt", ai_note=f"{mark} assistant")
         H.q(c, "f2_transactions", account_currency_id=a, date_from="2026-01-01", date_to="2026-12-31")
         H.q(c, "evidence_trace", journal_id=j)
         H.q(c, "transaction_taxpayer", journal_id=j)

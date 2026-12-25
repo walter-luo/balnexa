@@ -1211,12 +1211,34 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
+    "account_type",
     "classified",
     "draft_both",
+    "gmail",
     "holder_access",
     "isolation",
     "owner_only",
-    "self_grant"
+    "self_grant",
+    "suspension"
+   ]
+  },
+  {
+   "id": "AT-BR-S41",
+   "title": "Individual view by recorded share; each person's own AI link, or one AI for the instance",
+   "br": [
+    "BR-MEM-7",
+    "BR-MEM-8"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-FAM",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "ai_per_person",
+    "one_ai",
+    "person_view",
+    "transfer_sides"
    ]
   }
  ]
