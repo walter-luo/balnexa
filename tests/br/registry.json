@@ -1250,6 +1250,8 @@
     "gmail",
     "holder_access",
     "isolation",
+    "own_mail",
+    "own_tax",
     "owner_only",
     "self_grant",
     "suspension"
@@ -1269,6 +1271,7 @@
    "provider_case": null,
    "variants": [
     "ai_per_person",
+    "member_transfer",
     "one_ai",
     "person_view",
     "transfer_sides"
