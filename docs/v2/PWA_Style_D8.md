@@ -23,3 +23,7 @@ automated screenshot, contrast and touch-target tests check against them. Logo: 
 
 Base size 16 px, adjustable to 200 % with no clipped control; touch targets at least 44 px; text contrast at least
 4.5:1 on `--bg` and `--card`. Fonts are self-hosted in the PWA (no request to a font CDN at run time).
+
+On 2026-12-23 the Owner asked for pictures and icons, and on 2026-12-24 for a choice of styles in Settings: the paintings (default) or
+the plain dark green of Style B; two more places are kept for the next major version. Style B keeps its tokens; the paintings, the
+icons, the switch and their rules are in PWA_Pictures_and_Details.md. Text over a picture meets the same contrast, measured on the rendered screen (AT-BR-PIC).

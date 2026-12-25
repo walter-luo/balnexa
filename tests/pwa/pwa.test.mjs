@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { start, context, ROOT } from './harness.mjs';
 
-let S, B, owner, member, viewer, ac, ac2, groceries, salary;
+let S, B, owner, member, viewer, viewerId, ac, ac2, groceries, salary;
 const contexts = [];
 const aiContexts = [];                                          // AIH-1 consent contexts: allowed /oauth/authorize; not part of AT-NOAI-00
 const MONTH = '2026-02';
@@ -56,7 +56,7 @@ before(async () => {
   member = await S.login('g-member-d');
   const v = await S.cmd(owner, 'invite_member', { display_name: 'Viewer V', role: 'viewer', google_sub: 'g-viewer-v' });
   await S.cmd(owner, 'set_grant', { member_id: v.member_id, account_id: a.account_id, can_view: true, can_post: false });
-  viewer = await S.login('g-viewer-v');
+  viewer = await S.login('g-viewer-v'); viewerId = v.member_id;
 });
 
 after(async () => {
@@ -146,7 +146,7 @@ test('AT-NOAI-03 item 3: Quick Entry posts an expense and an income; reversal fr
   assert.deepEqual(groc.lines.filter((l) => l.account_currency_id).map((l) => l.amount), ['-42.5000']);
   // reversal
   await open(p, `activity?m=${MONTH}`);
-  await p.click(`tr.clickable:has-text("Synthetic groceries")`);
+  await p.click(`.tx-rows a:has-text("Synthetic groceries")`);
   await p.waitForSelector('main h1:has-text("Transaction")');
   await p.fill('#rv-reason', 'entered twice');
   await p.click('#tx-reverse button[type=submit]');
@@ -285,7 +285,7 @@ test('AT-NOAI-08 + AT-HX-01…08 item 8 handoff screens: prepare, privacy, mark 
   const p = await page(owner);
   // AT-HX-01 prepare from the transaction view
   await open(p, `activity?m=${MONTH}`);
-  await p.click(`tr.clickable:has-text("income")`);
+  await p.click(`.tx-rows a:has-text("income")`);
   await p.click('a:has-text("Prepare handoff prompt")');
   await p.waitForSelector('main h1:has-text("Prepare handoff prompt")');
   assert.equal(await p.inputValue('#hp-j'), j.journal_id);
@@ -824,7 +824,7 @@ test('AT-BR-S20 offline (BR-PWA-3): last-sync view, entries across restart, one 
   await go(p, 'confirm/00000000-0000-4000-8000-000000000000');
   assert.match(await p.textContent('#confirm-offline'), /Approving needs a connection/);
   await go(p, `activity?m=${MONTH}`);
-  await p.locator('main table tbody tr').first().click();
+  await p.locator('main .tx-rows a').first().click();
   await p.waitForFunction(() => document.body.dataset.route.startsWith('#/tx/'));
   assert.equal(await p.locator('#tx-offline').count(), 1);
   assert.equal(await p.locator('#tx-edit, #tx-reverse').count(), 0);
@@ -1349,7 +1349,7 @@ test('AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message,
   await small.click('main details summary');
   await small.fill('#su-name', 'Synthetic Reauth Credit Union');
   await small.fill('#su-ev', 'https://example.invalid/synthetic-reauth');
-  await small.evaluate(() => window.scrollTo(0, 0));
+  await small.evaluate(() => document.getElementById('page').scrollTo(0, 0));
   await small.click('#su-propose button[type=submit]');
   await small.waitForFunction(() => document.querySelector('#status').classList.contains('error'));
   assert.match(await statusText(small), /proposed and waits for verification[\s\S]*was not done[\s\S]*Sign out[\s\S]*Propose and verify again/);
@@ -1558,12 +1558,13 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
   // layout checks per width, language and text size
   const found = {};
   const layout = () => {
-    const W = document.documentElement.clientWidth, out = [];
-    if (document.documentElement.scrollWidth > W + 1) {
+    // the page scrolls in #page (the window never moves), so a part that is too wide shows in #page.scrollWidth
+    const W = document.documentElement.clientWidth, out = [], sw = Math.max(document.documentElement.scrollWidth, document.getElementById('page').scrollWidth);
+    if (sw > W + 1) {
       // name the innermost elements that reach past the edge, so a failure says where
       const wide = [...document.body.querySelectorAll('*')].filter((e) => !e.closest('.scroll') && e.getBoundingClientRect().right > W + 1
         && ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
-      out.push(`page ${document.documentElement.scrollWidth}>${W} ${wide.slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}:${(e.textContent || '').trim().slice(0, 30)}`).join(' | ')}`);
+      out.push(`page ${sw}>${W} ${wide.slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}:${(e.textContent || '').trim().slice(0, 30)}`).join(' | ')}`);
     }
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     const name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}:${(e.textContent || e.name || '').trim().slice(0, 20)}`;
@@ -1582,7 +1583,7 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
     await p.addInitScript(([l, s]) => {                       // the app's own pages only (about:blank has no storage)
       if (location.protocol.startsWith('http')) { localStorage.setItem('bnx.lang', l); localStorage.setItem('bnx.ts', String(s)); }
     }, [lang, ts]);
-    for (const r of SCREENS) {
+    for (const r of [...SCREENS, `account/${ac.account_currency_id}`]) {
       await open(p, r);
       const bad = await p.evaluate(layout);
       await p.evaluate(axe);
@@ -1609,7 +1610,7 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
   const f2 = async () => (await S.q(owner, 'f2_transactions', { date_from: '2026-04-01', date_to: '2026-04-30' })).rows;
   const e = await page(owner, { viewport: { width: 390, height: 844 } });
   await open(e, 'activity?m=2026-04');
-  await e.click('tr.clickable:has-text("Synthetic bakery")');
+  await e.click('.tx-rows a:has-text("Synthetic bakery")');
   await e.waitForSelector('#tx-edit');
   assert.equal(await e.inputValue('#ed-amt'), '18.00', 'the amount with the currency\'s minor units');
   assert.equal(await e.inputValue('#ed-cat'), groceries, 'the category is preselected');
@@ -1636,7 +1637,7 @@ test('AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages 
   assert.deepEqual(rev.lines.filter((l) => l.account_currency_id).map((l) => l.amount), ['18.0000']);
   // Reverse asks first too; cancelled, nothing changes
   await open(e, 'activity?m=2026-04');
-  await e.click(`tr.clickable:has-text("Synthetic bakery, corrected")`);
+  await e.click(`.tx-rows a:has-text("Synthetic bakery, corrected")`);
   await e.fill('#rv-reason', 'test cancel');
   const before2 = JSON.stringify(await f2());
   await e.click('#tx-reverse button[type=submit]');
@@ -1748,7 +1749,7 @@ test('AT-UI-03 one language at a time: no Chinese on any English screen and no E
   await open(p, 'menu');
   const tasks = await p.$$eval('a[data-task]', (as) => as.map((a) => a.getAttribute('href').slice(2)));
   const routes = ['home', 'add', `activity?m=${MONTH}`, `activity?m=${MONTH}&mode=calendar`, 'review', 'reports', 'menu', 'settings', 'setup',
-    'accounts', 'unresolved', ...new Set(tasks)];
+    'accounts', `account/${ac.account_currency_id}`, 'unresolved', ...new Set(tasks)];
   const found = {}, data = {};
   for (const lang of ['en', 'zh']) {
     await setLang(p, lang);
@@ -1982,8 +1983,8 @@ test('AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses t
   // the transaction screen opens from the list of the month
   const tx = async (pg) => {
     await open(pg, `activity?m=${MONTH}`);
-    await pg.click('tr.clickable:has-text("Synthetic clinic visit")');
-    await pg.waitForFunction((id) => document.body.dataset.route === `#/tx/${id}` && document.querySelector('#tx-reverse'), j);
+    await pg.click('.tx-rows a:has-text("Synthetic clinic visit")');
+    await pg.waitForFunction((id) => document.body.dataset.route.split("?")[0] === `#/tx/${id}` && document.querySelector('#tx-reverse'), j);
   };
   const p = await page(owner);
   await setLang(p, 'en');
@@ -2046,6 +2047,204 @@ test('AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses t
     assert.equal(await off.locator('#tx-taxpayer').count(), 0);
   } finally { await S.cmd(owner, 'set_cra_features', { tax_package: true }); }
   assert.deepEqual([...p.errors, ...off.errors], []);
+});
+
+// Pictures, icons and fuller screens (Owner 2026-12-23; docs/v2/PWA_Pictures_and_Details.md)
+test('AT-BR-PIC PWA (BR-PWA-1/7, BR-ACC-2): a painting behind every place, readable text on it, an icon beside every label; accounts show type, institution, last four, balance and exact flows; no full number, no foreign account', async () => {
+  const made = await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label: 'Synthetic picture account', currencies: ['CAD'], institution_id: S.info.institution_id, masked_display: '•••• 4821' });
+  const card = made.account_currencies[0], day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+  await S.cmd(owner, 'set_opening', { account_currency_id: card.account_currency_id, anchor_date: day, amount: '100.00' });
+  for (const [amt, et] of [['-0.10', 'consumption_expense'], ['-0.20', 'consumption_expense'], ['0.30', 'income']]) {
+    await S.cmd(owner, 'post_transaction', { economic_type: et, transaction_date: day, description: `Synthetic picture ${amt}`,
+      lines: [{ ledger_account_id: card.ledger_account_id, currency: 'CAD', amount: amt },
+              { ledger_account_id: et === 'income' ? salary : groceries, currency: 'CAD', amount: amt.startsWith('-') ? amt.slice(1) : `-${amt}` }] });
+  }
+  const p = await page(owner, { viewport: { width: 390, height: 844 } }), meter = await B.newPage();
+  // 1. one picture per place, from this origin, small enough for a phone; the text over it keeps its contrast at every pixel
+  const pics = new Map(), low = {};
+  // colour of the text against the brightest 1 % of what is painted under it (the text itself is made transparent, its shadow stays)
+  const contrast = async (sel) => {
+    const boxes = await p.$$eval(sel, (es) => es.filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+      return { x: r.x, y: r.y, w: r.width, h: r.height, color: c.color, big: parseFloat(c.fontSize) >= 24, text: e.textContent.trim().slice(0, 20) }; }).filter((r) => r.w > 0 && r.y + r.h < 780));
+    const ink = (on) => p.$$eval(sel, (es, x) => es.forEach((e) => { if (x) e.style.removeProperty('color'); else e.style.setProperty('color', 'transparent', 'important'); }), on);
+    // a radio disc stands beside its label text, not under it
+    const discs = (v) => p.$$eval('main label input', (es, x) => es.forEach((e) => { e.style.opacity = x; }), v);
+    await ink(false); await discs('0');
+    const png = (await p.screenshot()).toString('base64');
+    await ink(true); await discs('');
+    return meter.evaluate(async ({ png, boxes }) => {
+      const im = new Image(); im.src = `data:image/png;base64,${png}`; await im.decode();
+      const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+      const lum = (rgb) => { const f = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+      return boxes.map((b) => { const d = g.getImageData(b.x, b.y, Math.max(1, b.w), Math.max(1, b.h)).data, ls = [];
+        for (let i = 0; i < d.length; i += 4) ls.push(lum([d[i], d[i + 1], d[i + 2]]));
+        ls.sort((x, y) => x - y); const bg = ls[Math.floor(ls.length * 0.99)], fg = lum(b.color.match(/[\d.]+/g).slice(0, 3).map(Number));
+        return { text: b.text, need: b.big ? 3 : 4.5, ratio: (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) }; });
+    }, { png, boxes });
+  };
+  for (const r of ['home', 'accounts', 'add', 'activity', 'review', 'reports', 'menu', 'settings']) {
+    await open(p, r);
+    const url = (await p.evaluate(() => getComputedStyle(document.getElementById('page'), '::before').backgroundImage)).match(/url\("([^"]+)"\)/);
+    assert.ok(url && url[1].startsWith(`${S.base}/app/img/`), `${r}: a picture from this origin`);
+    const got = await p.evaluate(async (u) => { const x = await fetch(u); return [x.status, x.headers.get('content-type'), (await x.arrayBuffer()).byteLength]; }, url[1]);
+    assert.deepEqual(got.slice(0, 2), [200, 'image/webp'], r); assert.ok(got[2] < 130000, `${r}: ${got[2]} bytes`);
+    pics.set(r, url[1]);
+    for (const c of await contrast('main h1 span, .hero .label, .hero .figure, .hero .sub, .hero dt, .hero dd, main > section > h2 span, main > .toolbar label, main > p, main > .hint, main form label, main legend, main form .hint, .brand > span'))
+      if (c.ratio < c.need) low[`${r}: ${c.text}`] = c.ratio.toFixed(2);
+    // 2. an icon beside the label of the title, every place in the bottom bar and every link list; decoration only
+    const bare = await p.$$eval('main h1, nav#nav a, main .links a', (es) => es.filter((e) => e.querySelectorAll('svg.ico[aria-hidden=true]').length !== 1 || !e.textContent.trim()).map((e) => e.textContent.trim()));
+    assert.deepEqual(bare, [], `${r}: label without an icon, or icon without a label`);
+  }
+  assert.equal(new Set(pics.values()).size, 8, 'a different picture in every place');
+  assert.deepEqual(low, {}, 'text contrast over the pictures');
+  await meter.close();
+  // nothing floats (Owner 2026-12-23, iPhone app from the Home Screen): the window never moves and has no bounce; header, picture and
+  // text move together by exactly the scrolled distance; the navigation stands still and covers nothing; a new screen starts at its top
+  await open(p, 'accounts');
+  const at = () => p.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(), g = document.getElementById('page');
+    return { win: window.scrollY, page: g.scrollTop, head: y('header.top').top, h1: y('main h1').top, nav: y('nav#nav').top, end: g.getBoundingClientRect().bottom }; });
+  const a0 = await at();
+  await p.mouse.move(195, 500); await p.mouse.wheel(0, 240); await p.waitForFunction(() => document.getElementById('page').scrollTop === 240);
+  const a1 = await at();
+  assert.deepEqual([a1.win, a1.head - a0.head, a1.h1 - a0.h1, a1.nav - a0.nav, a1.end], [0, -240, -240, 0, a1.nav]);
+  await p.evaluate(() => window.scrollTo(0, 500)); assert.equal((await at()).win, 0);
+  assert.deepEqual(await p.evaluate(() => ['html', 'body', '#page'].map((q) => getComputedStyle(document.querySelector(q)).overscrollBehaviorY)), ['none', 'none', 'none']);
+  assert.deepEqual(await p.evaluate(() => [...['::before', '::after'].map((x) => getComputedStyle(document.getElementById('page'), x)), ...[...document.querySelectorAll('body *')].map((e) => getComputedStyle(e))]
+    .filter((c) => c.position === 'fixed' || c.position === 'sticky' || c.backgroundAttachment === 'fixed').length), 0);
+  await p.evaluate(() => { location.hash = '#/reports'; }); await p.waitForFunction(() => document.body.dataset.route === '#/reports');
+  assert.equal((await at()).page, 0);
+  const touch = await p.evaluate(async () => { const x = await fetch(document.querySelector('link[rel=apple-touch-icon]').href); return [x.status, x.headers.get('content-type')]; });
+  assert.deepEqual(touch, [200, 'image/png']);
+  // the style (Owner 2026-12-24): four places in Settings, two to choose from now; the paintings are the default, the plain one has none;
+  // the choice is kept on this device, changes nothing but the look, and an unknown stored value means the default
+  await open(p, 'settings');
+  const styles = () => p.$$eval('#set-style input[type=radio]', (es) => es.map((e) => [e.value, e.checked, e.disabled, e.closest('label').textContent.trim() !== '']));
+  assert.deepEqual((await styles()).map((x) => x.slice(1)), [[true, false, true], [false, false, true], [false, true, true], [false, true, true]]);
+  assert.match(await p.textContent('#set-style'), /Style 3.*next major version.*Style 4.*next major version/s);
+  const pic = () => p.evaluate(() => getComputedStyle(document.getElementById('page'), '::before').backgroundImage);
+  await p.locator('#set-style label.style').nth(2).click({ force: true });
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.style), 'classic', 'a later style cannot be chosen');
+  await p.locator('#set-style label.style').nth(1).click();
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.style), 'forest');
+  for (const r of ['home', 'settings']) {
+    await open(p, r);                                                             // a new load keeps the choice
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.style), 'forest', r); assert.doesNotMatch(await pic(), /url/, r);
+  }
+  assert.deepEqual((await styles()).map((x) => x[1]), [false, true, false, false]);
+  await p.evaluate(() => localStorage.setItem('bnx.style', 'toString'));
+  await open(p, 'settings'); assert.match(await pic(), /url/); assert.equal((await styles())[0][1], true);
+  // 3. an account card: type, institution, last four only, currency, balance, latest transaction
+  await open(p, 'accounts');
+  const c = p.locator(`.acct[data-ac="${card.account_currency_id}"]`);
+  const t = await c.textContent();
+  for (const x of ['Synthetic picture account', S.info.institution_name || 'Synthetic', 'Bank account', '•••• 4821', 'CAD 100.00']) assert.ok(t.includes(x), `${x} in ${t}`);
+  assert.equal(await c.locator('.reveal').count(), 0, 'no button for a full number while the server has no such command');
+  await c.locator('a.acct-head').click();
+  await p.waitForFunction(() => document.body.dataset.route.startsWith('#/account/'));
+  await p.waitForLoadState('networkidle');
+  // 4. the account screen: the opening balance is no flow, and decimals add up exactly (0.1 + 0.2 = 0.30)
+  const f = Object.fromEntries(await p.$$eval('main .facts > div', (ds) => ds.map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent])));
+  assert.deepEqual([f['In, 90 days'], f['Out, 90 days'], f['Transactions, 90 days'], f['Account type'], f['Opening date']], ['0.30 CAD', '0.30 CAD', '3', 'Bank account', day]);
+  assert.equal(await p.locator('.tx-rows li').count(), 4);
+  // a period with 500 rows or more is cut by the server: it is shortened, and with too many in a week no figure is shown
+  const cap = await page(owner);
+  let full = 1;
+  await cap.route('**/queries/f2_transactions', async (rt) => { const x = await rt.fetch(), j = await x.json();
+    if (full-- > 0) j.rows = Array.from({ length: 500 }, () => j.rows[0]);
+    await rt.fulfill({ response: x, json: j }); });
+  await open(cap, `account/${card.account_currency_id}`);
+  assert.match(await cap.textContent('main .facts'), /Transactions, 30 days/);
+  full = 3;
+  await open(cap, `account/${card.account_currency_id}`);
+  assert.doesNotMatch(await cap.textContent('main .facts'), /days/);
+  assert.equal(await cap.locator('.tx-rows').count(), 0);
+  // 5. an account the reader may not see, or that does not exist, shows nothing of itself
+  await S.cmd(owner, 'set_grant', { member_id: viewerId, account_id: made.account_id, can_view: false, can_post: false });
+  const v = await page(viewer);
+  for (const x of [card.account_currency_id, crypto.randomUUID()]) {
+    await open(v, `account/${x}`);
+    await v.waitForFunction(() => location.hash === '#/accounts');
+    assert.doesNotMatch(await v.textContent('main'), /Synthetic picture account|4821/);
+  }
+  assert.deepEqual([...p.errors, ...cap.errors, ...v.errors], []);
+});
+
+// Transfers and reports that can be read on a phone (found in use 2026-12-24; docs/v2/PWA_Pictures_and_Details.md)
+test('AT-BR-READ PWA (BR-PWA-1, BR-RPT-7): a transfer shows its amount in the calendar and the list; every report reads as names and figures without identifiers, in both languages, with its transactions one step away', async () => {
+  const mk = async (label, amount) => { const a = (await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label, currencies: ['CAD'], institution_id: S.info.institution_id })).account_currencies[0];
+    await S.cmd(owner, 'set_opening', { account_currency_id: a.account_currency_id, anchor_date: '2026-05-01', amount }); return a; };
+  const from = await mk('Synthetic reading account A', '1000.00'), into = await mk('Synthetic reading account B', '50.00');
+  const post = (et, d, description, ...lines) => S.cmd(owner, 'post_transaction', { economic_type: et, transaction_date: d, description, lines: lines.map(([ledger_account_id, amount]) => ({ ledger_account_id, currency: 'CAD', amount })) });
+  await post('internal_transfer', '2026-05-14', 'Synthetic move', [from.ledger_account_id, '-600.00'], [into.ledger_account_id, '600.00']);
+  await post('internal_transfer', '2026-05-15', 'Synthetic move one', [from.ledger_account_id, '-0.10'], [into.ledger_account_id, '0.10']);
+  await post('internal_transfer', '2026-05-15', 'Synthetic move two', [from.ledger_account_id, '-0.20'], [into.ledger_account_id, '0.20']);
+  await post('consumption_expense', '2026-05-15', 'Synthetic reading shop', [from.ledger_account_id, '-7.25'], [groceries, '7.25']);
+  const p = await page(owner, { viewport: { width: 360, height: 780 } });
+  // 1. the day with only a transfer says how much was moved, never 0.00; a mixed day gives the net and the moved amount, exactly
+  await open(p, 'activity?m=2026-05&mode=calendar');
+  const day = (d) => p.locator(`ol.calendar li[data-date="${d}"] .tt`).innerText();
+  assert.equal((await day('2026-05-14')).trim(), '⇄ CAD 600.00');
+  const mixed = await day('2026-05-15'); assert.match(mixed, /CAD -7\.25/); assert.match(mixed, /⇄ CAD 0\.30/); assert.doesNotMatch(mixed, /0\.00/);
+  await open(p, 'activity?m=2026-05&mode=list');
+  const move = await p.locator('.tx-rows li', { hasText: 'Synthetic move' }).last().innerText();
+  assert.match(move, /\+600\.00 CAD/); assert.match(move, /-600\.00 CAD/); assert.match(move, /Synthetic reading account A/); assert.match(move, /Synthetic reading account B/);
+  // 2. the reports: the figures of the server, by name; no identifier or hash in the readable part; one language; nothing cut at 360 px
+  const V = { point: 'as_of=2026-05-31', period: 'date_from=2026-05-01&date_to=2026-05-31', tax: 'tax_year=2026' };
+  await open(p, 'reports');
+  const links = await p.$$eval('#report-list a', (as) => as.map((a) => a.getAttribute('href').slice(2)));
+  assert.ok(links.length >= 17, `${links.length} reports`);
+  const kindOf = {}, bad = {};
+  for (const l of ['en', 'zh']) {
+    await setLang(p, l);
+    for (const r of links) {
+      await open(p, r);
+      const k = await p.evaluate(() => (document.querySelector('#rp-d') ? 'point' : document.querySelector('#rp-0') ? 'period' : 'tax')); kindOf[r] = k;
+      if (k !== 'tax') await open(p, `${r}?${V[k]}`);
+      await p.waitForSelector('#rp-all, #rp-none');
+      const x = await p.evaluate(() => ({ ids: document.querySelector('main').innerText.match(/[0-9a-f]{8}-[0-9a-f]{4}-|\b[0-9a-f]{32,}\b/g), over: document.documentElement.scrollWidth > 360 || document.getElementById('page').scrollWidth > 360 }));
+      const v = [...(await langViolations(p, l)), ...(x.ids ? [`identifier ${x.ids[0]}`] : []), ...(x.over ? ['wider than the screen'] : [])];
+      if (v.length) bad[`${l} ${r}`] = v;
+    }
+  }
+  assert.deepEqual(bad, {});
+  await setLang(p, 'en');
+  for (const [code, key, q] of [['RP-01', 'amount', { as_of: '2026-05-31' }], ['RP-03', 'balance', { as_of: '2026-05-31' }], ['RP-07', 'total', { date_from: '2026-05-01', date_to: '2026-05-31' }]]) {
+    const want = await S.q(owner, 'report', { report_code: code, ...q });
+    await open(p, `report/${code}?${new URLSearchParams(q)}`); await p.waitForSelector('.rp-group');
+    assert.deepEqual((await p.$$eval('.rp-group .rp-head .amt', (es) => es.map((e) => e.textContent.trim()))).sort(), want.rows.map((x) => (x[key] === null ? 'not known' : `${x.currency} ${x[key]}`)).sort(), `${code}: every row with the figure of the server`);
+  }
+  // 3. the transactions behind a figure, and from there the transaction itself although its month is not the current one
+  await p.locator('.rp-rows > li details.drill summary').first().click();
+  const shop = p.locator('.rp-rows .tx-rows a', { hasText: 'Synthetic reading shop' }).first();
+  await shop.click(); await p.waitForFunction(() => document.body.dataset.route.startsWith('#/tx/'));
+  await p.waitForLoadState('networkidle'); assert.match(await p.textContent('main'), /Synthetic reading shop/);
+  // 4. the table: names first, identifiers only after one more step, the CSV file holds everything
+  await open(p, 'report/RP-01?as_of=2026-05-31'); await p.click('#rp-all > summary');
+  const cols = () => p.$$eval('#rp-all table thead th', (es) => es.map((e) => e.textContent.trim()));
+  await p.waitForSelector('#rp-all table');
+  const few = await cols(); assert.ok(few.length && !few.some((c) => / id$|^(key|drill)$/i.test(c)), few.join());
+  await p.locator('#rp-all button', { hasText: 'All columns' }).click();
+  assert.ok((await cols()).length > few.length);
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('#rp-all button', { hasText: 'CSV' }).first().click()]);
+  const head = (await fs.promises.readFile(await dl.path(), 'utf8')).split('\n')[0];
+  assert.match(head, /account_currency_id|account currency id/);
+  // 5. dates: a reversed range is refused before anything is sent; an old link opens the same report; an unknown report is no screen
+  await open(p, 'report/RP-05?date_from=2026-05-01&date_to=2026-05-31'); await p.waitForSelector('#rp-all');
+  const n = p.context().log.requests.filter((x) => x.includes('/queries/report')).length;
+  await p.fill('#rp-0', '2026-06-30'); await p.click('#rp-when button[type=submit]');
+  assert.match(await statusText(p), /first day is after the last day/);
+  assert.equal(p.context().log.requests.filter((x) => x.includes('/queries/report')).length, n);
+  await open(p, 'task/bnx.q_report?report_code=RP-05&date_from=2026-05-01&date_to=2026-05-31');
+  await p.waitForSelector('#rp-all'); assert.match(await p.textContent('main h1'), /Income and expense/); assert.equal(await p.inputValue('#rp-0'), '2026-05-01');
+  await open(p, 'report/constructor'); assert.equal(await p.locator('#rp-when').count(), 0);
+  // a slow answer never replaces the period chosen after it
+  const q = await page(owner); let hold = true;
+  await q.route('**/queries/report', async (rt) => { if (hold && rt.request().postData().includes('2026-05-01')) { hold = false; await new Promise((r) => setTimeout(r, 1500)); } await rt.continue(); });
+  await q.goto(`${S.base}/app/#/report/RP-05?date_from=2026-05-01&date_to=2026-05-31`); await q.waitForSelector('#rp-when');
+  await q.evaluate(() => { location.hash = '#/report/RP-05?date_from=2026-03-01&date_to=2026-03-31'; });
+  await q.waitForSelector('#rp-all'); await q.waitForTimeout(1800);
+  assert.equal(await q.inputValue('#rp-0'), '2026-03-01');
+  assert.deepEqual([...p.errors, ...q.errors], []);
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
