@@ -233,7 +233,7 @@ jobs:
   quick-tests:
     needs: plan
     if: needs.plan.outputs.quick == 'true'
-    name: ${{ 'quick-tests' }}    # an expression: without it the matrix value is added to the name
+    name: quick-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
