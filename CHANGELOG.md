@@ -9,6 +9,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **One notice for an old backup that cannot be trashed (9095; BR-BKP-4).** The notice came every day. A backup made through an AI host is now found by its name, one that is already gone is recorded as gone, and the notice is raised once per backup. `docs/v2/WP11_Backup_Drive_Account.md`.
 - Backup notices have Chinese names.
 - Migration 9095. Worker range core 0109, extension 9094–9095.
+- **A ledger with account last fours can be restored (9100; BR-BKP-3, RESTORE-REF-01).** A restore stopped with `LOAD_FAILED` when an account had last four characters or a managed reference. Backups taken before this change restore as well. A restored database gets fresh planner statistics. `docs/v2/RESTORE_REF_01_Account_Reference.md`.
+- Migration 9100. Worker range core 0109, extension 9094–9100.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

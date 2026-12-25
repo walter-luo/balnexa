@@ -7,6 +7,9 @@ anything is loaded. The load follows the target's **generated** preamble (``bnx.
 SQL refuses a target that holds any non-seeded row (``RESTORE_TARGET_NOT_EMPTY``) and truncates the seeded tables; the data
 is loaded by ``bnx_migrator`` under ``SET ROLE bnx_definer`` with ``bnx.restore_mode = on`` in one transaction, the audit chain
 in seq order (R-10); tables the preamble lists as never loaded are skipped; ``auth`` rows are loaded by ``bnx_auth``.
+The trigger of 9061 that writes the first reference of a new account must not run during a load. From 9100 it checks
+``bnx.restore_mode()`` itself; on an older target (9061 until 9100) ``hold_reference_trigger`` disables it for
+the load transaction only (RESTORE-REF-01). After the load the target is analyzed: a new database has no planner statistics.
 Post-checks: header facts recomputed by ``bnx_backup`` on the target, ``audit_verify() = 0``, every journal re-asserted and,
 from schema 9090, no stored FX quote that breaks the download provenance rule (``fx_feed_provenance_problems()`` empty).
 """
@@ -78,6 +81,30 @@ def split_sql(text, pre):
     return main, auth
 
 
+def hold_reference_trigger(target):
+    """RESTORE-REF-01 -> (SQL before the data, SQL after it). On a target whose trigger on bnx.account does not know a restore
+    (9061 until 9100) the trigger is disabled inside the load transaction, so a failed load leaves it as it was; empty strings
+    on every other schema. Pending constraint checks are run first: ALTER TABLE refuses a table with pending trigger events."""
+    with psycopg.connect(target.dsn("bnx_migrator")) as cx:
+        cx.execute("set role bnx_definer")
+        src = cx.execute("select p.prosrc from pg_trigger t join pg_proc p on p.oid = t.tgfoid where t.tgrelid = 'bnx.account'::regclass "
+                         "and t.tgname = 't_account_reference_initial'").fetchone()
+        cx.rollback()
+    if src is None or "bnx.restore_mode()" in src[0]:
+        return "", ""
+    return ("alter table bnx.account disable trigger t_account_reference_initial;\n",
+            "\nset constraints all immediate;\nalter table bnx.account enable trigger t_account_reference_initial;")
+
+
+def load_rows(target, pre, main, auth):
+    """the split data in one transaction, the auth rows by their own role, then fresh planner statistics"""
+    before, after = hold_reference_trigger(target)
+    _psql(target.dsn("bnx_migrator"), "begin;\n" + pre["sql"] + before + "\n".join(main) + after + "\ncommit;\n")
+    if auth:
+        _psql(target.dsn("bnx_auth"), "\n".join(auth) + "\n", single=True)
+    _psql(target.dsn("bnx_migrator"), "set role bnx_definer;\nset client_min_messages = error;\nanalyze;\n")
+
+
 def load_dump(target, dump_path, restore_major):
     pg_restore = pgtools.tool("pg_restore", restore_major)
     if not pg_restore:
@@ -90,9 +117,7 @@ def load_dump(target, dump_path, restore_major):
         raise RestoreError("pg_restore failed")
     pre = preamble(target)
     main, auth = split_sql(conv.stdout, pre)
-    _psql(target.dsn("bnx_migrator"), "begin;\n" + pre["sql"] + "\n".join(main) + "\ncommit;\n")
-    if auth:
-        _psql(target.dsn("bnx_auth"), "\n".join(auth) + "\n", single=True)
+    load_rows(target, pre, main, auth)
     return {"pg_restore": pgtools.version(pg_restore),
             "list_entries": len([l for l in lst.stdout.splitlines() if l and not l.startswith(";")]), "truncated": len(pre["truncate"])}
 
@@ -107,9 +132,7 @@ def load_copy(target, dump_path):
     pre = preamble(target)
     with open(dump_path, encoding="utf-8") as f:
         main, auth = split_sql(f.read(), pre)
-    _psql(target.dsn("bnx_migrator"), "begin;\n" + pre["sql"] + "\n".join(main) + "\ncommit;\n")
-    if auth:
-        _psql(target.dsn("bnx_auth"), "\n".join(auth) + "\n", single=True)
+    load_rows(target, pre, main, auth)
     return {"pg_restore": copydump.FORMAT, "list_entries": None, "truncated": len(pre["truncate"])}
 
 

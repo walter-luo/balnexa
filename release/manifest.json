@@ -982,7 +982,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/restore.py",
-    "sha256": "569973927c49c4b2cebb39117a871e954a14c65e79e4af8ce1023cd56a5fc9ae"
+    "sha256": "59f50e3e39552f473aaeab767b21878273700c1f43efc2903a55743ae64c0322"
    },
    {
     "path": "apps/executor/bnx_exec/runner.py",
