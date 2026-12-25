@@ -680,7 +680,7 @@
    "version": "9150"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-fed18cbbab70",
+ "pwa_shell": "bnx-shell-V2.0-R03-d332000c6b05",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1068,11 +1068,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "270e9fe6b231b361edac89a23d0059a5d6572ef2e51c0bbe23c3ee09673e7006"
+    "sha256": "d5067b8e8f1724f1bbef31f066032347d12662a1b41c7306b0896db6ecb1d12a"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "aa98bb5ac6fe374e151df58427b8020a435304eb9ae75bec1e80b8f3963a9631"
+    "sha256": "1933e8590e88973ddb4c37cc01ee1c2d20acc7e114af2dfc93bd483880946179"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1240,7 +1240,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "f29846af73d182aee97b54975f71dc39f1544cda2ef0df62678e66f6bcb190d9"
+    "sha256": "ca34cf64e0a6406651990d49fca5c6ef191b12030078259ea1a007d93ed477a7"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1405,7 +1405,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "93443a3be795c09c72bac7276dd1163d7d8134e48499c54690e5bbd5f1e5fae0"
+  "sha256": "55878cf338c9adbd85bc9f3a643cc0b076d00956dab2a4188975bf2abd102711"
  },
  "worker": {
   "supports_schema": {

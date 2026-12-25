@@ -8,7 +8,7 @@
 // sets it), so a changed file always installs into a new, complete cache; old and new files never share one. An install that
 // fails part way deletes its cache and leaves the old worker and its cache in place. The fetch handler never writes the shell
 // cache: offline, every file comes from the one complete cache of the worker that serves it.
-const VERSION = 'bnx-shell-V2.0-R03-fed18cbbab70';
+const VERSION = 'bnx-shell-V2.0-R03-d332000c6b05';
 const LOGO = 'bnx-logo';
 const SHELL = ['/app/', '/app/index.html', '/app/app.css', '/app/js/main.js', '/app/js/shell.js', '/app/js/parts.js', '/app/js/screens.js', '/app/js/modules.js', '/app/js/family.js', '/app/js/number.js', '/app/js/api.js', '/app/js/i18n.js', '/app/js/render.js', '/app/js/queue.js',
   '/app/js/offline.js', '/app/js/fields.js', '/app/js/icons.js', '/app/js/reports.js', '/app/js/field_check.js', '/app/js/field_rules.js',
