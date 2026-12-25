@@ -642,9 +642,15 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
+  },
+  {
+   "file": "9101_v2_clean_group_unpaired_transfer.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "131957408acff8890bd9eb86a76d94461e2ee02ff09dd9cc60e1b1e1ab470d07",
+   "version": "9101"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-b88b4d1e853e",
+ "pwa_shell": "bnx-shell-V2.0-R03-66e0c2576583",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1032,11 +1038,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "82264b5e4976abf9f709846dc81eb4d41aba63c3128888c08fafc9358456cc71"
+    "sha256": "1c4bb8b7c46720f987029a31a7e75a964a0ae10285270781feda3403c1f2867f"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "1f828b4c897d31b8525d43f07a6e0e55a792a0b7b48458650eac10b96fa6fd5c"
+    "sha256": "42b316d617f24b027c97649c32aa3cf59855527e01a1902f6e6d6c105fd9c2a1"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1096,7 +1102,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "54481be0340662c1bdf60688108e979ef9cc100fcdcd7243d4626955f8ed8583"
+    "sha256": "cc553e4b739a341b614a2f6dbec8a90a1801e94203d855760d1abbf2290a9a86"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1172,7 +1178,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
+    "sha256": "8f8aa671b0d3e1780949b7126980babaaff1c3b3a5148a3fd9d93725596dbd6e"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1261,7 +1267,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
+  "sha256": "e779cce16ab0bdccfb463ceee2239b58abea37225f5c47c02c826898de91f277"
  },
  "worker": {
   "supports_schema": {
@@ -1270,8 +1276,8 @@
     "0109"
    ],
    "extension": [
-    "9093",
-    "9094"
+    "9094",
+    "9101"
    ]
   },
   "version": "V2.0-R03",

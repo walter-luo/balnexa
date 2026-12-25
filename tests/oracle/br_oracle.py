@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.35"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -101,6 +101,9 @@ ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer si
                                             # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
                                             #       names only somebody else; several forms of a person that may overlap leave the
                                             #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
+                                            # 1.35: the drafts that may be approved together: a transfer line the other account's
+                                            #       statement does not show holds its statement, and a statement leaves the group
+                                            #       with the other side of its transfer (AT-BR-S08 clean_group)
 ZERO = Decimal("0")
 
 
@@ -330,6 +333,8 @@ def expected(fixture):
         out["fx"] = fx_contexts(fixture)
     if "intake" in fixture:
         out["intake"] = bulk_intake(fixture, fixture["intake"])
+    if "clean_group" in fixture:
+        out["clean_group"] = clean_group(fixture)
     if "mail" in fixture:
         out["mail"] = mail_intake(fixture)
     if "tax_pool" in fixture:
@@ -1705,6 +1710,61 @@ def bulk_intake(fixture, ik, confirm=True):
            "transfer_pairs": pairs,
            "final": {"balances": {a: f"{v:.2f}" for a, v in sorted(base.items())},
                      "movement_count": sum(len(c["lines"]) for c in posted) - pairs}}
+    return res
+
+
+def clean_group(fixture):
+    """BR-AI-1, BR-IN-4 (AT-BR-S08 clean_group). Batches of whole statements, read one after another; nothing is approved until
+    all are read. After each batch, over every statement read so far:
+    - a transfer line and the line of the other account's statement in the same batch (opposite amount, at most 7 days apart)
+      are one transfer;
+    - a transfer line without such a partner, on a day that a statement of the other account covers, is held (COVERED): that
+      statement holds every movement of its period and does not show this one;
+    - a scanned statement is approved on its own, never in the group (OCR);
+    - a statement whose transfer partner is not in the group is not in it either (TRANSFER_PARTNER).
+    The rest is the group. At the end the group and each scanned statement without a hold are posted."""
+    stm, partner, res = {}, {}, {}
+    for n, b in enumerate(fixture["clean_group"]["batches"], 1):
+        new = {f["name"]: f["extracts"][0] for f in b["files"]}
+        stm.update(new)
+        free = {(s, i) for s, e in new.items() if e["amount_source"] != "ocr" for i, x in enumerate(e["lines"])
+                if x["counter"].startswith("acct:")}
+        for s, i in sorted(free, key=lambda k: (new[k[0]]["lines"][k[1]]["date"], k)):
+            x = new[s]["lines"][i]
+            if D(x["amount"]) >= 0 or (s, i) in partner:
+                continue
+            fits = [(abs((_date(y["date"]) - _date(x["date"])).days), t, j) for t, j in free if (t, j) not in partner
+                    for y in [new[t]["lines"][j]]
+                    if x["counter"] == "acct:" + new[t]["account"] and y["counter"] == "acct:" + new[s]["account"]
+                    and D(y["amount"]) == -D(x["amount"]) and abs((_date(y["date"]) - _date(x["date"])).days) <= 7]
+            if fits:
+                _, t, j = min(fits)
+                partner[(s, i)], partner[(t, j)] = (t, j), (s, i)
+        held = {}
+        for s, e in stm.items():
+            for i, x in enumerate(e["lines"]):
+                if x["counter"].startswith("acct:") and (s, i) not in partner and any(
+                        o["account"] == x["counter"][5:] and o["period_from"] <= x["date"] <= o["period_to"] for o in stm.values()):
+                    held[s] = "COVERED"
+        ocr = sorted(s for s, e in stm.items() if e["amount_source"] == "ocr" and s not in held)
+        group = {s for s in stm if s not in held and s not in ocr}
+        while True:
+            alone = {s for s in group for (a, _), (t, _) in partner.items() if a == s and t not in group}
+            if not alone:
+                break
+            group -= alone
+            held.update({s: "TRANSFER_PARTNER" for s in alone})
+        res[f"after_{n}"] = {"clean": sorted(group), "held": dict(sorted(held.items())), "ocr": ocr}
+    bal = {a: D(b["amount"]) for a, b in fixture["baselines"].items()}
+    moves, posted = 0, group | set(ocr)
+    for s in sorted(posted):
+        for i, x in enumerate(stm[s]["lines"]):
+            bal[stm[s]["account"]] += D(x["amount"])
+            if x["counter"].startswith("acct:") and (s, i) not in partner:
+                bal[x["counter"][5:]] -= D(x["amount"])            # the only record of this transfer moves both accounts
+            if (s, i) not in partner or (s, i) < partner[(s, i)]:
+                moves += 1                                         # a transfer shown by both statements is one movement
+    res["final"] = {"balances": {a: f"{v:.2f}" for a, v in sorted(bal.items())}, "movement_count": moves}
     return res
 
 

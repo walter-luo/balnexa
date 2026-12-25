@@ -4,6 +4,11 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
+## Next release (after V2.0-R03) — in development; not reviewed, not tagged, not deployed
+
+- **The group approved in one decision holds only what can be approved (9101; BR-AI-1, BR-IN-4, CLEAN-GROUP-01).** A transfer that the other account's statement does not show now takes its statement out of the group at once, with the reason, together with the other side of any transfer it shares. Before, such a draft could stay in the group and the approval of the whole group was refused. Scanned statements no longer appear in the app's group; they are approved one by one, as before. `docs/v2/CLEAN_GROUP_01_Unpaired_Transfer.md`.
+- Migration 9101. Worker range core 0109, extension 9094–9101.
+
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
 Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fresh). Includes the fixes of the independent review (R03-01 to R03-11) and of its closure review (R03-N01 to R03-N04). Issues fixed: none cited; the release names its BR ids. Release note: `docs/v2/V2.0-R03_Release.md`.

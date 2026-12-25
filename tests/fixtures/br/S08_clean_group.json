@@ -1,0 +1,364 @@
+{
+ "accounts": {
+  "A": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "B": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "C": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  },
+  "D": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank Two",
+   "kind": "bank_deposit"
+  },
+  "E": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "bank_deposit"
+  }
+ },
+ "as_of": "2025-03-31",
+ "baselines": {
+  "A": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  },
+  "B": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  },
+  "C": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  },
+  "D": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  },
+  "E": {
+   "amount": "1000.00",
+   "date": "2024-12-31"
+  }
+ },
+ "clean_group": {
+  "batches": [
+   {
+    "files": [
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE a-jan",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "text_layer",
+        "closing": "890.00",
+        "lines": [
+         {
+          "amount": "-40.00",
+          "counter": "acct:B",
+          "date": "2025-01-08",
+          "description": "Synthetic transfer out, not on B"
+         },
+         {
+          "amount": "-70.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-01-20",
+          "description": "Synthetic lamp"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "a-jan",
+      "origin": "drv-a-jan",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE b-jan",
+      "extracts": [
+       {
+        "account": "B",
+        "amount_source": "text_layer",
+        "closing": "1035.00",
+        "lines": [
+         {
+          "amount": "35.00",
+          "counter": "acct:A",
+          "date": "2025-01-12",
+          "description": "Synthetic transfer in, not on A"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "b-jan",
+      "origin": "drv-b-jan",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE c-jan",
+      "extracts": [
+       {
+        "account": "C",
+        "amount_source": "text_layer",
+        "closing": "975.00",
+        "lines": [
+         {
+          "amount": "-25.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-01-09",
+          "description": "Synthetic books"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "c-jan",
+      "origin": "drv-c-jan",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE d-jan",
+      "extracts": [
+       {
+        "account": "D",
+        "amount_source": "text_layer",
+        "closing": "800.00",
+        "lines": [
+         {
+          "amount": "-200.00",
+          "counter": "acct:E",
+          "date": "2025-01-10",
+          "description": "Synthetic transfer to E"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "d-jan",
+      "origin": "drv-d-jan",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE e-jan",
+      "extracts": [
+       {
+        "account": "E",
+        "amount_source": "text_layer",
+        "closing": "1140.00",
+        "lines": [
+         {
+          "amount": "200.00",
+          "counter": "acct:D",
+          "date": "2025-01-11",
+          "description": "Synthetic transfer from D"
+         },
+         {
+          "amount": "-60.00",
+          "counter": "acct:C",
+          "date": "2025-01-22",
+          "description": "Synthetic transfer out, not on C"
+         }
+        ],
+        "opening": "1000.00",
+        "period_from": "2025-01-01",
+        "period_to": "2025-01-31"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "e-jan",
+      "origin": "drv-e-jan",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE d-feb",
+      "extracts": [
+       {
+        "account": "D",
+        "amount_source": "text_layer",
+        "closing": "770.00",
+        "lines": [
+         {
+          "amount": "-30.00",
+          "counter": "acct:B",
+          "date": "2025-02-05",
+          "description": "Synthetic transfer out, B not read yet"
+         }
+        ],
+        "opening": "800.00",
+        "period_from": "2025-02-01",
+        "period_to": "2025-02-28"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "d-feb",
+      "origin": "drv-d-feb",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE e-feb",
+      "extracts": [
+       {
+        "account": "E",
+        "amount_source": "text_layer",
+        "closing": "1125.00",
+        "lines": [
+         {
+          "amount": "-15.00",
+          "counter": "acct:C",
+          "date": "2025-02-06",
+          "description": "Synthetic transfer out, C not read"
+         }
+        ],
+        "opening": "1140.00",
+        "period_from": "2025-02-01",
+        "period_to": "2025-02-28"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "e-feb",
+      "origin": "drv-e-feb",
+      "outcome": "read"
+     },
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE a-feb",
+      "extracts": [
+       {
+        "account": "A",
+        "amount_source": "ocr",
+        "closing": "870.00",
+        "lines": [
+         {
+          "amount": "-20.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-02-14",
+          "description": "Synthetic scanned receipt line"
+         }
+        ],
+        "opening": "890.00",
+        "period_from": "2025-02-01",
+        "period_to": "2025-02-28"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "a-feb",
+      "origin": "drv-a-feb",
+      "outcome": "read"
+     }
+    ],
+    "ocr_confirm": {
+     "a-feb": []
+    },
+    "selection": {
+     "years": [
+      2025
+     ]
+    }
+   },
+   {
+    "files": [
+     {
+      "channel": "drive",
+      "content": "SYNTHETIC BALNEXA TEST FILE b-feb",
+      "extracts": [
+       {
+        "account": "B",
+        "amount_source": "text_layer",
+        "closing": "1030.00",
+        "lines": [
+         {
+          "amount": "-5.00",
+          "counter": "cat:expense:Shopping",
+          "date": "2025-02-10",
+          "description": "Synthetic stamps"
+         }
+        ],
+        "opening": "1035.00",
+        "period_from": "2025-02-01",
+        "period_to": "2025-02-28"
+       }
+      ],
+      "media_type": "application/pdf",
+      "name": "b-feb",
+      "origin": "drv-b-feb",
+      "outcome": "read"
+     }
+    ],
+    "selection": {
+     "years": [
+      2025
+     ]
+    }
+   }
+  ]
+ },
+ "description": "AT-BR-S08 variant clean_group (BR-AI-1, BR-IN-4): which drafts of two batches may be approved together. January: A and B each hold a transfer line the other does not show; D and E share one transfer and E holds one more that C does not show; C has none. February: D holds a transfer to B before B's statement is read (batch two), E one to C for a month nobody read, A is a scanned statement.",
+ "events": [
+  {
+   "account": "A",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "B",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "C",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "D",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  },
+  {
+   "account": "E",
+   "amount": "1000.00",
+   "date": "2024-12-31",
+   "type": "opening"
+  }
+ ],
+ "literal": {
+  "clean_group.after_1.clean": "['c-jan', 'd-feb', 'e-feb']",
+  "clean_group.after_2.clean": "['b-feb', 'c-jan', 'e-feb']",
+  "clean_group.after_2.held.d-jan": "TRANSFER_PARTNER",
+  "clean_group.after_2.held.e-jan": "COVERED",
+  "clean_group.final.balances.C": "990.00",
+  "clean_group.final.movement_count": "4"
+ }
+}
