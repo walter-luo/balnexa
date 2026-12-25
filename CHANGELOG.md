@@ -9,7 +9,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Pictures, icons, fuller screens and a choice of styles (BR-PWA-1, BR-PWA-7).** Settings has four places for a style: classical paintings (default) and plain dark green now, two more with the next major version. An icon stands beside every label, accounts show type, institution, last four, balance and flows, and nothing floats when a page is scrolled. `docs/v2/PWA_Pictures_and_Details.md`.
 - **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
 - **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
-- No migration.
+- **Family members and AI links (9110 to 9114; BR V2.3, CR-FAM; BR-MEM-1…4, 7, 8).** The Owner adds family members by name, account type (Standard Canada or International), Gmail address and AI choice. Each member uses the same screens for what is in their own name only; the Owner sees everything. Each Google sign-in links its own AI, or the Owner sets one AI for the instance. A draft an AI prepares for a member's account is confirmed by the member or the Owner, once. New family and individual views; joint accounts count by share. `docs/v2/CR_FAM_Family_Members.md`.
+- Migrations 9110–9114 (the styles add none).
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
