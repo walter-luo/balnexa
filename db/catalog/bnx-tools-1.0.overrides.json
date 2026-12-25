@@ -116,6 +116,36 @@
  },
  "note_ui_cards": "AIH-4 (UA V1.2 §12.3; AIH §8): MCP tools whose result the host renders with the one MCP App resource ui://balnexa/cards/v1, by card profile. Display only: the card opens the sealed PWA link and never calls a tool (in-card approval off, OD-40).",
  "schemas": {
+  "cmd_decide_runtime_instructions": {
+   "input": {
+    "type": "object",
+    "required": [
+     "version",
+     "decision"
+    ],
+    "properties": {
+     "version": {
+      "pattern": "^-?[0-9]{1,18}$",
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "The version that waits for approval"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ],
+      "description": "APPROVE activates the version, REJECT ends it"
+     },
+     "note": {
+      "description": "Optional note, kept with the decision"
+     }
+    }
+   }
+  },
   "cmd_draft_create_transaction": {
    "description": "Propose one transaction on an account the connection may see. Nothing is posted: the household Owner reviews and approves the draft in Balnexa.",
    "input": {

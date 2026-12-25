@@ -642,9 +642,15 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
+  },
+  {
+   "file": "9102_v2_decide_instructions_choice.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "158e894bde19494fd8323ad3e93a9db353db0faadb440b5bb03c4aedae01a2fa",
+   "version": "9102"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-b88b4d1e853e",
+ "pwa_shell": "bnx-shell-V2.0-R03-5a7200c4688e",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1032,11 +1038,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "82264b5e4976abf9f709846dc81eb4d41aba63c3128888c08fafc9358456cc71"
+    "sha256": "d1f22c6b0d7be05656a05b6dfd10e85271296806926836a6c26273464f408f17"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "1f828b4c897d31b8525d43f07a6e0e55a792a0b7b48458650eac10b96fa6fd5c"
+    "sha256": "4a3b11af99b9051e38c03c2369a16ce27b86cedc28b4ce294968c2784906158f"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1096,7 +1102,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "54481be0340662c1bdf60688108e979ef9cc100fcdcd7243d4626955f8ed8583"
+    "sha256": "5a29711eb0bb633b28c68a3ba434365f3e918dcd6ab6a48604940b2d711e6f09"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1172,7 +1178,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
+    "sha256": "8478445531c79f60cd20c8e7cdadb9c1c8c83cfdf19d15e8c126863397512241"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1261,7 +1267,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
+  "sha256": "712e0fd9e7045f7f4161c743d15476cfcfc380178764128489278098ef00da84"
  },
  "worker": {
   "supports_schema": {
@@ -1270,8 +1276,8 @@
     "0109"
    ],
    "extension": [
-    "9093",
-    "9094"
+    "9094",
+    "9102"
    ]
   },
   "version": "V2.0-R03",

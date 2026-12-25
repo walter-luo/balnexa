@@ -4,6 +4,11 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
+## Next release (after V2.0-R03) — in development; not reviewed, not tagged, not deployed
+
+- **The decision on a runtime-instructions version is a choice (9102; BR-AI-2, BR-PWA-6, RI-CHOICE-01).** The app offers APPROVE or REJECT to choose from, in Chinese 批准 or 驳回; before, the Owner had to type the word APPROVE. The Gateway refuses any other value. `docs/v2/RI_CHOICE_01_Decision_Field.md`.
+- Migration 9102. Worker range core 0109, extension 9094–9102.
+
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
 Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fresh). Includes the fixes of the independent review (R03-01 to R03-11) and of its closure review (R03-N01 to R03-N04). Issues fixed: none cited; the release names its BR ids. Release note: `docs/v2/V2.0-R03_Release.md`.
