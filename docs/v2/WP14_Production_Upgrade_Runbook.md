@@ -163,7 +163,8 @@ restored head and not the upgraded one, the release's Worker the reverse).
 
 ## 8. Upgrade of an instance that runs V2.0-R02 (to V2.0-R03: 9089 → 9094)
 
-Status: **Proposed**. Nothing here has been done. The Owner authorizes the window; the reasons are in `V2.0-R03_Release.md`.
+Status: **Deployed** for the first household on 2026-12-23 (record: `V2.0-R03_Release.md`, "Production upgrade"). The Owner authorizes
+each window; the reasons are in `V2.0-R03_Release.md`.
 
 The instance was installed at V2.0-R02 (`deploy/install_instance.py`), so it has no upgrade run. The tool of V2.0-R03 accepts
 that (`installed_unchanged`); the tool of V2.0-R02 refused it (`FIRST_UPGRADE_UNRECORDED`). Never re-run the installer to
@@ -185,7 +186,7 @@ commit every other session sees 9089; no state between 9089 and 9094 is ever vis
 | 6 | Prepare `wrangler.toml` from the running configuration, not from a fresh render: keep `EXEC_AUDIENCE` and `EXEC_JOBS` (the installer renders neither; without them every backup run gets 401), and add `BNX_FX_FEED = "on"` | Claude |
 | 7 | Deploy the V2.0-R03 Worker. **The quiet window starts**: 503 `BNX_BINDING_MISMATCH` except `/api/v1/health` | Claude |
 | 8 | `python3 deploy/upgrade_release.py --dsn "<migrator DSN>" --release V2.0-R03 --commit <tag commit> --authorization <file of step 4>` (no `--first-upgrade`). It waits for a backup that is being recorded and refuses when the latest verified backup is not the signed one (R03-N03). `UPGRADED`, 9089 → 9094. **The quiet window ends** | Claude |
-| 9 | Checks, before anybody enters anything: `status` shows one run COMPLETED (APP) with its `installation` facts and the authorization USED; the ledger fingerprint, ledger version, journal count and identity equal the notes of step 3; `bnx.audit_verify()` = 0; health and `sys.whoami` (data class `real`); every report of the catalog answers; the first Bank of Canada download on the next backstop tick | Claude |
+| 9 | Checks, before anybody enters anything: `status` shows one run COMPLETED (APP) with its `installation` facts and the authorization USED; journal count and identity equal the notes of step 3; the ledger version is one higher, because 9093 sets the default tax tags in one ledger version, and the ledger fingerprint, which includes the version, equals the noted one when it is computed with the noted version; `bnx.audit_verify()` = 0; health and `sys.whoami` (data class `real`); every report of the catalog answers (one call at a time, see UPG-R03-02); the first Bank of Canada download on the next backstop tick | Claude |
 | 10 | Backup repository: move `BNX_RELEASE_REF` to the release commit and remove the User-Agent wrapper; one manual run on the next local date (one VERIFIED backup per local date) with its drill; then the schedule on again | Claude |
 | 11 | Daily-log entry with the run id and the checks. The window is closed; entries may start | Claude |
 
@@ -205,8 +206,14 @@ When a step fails:
 | The tool refuses (`REFUSED …`, exit 2) or fails (`FAILED`, exit 1, `rolled_back: true`), at any migration | The database is at 9089, no run is recorded, the authorization is still AVAILABLE | Put the previous Worker version back. A lock timeout or a lost connection: run step 8 again. A migration that fails needs a corrected release: a new version, signature, tag and authorization |
 | The connection is lost during the commit (`rolled_back: false`, `schema_head: null`) | Either 9089 or 9094, decided by the server | `status`: a COMPLETED run means go on with step 9; none means the row above |
 | A check of step 9 fails for a configuration reason (401 on `/exec`, a missing binding, the download) | The database is at 9094 and correct | Correct the configuration and deploy the same Worker again. The database is not touched |
-| A check of step 9 fails on the data (fingerprint, version, journals, identity, audit chain, a report) | The database is at 9094; the V2.0-R02 Worker does not serve it | Nothing may be entered. Go back, with the Owner's separate authorization: restore the backup of step 3 into a new database at exactly 9089, or take the provider's own history of the minute before step 8; check it against the notes of step 3; bind it; put the V2.0-R02 Worker back |
+| A check of step 9 fails on the data (fingerprint, version other than the expected one, journals, identity, audit chain, a report) | The database is at 9094; the V2.0-R02 Worker does not serve it | Nothing may be entered. Go back, with the Owner's separate authorization: restore the backup of step 3 into a new database at exactly 9089, or take the provider's own history of the minute before step 8; check it against the notes of step 3; bind it; put the V2.0-R02 Worker back |
 | The backup run of step 10 fails | Production serves 9094; the newest backup is the one of step 3 | Keep the schedule off, correct the job and run it again. No first real intake before a VERIFIED backup and a PASS drill at 9094 |
+
+**Restoring a backup at 9061 to 9094 (UPG-R03-04).** Applies to every restore in this runbook when the backup holds an account with last
+four characters or a managed reference: before the load, run `alter table bnx.account disable trigger t_account_reference_initial` in the
+empty target database (as its owner); after the load and before the database is bound, `alter table bnx.account enable trigger
+t_account_reference_initial`. Without the first statement the load stops with `LOAD_FAILED`. The first statement is proven by the production
+drill of 2026-12-24; the second is NOT_TESTED. The step is dropped when a release carries the fix.
 
 Rehearsed on synthetic households (AT-BR-LIFE): `upgrade_fresh_install` (installed at 9089, every refusal, a failing last
 migration, a copy of the same instance, 9089 → 9094, the recorded facts), `upgrade_tool` (a concurrent writer, a lost
