@@ -642,6 +642,12 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
+  },
+  {
+   "file": "9100_v2_restore_account_reference.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "28a93c2ffdca4ddf112674e4c34b124c2d9007c847b359382fce78438b7189bc",
+   "version": "9100"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R03-b88b4d1e853e",
@@ -976,7 +982,7 @@
    },
    {
     "path": "apps/executor/bnx_exec/restore.py",
-    "sha256": "569973927c49c4b2cebb39117a871e954a14c65e79e4af8ce1023cd56a5fc9ae"
+    "sha256": "59f50e3e39552f473aaeab767b21878273700c1f43efc2903a55743ae64c0322"
    },
    {
     "path": "apps/executor/bnx_exec/runner.py",
@@ -1172,7 +1178,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
+    "sha256": "166ba8a60c63b7d131e300d0ef6cbf048e068a891e772e9628e9049fbaa1a6e7"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1261,7 +1267,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
+  "sha256": "eca4c0209278be911045213c666a31aaafa776624aa18be989aefef60d09789e"
  },
  "worker": {
   "supports_schema": {
@@ -1270,8 +1276,8 @@
     "0109"
    ],
    "extension": [
-    "9093",
-    "9094"
+    "9094",
+    "9100"
    ]
   },
   "version": "V2.0-R03",

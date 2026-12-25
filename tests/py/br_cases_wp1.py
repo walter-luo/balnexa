@@ -20,7 +20,13 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 def world(server, fx):
     db = "bnx_br_" + uuid.uuid4().hex[:8]
     H = C2.active_household(server, db)
-    H.br_db, H.names, H.acc_ids = db, {}, {}
+    H.br_db = db
+    return populate(H, fx)
+
+
+def populate(H, fx):
+    """the fixture's accounts and their later references in an existing household"""
+    H.names, H.acc_ids = {}, {}
     for name, a in sorted(fx["accounts"].items()):
         body = dict(kind=a["kind"], label=f"Synthetic {name}", currencies=a["currencies"])
         if a["institution"]:

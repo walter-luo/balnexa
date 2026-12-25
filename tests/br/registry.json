@@ -325,6 +325,9 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
+    "account_reference_9094",
+    "account_reference_head",
+    "account_reference_mutant",
     "drive_restore"
    ]
   },
