@@ -1262,26 +1262,6 @@
     "mutation",
     "trash_lookup",
     "trash_notice",
-   ]
-  },
-  {
-   "id": "AT-BR-S50",
-   "title": "Loan contracts: repayment schedule, interest, split of payments, lender's statement and calculator",
-   "br": [
-    "BR-INV-4"
-   ],
-   "findings": [],
-   "audits": [],
-   "work_package": "BR-AST",
-   "suite": "py",
-   "provider_case": null,
-   "variants": [
-    "calculator",
-    "household",
-    "mutation",
-    "pwa",
-    "rules",
-    "upcoming",
     "upgrade_9094"
    ]
   },
@@ -1352,6 +1332,27 @@
     "one_ai",
     "person_view",
     "transfer_sides"
+   ]
+  },
+  {
+   "id": "AT-BR-S50",
+   "title": "Loan contracts: repayment schedule, interest, split of payments, lender's statement and calculator",
+   "br": [
+    "BR-INV-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-AST",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "calculator",
+    "household",
+    "mutation",
+    "pwa",
+    "rules",
+    "upcoming",
+    "upgrade_9094"
    ]
   },
   {
