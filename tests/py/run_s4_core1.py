@@ -845,6 +845,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.journal_property_at", "bnx.property_uses", "bnx.property_rental", "bnx.property_view", "bnx.property_owners", "bnx.property_for",
     "bnx.q_properties", "bnx.q_property", "bnx.cmd_record_property", "bnx.cmd_record_property_value", "bnx.cmd_record_property_cost",
     "bnx.cmd_link_property_loan", "bnx.cmd_set_transaction_property",
+    # 9150 BR-ACC-13: the full account number in a table of its own
+    "bnx.account_number", "bnx.account_number_value", "bnx.account_number_blanked", "bnx.account_number_problem", "bnx.account_current_last4",
+    "bnx.account_number_drop", "bnx.account_number_store", "bnx.trg_account_number_proposal", "bnx.cmd_submit_account_number",
+    "bnx.cmd_reveal_account_number", "bnx.cmd_decide_account_number", "bnx.q_account_numbers",
 }
 
 

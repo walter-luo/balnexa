@@ -1,0 +1,52 @@
+{
+ "_comment": "AT-BR-S44 (BR-ACC-13). Invented accounts and numbers. A number is what the statement prints; the last four of the account are what it is registered with. steps run in this order; the date is the statement date of a submission. The SIN and the payment card number of the refusals are built by the test, not written here.",
+ "accounts": {
+  "cheque": {"kind": "bank_deposit", "last4": "78A2"},
+  "broker": {"kind": "investment", "last4": "4417"},
+  "mortgage": {"kind": "loan_payable", "last4": "0935"},
+  "card": {"kind": "credit_card", "last4": "6620"},
+  "plain": {"kind": "bank_deposit", "last4": null}
+ },
+ "numbers": {
+  "cheque_1": "QX04 0231 9958 78A2",
+  "cheque_1_spaced": "QX04-0231-9958-78A2",
+  "cheque_2": "QX04 0231 6613 78A2",
+  "cheque_3": "QX04 7755 6613 78A2",
+  "broker_1": "5J-220 4417",
+  "mortgage_1": "00731-61 0935",
+  "other_end": "QX04 0231 9958 78A3",
+  "card_like": "KX 7731 6620",
+  "short": "78A2",
+  "small": "qx04 0231 9958 78a2",
+  "words": "account QX04 78A2"
+ },
+ "steps": [
+  {"do": "submit", "account": "cheque", "number": "cheque_1", "date": "2026-01-31"},
+  {"do": "open_account", "account": "cheque"},
+  {"do": "approve", "account": "cheque"},
+  {"do": "open_waiting", "account": "cheque"},
+  {"do": "approve", "account": "cheque"},
+  {"do": "open_account", "account": "cheque"},
+  {"do": "submit", "account": "cheque", "number": "cheque_1_spaced", "date": "2026-02-28"},
+  {"do": "submit", "account": "cheque", "number": "cheque_2", "date": "2026-02-28"},
+  {"do": "submit", "account": "cheque", "number": "cheque_3", "date": "2026-03-31"},
+  {"do": "open_account", "account": "cheque"},
+  {"do": "open_waiting", "account": "cheque"},
+  {"do": "approve", "account": "cheque"},
+  {"do": "open_account", "account": "cheque"},
+  {"do": "submit", "account": "cheque", "number": "cheque_2", "date": "2026-04-30"},
+  {"do": "reject", "account": "cheque"},
+  {"do": "open_account", "account": "cheque"},
+  {"do": "submit", "account": "broker", "number": "broker_1", "date": "2026-01-31"},
+  {"do": "open_waiting", "account": "broker"},
+  {"do": "approve", "account": "broker"},
+  {"do": "submit", "account": "mortgage", "number": "mortgage_1", "date": "2026-01-31"},
+  {"do": "submit", "account": "card", "number": "card_like", "date": "2026-01-31"},
+  {"do": "submit", "account": "plain", "number": "cheque_1", "date": "2026-01-31"},
+  {"do": "submit", "account": "cheque", "number": "other_end", "date": "2026-05-31"},
+  {"do": "submit", "account": "cheque", "number": "short", "date": "2026-05-31"},
+  {"do": "submit", "account": "cheque", "number": "small", "date": "2026-05-31"},
+  {"do": "submit", "account": "cheque", "number": "words", "date": "2026-05-31"},
+  {"do": "open_account", "account": "mortgage"}
+ ]
+}

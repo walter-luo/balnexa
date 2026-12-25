@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.38"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.39"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -111,6 +111,8 @@ ORACLE_VERSION = "br-oracle/1.38"            # 1.1: dated item legs, transfer si
                                             #       account is shown to the person it belongs to (AT-BR-S19, BR-MEM-1)
                                             # 1.38: loan contracts, repayment schedules, split of payments, statement comparison
                                             #       and calculator, in loan_reference.py (AT-BR-S50); properties in property_reference.py (AT-BR-S51)
+                                            # 1.39: the full account number: what is stored, what waits and what the Owner may
+                                            #       open after each step (AT-BR-S44, BR-ACC-13); 1.38 belongs to another branch
 ZERO = Decimal("0")
 
 
@@ -3920,3 +3922,53 @@ if __name__ == "__main__":                                    # self-check: ever
         print(("FAIL " if fails else "OK   ") + os.path.basename(p), "; ".join(fails))
         rc |= bool(fails)
     sys.exit(rc)
+
+
+# ---- BR-ACC-13 the full account number (AT-BR-S44) ----
+def account_numbers(fixture):
+    """After each step: the answer, and per account the number the Owner can open, the submission that waits and the closed
+    numbers in the order they were closed. One current number per account; a new submission takes the place of the one that
+    waits; a number equal to the stored one (spaces and hyphens apart) is received and leaves nothing to decide; approval needs
+    the number to have been opened; a rejected number is gone. opened counts the recorded openings of each account."""
+    import re
+    bare = lambda x: re.sub("[ -]", "", x)  # noqa: E731
+    now, waits, closed, opened, out = {}, {}, {}, {}, []
+    for st in fixture["steps"]:
+        k, x, do = st["account"], fixture["accounts"][st["account"]], st["do"]
+        if do == "submit":
+            n = fixture["numbers"][st["number"]]
+            if x["kind"] not in ("bank_deposit", "investment", "loan_payable", "loan_receivable"):
+                r = "ACCOUNT_KIND_LAST4_ONLY"
+            elif len(bare(n)) < 5 or not re.fullmatch("[0-9A-Z]+([ -][0-9A-Z]+)*", n):
+                r = "VALIDATION_FAILED"
+            elif x["last4"] is None:
+                r = "ACCOUNT_REFERENCE_MISSING"
+            elif bare(n)[-4:] != x["last4"]:
+                r = "ACCOUNT_REFERENCE_DIFFERS"
+            else:
+                r = f"RECEIVED {x['last4']}"
+                waits.pop(k, None)
+                if bare(now.get(k, "")) != bare(n):
+                    waits[k] = {"number": n, "seen": False}
+        elif do in ("open_account", "open_waiting"):
+            r = now.get(k) if do == "open_account" else waits.get(k, {}).get("number")
+            if r is None:
+                r = "NOT_AVAILABLE"
+            else:
+                opened[k] = opened.get(k, 0) + 1
+                if do == "open_waiting":
+                    waits[k]["seen"] = True
+        elif k not in waits:
+            r = "PROPOSAL_NOT_OPEN"
+        elif do == "approve":
+            r = "approve" if waits[k]["seen"] else "NUMBER_NOT_OPENED"
+            if waits[k]["seen"]:
+                if k in now:
+                    closed.setdefault(k, []).append(now[k])
+                now[k] = waits.pop(k)["number"]
+        else:
+            r = "reject"
+            waits.pop(k)
+        out.append({"answer": r, "current": dict(now), "waiting": {a: w["number"] for a, w in waits.items()}, "closed": {a: list(c) for a, c in closed.items()},
+                    "opened": dict(opened)})
+    return out

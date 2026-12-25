@@ -1375,6 +1375,29 @@
     "timeline",
     "upgrade_9094"
    ]
+  },
+  {
+   "id": "AT-BR-S44",
+   "title": "The full account number: submitted by the Owner's AI, approved and opened by the Owner only, found nowhere else",
+   "br": [
+    "BR-0.7",
+    "BR-ACC-2",
+    "BR-ACC-13"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-ACC-13",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "backup",
+    "closed",
+    "lifecycle",
+    "mutation",
+    "new_account",
+    "nowhere_else",
+    "refused"
+   ]
   }
  ]
 }

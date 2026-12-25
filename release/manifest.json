@@ -2,7 +2,7 @@
  "ai_entry_template": {
   "path": "skills/BALNEXA-AI-ENTRY.template.md",
   "schema": "ai-entry/2.2",
-  "sha256": "24b48a37c7173812c70727c0279231992109a49afa930e7498c4233baeaba7e2"
+  "sha256": "feb7698d73f1ea411e7997f1a9bacdd11491d65c11ac02e5dc9ef0f6a4af4ed3"
  },
  "executor": "bnx-exec-0.2.0-wp11",
  "format": "bnx-release-manifest/1.0",
@@ -714,9 +714,15 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "d32d8343de0bd09dd154622cf34a5b5964ac4016fb194e9f7016c992ec3bcf25",
    "version": "9131"
+  },
+  {
+   "file": "9150_v2_full_account_number.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "f8255d7d07dfe7145d6f75050149f182f9cfc9fa6b94ef205c6cb8cadb875597",
+   "version": "9150"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-8031a94a2627",
+ "pwa_shell": "bnx-shell-V2.0-R03-45335d0d7c1c",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -951,9 +957,9 @@
   },
   {
    "name": "balnexa-statement-intake",
-   "sha256": "e98c3f74c519f1bf45769e8ad3c0c572cb6642bbff0458827147a63994ae0415",
+   "sha256": "415d8f7d7b20c74f0f79faacb34442b7902a99be82d5253d4fad048dfdc2099f",
    "status": "active",
-   "version": "0.7.0"
+   "version": "0.8.0"
   }
  ],
  "source": {
@@ -1068,7 +1074,7 @@
    },
    {
     "path": "apps/pwa/public/app/app.css",
-    "sha256": "47088d176ed1c5b3753340e8fe66f3cc4dd27d29749ba6d76ff77359158fdbc5"
+    "sha256": "fcc3318bd7ab955192f381686f64919635d163ad2659dc416796771cf6da26bf"
    },
    {
     "path": "apps/pwa/public/app/fonts/OFL-DM-Serif-Display.txt",
@@ -1104,11 +1110,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "cc6a9431a1888e4b852a1f0ac30a1faba0a2bce595a62dbbf276c6fe8023a3e7"
+    "sha256": "e01790d814ca30b51710473ead93647fbc9eb52df649c41c0de4a007cd1112be"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "d0a885c469db445e3b322eca84e613f195a4f32c78523ecbf9a8a869353bb605"
+    "sha256": "9c351c0d777dc6b0f9658e749035edd9d0c87eeaa88e9b60fab25f4de56bb998"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1208,7 +1214,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/field_rules.js",
-    "sha256": "7c5cd79299953094c377451e060ee7a68d7b6d22f29f443177d2d86337a1db0e"
+    "sha256": "0f16e98ba33154e1ff65792a5ccfc0523f508c3ccc5b740f09a189dd026d278e"
    },
    {
     "path": "apps/pwa/public/app/js/fields.js",
@@ -1220,15 +1226,19 @@
    },
    {
     "path": "apps/pwa/public/app/js/icons.js",
-    "sha256": "9f013adb1ff9d5c40cc6f9653774cd35a72bac308a38ef03882be7bd35edce1f"
+    "sha256": "16a6c8d4437a1cedd1c38ec2b6a791201a0e4a1e488cad91cee9e7d2c07ad7cb"
    },
    {
     "path": "apps/pwa/public/app/js/main.js",
-    "sha256": "fe09dd324b4b5e4f3fab9331f11a561c45d1f6ef12c86909cac1777fb736f9d3"
+    "sha256": "67765ab4db6a0b2763df9860399bc37fe411beb3d8058f591bc356950227e797"
    },
    {
     "path": "apps/pwa/public/app/js/modules.js",
     "sha256": "97c5861e49952c175162a96fbde4c2b53e04dcfd7f8a2518f2af61471eee12b6"
+   },
+   {
+    "path": "apps/pwa/public/app/js/number.js",
+    "sha256": "251ae39503be5ecb17622e03c603a06ad9e976ec7caaa7d5419f12c889bb26b9"
    },
    {
     "path": "apps/pwa/public/app/js/offline.js",
@@ -1256,7 +1266,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/screens.js",
-    "sha256": "aebbbe5f72543399a2da3bab24b495bb51229ad1930363a027d964612df192fd"
+    "sha256": "43f909c1840345ad17d5ac53e6774eada1c514ef76540aa1875b1c8272eb439a"
    },
    {
     "path": "apps/pwa/public/app/js/shell.js",
@@ -1272,11 +1282,11 @@
    },
    {
     "path": "apps/pwa/public/app/menu.json",
-    "sha256": "f61b899e7b9bca803797e8d7fd86e72b99398443902e940d9e8339dcffbc7d10"
+    "sha256": "8cfba4438c6eeb54ba8381740bf0cb682780d132a290f9e99c47ca23f5eb9c6f"
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "8567e7263d024225c8eba6f1b5bc6ec32122025b524d1216f63a86318842ab78"
+    "sha256": "f391e9827bb61de5d6de07647d085e77a522c44bec733f1b5ed2bf42649a794b"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1320,7 +1330,7 @@
    },
    {
     "path": "apps/worker/src/field_rules.js",
-    "sha256": "7c5cd79299953094c377451e060ee7a68d7b6d22f29f443177d2d86337a1db0e"
+    "sha256": "0f16e98ba33154e1ff65792a5ccfc0523f508c3ccc5b740f09a189dd026d278e"
    },
    {
     "path": "apps/worker/src/http.js",
@@ -1336,7 +1346,7 @@
    },
    {
     "path": "apps/worker/src/mcp.js",
-    "sha256": "fee18ca4e094441a37965e925cc91b776f2325cd8150bdcea9ccd82e3a82736c"
+    "sha256": "2c64479c87a3652b0f5c99f8e5a322ee5bf0824fb1fd3563e8bf464378374ccf"
    },
    {
     "path": "apps/worker/src/oauth.js",
@@ -1352,7 +1362,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "71e8b16ef8dfbfed484ba153844ebd6749b5c3f8183f3be6ec6ca48f118fc056"
+    "sha256": "8576ca9828ed0f7b5e2a8fb24b4d223c7f7413360a9a8c5bfbc728398bc109f3"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1441,7 +1451,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "1d55119b9dd01ad70396f7164e89daf9efd1481137ce7162d9639e0bd395a04c"
+  "sha256": "4c292515628d35395c00cacb981427a70f0dac6d8f907178fffe9854c8bcbf45"
  },
  "worker": {
   "supports_schema": {
@@ -1450,8 +1460,8 @@
     "0109"
    ],
    "extension": [
-    "9130",
-    "9131"
+    "9131",
+    "9150"
    ]
   },
   "version": "V2.0-R03",

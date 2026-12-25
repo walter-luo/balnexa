@@ -14,9 +14,10 @@ import * as fields from './fields.js';
 import { icon, taskIcon, itemIcon } from './icons.js';
 import { RP, isMoney, factKeys, groupOf, ordered, titleKey, TECH } from './reports.js';
 import { S, t, dat, holdStr, holdText, tn, lng, today, main, body, offlineNow, q, read, again, go, goFrom, status, errText, fail, ask, SIZES, TS, textSize, STYLES, styleOf, AI, aiHost, mayAi,
-  taskLinks, entry, ROUTES, nav, isQuiet, monthRange, screen } from './shell.js';
+  taskLinks, entry, ROUTES, DEDICATED, nav, isQuiet, monthRange, screen } from './shell.js';
 import { ledger, catName, catOptions, money, amountText, lineCat, totals, facts, table, txTable, signedFig, figCur, kindName } from './parts.js';
 import * as screens from './screens.js';
+import { numberReview } from './number.js';
 import './modules.js';
 
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
@@ -419,10 +420,10 @@ async function review() {
   }
   const plans = r.plans.map((p) => ({ kind: p.kind, items: p.item_count, origin: p.origin_channel, approvable_by_me: p.approvable_by_me,
     hold_reasons: (p.hold_reasons || []).map(holdStr).join(', '), plan_id: p.plan_id }));
-  const rec = await recurringReview();
-  screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []), ...rec,
+  const rec = await recurringReview(), nos = await numberReview(() => again('review', review));
+  screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []), ...nos, ...rec,
     plans.length ? renderTable(plans, { caption: t('review.title'), name: 'review', onRow: (p) => go(`confirm/${p.plan_id}`) })
-    : (props.length || rec.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
+    : (props.length || rec.length || nos.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
     entry('bnx.q_r30_review_queue') ? h('ul', { class: 'links' }, taskLinks(['bnx.q_r30_review_queue'])) : '',
     entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('ul', { class: 'links' }, h('li', {}, h('a', { href: '#/batch', id: 'rv-batch' }, icon('review'), h('span', {}, t('batch.title'))))) : '');
 }
@@ -925,6 +926,7 @@ const REPORT_FN = /^bnx\.q_(report$|f[1-7]_|rp\d|r28_|cashflow_)/;
 async function task(fn, params) {
   const e = entry(fn);
   if (!e) return screen('task.not_found');
+  if (/_account_numbers?$/.test(fn)) return go(DEDICATED[fn]);           // only on their own screens (number.js): a general form would print the number
   let L = null;
   try { L = await ledger(); } catch { /* the pickers fall back to text fields */ }
   const f = renderForm(e, { ledger: L });

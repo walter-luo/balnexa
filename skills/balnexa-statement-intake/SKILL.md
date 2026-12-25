@@ -24,7 +24,7 @@ description: Enter one bank, card or investment statement into Balnexa. Read the
 
 ## Never
 
-- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 characters** only: digits, or digits and capital letters as printed (for example `542A`).
+- Store, repeat or send a full card number, account number or government ID number (SIN). Use the **last 4 characters** only: digits, or digits and capital letters as printed (for example `542A`). **One exception:** the full number of a bank, investment or loan account goes once, from the statement, into the field `account_number` of `fin.account.submit_number` (step 3), and nowhere else: not in your answer, a note, a file name or another tool.
 - Change, rename, move or delete anything in `20-Inbox`.
 - Compute balances or totals yourself and present them as Balnexa figures.
 - Approve a draft or ask a member to approve something you have not shown them.
@@ -47,6 +47,7 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
 | `fin.draft.get_for_confirmation` | Show a draft as the member sees it, with its state and what the state means (`state_meaning`, `awaiting_approval`, `posted`) |
 | `reg.institutions.search` | Find the institution's id for a new account |
 | `fin.account.propose_from_statement` | Propose a new account read from the statement; a member approves it in the app |
+| `fin.account.submit_number` | Hand the full number of a bank, investment or loan account to the Owner once, from the statement; the answer holds the last 4 only |
 | `fin.account.proposals` | See your proposals and whether a member decided them |
 
 ## Steps
@@ -66,6 +67,12 @@ The connector lists each tool under its catalog name with `.` replaced by `_` (f
    - Call `fin.account.propose_from_statement` with the institution id, the account type (`bank_deposit`, `credit_card`, `investment`, `loan_payable`, …), the last 4 characters (capital letters as printed, for example `542A`), the currency, the holder names as printed, and, from the **earliest** statement you will enter for this account, `period_from`, `opening_balance` as printed and `sign_convention`.
    - `ACCOUNT_EXISTS` means the household already has this account but this connection may not see it: ask the member to add it to this connection in the Balnexa app (Settings → AI connections → **Add accounts**), do not propose it again.
    - Tell the member to approve the new account on **Review** in the Balnexa app. Approving creates the account, sets its opening balance from the statement, and lets you see it. Stop here until `fin.account.proposals` shows the proposal `APPROVED` and `fin.ledger.accounts` lists the account; then continue with step 4 (step two: the statement).
+
+   **Full account number (bank, investment and loan accounts only).** If the statement prints the whole number and you have not submitted it for this account before, call `fin.account.submit_number` once with the `account_currency_id` (or, for an account you have just proposed, its `proposal_id`), the number as printed and the closing date of the statement.
+   - Never for a credit card, and never a number the statement does not print in full. Do not ask the member to type it.
+   - The answer holds the last 4 only, and no tool returns the number. Tell the member that a number waits on **Review** in the app, where the Owner opens it, compares it with the statement and stores it. Name it by its last 4.
+   - `ACCOUNT_REFERENCE_DIFFERS`: the number does not end with the last 4 the account is registered with. Read the statement again; if it is right, the statement may belong to another account. `SIN_CANDIDATE` or `PAN_CANDIDATE`: Balnexa cannot tell the number from a SIN or a card number and does not store it; the account keeps its last 4. Do not try another spelling.
+   - `FORBIDDEN_ROLE`: only the Owner's AI connection submits numbers. Go on with the statement; the number is not needed for it.
 4. **Check the history.** Call `fin.statements.chain` for the account. If the same period is already there, the statement is already entered or pending: read that draft with `fin.draft.get_for_confirmation` and tell the member its state in the words of `state_meaning` (for example, `activated` means approved and posted, so nothing is left to do); do not submit it again. If this statement is older than the first one entered, or there is a gap before it, say so. History is handled by `balnexa-history`.
 5. **Classify each line.**
    - Give every line a `counter_ledger_account_id` from the categories, or typed `lines` for a transfer between household accounts (for example a card payment from a chequing account: `economic_type` `card_repayment`, both accounts).
