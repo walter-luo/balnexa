@@ -1,0 +1,257 @@
+TAP version 13
+# browser: playwright bundled version 159.0.8154.112
+# Subtest: AT-UI-00 shell: served from the Gateway with a same-origin CSP, no camera/microphone, and the catalog-driven menu
+ok 1 - AT-UI-00 shell: served from the Gateway with a same-origin CSP, no camera/microphone, and the catalog-driven menu
+  ---
+  duration_ms: 1702.589276
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-01 item 1: identity and sign-in state without any AI host; signed-out visitor sees only the sign-in screen
+ok 2 - AT-NOAI-01 item 1: identity and sign-in state without any AI host; signed-out visitor sees only the sign-in screen
+  ---
+  duration_ms: 2331.102657
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-02 item 2: accounts and balances; account creation through the generic form renderer
+ok 3 - AT-NOAI-02 item 2: accounts and balances; account creation through the generic form renderer
+  ---
+  duration_ms: 2633.898757
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-03 item 3: Quick Entry posts an expense and an income; reversal from the transaction view
+ok 4 - AT-NOAI-03 item 3: Quick Entry posts an expense and an income; reversal from the transaction view
+  ---
+  duration_ms: 2154.652913
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-04 item 4 + AT-CONF-01…03: member draft, sealed confirmation link, exact-version Owner approval
+ok 5 - AT-NOAI-04 item 4 + AT-CONF-01…03: member draft, sealed confirmation link, exact-version Owner approval
+  ---
+  duration_ms: 6413.304788
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-05 item 5: reconciliation coverage and transfer matching through the generic renderers
+ok 6 - AT-NOAI-05 item 5: reconciliation coverage and transfer matching through the generic renderers
+  ---
+  duration_ms: 1615.444985
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-06 item 6: F1 table with filter and CSV export (formula-safe); R-BAL snapshot created and listed
+ok 7 - AT-NOAI-06 item 6: F1 table with filter and CSV export (formula-safe); R-BAL snapshot created and listed
+  ---
+  duration_ms: 2013.00511
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-07 item 7: backup and restore status for the Owner; Owner-only tasks hidden for a viewer (AT-MENU-03)
+ok 8 - AT-NOAI-07 item 7: backup and restore status for the Owner; Owner-only tasks hidden for a viewer (AT-MENU-03)
+  ---
+  duration_ms: 2387.03802
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-08 + AT-HX-01…08 item 8 handoff screens: prepare, privacy, mark sent, ACK match, import as draft, dedupe, tamper, one-sided, no AI
+ok 9 - AT-NOAI-08 + AT-HX-01…08 item 8 handoff screens: prepare, privacy, mark sent, ACK match, import as draft, dedupe, tamper, one-sided, no AI
+  ---
+  duration_ms: 8621.424572
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-07b item 7 audit trail: the Owner sees the household chain, a member only their own events
+ok 10 - AT-NOAI-07b item 7 audit trail: the Owner sees the household chain, a member only their own events
+  ---
+  duration_ms: 1670.674296
+  type: 'test'
+  ...
+# Subtest: AT-IDEM-01 Gateway idempotency keys: a key with a Luhn-valid 9-digit run is accepted, replays, and conflicts on another body
+ok 11 - AT-IDEM-01 Gateway idempotency keys: a key with a Luhn-valid 9-digit run is accepted, replays, and conflicts on another body
+  ---
+  duration_ms: 49.260876
+  type: 'test'
+  ...
+# Subtest: AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry reachable; an entry missing from the catalog is not shown
+ok 12 - AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry reachable; an entry missing from the catalog is not shown
+  ---
+  duration_ms: 815.675875
+  type: 'test'
+  ...
+# Subtest: AT-MOD-02 CRA feature groups (9082): tasks of a group that is off, or of every group while CRA is off, are not in the menu; the others stay
+ok 13 - AT-MOD-02 CRA feature groups (9082): tasks of a group that is off, or of every group while CRA is off, are not in the menu; the others stay
+  ---
+  duration_ms: 2607.38465
+  type: 'test'
+  ...
+# Subtest: AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day in Toronto and Shanghai
+ok 14 - AT-CAL-01 calendar: daily counts and totals, drill-down, and the same day in Toronto and Shanghai
+  ---
+  duration_ms: 3583.256674
+  type: 'test'
+  ...
+# Subtest: AT-UI-01 bilingual: 中文 switches every screen label and the document language; identities and amounts unchanged
+ok 15 - AT-UI-01 bilingual: 中文 switches every screen label and the document language; identities and amounts unchanged
+  ---
+  duration_ms: 3233.776754
+  type: 'test'
+  ...
+# Subtest: AT-A11Y-01/02 accessibility: axe-core finds no serious or critical violation on any screen; keyboard skip link and focus
+ok 16 - AT-A11Y-01/02 accessibility: axe-core finds no serious or critical violation on any screen; keyboard skip link and focus
+  ---
+  duration_ms: 11921.167496
+  type: 'test'
+  ...
+# Subtest: AT-UI-02 offline: the service worker serves the shell and the app says it is offline; a member sees no figure from a cache
+ok 17 - AT-UI-02 offline: the service worker serves the shell and the app says it is offline; a member sees no figure from a cache
+  ---
+  duration_ms: 1380.945696
+  type: 'test'
+  ...
+# Subtest: AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes and accounts the Owner ticks; deny; revoke in Settings (OR-AIH-06, OR-M-05)
+ok 18 - AT-AIH-10 consent screen (AIH-1): an AI host is allowed only the scopes and accounts the Owner ticks; deny; revoke in Settings (OR-AIH-06, OR-M-05)
+  ---
+  duration_ms: 2228.363672
+  type: 'test'
+  ...
+# Subtest: AT-CONF-01/02 via the AIH-4 card: a host renders the draft from the server result as text only; Confirm opens the sealed PWA link; the Owner approves that version
+ok 19 - AT-CONF-01/02 via the AIH-4 card: a host renders the draft from the server result as text only; Confirm opens the sealed PWA link; the Owner approves that version
+  ---
+  duration_ms: 1232.948742
+  type: 'test'
+  ...
+# Subtest: AT-UP-01 / AT-DOC-UI-01 upload widget and Documents screen: uploads not set up here; empty redaction queue for the Owner; a member is refused
+ok 20 - AT-UP-01 / AT-DOC-UI-01 upload widget and Documents screen: uploads not set up here; empty redaction queue for the Owner; a member is refused
+  ---
+  duration_ms: 2364.770853
+  type: 'test'
+  ...
+# Subtest: AT-OFF-01 offline drafts only (Owner decision 2026-11-12; V2.1 BR-PWA-3, D2a): offline, the Owner's Quick Entry is kept as a draft, never a posting; a member's entry is not kept on the device
+ok 21 - AT-OFF-01 offline drafts only (Owner decision 2026-11-12; V2.1 BR-PWA-3, D2a): offline, the Owner's Quick Entry is kept as a draft, never a posting; a member's entry is not kept on the device
+  ---
+  duration_ms: 1947.098749
+  type: 'test'
+  ...
+# Subtest: AT-BR-S20 offline (BR-PWA-3): last-sync view, entries across restart, one receipt per key, changed body and conflicting edit refused, storage failure shown, no offline approval/correction/report, actor switch and logout leave zero rows
+ok 22 - AT-BR-S20 offline (BR-PWA-3): last-sync view, entries across restart, one receipt per key, changed body and conflicting edit refused, storage failure shown, no offline approval/correction/report, actor switch and logout leave zero rows
+  ---
+  duration_ms: 7438.805309
+  type: 'test'
+  ...
+# Subtest: AT-BR-S35 logo (BR-PWA-7): PNG, JPEG and WebP uploaded and selected in turn, the active logo in the header offline; SVG, 1 MB plus one byte and text named .png refused in the PWA and by the API with the pinned error; zero ledger rows and report projections changed; install icon unchanged; stored SHA-256 = uploaded bytes
+ok 23 - AT-BR-S35 logo (BR-PWA-7): PNG, JPEG and WebP uploaded and selected in turn, the active logo in the header offline; SVG, 1 MB plus one byte and text named .png refused in the PWA and by the API with the pinned error; zero ledger rows and report projections changed; install icon unchanged; stored SHA-256 = uploaded bytes
+  ---
+  duration_ms: 3210.601395
+  type: 'test'
+  ...
+# Subtest: AT-BR-S14 PWA (BR-MEM-1, D2a): a member or viewer session leaves zero ledger rows on the device; the viewer sees only granted rows
+ok 24 - AT-BR-S14 PWA (BR-MEM-1, D2a): a member or viewer session leaves zero ledger rows on the device; the viewer sees only granted rows
+  ---
+  duration_ms: 4454.190191
+  type: 'test'
+  ...
+# Subtest: AT-ONB-UI-01 onboarding screen: start a job, see it listed with its state, pause and resume it, open its detail
+ok 25 - AT-ONB-UI-01 onboarding screen: start a job, see it listed with its state, pause and resume it, open its detail
+  ---
+  duration_ms: 1147.495934
+  type: 'test'
+  ...
+# Subtest: AT-SETUP-01 account setup screen (W-M01): registry search, Owner propose-and-verify, account with opening balance, category; Quick Entry and F1 see them
+ok 26 - AT-SETUP-01 account setup screen (W-M01): registry search, Owner propose-and-verify, account with opening balance, category; Quick Entry and F1 see them
+  ---
+  duration_ms: 3378.880546
+  type: 'test'
+  ...
+# Subtest: AT-ACC-UI-01 accounts from statements (9045, OD-ACC-1): the AI proposes, the Owner approves on Review (opening and connection), the AI submits the statement, the draft screen names account, statement and categories
+ok 27 - AT-ACC-UI-01 accounts from statements (9045, OD-ACC-1): the AI proposes, the Owner approves on Review (opening and connection), the AI submits the statement, the draft screen names account, statement and categories
+  ---
+  duration_ms: 1877.446515
+  type: 'test'
+  ...
+# Subtest: AT-REV-UI-01 statement line review (9046, F-LIVE-1, F-LIVE-2, F-LIVE-8): holds read as sentences with where; the marked line is flagged with its type; Reviewed without a changed category needs a second click; the new version has no hold and can be approved
+ok 28 - AT-REV-UI-01 statement line review (9046, F-LIVE-1, F-LIVE-2, F-LIVE-8): holds read as sentences with where; the marked line is flagged with its type; Reviewed without a changed category needs a second click; the new version has no hold and can be approved
+  ---
+  duration_ms: 1095.338272
+  type: 'test'
+  ...
+# Subtest: AT-BATCH-UI-01 batch approval (G5, 9055): an account drafts oldest first with the reviewer verdict; only a current PASS is ticked; one click approves it through approve_plan; the others stay
+ok 29 - AT-BATCH-UI-01 batch approval (G5, 9055): an account drafts oldest first with the reviewer verdict; only a current PASS is ticked; one click approves it through approve_plan; the others stay
+  ---
+  duration_ms: 1240.852715
+  type: 'test'
+  ...
+# Subtest: AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message, a summary that looks clickable, timestamps in the viewer's zone, account lists refreshed after a command
+ok 30 - AT-R21-01 Owner findings of 2026-11-25 (ISS-032..035): re-sign-in message, a summary that looks clickable, timestamps in the viewer's zone, account lists refreshed after a command
+  ---
+  duration_ms: 6635.253355
+  type: 'test'
+  ...
+# Subtest: AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal and an app proposal wait on Review; the Owner changes the terms of one and confirms it, and rejects the other, in batches; after the worker tick Home lists the Upcoming charge for the Owner only
+ok 31 - AT-RCR-UI-01 recurring series (V2.1 CR-07, BR-RCR-1..3): an AI proposal and an app proposal wait on Review; the Owner changes the terms of one and confirms it, and rejects the other, in batches; after the worker tick Home lists the Upcoming charge for the Owner only
+  ---
+  duration_ms: 6263.324662
+  type: 'test'
+  ...
+# Subtest: AT-BR-FIELD PWA (BR-PWA-2, BR-PWA-6): every field of every screen has its rule from the table; letters and a leading 0 are blocked as typed with the rule text in both languages; a refused value is never sent
+ok 32 - AT-BR-FIELD PWA (BR-PWA-2, BR-PWA-6): every field of every screen has its rule from the table; letters and a leading 0 are blocked as typed with the rule text in both languages; a refused value is never sent
+  ---
+  duration_ms: 164980.224593
+  type: 'test'
+  ...
+# Subtest: AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages and 200 % text at 360 px: no horizontal overflow or clipped control, 44 px targets, axe clean, style B tokens; Edit → Save and Reverse ask first and a cancelled confirmation changes nothing; the calendar equals RP-04 across the DST changes
+ok 33 - AT-BR-UI (BR-PWA-1/2/4, V2.1 CR-03, D8): 360 and 390 px in both languages and 200 % text at 360 px: no horizontal overflow or clipped control, 44 px targets, axe clean, style B tokens; Edit → Save and Reverse ask first and a cancelled confirmation changes nothing; the calendar equals RP-04 across the DST changes
+  ---
+  duration_ms: 66536.081822
+  type: 'test'
+  ...
+# Subtest: AT-UI-03 one language at a time: no Chinese on any English screen and no English screen text on any Chinese screen
+ok 34 - AT-UI-03 one language at a time: no Chinese on any English screen and no English screen text on any Chinese screen
+  ---
+  duration_ms: 383953.07928
+  type: 'test'
+  ...
+# Subtest: AT-UI-03b the one-language check fails when it should: a missing translation shows the localized marker and keeps the code; injected text of the other language is caught; a person's text equal to a code stays as typed; nested results are localized
+ok 35 - AT-UI-03b the one-language check fails when it should: a missing translation shows the localized marker and keeps the code; injected text of the other language is caught; a person's text equal to a code stays as typed; nested results are localized
+  ---
+  duration_ms: 4151.125436
+  type: 'test'
+  ...
+# Subtest: AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and description, every input field a Chinese label, every listed value and every report flag or stale reason a Chinese name
+ok 36 - AT-UI-04 catalog coverage: every PWA catalog task has a Chinese name and description, every input field a Chinese label, every listed value and every report flag or stale reason a Chinese name
+  ---
+  duration_ms: 71.886509
+  type: 'test'
+  ...
+# Subtest: AT-UI-05 the Gateway's sign-in error page follows the chosen language (cookie from the app, else the browser language); one language only
+ok 37 - AT-UI-05 the Gateway's sign-in error page follows the chosen language (cookie from the app, else the browser language); one language only
+  ---
+  duration_ms: 1880.650866
+  type: 'test'
+  ...
+# Subtest: AT-UI-06 shell updates (PR \#98 review P1-4): one cache per shell; an update installs into a new cache and asks the open page to reload in its language; an interrupted install leaves the old shell whole; offline reopen and both manifests
+ok 38 - AT-UI-06 shell updates (PR \#98 review P1-4): one cache per shell; an update installs into a new cache and asks the open page to reload in its language; an interrupted install leaves the old shell whole; offline reopen and both manifests
+  ---
+  duration_ms: 2781.704883
+  type: 'test'
+  ...
+# Subtest: AT-UI-07 a new report snapshot is saved in the chosen language (Owner 2026-12-21: new snapshots follow the selected language; 9091)
+ok 39 - AT-UI-07 a new report snapshot is saved in the chosen language (Owner 2026-12-21: new snapshots follow the selected language; 9091)
+  ---
+  duration_ms: 2118.663094
+  type: 'test'
+  ...
+# Subtest: AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses the person of a transaction; the annual tax summary adds it up; one language at a time; nothing of it with the CRA group off
+ok 40 - AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses the person of a transaction; the annual tax summary adds it up; one language at a time; nothing of it with the CRA group off
+  ---
+  duration_ms: 8738.516114
+  type: 'test'
+  ...
+# Subtest: AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite
+ok 41 - AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite
+  ---
+  duration_ms: 0.606687
+  type: 'test'
+  ...
+1..41
+# tests 41
+# suites 0
+# pass 41
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 743411.598686
