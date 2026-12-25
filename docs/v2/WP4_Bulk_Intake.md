@@ -51,6 +51,8 @@ checks, exceptions and findings, gaps, the number of transfer pairs, the clean g
   statement of the batch, the two lines are a transfer pair: approved together (`PAIR_OUTSIDE_SET`, `PAIR_NEEDS_SET`) and
   posted once, by whichever side posts first; the other side links to the same journal. An unpaired transfer line is
   held by V-14 while the other account's statement covers its date.
+  Since 9101 the batch summary and the approval summary check this at the moment they are read, also for a statement
+  drafted later, and a statement leaves the clean group with the other side of its transfer (`TRANSFER_PARTNER`).
 
 ## Known limitation
 

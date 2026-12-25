@@ -16,6 +16,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - Migration 9096. Worker range core 0109, extension 9094–9096.
 - **Parallel calls no longer answer 503 for a minute (UPG-R03-02).** When the Worker could not get a database connection for its start check, it refused every request for 60 seconds. It now asks once more, and never keeps a lost connection as a mismatch; the log names the error code. A new instance gives `bnx_worker` 30 connections instead of 10. No migration. `docs/v2/UPG_R03_02_Worker_Connections.md`.
 - **The backup workflow template can drill one named backup (BR-BKP-5, BKP-TPL-01).** A manual run takes the optional input `drill_run_id`, and the drill server lets the roles of a restore log in; before, every drill of a job copied from the template failed. The workflow of an existing ops repository does not change by itself: compare it with the template. No migration. `docs/v2/WP11_Backup_Restore.md`.
+- **The group approved in one decision holds only what can be approved (9101; BR-AI-1, BR-IN-4, CLEAN-GROUP-01).** A transfer that the other account's statement does not show now takes its statement out of the group at once, with the reason, together with the other side of any transfer it shares. Before, such a draft could stay in the group and the approval of the whole group was refused. Scanned statements no longer appear in the app's group; they are approved one by one, as before. `docs/v2/CLEAN_GROUP_01_Unpaired_Transfer.md`.
+- Migration 9101. Worker range core 0109, extension 9094–9101.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
