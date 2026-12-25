@@ -2,7 +2,7 @@
  "ai_entry_template": {
   "path": "skills/BALNEXA-AI-ENTRY.template.md",
   "schema": "ai-entry/2.2",
-  "sha256": "50429fa7723eeb27dce1ec1e85f58474caac4e1a0b976d3fa8dd18b39d5836cc"
+  "sha256": "24b48a37c7173812c70727c0279231992109a49afa930e7498c4233baeaba7e2"
  },
  "executor": "bnx-exec-0.2.0-wp11",
  "format": "bnx-release-manifest/1.0",
@@ -1266,7 +1266,7 @@
    },
    {
     "path": "apps/worker/src/mcp.js",
-    "sha256": "82f6c7d6860c99e38d3a5927828a1c9dba254f7b35a4b191ab3163d5485a6f28"
+    "sha256": "fee18ca4e094441a37965e925cc91b776f2325cd8150bdcea9ccd82e3a82736c"
    },
    {
     "path": "apps/worker/src/oauth.js",
@@ -1371,7 +1371,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "aa7a0b9c258b16c900b162003b124062c059f74c5e4e1f42ff700425dfeb1b71"
+  "sha256": "fb835cc8d9293fce993724436b4a1627e44ea44877a1daa12927a2510f13cda1"
  },
  "worker": {
   "supports_schema": {
