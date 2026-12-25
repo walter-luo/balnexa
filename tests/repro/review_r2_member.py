@@ -49,13 +49,13 @@ class W:
         cred = {"kind": "session", "secret": H.authn.call("authn_begin_session", c)["session_token"]}
         return r["member_id"], r["party_id"], cred
 
-    def account(self, cred, label, currencies=("CAD",), kind="bank_deposit", opening=None):
+    def account(self, cred, label, currencies=("CAD",), kind="bank_deposit", opening=None, anchor="2026-01-01"):
         H = self.H
         inst = H.inst(label + " Bank", kind="bank")
         a = H.cmd(cred, "create_account", kind=kind, **inst, label=label, currencies=list(currencies))
         by = {x["currency"]: x for x in a["account_currencies"]}
         for c, amt in (opening or {}).items():
-            H.cmd(cred, "set_opening", account_currency_id=by[c]["account_currency_id"], anchor_date="2026-01-01", amount=amt)
+            H.cmd(cred, "set_opening", account_currency_id=by[c]["account_currency_id"], anchor_date=anchor, amount=amt)
         return a["account_id"], by
 
     def category(self, kind, name):
@@ -78,20 +78,20 @@ def f1():
     worth = lambda: money(w.report("RP-01", as_of=DAY, reporting_currency="CAD")["reporting"]["known_net"])
     _, _, mc = w.member()
     _, by = w.account(mc, "Mia two", ("USD", "CAD"), opening={"USD": "10.00", "CAD": "10.00"})
-    check("F1 before", "2424.00", worth())                                    # 1010 CAD + 1010 USD x 1.40
+    check("F1 before", "3424.00", worth())                                    # 2010 CAD (1,000 in the fixture) + 1010 USD x 1.40
     j = w.post(mc, "consumption_expense", DAY, [(by["USD"]["ledger_account_id"], "USD", "-1.00"), (H.fees_usd, "USD", "1.00")])
     seen("F1 member quote 99", attempt(H.cmd, mc, "record_fx_quote", base="USD", quote="CAD", rate="99", as_of=DAY,
                                       quality="EVIDENCED_SETTLEMENT", source="synthetic", journal_id=j)[0])
-    check("F1 after member quote", "2422.60", worth())                        # 1010 + 1009 x 1.40
+    check("F1 after member quote", "3422.60", worth())                        # 2010 + 1009 x 1.40
     seen("F1 member conversion 500", attempt(H.cmd, mc, "record_fx_conversion", from_account_currency_id=by["USD"]["account_currency_id"],
                                              to_account_currency_id=by["CAD"]["account_currency_id"], from_amount="0.01",
                                              to_amount="5.00", settlement_rate="500", transaction_date=DAY, description="synthetic",
                                              evidence_ref={"d": "synthetic"})[0])
-    check("F1 after member conversion", "2427.59", worth())                   # 1015 + 1008.99 x 1.40
+    check("F1 after member conversion", "3427.59", worth())                   # 2015 + 1008.99 x 1.40
     for q in ("MISSING", "TAX", "REFERENCE"):
         seen(f"F1 member quality {q}", attempt(H.cmd, mc, "record_fx_quote", base="USD", quote="CAD", as_of=DAY, quality=q,
                                                source="synthetic", journal_id=j, **({} if q == "MISSING" else {"rate": "99"}))[0])
-    check("F1 after other qualities", "2427.59", worth())
+    check("F1 after other qualities", "3427.59", worth())
 
 
 def f2():
@@ -148,12 +148,12 @@ def tax_world(name, can_post):
     w = W(name)
     H, own = w.H, w.own
     op = H.cmd(own, "create_party", kind="person", display_name="Olive Owner")["party_id"]
-    oid, by = w.account(own, "Owner savings", opening={"CAD": "0"})
+    oid, by = w.account(own, "Owner savings", opening={"CAD": "0"}, anchor="2025-01-01")
     H.cmd(own, "record_ownership", account_id=oid,
           events=[{"party_id": op, "kind": "legal_owner", "event": "set", "share": "100", "effective_from": "2025-01-01"}])
     mid, mp, mc = w.member()
     H.cmd(own, "set_grant", member_id=mid, account_id=oid, can_view=True, can_post=can_post)
-    aid, mby = w.account(mc, "Mia savings", opening={"CAD": "0"})
+    aid, mby = w.account(mc, "Mia savings", opening={"CAD": "0"}, anchor="2025-01-01")
     return w, op, mp, mc, oid, by["CAD"], aid, mby["CAD"]
 
 
