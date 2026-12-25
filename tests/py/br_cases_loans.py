@@ -484,3 +484,12 @@ def s50_mutation(server, fx, exp):
     if survived:
         raise R.Mismatch(f"mutants survived: {survived}; {act}")
     return {"expected": {k: "killed" for k in act}, "actual": act, "negative": act}
+
+
+@R.case("AT-BR-S50", "pwa")
+def loan_screens(server, fx, exp):
+    """The loan screens in Chromium against the real Worker and database: prepare a payment, record and renew a contract, the calculator."""
+    names = [f"AT-BR-S50 PWA {n}" for n in ("payment", "contract", "calculator")]
+    return W12B.node_case(server, ["property.test.mjs"], W12B.PWA_DIR, "^AT-BR-S50 PWA ", W12B.PWA_NEED, names,
+                          "a payment recorded without approval, a rate shown for a loan without terms, a field of another method that is sent, a refused "
+                          "rate that leaves the old result, and a calculation that writes to the ledger all fail")

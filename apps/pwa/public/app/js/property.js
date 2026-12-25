@@ -7,7 +7,7 @@
 import * as api from './api.js';
 import { h, codeNode } from './render.js';
 import { S, t, q, read, dat, entry, screen, setKeys, register, period, status, fail, again, goFrom, ask, today } from './shell.js';
-import { part, sec, table, facts, tag, bars, line, fig, figCur, amountText, each, group, link, empty, row, ledger, catOptions, catName, persons, txOf, moves, minus } from './parts.js';
+import { part, sec, table as plain, facts, tag, bars, line, fig, figCur, amountText, each, group, link, empty, row, ledger, catOptions, catName, persons, txOf, moves, minus } from './parts.js';
 
 // ------------------------------------------------------------------------------------------------------------- small helpers
 // moves the decimal point of an exact decimal text by n places (0.0479 -> 4.79), no floating point
@@ -88,6 +88,15 @@ function overview() {
           return l.length ? [h('ul', { class: 'bars', id: 'owned-bars' }, l.map((x) => h('li', {}, h('span', { class: 'k' }, dat(x.name)),
             h('meter', { min: 0, max: 100, value: Math.max(0, Number(x.owned_percent)), 'aria-hidden': 'true' }), h('span', { class: 'num' }, `${x.owned_percent} %`)))), h('p', { class: 'hint' }, t('property.owned_hint'))] : null; }))));
 }
+// with large text on a narrow screen a table of figures does not fit: every row becomes a card with the names of its columns
+function table(cols, rows, o) {
+  const el = plain(cols, rows, o);
+  for (const tr of el.tBodies[0].rows) [...tr.cells].forEach((td, i) => { if (typeof cols[i].name === 'string') td.dataset.label = cols[i].name; });
+  return h('div', { class: big() ? 'scroll' : '', 'data-cards': '' }, el);
+}
+const big = () => document.documentElement.classList.contains('big');
+// the text size can change while the screen is shown
+new MutationObserver(() => { for (const e of document.querySelectorAll('[data-cards]')) e.classList.toggle('scroll', big()); }).observe(document.documentElement, { attributeFilter: ['class'] });
 const homeTable = (items) => table([
   { name: t('property.name'), cell: (x) => h('span', { class: 'nm' }, h('a', { class: 'who', href: `#/property/${x.property_id}` }, dat(x.name), h('small', {}, dat(placeOf(x)), x.use ? ` · ${word(x.use)}` : ''))) },
   { name: t('property.counted'), cls: 'num', cell: (x) => [x.sale ? tag('off', t('property.sold')) : figCur(x.counted, x.currency), h('small', {}, x.sale ? x.sale.date : countedAt(x))] },
@@ -144,10 +153,13 @@ async function newProperty(params) {
   return screen({ title: 'property.describe' }, tabs('property'), h('p', {}, t('add.account'), ': ', dat(a.account_label), ' ', a.currency),
     propertyForm(null, a.currency, { account_currency_id: ac }, (x) => { S.flash = [t('property.saved'), 'ok']; goFrom('property', `property/${x.property_id}`); }));
 }
+// a record that is missing or belongs to somebody else: back to the overview, with the same words for both
+const gone = (route) => { S.flash = [t('error.NOT_AVAILABLE'), 'error']; return goFrom(route, 'property'); };
 async function home(id, params) {
   if (!id) return overview();
   if (id === 'new') return newProperty(params);
-  const P = period(), r = await q('property', { property_id: id, as_of: P.to, detail_year: P.y });
+  const P = period();
+  let r; try { r = await q('property', { property_id: id, as_of: P.to, detail_year: P.y }); } catch (e) { if (e.code === 'NOT_AVAILABLE') return gone('property'); throw e; }
   const x = r.property, cur = x.currency, edit = x.can_change, redo = saved('property', home, id, params), sold = !!x.sale;
   const change = x.change === null ? null : String(x.change).startsWith('-');
   return screen({ title: 'property.title', name: x.name, year: true, keys: [
@@ -279,7 +291,7 @@ const terms = (f, id) => { const from = val(f, 'effective_from'), o = { effectiv
 // ---------------------------------------------------------------------------------------------------------------- one loan
 async function loan(id, params) {
   const P = period(), r = await q('loans', { as_of: P.to }), x = r.items.find((y) => y.loan_id === id || y.account_currency_id === id);
-  if (!x) { status(t('error.NOT_AVAILABLE'), 'error'); return goFrom('loan', 'property'); }
+  if (!x) return gone('loan');
   const cur = x.currency, v = x.loan, c = v && v.contract, redo = saved('loan', loan, id, params), y = Number(params.get('y')) || P.y;
   screen({ title: 'property.loan', name: x.account_label, year: true, keys: [[t(x.side === 'lent' ? 'property.owed_to_you' : 'property.balance'), figCur(x.balance, cur), '', 'k-balance'],
     v ? [t('property.rate'), pct(v.annual_rate), '', 'k-rate'] : null, v && v.balance_at_term_end !== null ? [t('property.at_term_end'), figCur(v.balance_at_term_end, cur)] : null,

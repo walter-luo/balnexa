@@ -356,3 +356,12 @@ def s51_mutation(server, fx, exp):
     if survived:
         raise R.Mismatch(f"mutants survived: {survived}; {act}")
     return {"expected": {k: "killed" for k in act}, "actual": act, "negative": act}
+
+
+@R.case("AT-BR-S51", "pwa")
+def property_screens(server, fx, exp):
+    """The property screens in Chromium against the real Worker and database, at 360 to 1360 px, in both languages and with 200 % text."""
+    names = [f"AT-BR-S51 PWA {n}" for n in ("overview", "property", "rights", "screens", "origin")]
+    return W12B.node_case(server, ["property.test.mjs"], W12B.PWA_DIR, "^AT-BR-S51 PWA ", W12B.PWA_NEED, names,
+                          "a figure that differs from the query, anything of a property or loan shown to a member without the right, a word of the other "
+                          "language, overflow, a control under 44 px, a serious axe finding, and a request to another origin or an AI route all fail")

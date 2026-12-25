@@ -132,7 +132,7 @@ jobs:
       - name: PWA headless suite (CORE-9; all AI routes and other hosts blocked)
         working-directory: tests/pwa
         # AT-BR-FIELD PWA, AT-BR-UI, AT-BR-PIC, AT-BR-READ, AT-BR-S14 PWA, AT-BR-S20, AT-BR-S35 and AT-OFF-01 ran in the BR step (same code, same server):
-        # not run twice
+        # not run twice. property.test.mjs (AT-BR-S50 PWA, AT-BR-S51 PWA) also ran there
         run: BNX_SERVER="$BNX_SERVER" BNX_PY="$(which python)" node --test --test-concurrency=1 --test-skip-pattern "^(AT-BR-(FIELD PWA|UI|PIC PWA|READ PWA|S14 PWA|S20|S35)|AT-OFF-01) " pwa.test.mjs
       - name: Dispatch simulation
         if: matrix.pg == '16'
