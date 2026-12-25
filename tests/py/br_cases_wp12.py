@@ -144,7 +144,8 @@ def pictures(server, fx, exp):
     if r.get("status") == "NOT_TESTED":
         return r
     return {"expected": {"node_cases": 1}, "actual": {"node_cases": len(r["passed"]), "names": r["passed"]},
-            "negative": "text under 4.5:1 (3:1 when large) on a picture, a label without its icon, a period cut at 500 rows, a full number "
+            "negative": "text under 4.5:1 (3:1 when large) on a picture of any of the four styles, a label without its icon, a figure worked "
+                        "out from a list cut at 500 rows, a full number "
                         "button without the server command, and an account the reader may not see all fail"}
 
 
@@ -158,3 +159,15 @@ def readable_reports(server, fx, exp):
     return {"expected": {"node_cases": 1}, "actual": {"node_cases": len(r["passed"]), "names": r["passed"]},
             "negative": "a day with only a transfer that shows 0.00, an identifier or a word of the other language on a report, a figure "
                         "that differs from the server, a reversed date range that is sent, and a late answer over a newer period all fail"}
+
+
+# ---------------------------------------------------------------------------------------------------------- AT-BR-HOME
+@R.case("AT-BR-HOME", "pwa")
+def home_by_parts(server, fx, exp):
+    r = node_run(server, os.path.join(ROOT, "tests", "pwa"), ["pwa.test.mjs"], "^AT-BR-HOME ",
+                 ["apps/worker/node_modules", "tests/pwa/node_modules/playwright", "tests/pwa/node_modules/axe-core"])
+    if r.get("status") == "NOT_TESTED":
+        return r
+    return {"expected": {"node_cases": 1}, "actual": {"node_cases": len(r["passed"]), "names": r["passed"]},
+            "negative": "a slow answer that holds back the other parts of Home, a failed part left out without a word, and a late answer "
+                        "drawn over the screen opened after it all fail"}

@@ -32,6 +32,8 @@ export const byCur = (tot, k) => Object.entries(tot || {}).map(([c, x]) => money
 export const last4 = (ref) => String(ref || '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
 export const accountNumber = (a) => h('span', { class: 'acct-no data' }, `•••• ${last4(a.reference_display)}`);
 export const kindName = (k) => t(`kind.${k}`);
+// the balances on a day. An account without an opening balance yet has none (the server leaves the figure out): null, never zero
+export const balances = async (asOf) => { const r = await q('f1_balances', { as_of: asOf }); return { ...r, rows: r.rows.map((x) => ({ ...x, balance: x.balance ?? null })) }; };
 // the movements of one account in transactions already read, newest first: [transaction, its line on the account]
 export const movesOf = (rows, ac) => rows.map((r) => [r, (r.lines || []).find((l) => l.account_currency_id === ac)]).filter(([, l]) => l).reverse();
 export const amount2 = (v, cur) => { const sc = fields.scaleOf(cur), [i, f = ''] = String(v).split('.'); return f.slice(sc).replace(/0/g, '') ? String(v) : (sc ? `${i}.${f.slice(0, sc).padEnd(sc, '0')}` : i); };
@@ -164,7 +166,7 @@ export function accountTable(rows, L, { full = false, id, map, last, cover } = {
   const list = [];
   for (const k of KIND_ORDER) {
     const rs = rows.filter((r) => r.account_kind === k); if (!rs.length) continue;
-    const sums = [...new Set(rs.map((r) => r.currency))].map((c) => [c, addUp(rs.filter((r) => r.currency === c && r.balance !== null).map((r) => r.balance), c)]);
+    const sums = [...new Set(rs.map((r) => r.currency))].map((c) => { const v = rs.filter((r) => r.currency === c && r.balance !== null).map((r) => r.balance); return [c, v.length ? addUp(v, c) : null]; });
     list.push({ group: `${kindName(k)} (${rs.length})`, sum: sums.map(([c, v]) => h('span', { class: 'sum1' }, figCur(v, c))) }, ...rs);
   }
   const lastOf = (r) => (last ? last.get(r.account_currency_id) : null);
@@ -213,18 +215,31 @@ export function coverOf(r, y) {
 export function coverGrid(rows, y, { big = false, id } = {}) {
   const word = (c) => t(`cover.${c}`), months = Array.from({ length: 12 }, (_, i) => String(i + 1));
   return [h('table', { class: `cov${big ? ' wide' : ''}`, id: id || null }, h('caption', { class: 'sr' }, t('cover.title')), h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, t('add.account'))), months.map((m) => h('th', { scope: 'col' }, m)))),
-    h('tbody', {}, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: `#/account/${r.account_currency_id}` }, dat(r.account_label), r.currency !== 'CAD' ? ` ${r.currency}` : '')),
+    h('tbody', {}, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: `#/account/${r.account_currency_id}` }, dat(r.account_label), r.currency !== 'CAD' ? h('small', {}, r.currency) : '')),
       coverOf(r, y).map((c, i) => h('td', {}, h('span', { class: `c ${c}`, role: 'img', 'aria-label': `${y}-${String(i + 1).padStart(2, '0')} ${word(c)}`, title: `${y}-${String(i + 1).padStart(2, '0')} ${word(c)}` }))))))),
   h('p', { class: 'lg', 'aria-hidden': 'true' }, ['got', 'part', 'gone', 'none'].map((c) => h('span', {}, h('i', { class: `c ${c}` }), word(c))))];
 }
-// all transactions of a period: one reading, and month by month when the period holds more than one reading returns
+// all transactions of a period. One reading returns 500 at most: a longer period is read by month, and a month that is still too long by
+// halves, so the list is whole; cut = one single day has 500 or more, and then no count, sum or balance is worked out from the list
 export async function txOf({ from, to }, extra = {}) {
   const get = async (a, b) => (await q('f2_transactions', { ...extra, date_from: a, date_to: b, limit: 500 })).rows;
-  let rows = await get(from, to), cut = false;
-  if (rows.length >= 500) {
-    const ms = []; for (let d = from.slice(0, 7); d <= to.slice(0, 7);) { ms.push(d); const [y, m] = d.split('-').map(Number); d = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; }
-    const parts = await Promise.all(ms.map((m) => { const R = monthRange(m); return get(R.from < from ? from : R.from, R.to > to ? to : R.to); }));
-    cut = parts.some((x) => x.length >= 500); rows = parts.flat();
+  const dayOf = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+  let cut = false;
+  const whole = async (a, b) => {
+    const r = await get(a, b);
+    if (r.length < 500) return r;
+    if (a >= b) { cut = true; return r; }
+    const mid = dayOf(a, Math.floor((Date.parse(b) - Date.parse(a)) / 864e5 / 2));
+    return (await Promise.all([whole(a, mid), whole(dayOf(mid, 1), b)])).flat();
+  };
+  let rows;
+  if (from.slice(0, 7) === to.slice(0, 7)) rows = await whole(from, to);
+  else {
+    rows = await get(from, to);
+    if (rows.length >= 500) {
+      const ms = []; for (let d = from.slice(0, 7); d <= to.slice(0, 7);) { ms.push(d); const [y, m] = d.split('-').map(Number); d = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; }
+      rows = (await Promise.all(ms.map((m) => { const R = monthRange(m); return whole(R.from < from ? from : R.from, R.to > to ? to : R.to); }))).flat();
+    }
   }
   for (const r of rows) S.rows.set(r.journal_id, r);
   return { rows, cut };

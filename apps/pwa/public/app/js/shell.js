@@ -32,15 +32,17 @@ export const body = () => main().querySelector('.view') || main();           // 
 // ------------------------------------------------------------------------------------------------------- reading data
 // One screen at a time (Issue-Log 055): every reading belongs to the screen that asked. When another screen was opened meanwhile, the
 // answer is not delivered, so a late screen stops at its await and never draws over the one that is open. A reading that has not left
-// yet is not sent at all. At most four readings run at the same time, in the order they were asked.
+// yet is not sent at all. At most four readings of a screen run at the same time, in the order they were asked; those of a screen that
+// was left do not hold back the screen that is open.
 const LIMIT = 4, waiting = [];
-let busy = 0;
+let busy = 0, of = 0;
 function pump() {
+  if (of !== S.turn) { of = S.turn; busy = 0; }
   while (busy < LIMIT && waiting.length) {
     const w = waiting.shift();
     if (w.turn !== S.turn) continue;
     busy += 1;
-    w.job().then((v) => { if (w.turn === S.turn) w.ok(v); }, (e) => { if (w.turn === S.turn) w.no(e); }).finally(() => { busy -= 1; pump(); });
+    w.job().then((v) => { if (w.turn === S.turn) w.ok(v); }, (e) => { if (w.turn === S.turn) w.no(e); }).finally(() => { if (w.turn === of) busy -= 1; pump(); });
   }
 }
 export const live = (job) => new Promise((ok, no) => { waiting.push({ turn: S.turn, job, ok, no }); pump(); });
@@ -335,7 +337,7 @@ export function screen(head, ...kids) {
   // figures from the last sync are labelled with its time; they are never presented as current (BR-PWA-3)
   main().replaceChildren(h('div', { id: 'band' }, h1, keys(o.keys || [])), o.year ? yearBand() : '', h('div', { class: 'view' }, syncNote(), S.me ? MENU.map((m) => (m.notice ? m.notice() : '')) : '', kids));
   S.title = t(o.title);                                                  // the name of the screen without any household text (aiSheet)
-  document.title = `${o.name || S.title} · ${t('app.title')}`;
+  document.title = `${S.title} · ${t('app.title')}`;                     // never a name of the household: a tab and the history show it
   // after a navigation the new screen starts at its top and its heading takes focus; the first load leaves the skip link first. After a
   // change of the period the page stays where it is and the button that was pressed keeps the focus
   if (S.keep) { if (S.focus) document.getElementById(S.focus)?.focus({ preventScroll: true }); } else if (S.navigated) { document.getElementById('page').scrollTop = 0; h1.focus({ preventScroll: true }); }
