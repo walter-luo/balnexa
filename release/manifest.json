@@ -676,7 +676,7 @@
   {
    "file": "9150_v2_full_account_number.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "e179624d738ada66793fbe190e6d7e433381d8b6195ba0ad64f09e27a989c550",
+   "sha256": "f8255d7d07dfe7145d6f75050149f182f9cfc9fa6b94ef205c6cb8cadb875597",
    "version": "9150"
   }
  ],

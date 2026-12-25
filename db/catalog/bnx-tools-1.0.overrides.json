@@ -8493,6 +8493,41 @@
       "description": "Instead: one submission, waiting, current or closed"
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "number_id",
+     "account_id",
+     "state",
+     "last4",
+     "account_number"
+    ],
+    "properties": {
+     "number_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "account_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "state": {
+      "enum": [
+       "proposed",
+       "current",
+       "closed"
+      ]
+     },
+     "last4": {
+      "type": "string"
+     },
+     "account_number": {
+      "type": "string",
+      "description": "The whole number, for the Owner's screen only"
+     }
+    }
    }
   },
   "cmd_decide_account_number": {
@@ -8515,6 +8550,40 @@
        "reject"
       ],
       "description": "approve needs the number to have been opened"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "number_id",
+     "account_id",
+     "action",
+     "last4",
+     "replaced"
+    ],
+    "properties": {
+     "number_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "account_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "action": {
+      "enum": [
+       "approve",
+       "reject"
+      ]
+     },
+     "last4": {
+      "type": "string"
+     },
+     "replaced": {
+      "type": "boolean",
+      "description": "true when the approval closed an earlier number of the account"
      }
     }
    }
