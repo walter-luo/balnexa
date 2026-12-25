@@ -209,7 +209,9 @@ export default {
         let r;
         try {
           r = await env.db.one('bnx_authn', 'select bnx.authn_begin_session($1::jsonb) r',
-            [JSON.stringify({ iss: claims.iss, sub: claims.sub, email_verified: claims.email_verified, aud: claims.aud })]);
+            [JSON.stringify({ iss: claims.iss, sub: claims.sub, email_verified: claims.email_verified, aud: claims.aud,
+              // CR-FAM (BR-MEM-3): matched once with the address the Owner entered for a member; hd says Google is authoritative for a domain
+              email: typeof claims.email === 'string' ? claims.email : undefined, hd: typeof claims.hd === 'string' ? claims.hd : undefined })]);
         } catch (e) {
           // M0-A installer probe (runbook step 6): while BNX_INSTALL_PROBE is set, a verified Google identity that is not a member
           // is logged with its subject so that the installer can bind the Owner; off in every other deployment

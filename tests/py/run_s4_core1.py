@@ -820,6 +820,13 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_transaction_taxpayer", "bnx.rpt_rp16_income_v2",
     # 9094 BR-TAX-2: income by the name on the slip
     "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.ai_tax_all", "bnx.snapshot_reasons_for", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
+    # 9110-9114 CR-FAM: family members, their own part, the AI link per person, the individual view
+    "bnx.account_type_allows", "bnx.actor_can_post_account", "bnx.actor_limited", "bnx.actor_own_persons", "bnx.actor_persons",
+    "bnx.actor_sole_holder", "bnx.ai_setup", "bnx.cmd_change_member", "bnx.cmd_define_member", "bnx.cmd_match_transfer_sides",
+    "bnx.cmd_member_invite", "bnx.cmd_set_ai_setup", "bnx.cmd_set_my_ai", "bnx.gmail_key", "bnx.grants_sync", "bnx.mail_box",
+    "bnx.member_accept", "bnx.member_invite", "bnx.member_invite_open", "bnx.own_account_or_fail", "bnx.own_person_or_fail",
+    "bnx.person_shown", "bnx.q_members", "bnx.q_my_ai", "bnx.q_person_view", "bnx.q_transfer_sides", 
+    "bnx.tax_account_own", "bnx.tax_limited",
 }
 
 
