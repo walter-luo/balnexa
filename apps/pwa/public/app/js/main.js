@@ -3,258 +3,24 @@
 // Balnexa PWA (S4 CORE-9; UA V1.2 §12; Owner Requirements OR-U-01…08, OR-X-05). Plain ES modules, no build step and no
 // third-party code. Every screen works with every AI host and every LLM service unreachable: the page talks only to this
 // origin (and to Google Identity Services on the sign-in screen); there is no AI route anywhere in it (AT-NOAI-00).
+// Since 2026-12-25 the frame, the menu and the period are js/shell.js, the parts of a screen js/parts.js and the reading screens
+// js/screens.js; a module (js/property.js, js/family.js) registers its own routes with shell.register().
 import * as api from './api.js';
 import * as queue from './queue.js';
 import * as offline from './offline.js';
 import * as i18n from './i18n.js';
 import { h, renderForm, renderTable, renderDetail, renderResult, codeNode } from './render.js';
 import * as fields from './fields.js';
-import { errorText as ruleText } from './field_check.js';
+import { icon, taskIcon, itemIcon } from './icons.js';
+import { RP, isMoney, factKeys, groupOf, ordered, titleKey, TECH } from './reports.js';
+import { S, t, dat, holdStr, holdText, tn, lng, today, main, body, offlineNow, q, read, again, go, goFrom, status, errText, fail, ask, SIZES, TS, textSize, STYLES, styleOf, AI, aiHost,
+  taskLinks, entry, ROUTES, nav, isQuiet, monthRange, screen } from './shell.js';
+import { ledger, catName, catOptions, money, amountText, lineCat, totals, facts, table, txTable, signedFig, figCur, kindName } from './parts.js';
+import * as screens from './screens.js';
+import './modules.js';
 
-const { t } = i18n;
-// a value the household typed (a name, a note) is data, not screen text: it is shown as typed, in either language
-const dat = (v) => h('span', { class: 'data' }, v ?? '');
-// a catalog text whose placeholders take nodes (such as a data span) as well as strings
-// a hold reason in the chosen language; one the catalog does not name says so and keeps the code (PR #98 review P1-1)
-const holdStr = (c) => (i18n.has(`hold.${c}`) ? t(`hold.${c}`) : i18n.current() === 'en' ? c : `${t('app.untranslated_value')} (${c})`);
-const holdText = (c) => (i18n.has(`hold.${c}`) ? t(`hold.${c}`) : codeNode(c));
-const tn = (key, vars) => t(key).split(/\{(\w+)\}/).map((part, i) => (i % 2 ? (vars[part] ?? `{${part}}`) : part));
 const TIER = { owner: 3, admin: 3, member: 2, viewer: 1 };
 const TRACKER = 'https://github.com/walter-luo/balnexa';   // the public project's issue tracker
-const S = { navigated: false, me: null, tier: 0, cat: new Map(), menu: null, ledger: null, rows: new Map(), cfg: null,
-  offline: false, cachedAt: null, logoV: null };
-const main = () => document.getElementById('view');
-const today = () => new Date().toLocaleDateString('en-CA');           // the viewer's calendar day, ISO
-// a query of the Owner's everyday screens (BR-PWA-3, offline.js): live from the server, its answer kept on this device; with no
-// connection, the answer of the last sync, and the screen says when that was. Any other caller gets the server's answer only.
-const offlineNow = () => S.offline || !navigator.onLine;
-async function q(name, args = {}) {
-  try {
-    const r = await api.query(name, args);
-    offline.put(name, args, r, today());
-    return r;
-  } catch (e) {
-    if (e && e.code === 'NETWORK' && offline.active()) {
-      const c = await offline.get(name, args, today());
-      if (c) { if (!S.cachedAt || c.at < S.cachedAt) S.cachedAt = c.at; return c.data; }
-    }
-    throw e;
-  }
-}
-
-// ------------------------------------------------------------------------------------------------------------- shell
-function status(msg, kind = 'info') {
-  const el = document.getElementById('status');
-  el.className = `status ${kind}`;
-  el.textContent = msg || '';
-  // R21 (ISS-20261125-032): an error is never left out of sight, e.g. under a long form or an opened <details>, and never
-  // behind the fixed bottom navigation (PR #80 review): scroll to it, then lift it above the navigation if it ends there
-  if (kind === 'error' && msg && typeof el.scrollIntoView === 'function') {
-    el.scrollIntoView({ block: 'nearest' });
-    const nav = document.getElementById('nav');
-    const over = nav ? el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top + 8 : 0;
-    if (over > 0) window.scrollBy(0, over);
-  }
-}
-// a field the Gateway refused by its rule (BR-INT-3, 422 VALIDATION_FAILED with field and rule) is named with the rule's text
-const errText = (e) => (e && e.code === 'VALIDATION_FAILED' && e.rule
-  ? `${t('error.VALIDATION_FAILED', { field: i18n.fieldName(e.field) })} ${ruleText(e.rule, i18n.current())}` : i18n.errorText(e));
-const fail = (e) => { status(errText(e), 'error'); if (e && e.code === 'UNAUTHENTICATED') setTimeout(() => boot(), 50); };
-// risky actions ask first (BR-PWA-2): approve a batch, delete a pending entry, correct a posted entry, restore
-const ask = (what, vars = {}) => fields.confirmDialog({ title: t(`confirm.${what}.title`, vars), body: t(`confirm.${what}.body`, vars),
-  confirm: t(`confirm.${what}.ok`, vars), cancel: t('confirm.cancel') });
-
-// text size (BR-PWA-1, V2.1 CR-03): 100 % to 200 %, kept on this device; the whole page scales (app.css --ts)
-const SIZES = [1, 1.25, 1.5, 1.75, 2];
-function textSize(v) {
-  if (v === undefined) { try { v = Number(localStorage.getItem('bnx.ts')) || 1; } catch { v = 1; } }
-  if (!SIZES.includes(v)) v = 1;
-  document.documentElement.style.setProperty('--ts', String(v));
-  document.documentElement.classList.toggle('big', v >= 1.5);
-  try { localStorage.setItem('bnx.ts', String(v)); } catch { /* private mode: per page only */ }
-  return v;
-}
-let TS = textSize();
-
-function screen(titleKey, ...kids) {
-  const h1 = h('h1', { tabindex: '-1' }, t(titleKey));
-  // figures from the last sync are labelled with its time; they are never presented as current (BR-PWA-3)
-  const banner = S.cachedAt ? h('p', { class: 'note sync', id: 'sync-banner', role: 'status' }, t('offline.cached', { when: i18n.fmtTime(S.cachedAt) })) : '';
-  main().replaceChildren(h1, banner, ...kids);
-  document.title = `${t(titleKey)} · ${t('app.title')}`;
-  if (S.navigated) h1.focus();          // after a navigation the new heading takes focus; the first load leaves the skip link first
-  document.body.dataset.route = location.hash;
-}
-
-// tasks with a dedicated screen; every other task uses the generic renderers
-const DEDICATED = { 'bnx.q_handoff_status': 'handoff', 'bnx.cmd_handoff_prepare': 'handoff/prepare', 'bnx.cmd_handoff_import': 'handoff/import',
-  'bnx.q_ai_connections': 'connections', 'bnx.q_doc_redaction_queue': 'documents',
-  'bnx.cmd_register_evidence': 'upload', 'bnx.q_onboarding_jobs': 'onboarding', 'bnx.q_account_drafts': 'batch',
-  'bnx.q_unresolved_notes': 'unresolved', 'bnx.cmd_set_unresolved_note': 'unresolved',
-  'bnx.q_logo_list': 'logo', 'bnx.cmd_logo_upload': 'logo', 'bnx.cmd_logo_select': 'logo' };
-// the links of a menu item: tasks that share a dedicated screen give one link, named by the first of them
-function taskLinks(tasks) {
-  const seen = new Set(), href = (fn) => DEDICATED[fn] || `task/${fn}`;
-  return tasks.filter((fn) => !seen.has(href(fn)) && seen.add(href(fn)))
-    .map((fn) => h('li', {}, h('a', { href: `#/${href(fn)}`, 'data-task': fn }, t(`task.${fn}`))));
-}
-// a task whose module flags (CRA, CRA.<group>; whoami features, 9082) are off is hidden; the Core refuses it anyway
-const moduleOn = (e) => !S.me || !S.me.features || (e.module_flags || []).every((f) => S.me.features[f] !== false);
-const visible = (e) => !!e && e.channels.includes('pwa') && (e.tier === null || e.tier <= S.tier) && moduleOn(e);
-const entry = (fn) => { const e = S.cat.get(fn); return visible(e) ? e : null; };
-
-// five places at the bottom (Owner card 2026-12-17, recommended option): Home, Add, Activity, Review and More; More holds
-// Accounts, Reports, Settings and every other task of the menu (BR-PWA-4). The header has the language and text-size buttons.
-const NAV = [['home', 'nav.home'], ['add', 'nav.add'], ['activity', 'nav.activity'], ['review', 'nav.review'], ['menu', 'nav.more']];
-const UNDER_MORE = ['menu', 'accounts', 'reports', 'settings', 'task', 'setup', 'documents', 'upload', 'onboarding', 'handoff', 'connections',
-  'pending', 'unresolved', 'logo'];
-function nav() {
-  let cur = (location.hash.split('/')[1] || 'home').split('?')[0];
-  if (cur === 'tx') cur = 'activity';
-  if (cur === 'confirm' || cur === 'batch') cur = 'review';
-  if (UNDER_MORE.includes(cur)) cur = 'menu';
-  const el = document.getElementById('nav');
-  el.style.setProperty('--nav-n', String(NAV.length));
-  el.replaceChildren(h('ul', {}, NAV.map(([r, k]) =>
-    h('li', {}, h('a', { href: `#/${r}`, 'aria-current': cur === r ? 'page' : null }, t(k))))));
-  const pct = `${Math.round(TS * 100)} %`;
-  document.getElementById('user').replaceChildren(
-    h('button', { type: 'button', class: 'ctl', id: 'lang', lang: i18n.other() === 'zh' ? 'zh-Hans' : 'en', 'aria-label': `${t('app.lang.label')}: ${t('app.lang')}`,
-      onclick: async () => { await i18n.load(i18n.other()); render(); } }, t('app.lang')),
-    h('button', { type: 'button', class: 'ctl', id: 'ts', 'aria-label': `${TS >= 2 ? 'A−' : 'A+'} · ${t('app.textsize.next', { now: pct })}`,
-      onclick: () => { TS = textSize(SIZES[(SIZES.indexOf(TS) + 1) % SIZES.length]); nav(); status(t('app.textsize.now', { now: `${Math.round(TS * 100)} %` }), 'ok'); } },
-      TS >= 2 ? 'A−' : 'A+'));
-  document.querySelector('.skip').textContent = t('app.skip');
-  document.querySelector('.offline-banner').textContent = t('app.offline');
-  el.setAttribute('aria-label', t('app.title'));
-  logo();
-}
-// the active logo (BR-PWA-7) in the header only; without one the header shows the name. The image is the Gateway's
-// same-origin /app/logo for a signed-in session, kept by the service worker for offline display and removed at sign-out;
-// nothing is shown when there is none (404). After a change the new version is asked for by its SHA-256.
-function logo() {
-  const img = document.getElementById('logo');
-  const want = S.me ? `/app/logo${S.logoV ? `?v=${S.logoV}` : ''}` : '';
-  if (!img || img.dataset.src === want) return;
-  img.dataset.src = want;
-  if (!img.dataset.src) { img.hidden = true; img.removeAttribute('src'); return; }
-  img.onload = () => { img.hidden = false; };
-  img.onerror = () => { img.hidden = true; };
-  img.alt = t('app.logo');
-  img.src = img.dataset.src;
-}
-
-async function ledger(force) {
-  if (!S.ledger || force) S.ledger = await q('ledger_accounts');
-  return S.ledger;
-}
-// categories of one kind and currency as "Parent › Child", each parent followed by its children (9045, OD-CAT-1)
-function catName(c, all) {
-  const nm = (x) => (i18n.current() === 'zh' ? (x.name_zh || x.name_en) : x.name_en);
-  const p = c.parent_id && all.find((x) => x.ledger_account_id === c.parent_id);
-  return p ? `${nm(p)} › ${nm(c)}` : nm(c);
-}
-function catOptions(L, kind, currency) {
-  const cs = L.categories.filter((c) => c.kind === kind && c.currency === currency);
-  const name = (c) => catName(c, L.categories);
-  return cs.slice().sort((x, y) => name(x).localeCompare(name(y))).map((c) => ({ id: c.ledger_account_id, label: name(c) }));
-}
-
-// ------------------------------------------------------------------------------------------------------------- home
-// Home (BR-PWA-4, style B of D8): net worth per currency from RP-01 (never converted here, C-02/TR-04), what waits for
-// approval, balances, this month's spending (RP-07), card balances (RP-09), open Unresolved Funds (RP-15) and Upcoming.
-// Each figure is the server's string as returned; a report the viewer may not read is left out, never estimated.
-const money = (cur, v) => (v === null || v === undefined ? '—' : `${cur} ${v}`);
-const byCur = (tot, k) => Object.entries(tot || {}).map(([c, x]) => money(c, x && x[k])).join(' · ');
-async function report(code, extra = {}) {
-  if (!entry('bnx.q_report')) return null;
-  try { return await q('report', { report_code: code, lang: lng(), ...extra }); } catch { return null; }
-}
-function balanceRows(rows) {
-  return h('ul', { class: 'rows', id: 'home-balances' }, rows.map((r) => h('li', { 'data-ac': r.account_currency_id || null },
-    h('span', { class: 'name' }, dat(r.account_label), h('small', { class: 'data' }, [r.institution, r.currency].filter(Boolean).join(' · '))),
-    h('span', { class: 'amt' }, money(r.currency, r.balance)))));
-}
-async function home() {
-  const hello = h('p', { class: 'hint', id: 'home-hello' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) }));
-  screen('home.title', h('p', { class: 'hint' }, t('app.loading')));
-  const month = today().slice(0, 7), M = monthRange(month);
-  const got = {};
-  const want = (k, p) => p.then((v) => { got[k] = v; }, () => { got[k] = null; });
-  const jobs = [];
-  if (entry('bnx.q_review_queue')) jobs.push(want('review', q('review_queue')));
-  if (entry('bnx.q_notifications')) jobs.push(want('notes', q('notifications')));
-  if (entry('bnx.q_backup_status') && S.tier >= 3) jobs.push(want('backup', api.query('backup_status', { limit: 5 })));
-  if (entry('bnx.q_f1_balances')) jobs.push(want('bal', q('f1_balances', { as_of: today() })));
-  if (entry('bnx.q_upcoming')) jobs.push(want('up', q('upcoming', { lang: lng() })));
-  jobs.push(want('unsent', offline.unsent()));
-  jobs.push(want('nw', report('RP-01', { as_of: today() })), want('spend', report('RP-07', { date_from: M.from, date_to: today() })),
-    want('cards', report('RP-09', { as_of: today() })), want('uf', report('RP-15', { as_of: today() })));
-  await Promise.all(jobs);
-  if (jobs.length && Object.entries(got).every(([k, v]) => k === 'unsent' || v === null) && !navigator.onLine) return status(t('app.offline'), 'error');
-  const kids = [];
-  if (got.unsent) kids.push(h('a', { class: 'cta', href: '#/pending', id: 'home-pending' }, h('span', {}, t('pending.home', { n: got.unsent })), h('span', { 'aria-hidden': 'true' }, '›')));
-  // net worth: the largest figure is the first currency; the others follow on their own line, unconverted
-  const nw = got.nw && got.nw.totals ? Object.entries(got.nw.totals) : [];
-  if (nw.length) {
-    const [c0, x0] = nw.find(([c]) => c === 'CAD') || nw[0];
-    const partial = nw.some(([, x]) => x.complete === false);
-    // BR-MEM-1: a member sees the totals of the accounts shared with them only; the report says so and the home labels it
-    const scoped = ((got.nw.completeness && got.nw.completeness.partial_view && got.nw.completeness.partial_view.reasons) || []).includes('GRANTS');
-    kids.push(h('section', { class: 'hero', 'aria-labelledby': 'nw-h', id: 'home-networth' },
-      h('h2', { class: 'label', id: 'nw-h' }, t('home.networth', { date: today() })),
-      h('p', { class: 'figure', 'data-currency': c0 }, money(c0, x0.known_net)),
-      ...nw.filter(([c]) => c !== c0).map(([c, x]) => h('p', { class: 'sub', 'data-currency': c }, money(c, x.known_net))),
-      partial ? h('p', { class: 'sub' }, t('home.networth.partial')) : '',
-      scoped ? h('p', { class: 'sub', id: 'home-scope' }, t('home.networth.scope')) : ''));
-  }
-  const n = got.review ? got.review.plans.filter((p) => p.approvable_by_me).length : 0;
-  if (n) kids.push(h('a', { class: 'cta', href: '#/review', id: 'home-review' }, h('span', {}, t('home.review', { n })), h('span', { 'aria-hidden': 'true' }, '›')));
-  if (got.notes && got.notes.notifications.length) kids.push(h('p', {}, h('a', { href: '#/task/bnx.q_notifications' }, t('home.notifications', { n: got.notes.notifications.length }))));
-  // balances as rows; the full table with filter and CSV is on Accounts
-  const bal = got.bal ? got.bal.rows : null;
-  if (bal) kids.push(h('section', { class: 'card', 'aria-labelledby': 'bal-h' }, h('h2', { id: 'bal-h' }, t('home.balances')),
-    bal.length ? balanceRows(bal) : (entry('bnx.cmd_create_account') ? h('p', {}, h('a', { href: '#/setup' }, t('setup.start'))) : h('p', { class: 'empty' }, t('accounts.none'))),
-    h('p', {}, h('a', { href: '#/accounts', id: 'home-accounts' }, t('home.all_accounts')))));
-  // this month at a glance; each tile opens its report
-  const tile = (id, k, v, href) => h('a', { class: 'tile', id, href }, h('span', { class: 'k' }, t(k)), h('span', { class: 'v' }, v || '—'));
-  const rp = (code, extra) => `#/task/bnx.q_report?${new URLSearchParams({ report_code: code, ...extra })}`;
-  const tiles = [];
-  if (got.spend) tiles.push(tile('tile-spend', 'home.spend', byCur(got.spend.totals, 'expense') || t('home.nothing'), rp('RP-07', { date_from: M.from, date_to: today() })));
-  if (got.cards) tiles.push(tile('tile-cards', 'home.cards', byCur(got.cards.totals, 'owed') || t('home.nothing'), rp('RP-09', { as_of: today() })));
-  if (got.uf) tiles.push(tile('tile-unresolved', 'home.unresolved', String((got.uf.rows || []).length),
-    entry('bnx.q_unresolved_notes') ? '#/unresolved' : rp('RP-15', { as_of: today() })));
-  if (tiles.length) kids.push(h('div', { class: 'tiles', role: 'group', 'aria-label': t('home.month', { month }) }, tiles));
-  // Upcoming (BR-PWA-4, BR-RCR-3; V2.1 CR-07): the open reminders of active recurring series, by due date; forecasts only
-  const up = got.up;
-  if (up) kids.push(h('section', { class: 'card', 'aria-labelledby': 'up-h' }, h('h2', { id: 'up-h' }, t('home.upcoming')),
-    up.items.length ? h('ul', { id: 'home-upcoming', class: 'rows upcoming' }, up.items.map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date },
-      h('span', { class: 'name' }, dat(x.payee), h('small', {}, `${x.due_date} · `, dat(x.account_label), x.category ? ` · ${x.category}` : '')),
-      h('span', { class: 'amt' }, `${x.currency} ${x.expected_amount}`))))
-      : h('p', { class: 'empty', id: 'home-upcoming-none' }, t('home.upcoming.none')),
-    h('p', { class: 'hint' }, t('home.upcoming.note'))));
-  if (got.backup !== undefined && got.backup) {
-    const v = (got.backup.runs || []).find((x) => x.outcome === 'VERIFIED');
-    kids.push(h('p', { class: 'hint', id: 'home-backup' }, v ? t('home.backup', { when: i18n.fmtTime(v.started_at) }) : t('home.backup.none')));
-  }
-  screen('home.title', ...kids, hello);
-}
-
-// ---------------------------------------------------------------------------------------------------------- accounts
-// Accounts (BR-PWA-4): every account-currency with its balance today (F1, filter and CSV), adding an account, and the
-// account tasks of the menu
-async function accounts() {
-  let bal;
-  try { bal = (await q('f1_balances', { as_of: today() })).rows; } catch (e) { return fail(e); }
-  const cols = (r) => ({ account: r.account_label, institution: r.institution, currency: r.currency, balance: r.balance, status: r.status });
-  const it = S.menu.items.find((x) => x.id === 'accounts');
-  const tasks = it ? it.tasks.filter((fn) => entry(fn)) : [];
-  screen('accounts.title', bal.length ? renderTable(bal.map(cols), { caption: t('home.balances'), name: `balances-${today()}` }) : h('p', { class: 'empty' }, t('accounts.none')),
-    h('ul', { class: 'links' }, [
-      ...(entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', id: 'acc-setup' }, t('setup.title')))] : []),
-      ...taskLinks(tasks)]));
-}
-const lng = () => (i18n.current() === 'zh' ? 'zh-Hans' : 'en');
 
 // ------------------------------------------------------------------------------------------------------------- add
 // Quick Entry (Draft-04 C1 W-M01/W-M02/W-M03; UA §12.1): a member who can post to the account posts directly
@@ -322,7 +88,7 @@ async function add() {
       } else {
         r = await api.command('draft_create_transaction', draft, key);
         status(t('add.drafted', { id: r.plan_id }), 'ok');
-        main().append(h('p', {}, h('a', { href: `#/confirm/${r.plan_id}` }, t('add.open_draft'))));
+        body().append(h('p', {}, h('a', { href: `#/confirm/${r.plan_id}` }, t('add.open_draft'))));
       }
       key = api.newKey();                                                              // the next entry is a new intent
       el.amount.value = ''; el.desc.value = '';
@@ -442,7 +208,7 @@ async function setup() {
       }
       status(t('setup.created', { label: el.label.value.trim() }), 'ok');
       el.label.value = ''; el.oamt.value = ''; el.last4.value = '';
-      setup();
+      again('setup', setup);
     } catch (e) { fail(e); }
   });
   // categories for Quick Entry
@@ -462,7 +228,7 @@ async function setup() {
       await api.command('create_category', { kind: el.kind.value, currency: el.currency.value, name_en: el.en.value.trim(),
         ...(el.zh.value.trim() ? { name_zh: el.zh.value.trim() } : {}) });
       status(t('setup.cat_created'), 'ok');
-      setup();
+      again('setup', setup);
     } catch (e) { fail(e); }
   });
   const accRows = L.accounts.map((a) => ({ account: a.label, currency: a.currency, state: a.state }));
@@ -501,59 +267,10 @@ function taxTagForm(L) {
       await api.command('set_category_tax_tag', { category_id: el.cat.value, tax_tag: el.tag.value || null });
       S.ledger = null;
       status(t('setup.tax_tag_saved'), 'ok');
-      setup();
+      again('setup', setup);
     } catch (e) { fail(e); }
   });
   return h('section', { 'aria-labelledby': 'su-tag-h' }, h('h2', { id: 'su-tag-h' }, t('setup.tax_tags')), f);
-}
-
-// --------------------------------------------------------------------------------------------------------- activity
-// List and calendar of one month (OR-U-03 / C-02): daily counts and per-currency totals of account movements; the day is the
-// stored transaction date, so it never shifts with the viewer's time zone; a day drills down to its transactions.
-function monthRange(m) {
-  const [y, mo] = m.split('-').map(Number);
-  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  return { from: `${m}-01`, to: `${m}-${String(last).padStart(2, '0')}`, y, mo, last };
-}
-const moves = (r) => r.lines.filter((l) => l.account_currency_id);
-function totals(rows) {
-  const out = {};
-  for (const r of rows) for (const l of moves(r)) out[l.currency] = (out[l.currency] || 0) + Number(l.amount);
-  return Object.entries(out).map(([c, v]) => `${c} ${v.toFixed(2)}`).join(' · ');
-}
-
-async function activity(params) {
-  const m = params.get('m') || today().slice(0, 7), mode = params.get('mode') || 'list', day = params.get('day');
-  const R = monthRange(m);
-  let rows;
-  try { rows = (await q('f2_transactions', { date_from: R.from, date_to: R.to, limit: 500 })).rows; } catch (e) { return fail(e); }
-  for (const r of rows) S.rows.set(r.journal_id, r);
-  const mid = 'act-month';
-  const picker = h('div', { class: 'toolbar' }, h('label', { for: mid }, t('activity.month')),
-    h('input', { id: mid, type: 'month', value: m, 'data-field': 'ui.month', onchange: (e) => go(`activity?m=${e.target.value}&mode=${mode}`) }),
-    h('div', { role: 'group', 'aria-label': t('activity.title') },
-      ['list', 'calendar'].map((k) => h('a', { class: 'tab', href: `#/activity?m=${m}&mode=${k}`, 'aria-current': mode === k ? 'page' : null }, t(`activity.${k}`)))));
-  const list = (rs) => (rs.length ? renderTable(rs.map((r) => ({ date: r.transaction_date, description: r.description, type: r.economic_type,
-    amount: totals([r]), corrected: r.corrected, journal_id: r.journal_id })), { caption: t('activity.title'), name: `activity-${m}`, onRow: (r) => go(`tx/${r.journal_id}`) })
-    : h('p', { class: 'empty' }, t('activity.none')));
-  if (mode !== 'calendar') return screen('activity.title', picker, list(rows));
-  const byDay = new Map();
-  for (const r of rows) { const k = r.transaction_date; byDay.set(k, [...(byDay.get(k) || []), r]); }
-  const first = new Date(Date.UTC(R.y, R.mo - 1, 1)).getUTCDay();                       // 0 = Sunday
-  const cells = [];
-  for (let i = 0; i < first; i++) cells.push(h('li', { class: 'pad', 'aria-hidden': 'true' }));
-  for (let dd = 1; dd <= R.last; dd++) {
-    const date = `${m}-${String(dd).padStart(2, '0')}`, rs = byDay.get(date) || [];
-    cells.push(h('li', { class: rs.length ? 'has' : null, 'data-date': date },
-      rs.length ? h('a', { href: `#/activity?m=${m}&mode=calendar&day=${date}`, 'aria-label': t('activity.day', { date, n: rs.length }) },
-        h('span', { class: 'd' }, dd), h('span', { class: 'c' }, `${rs.length}×`), h('span', { class: 'tt' }, totals(rs)))
-        : h('span', { class: 'd' }, dd)));
-  }
-  const wd = new Intl.DateTimeFormat(i18n.current() === 'zh' ? 'zh-Hans' : 'en', { weekday: 'short', timeZone: 'UTC' });
-  const head = h('div', { class: 'calendar weekdays', 'aria-hidden': 'true' },
-    [0, 1, 2, 3, 4, 5, 6].map((i) => h('span', {}, wd.format(new Date(Date.UTC(2023, 0, 1 + i))))));   // 2023-01-01 was a Sunday
-  screen('activity.title', picker, head, h('ol', { class: 'calendar', 'aria-label': m }, cells),
-    day ? h('section', { 'aria-labelledby': 'dayh' }, h('h2', { id: 'dayh' }, t('activity.day', { date: day, n: (byDay.get(day) || []).length })), list(byDay.get(day) || [])) : '');
 }
 
 // Transaction → Edit → Save (BR-PWA-4): a simple two-line entry (one account and one category, or two accounts of one
@@ -611,15 +328,27 @@ function editForm(r, ed, L) {
       const x = await api.command('correct_transaction', body, key);
       key = api.newKey(); S.ledger = null;
       S.flash = [t('activity.edited', { id: x.replacement_journal_id }), 'ok'];
-      go(`activity?m=${el.date.value.slice(0, 7)}`);
+      goFrom('tx', `activity?m=${el.date.value.slice(0, 7)}`);
     } catch (e) { fail(e); }
   });
   return f;
 }
-async function tx(id) {
+async function tx(id, params) {
+  // opened from a report, a bookmark or after a reload: the transactions of its day are read first
+  const d = params && params.get('d');
+  if (!S.rows.has(id) && /^\d{4}-\d\d-\d\d$/.test(d || '')) {
+    try { for (const x of (await q('f2_transactions', { date_from: d, date_to: d, limit: 500 })).rows) S.rows.set(x.journal_id, x); } catch (e) { return fail(e); }
+  }
   const r = S.rows.get(id);
   if (!r) return go('activity');
-  const kids = [renderDetail(r, { name: 'transaction' })];
+  // what was booked, line by line, in the words of the ledger; the identifiers and the stored form are one step further
+  const LL = await ledger().catch(() => ({ accounts: [], categories: [] })), own = (r.lines || []).filter((l) => l.account_currency_id);
+  const nameOf = (l) => (l.masked ? t('tx.masked') : l.account_currency_id ? (LL.accounts.find((a) => a.account_currency_id === l.account_currency_id) || {}).label || t('add.account') : lineCat(LL, l.ledger_account || ''));
+  const kids = [facts([[t('add.date'), r.transaction_date], r.posting_date && r.posting_date !== r.transaction_date ? [t('tx.posted'), r.posting_date] : null, [t('add.type'), codeNode(r.economic_type, { words: true })],
+    r.origin_channel ? [t('tx.origin'), codeNode(r.origin_channel, { words: true })] : null, r.corrected ? [t('tx.state'), t('tx.corrected')] : null]),
+    table([{ name: t('tx.line'), cell: (l) => h('span', { class: 'nm' }, icon(l.account_currency_id ? 'accounts' : l.ledger_kind === 'income' ? 'income' : 'expense'), l.account_currency_id ? h('a', { href: `#/account/${l.account_currency_id}`, class: 'who' }, dat(nameOf(l))) : dat(nameOf(l))) },
+      { name: t('add.amount'), cls: 'num', cell: (l) => (l.masked ? '' : [signedFig(l.amount, l.currency), h('small', {}, l.currency)]) }], r.lines || [], { id: 'tx-lines', name: t('activity.detail') }),
+    h('details', {}, h('summary', {}, t('reports.technical')), renderDetail(r, { name: 'transaction' }))];
   if (offlineNow()) kids.push(h('p', { class: 'note', id: 'tx-offline' }, t('offline.no_correction')));   // never corrected offline
   else if (entry('bnx.cmd_correct_transaction') && !r.corrected && !['opening_balance', 'correction_reversal'].includes(r.economic_type)) {
     let L = null;
@@ -646,13 +375,13 @@ async function tx(id) {
     kids.push(box);
   }
   if (entry('bnx.cmd_handoff_prepare') && !offlineNow()) kids.push(h('p', {}, h('a', { href: `#/handoff/prepare?journal_id=${id}` }, t('activity.handoff'))));
-  screen('activity.detail', ...kids);
+  screen({ title: 'activity.detail', name: r.description, keys: own.length ? [[t('add.amount'), figCur(own[0].amount, own[0].currency), String(own[0].amount).startsWith('-') ? 'neg' : 'pos']] : [] }, ...kids);
 }
 // for whom tagged spending counts in the annual tax summary (BR-TAX-5, Owner decision 2026-12-22): the person chosen here,
 // else the only owner of the account, else nobody yet. Shown only for a transaction whose category carries a tax tag.
 async function txTaxpayer(id, box, r) {
   let x, L;
-  try { x = await api.query('transaction_taxpayer', { journal_id: id }); L = await ledger(); } catch { return; }   // no section without the answer
+  try { x = await read('transaction_taxpayer', { journal_id: id }); L = await ledger(); } catch { return; }   // no section without the answer
   if (!x.tax_tags.length) return;
   const f = h('form', { class: 'task-form', id: 'tx-taxpayer', novalidate: true }, h('h2', {}, t('activity.tax_h')),
     h('p', {}, `${t('activity.tax_tags')}: ${x.tax_tags.map((g) => tagName(L, g)).join(', ')}`),
@@ -669,7 +398,7 @@ async function txTaxpayer(id, box, r) {
     try {
       await api.command('set_transaction_taxpayer', { journal_id: id, taxpayer_party_id: f.elements.who.value || null });
       status(t('activity.tax_saved'), 'ok');
-      await txTaxpayer(id, box, r);
+      if (box.isConnected) await txTaxpayer(id, box, r);
     } catch (e) { fail(e); }
   });
   box.replaceChildren(f);
@@ -694,8 +423,8 @@ async function review() {
   screen('review.title', ...(props.length ? [h('h2', {}, t('review.accounts')), ...props.map(proposalCard)] : []), ...rec,
     plans.length ? renderTable(plans, { caption: t('review.title'), name: 'review', onRow: (p) => go(`confirm/${p.plan_id}`) })
     : (props.length || rec.length ? '' : h('p', { class: 'empty' }, t('review.none'))),
-    entry('bnx.q_r30_review_queue') ? h('p', {}, h('a', { href: '#/task/bnx.q_r30_review_queue' }, t('task.bnx.q_r30_review_queue'))) : '',
-    entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('p', {}, h('a', { href: '#/batch', id: 'rv-batch' }, t('batch.title'))) : '');
+    entry('bnx.q_r30_review_queue') ? h('ul', { class: 'links' }, taskLinks(['bnx.q_r30_review_queue'])) : '',
+    entry('bnx.q_account_drafts') && entry('bnx.cmd_approve_plan') ? h('ul', { class: 'links' }, h('li', {}, h('a', { href: '#/batch', id: 'rv-batch' }, icon('review'), h('span', {}, t('batch.title'))))) : '');
 }
 
 // G5 (9055): batch approval of one account's drafts. The list shows each draft waiting for approval with its statement period,
@@ -715,7 +444,7 @@ async function batch(params) {
   const head = [h('p', { class: 'hint' }, t('batch.explain')), h('div', { class: 'field' }, h('label', { for: 'bt-account' }, t('batch.account')), pick)];
   if (!acid) return screen('batch.title', ...head);
   let r;
-  try { r = await api.query('account_drafts', { account_currency_id: acid }); } catch (e) { return fail(e); }
+  try { r = await read('account_drafts', { account_currency_id: acid }); } catch (e) { return fail(e); }
   if (!r.drafts.length) return screen('batch.title', ...head, h('p', { class: 'empty' }, t('batch.none')));
   const verdict = (d) => !d.review ? t('batch.not_reviewed') : `${i18n.value(d.review.verdict)}${d.review.current ? '' : ` (${t('batch.old_version')})`}`;
   const rows = r.drafts.map((d) => {
@@ -766,7 +495,7 @@ async function batch(params) {
 async function recurringReview() {
   if (!(entry('bnx.q_recurring_series') && entry('bnx.cmd_review_recurring_series') && S.me.role === 'owner')) return [];
   let r;
-  try { r = await api.query('recurring_series', { status: 'proposed', lang: lng() }); } catch (e) { fail(e); return []; }
+  try { r = await read('recurring_series', { status: 'proposed', lang: lng() }); } catch (e) { fail(e); return []; }
   if (!r.series.length) return [];
   const rows = r.series.map((x) => {
     const cb = h('input', { type: 'checkbox', name: 'series', value: x.series_id, checked: true, 'aria-label': x.payee, 'data-field': 'ui.select' });
@@ -809,7 +538,7 @@ async function recurringReview() {
         series_id: y.x.series_id, decision })) }, api.newKey());
       const n = res.results.filter((z) => z.status === 'active').length;
       status(t('recurring.done', { n, r: res.results.length - n }), 'ok');
-      review();
+      again('review', review);
     } catch (e) { relabel(); fail(e); }
   };
   ok.addEventListener('click', () => decide('confirm'));
@@ -839,7 +568,7 @@ function proposalCard(p) {
       h('span', {}, t('proposal.grant', { client: p.origin_client })))) : '',
     h('p', { class: 'toolbar' }, h('button', { type: 'submit', class: 'primary' }, t('proposal.approve')),
       h('button', { type: 'button', onclick: async () => {
-        try { await api.command('resolve_account_proposal', { proposal_id: p.proposal_id, action: 'reject' }); status(t('proposal.rejected'), 'ok'); review(); }
+        try { await api.command('resolve_account_proposal', { proposal_id: p.proposal_id, action: 'reject' }); status(t('proposal.rejected'), 'ok'); again('review', review); }
         catch (e) { fail(e); }
       } }, t('proposal.reject'))));
   let key = api.newKey();
@@ -852,7 +581,7 @@ function proposalCard(p) {
         ...(el.opening ? { set_opening: el.opening.checked ? 'true' : 'false' } : {}),
         ...(el.grant ? { grant_connection: el.grant.checked ? 'true' : 'false' } : {}) }, key);
       key = api.newKey(); S.ledger = null;
-      status(t('proposal.approved', { label: el.label.value.trim() }), 'ok'); review();
+      status(t('proposal.approved', { label: el.label.value.trim() }), 'ok'); again('review', review);
     } catch (e) { fail(e); }
   });
   return f;
@@ -864,7 +593,7 @@ function proposalCard(p) {
 async function confirm(planId, params) {
   if (offlineNow()) return screen('confirm.title', h('p', { class: 'note', id: 'confirm-offline' }, t('offline.no_approval')));
   let d;
-  try { d = await api.query('draft_get_for_confirmation', { plan_id: planId }); } catch (e) { return fail(e); }
+  try { d = await read('draft_get_for_confirmation', { plan_id: planId }); } catch (e) { return fail(e); }
   const sealH = params.get('h'), sealS = params.get('s');
   const sealed = sealH || sealS ? sealH === d.plan_hash && sealS === d.scope_digest : null;
   const zh = i18n.current() === 'zh';
@@ -1017,9 +746,12 @@ async function reviewLines(d) {
 async function reports() {
   if (offlineNow()) return screen('reports.title', h('p', { class: 'note', id: 'reports-offline' }, t('offline.no_reports')));
   const kids = [];
+  const old = h('ul', { class: 'links' });
+  if (entry('bnx.q_report')) kids.push(screens.reportList(reportOn));
   const fam = ['q_f1_balances', 'q_f2_transactions', 'q_f3_income_expense', 'q_f4_investments', 'q_f5_networth', 'q_f6_cards', 'q_f7_reconciliation',
     'q_cashflow_statement', 'q_r28_loan_position', 'q_evidence_trace'].map((n) => `bnx.${n}`).filter((n) => entry(n));
-  kids.push(h('ul', { class: 'links' }, fam.map((n) => h('li', {}, h('a', { href: `#/task/${n}` }, t(`task.${n}`))))));
+  old.append(...fam.map((n) => h('li', {}, h('a', { href: `#/task/${n}` }, icon(taskIcon(n)), h('span', {}, t(`task.${n}`))))));
+  if (fam.length) kids.push(kids.length ? h('details', { id: 'reports-old' }, h('summary', {}, t('reports.more')), old) : old);
   if (entry('bnx.cmd_create_report_snapshot')) {
     let key = api.newKey();
     const f = h('form', { class: 'task-form inline' }, h('div', { class: 'field' }, h('label', { for: 'snap-asof' }, t('reports.as_of')),
@@ -1029,34 +761,157 @@ async function reports() {
       try {
         // 9091: a new snapshot's document is rendered in the language chosen here (archived snapshots keep theirs)
         const r = await api.command('create_report_snapshot', { report_code: 'R-BAL', as_of: f.elements.as_of.value, language: i18n.current() }, key);
-        key = api.newKey(); status(t('reports.created', { id: r.snapshot_id }), 'ok'); reports();
+        key = api.newKey(); status(t('reports.created', { id: r.snapshot_id }), 'ok'); again('reports', reports);
       } catch (e) { fail(e); }
     });
     kids.push(h('h2', {}, t('reports.snapshot')), f);
   }
   if (entry('bnx.q_snapshot_list')) {
     try {
-      const r = await api.query('snapshot_list', {});
+      const r = await read('snapshot_list', {});
       const list = (r.snapshots || r.rows || []).map((s) => ({ report: s.report_code, as_of: s.as_of || (s.filters && s.filters.as_of), status: s.status,
         ledger_version: s.ledger_version, snapshot_id: s.snapshot_id || s.id }));
       kids.push(h('h2', {}, t('reports.snapshots')), renderTable(list, { caption: t('reports.snapshots'), name: 'snapshots',
         onRow: (s) => window.open(`/api/v1/artifacts/${s.snapshot_id}`, '_blank', 'noopener') }));
     } catch (e) { fail(e); }
   }
-  screen('reports.title', ...kids);
+  screen({ title: 'reports.title', year: true }, ...kids);
+}
+
+// One report of the catalog, written to be read on a phone (Owner 2026-12-24): the totals per currency, one entry per row with its main
+// figure and the others below it by name, what is missing in words, the transactions behind a figure on request, and the complete table
+// with CSV last. The figures are the server's (js/reports.js says which is which); identifiers stay in the table's second step.
+const reportOn = (c) => Object.hasOwn(RP, c) && (!RP[c].flag || !S.me.features || (S.me.features.CRA !== false && S.me.features[RP[c].flag] !== false));
+const isoDay = (v, or) => (/^\d{4}-\d\d-\d\d$/.test(v || '') ? v : or);
+const named = (prefix, code) => (i18n.has(`${prefix}.${code}`) ? t(`${prefix}.${code}`) : codeNode(code, { words: true }));
+async function reportScreen(code, params) {
+  if (!entry('bnx.q_report') || !reportOn(code)) return screen('task.not_found');
+  if (offlineNow()) return screen('reports.title', h('p', { class: 'note', id: 'reports-offline' }, t('offline.no_reports')));
+  const rp = RP[code], kind = rp.kind, now = today(), y = Number(now.slice(0, 4));
+  const back = h('p', {}, h('a', { href: '#/reports' }, t('reports.all')));
+  let people = [];
+  if (kind === 'tax' && entry('bnx.q_consent_choices')) try { people = (await read('consent_choices')).taxpayers; } catch { /* no person to choose */ }
+  const v = kind === 'point' ? { as_of: isoDay(params.get('as_of'), now) }
+    : kind === 'period' ? { date_from: isoDay(params.get('date_from'), `${now.slice(0, 7)}-01`), date_to: isoDay(params.get('date_to'), now) }
+      : { tax_year: /^\d{4}$/.test(params.get('tax_year') || '') ? params.get('tax_year') : String(y - 1), taxpayer_party_id: params.get('taxpayer_party_id') || (people[0] || {}).party_id || '' };
+  const to = (x) => `#/report/${code}?${new URLSearchParams(x)}`;
+  // the period: usual ones by one tap, any other by its dates
+  const pm = new Date(Date.UTC(y, Number(now.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7), P = monthRange(pm);
+  const quick = kind === 'period' ? [['month', { date_from: `${now.slice(0, 7)}-01`, date_to: now }], ['last_month', { date_from: P.from, date_to: P.to }],
+    ['year', { date_from: `${y}-01-01`, date_to: now }], ['last_year', { date_from: `${y - 1}-01-01`, date_to: `${y - 1}-12-31` }]]
+    : kind === 'point' ? [['today', { as_of: now }], ['month_end', { as_of: P.to }], ['year_end', { as_of: `${y - 1}-12-31` }]] : [];
+  const field = (id, lab, el) => h('div', { class: 'field' }, h('label', { for: id }, t(lab)), el);
+  const f = h('form', { class: 'task-form inline', id: 'rp-when', novalidate: true },
+    kind === 'point' ? field('rp-d', 'reports.as_of', h('input', { id: 'rp-d', name: 'as_of', type: 'date', required: true, value: v.as_of, 'data-field': 'q_report.as_of' })) : '',
+    kind === 'period' ? [field('rp-0', 'reports.from', h('input', { id: 'rp-0', name: 'date_from', type: 'date', required: true, value: v.date_from, 'data-field': 'q_report.date_from' })),
+      field('rp-1', 'reports.to', h('input', { id: 'rp-1', name: 'date_to', type: 'date', required: true, value: v.date_to, 'data-field': 'q_report.date_to' }))] : '',
+    kind === 'tax' ? [field('rp-y', 'reports.tax_year', h('input', { id: 'rp-y', name: 'tax_year', inputmode: 'numeric', required: true, value: v.tax_year, 'data-field': 'q_report.tax_year' })),
+      field('rp-p', 'reports.person', h('select', { id: 'rp-p', name: 'taxpayer_party_id', required: true, 'data-field': 'q_report.taxpayer_party_id' },
+        people.map((p) => h('option', { value: p.party_id, class: 'data', selected: p.party_id === v.taxpayer_party_id }, p.display_name))))] : '',
+    h('button', { type: 'submit' }, t('reports.show')));
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    const x = Object.fromEntries(Object.keys(v).map((k) => [k, f.elements[k].value]));
+    if (x.date_from && x.date_from > x.date_to) return status(t('reports.range'), 'error');
+    if (to(x) === location.hash) render(); else location.hash = to(x);
+  });
+  const same = (x) => Object.entries(x).every(([k, w]) => v[k] === w);
+  const top = [back, quick.length ? h('div', { class: 'toolbar periods', role: 'group', 'aria-label': t('reports.period') }, quick.map(([k, x]) => h('a', { class: 'tab', href: to(x), 'aria-current': same(x) ? 'page' : null }, t(`reports.q_${k}`)))) : '', f];
+  if (kind === 'tax' && !v.taxpayer_party_id) return screen(`report.${code}`, ...top, h('p', { class: 'empty', id: 'rp-none' }, t('reports.no_person')));
+  screen(`report.${code}`, ...top, h('p', { class: 'hint wait' }, t('app.loading')));
+  const here = location.hash, left = () => location.hash !== here;   // a slow answer never replaces the period chosen after it
+  let r, L = null;
+  try { r = await read('report', { report_code: code, lang: lng(), ...v }); } catch (e) { if (left()) return; screen(`report.${code}`, ...top); return fail(e); }
+  try { L = await ledger(); } catch { /* accounts are then not named in the notes */ }
+  if (left()) return;
+  const accName = (ac) => { const a = L && L.accounts.find((x) => x.account_currency_id === ac), b = (r.rows || []).find((x) => x.account_currency_id === ac); return a ? `${a.label} · ${a.currency}` : b ? `${b.account_label} · ${b.currency}` : null; };
+  const val = (k, x, cur) => (x === null || x === undefined ? null
+    : k === 'gaps' ? (x.length ? x.map((g) => `${g.from} – ${g.to}`).join(', ') : t('reports.nothing_missing'))
+      : k === 'interest_and_charges' ? (x.length ? x.flatMap((c, i) => [i ? ', ' : '', dat(c.category), ` ${amountText(cur, c.amount)}`]) : null)
+        : Array.isArray(x) ? String(x.length)
+          : k === 'statement' ? `${amountText(cur, x.closing_balance)} (${x.period_end})`
+            : k === 'last_charge' ? `${amountText(cur, x.amount)} (${x.date})`
+              : typeof x === 'object' ? null
+                : typeof x === 'boolean' || /_(status|state|quality|kind|type|class|tag)$|^(direction|kind|cadence|basis|reason_code)$/.test(k) ? (k === 'cadence' && i18n.has(`cadence.${x}`) ? t(`cadence.${x}`) : codeNode(x, { words: true }))
+                  : k === 'allocation_pct' ? `${x} %` : isMoney(k, x) ? amountText(cur, x) : typeof x === 'number' || /^[\d.:+ -]+$/.test(x) ? String(x) : dat(x));
+  const list = (r0, ks) => facts(ks.flatMap((k) => (k === 'components' ? Object.entries(r0[k] || {}).filter(([, x]) => Number(x) !== 0) : [[k, r0[k]]])
+    .map(([n, x]) => [n, val(n, x, r0.currency)]).filter(([, n]) => n !== null).map(([n, node]) => [i18n.label(n), node, n === 'gaps' || n === 'interest_and_charges' ? 'wide' : null])));
+  // totals per currency; some reports count things instead
+  const tot = Object.entries(r.totals || {}), perCur = tot.filter(([k, x]) => /^[A-Z]{3}$/.test(k) && x && typeof x === 'object');
+  const plainKeys = (x) => Object.keys(x).filter((k) => k !== rp.top && !TECH.test(k) && !['complete', 'reconciles'].includes(k) && x[k] !== null && typeof x[k] !== 'object' && !(['eliminated_r28', 'market_adjustment', 'unresolved_in', 'unresolved_out'].includes(k) && Number(x[k]) === 0));
+  const counts = tot.filter(([, x]) => typeof x === 'number');
+  const sums = perCur.map(([c, x]) => h('section', { class: 'card rp-total', 'data-currency': c, 'aria-label': c },
+    rp.top && x[rp.top] !== undefined ? [h('p', { class: 'label' }, i18n.label(rp.top)), h('p', { class: 'figure' }, amountText(c, x[rp.top]))] : h('h2', {}, c),
+    plainKeys(x).length ? list({ ...x, currency: c }, plainKeys(x)) : '',
+    x.complete === false ? h('p', { class: 'hint' }, t('home.networth.partial')) : ''));
+  if (counts.length) sums.push(h('section', { class: 'card rp-total', 'aria-label': t('reports.totals') }, facts(counts.map(([k, x]) => [i18n.label(k), String(x)]))));
+  // what is missing, in words
+  const c = r.completeness || {}, gaps = (c.statement_coverage && c.statement_coverage.gaps) || [];
+  const flags = (c.flags || []).filter((x) => x !== 'COVERAGE_GAP');
+  const notes = gaps.length || flags.length ? h('section', { class: 'card', id: 'rp-notes', 'aria-labelledby': 'rp-notes-h' }, h('h2', { id: 'rp-notes-h' }, icon('bell'), h('span', {}, t('reports.notes'))),
+    h('ul', { class: 'plain' }, flags.map((x) => h('li', {}, named('rflag', x))), gaps.length ? h('li', {}, t('reports.gaps', { n: new Set(gaps.map((g) => g.account_currency_id)).size })) : ''),
+    gaps.length ? h('details', {}, h('summary', {}, t('reports.gaps_list')), h('ul', { class: 'plain' }, gaps.map((g) => h('li', {}, dat(accName(g.account_currency_id) || '?'), ` ${g.from} – ${g.to}`)))) : '') : h('p', { class: 'hint', id: 'rp-complete' }, t('reports.complete'));
+  // the transactions behind a figure, read when they are asked for
+  const asTx = (j) => ({ ...j, lines: (j.lines || []).map((l) => (l.label ? { ...l, ledger_account: l.label } : l)) });
+  const drill = (x) => {
+    const d = x.drill || {};
+    if (!entry('bnx.q_report_drill') || !['journals', 'acs', 'items'].some((k) => (d[k] || []).length)) return '';
+    const box = h('div', { 'aria-live': 'polite' }), el = h('details', { class: 'drill' }, h('summary', {}, t('reports.drill')), box);
+    let asked = false;
+    el.addEventListener('toggle', async () => {
+      if (!el.open || asked) return;
+      asked = true; box.replaceChildren(h('p', { class: 'hint wait' }, t('app.loading')));
+      try {
+        const a = await read('report_drill', { drill: d, lang: lng(), ledger_version: r.ledger_version, ...(v.as_of ? { as_of: v.as_of } : v.date_to ? { date_to: v.date_to } : {}) });
+        const js = (a.journals || []).map(asTx).reverse();
+        box.replaceChildren(js.length ? txTable(js, L) : h('p', { class: 'empty' }, t('reports.drill_none')), a.journal_count > js.length ? h('p', { class: 'hint' }, t('reports.drill_limit', { n: a.journal_count, shown: js.length })) : '');
+      } catch (e) { asked = false; el.open = false; fail(e); }
+    });
+    return el;
+  };
+  const span = (x) => (x.from && x.to ? `${x.from} – ${x.to}` : null);
+  const rowTitle = (x) => { const k = titleKey(x); return k ? (k === 'period' ? x.period : dat(x[k])) : x.flow_class ? named('flow', x.flow_class) : x.kind ? codeNode(x.kind, { words: true }) : x.slip_type ? x.slip_type : x.doc_class ? codeNode(x.doc_class, { words: true }) : span(x) || x.currency || named('rgroup', groupOf(x)); };
+  const entryOf = (x, depth, max) => {
+    const k = titleKey(x), main = rp.main && x[rp.main] !== undefined && x[rp.main] !== null ? x[rp.main] : null;
+    const keys = factKeys(rp, x).filter((n) => !(n === 'own' && x.own === x.total) && !(n === 'closing' && main === null));
+    const lead = main !== null ? main : x.closing !== undefined ? x.closing : null;
+    const sub = [x.institution ? dat(x.institution) : null, x.account_kind ? kindName(x.account_kind) : null, x.period && k !== 'period' ? x.period : null, k !== 'category' && x.category && x.category !== x[k] ? dat(x.category) : null].filter(Boolean);
+    const head = [x.account_kind ? h('span', { class: `chip k-${x.account_kind}` }, icon(x.account_kind)) : '',
+      h('span', { class: 'name' }, h('span', {}, rowTitle(x)), sub.length ? h('small', {}, sub.flatMap((n, i) => (i ? [' · ', n] : [n]))) : ''),
+      code === 'RP-14' ? h('span', { class: `amt st ${x.complete ? 'st-ok' : 'st-held'}` }, t(x.complete ? 'reports.full' : 'reports.incomplete')) : lead !== null ? h('span', { class: 'amt' }, h('span', {}, isMoney(rp.main, lead) ? amountText(x.currency, lead) : String(lead)), rp.named ? h('small', {}, i18n.label(main !== null ? rp.main : 'closing')) : '') : x[rp.main] === null ? h('span', { class: 'amt' }, h('small', {}, t('reports.unknown'))) : ''];
+    return h('li', { class: depth ? 'sub-row' : null, 'data-key': x.key || null }, x.account_currency_id && x.account_label ? h('a', { class: 'rp-head', href: `#/account/${x.account_currency_id}` }, head) : h('div', { class: 'rp-head' }, head),
+      max > 0 && Number(main) > 0 ? h('meter', { min: 0, max, value: Number(main), 'aria-hidden': 'true' }) : '',
+      keys.length ? list(x, keys) : '', drill(x));
+  };
+  let body;
+  if (!(r.rows || []).length) body = [h('p', { class: 'empty', id: 'rp-none' }, t('reports.empty'))];
+  else if (rp.journals) body = [h('section', { class: 'card', 'aria-label': t('nav.activity') }, txTable([...r.rows].reverse().map((x) => ({ ...x, journal_id: x.key,
+    lines: [...(x.amounts || []), ...(x.categories || []).map((y) => ({ ledger_account: y.category, currency: y.currency, amount: y.amount }))] })), L, { id: 'rp-rows' }))];
+  else {
+    const kinds = [...new Set(r.rows.map(groupOf))];
+    body = kinds.map((g) => { const rows = ordered(code, r.rows.filter((x) => groupOf(x) === g));
+      const max = rp.share ? Math.max(0, ...rows.map(([x]) => Number(x[rp.main]) || 0)) : 0;
+      return h('section', { class: 'card rp-group', 'data-group': g || null, 'aria-label': g ? null : t(`report.${code}`) }, g ? h('h2', {}, h('span', {}, named('rgroup', g))) : '', h('ul', { class: 'rows rp-rows' }, rows.map(([x, d]) => entryOf(x, d, max)))); });
+  }
+  // everything the report holds, for a spreadsheet or a closer look: built when it is opened
+  const all = h('details', { id: 'rp-all' }, h('summary', {}, t('acct.table'))), rest = Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'rows'));
+  all.addEventListener('toggle', () => { if (all.open && all.children.length === 1) all.append(renderTable(r.rows || [], { caption: t(`report.${code}`), name: `${code}-${v.as_of || v.date_to || v.tax_year}`, lean: true }),
+    h('details', {}, h('summary', {}, t('reports.technical')), renderDetail(rest, { name: 'report' }))); }, true);
+  screen(`report.${code}`, ...top, ...sums, notes, ...body, all, h('p', { class: 'hint' }, t('reports.version', { v: r.ledger_version })));
 }
 
 // --------------------------------------------------------------------------------------------------------- menu / task
 function menu() {
   const top = h('ul', { class: 'links', id: 'more-top' }, [['accounts', 'nav.accounts'], ['reports', 'nav.reports'], ['settings', 'nav.settings'],
     ...(offline.active() ? [['pending', 'pending.title']] : [])]
-    .map(([r, k]) => h('li', {}, h('a', { href: `#/${r}`, 'data-route': r }, t(k)))));
+    .map(([r, k]) => h('li', {}, h('a', { href: `#/${r}`, 'data-route': r }, icon(r), h('span', {}, t(k))))));
   const kids = S.menu.items.map((it) => {
     const tasks = it.tasks.filter((fn) => entry(fn));
     if (!tasks.length) return null;                                 // an item with nothing the caller may do is not shown
-    return h('section', { 'aria-labelledby': `m-${it.id}`, 'data-item': it.id }, h('h2', { id: `m-${it.id}` }, t(`menu.${it.id}`)),
+    return h('section', { 'aria-labelledby': `m-${it.id}`, 'data-item': it.id }, h('h2', { id: `m-${it.id}` }, icon(itemIcon(it.id)), h('span', {}, t(`menu.${it.id}`))),
       h('ul', { class: 'links' }, [
-        ...(it.id === 'accounts' && entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', 'data-route': 'setup' }, t('setup.title')))] : []),
+        ...(it.id === 'accounts' && entry('bnx.cmd_create_account') ? [h('li', {}, h('a', { href: '#/setup', 'data-route': 'setup' }, icon('add'), h('span', {}, t('setup.title'))))] : []),
         ...taskLinks(tasks)]));
   });
   screen('menu.title', top, ...kids);
@@ -1065,6 +920,8 @@ function menu() {
 // generic forms of risky commands ask first as well (BR-PWA-2)
 const RISKY = { 'bnx.cmd_authorize_restore': 'restore', 'bnx.cmd_correct_transaction': 'correct', 'bnx.cmd_draft_withdraw': 'withdraw',
   'bnx.cmd_approve_plan': 'approve' };
+// the answers of report functions keep identifiers and hashes behind one more step (render.js lean)
+const REPORT_FN = /^bnx\.q_(report$|f[1-7]_|rp\d|r28_|cashflow_)/;
 async function task(fn, params) {
   const e = entry(fn);
   if (!e) return screen('task.not_found');
@@ -1083,7 +940,7 @@ async function task(fn, params) {
       const r = await api.call(e, body, key);
       if (e.kind === 'command') { key = api.newKey(); S.ledger = null; }   // R21 (ISS-035): a command may change the accounts
       status(t('task.done'), 'ok');
-      out.replaceChildren(h('h2', { id: 'res-h' }, t('task.result')), renderResult(r, api.restName(e)));
+      out.replaceChildren(h('h2', { id: 'res-h' }, t('task.result')), renderResult(r, api.restName(e), { lean: REPORT_FN.test(fn) }));
     } catch (err) { fail(err); }
   });
   const desc = i18n.taskDesc(fn, e.description);
@@ -1097,7 +954,7 @@ async function task(fn, params) {
 // ignored, so instructions inside a received prompt can never act. An import creates at most a draft for the normal review.
 async function handoff() {
   let r;
-  try { r = await api.query('handoff_status'); } catch (e) { return fail(e); }
+  try { r = await read('handoff_status'); } catch (e) { return fail(e); }
   const rows = r.messages.map((m) => ({ created_at: m.created_at, direction: m.direction, message_type: m.message_type, state: m.state,
     sender_project: m.sender_project, message_id: m.message_id, transfer_id: m.transfer_id, plan_id: m.plan_id }));
   const acts = h('p', { class: 'toolbar' },
@@ -1187,21 +1044,27 @@ async function handoffImport() {
 
 // ------------------------------------------------------------------------------------------------------------ settings
 async function settings() {
-  const sizes = h('fieldset', { id: 'set-ts' }, h('legend', {}, t('settings.textsize')),
-    SIZES.map((v) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'ts', value: String(v), checked: v === TS, 'data-field': 'ui.text_size',
-      onchange: () => { TS = textSize(v); nav(); } }), `${Math.round(v * 100)} %`)));
+  const radio = (name, v, on, field, label, fn, attrs = {}) => h('label', { class: 'radio', ...attrs }, h('input', { type: 'radio', name, value: String(v), checked: on, 'data-field': field, onchange: fn }), label);
+  const sizes = h('fieldset', { id: 'set-ts' }, h('legend', {}, t('settings.textsize')), SIZES.map((v) => radio('ts', v, v === TS, 'ui.text_size', `${Math.round(v * 100)} %`, () => { textSize(v); nav(); })));
   const langs = h('fieldset', { id: 'set-lang' }, h('legend', {}, t('app.lang.label')),
-    [['en', 'English'], ['zh', '中文']].map(([k, lab]) => h('label', { class: 'radio', lang: k === 'zh' ? 'zh-Hans' : 'en' },
-      h('input', { type: 'radio', name: 'lang', value: k, checked: i18n.current() === k, 'data-field': 'ui.lang',
-        onchange: async () => { await i18n.load(k); render(); } }), lab)));
-  const kids = [h('h2', {}, t('settings.display')), sizes, langs, h('p', { class: 'hint', id: 'set-who' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) })),
-    h('button', { type: 'button', id: 'signout', onclick: signOut }, t('settings.signout'))];
+    [['en', 'English'], ['zh', '中文']].map(([k, lab]) => radio('lang', k, i18n.current() === k, 'ui.lang', lab, async () => { await i18n.load(k); S.render(); }, { lang: k === 'zh' ? 'zh-Hans' : 'en' })));
+  const styles = h('fieldset', { id: 'set-style' }, h('legend', {}, t('settings.style')), h('div', { class: 'styles' }, STYLES.map((v) => h('label', { class: 'style' },
+    h('span', { class: `pv pv-${v}`, 'aria-hidden': 'true' }),
+    h('span', { class: 'pick' }, h('input', { type: 'radio', name: 'style', value: v, checked: v === document.documentElement.dataset.style, 'data-field': 'ui.style',
+      onchange: () => { styleOf(v); nav(); status(t('settings.style.now', { name: t(`settings.style.${v}`) }), 'ok'); } }), h('span', {}, t(`settings.style.${v}`))),
+    h('small', {}, t(`settings.style.${v}.about`))))));
+  const ais = h('fieldset', { id: 'set-ai' }, h('legend', {}, t('settings.ai')), Object.entries(AI).map(([k, [name]]) => radio('ai', k, k === aiHost(), 'ui.ai', name, () => { aiHost(k); status(t('settings.ai.now', { host: name }), 'ok'); })),
+    h('p', { class: 'hint' }, t('settings.ai.about')));
+  const kids = [h('h2', {}, t('settings.display')), styles, sizes, langs, ais,
+    h('section', { id: 'set-icon' }, h('h2', {}, t('settings.icon')), h('div', { class: 'app-icon' }, h('img', { src: '/app/img/icon-192.png', width: 72, height: 72, alt: '' }), h('p', {}, t('settings.icon.about')))),
+    h('p', { class: 'hint', id: 'set-who' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) })),
+    h('button', { type: 'button', id: 'signout', onclick: signOut }, icon('signout'), t('settings.signout'))];
   if (entry('bnx.q_config_status')) {
-    try { kids.push(h('h2', {}, t('settings.config')), renderDetail(await api.query('config_status'), { name: 'config' })); } catch (e) { fail(e); }
+    try { kids.push(h('details', { id: 'set-config' }, h('summary', {}, t('settings.config')), renderDetail(await read('config_status'), { name: 'config' }))); } catch (e) { fail(e); }
   }
   const it = S.menu.items.find((x) => x.id === 'settings');
   const tasks = it.tasks.filter((fn) => entry(fn) && fn !== 'bnx.q_config_status');
-  if (tasks.length) kids.push(h('ul', { class: 'links' }, taskLinks(tasks)));
+  kids.push(h('h2', {}, t('settings.advanced')), h('ul', { class: 'links' }, h('li', {}, h('a', { href: '#/menu', id: 'set-all' }, icon('more'), h('span', {}, t('menu.title')))), taskLinks(tasks)));
   // Version and the public tracker (docs/s4/Issue_and_Release_Process.md): a plain link; nothing is sent from the page
   const rel = S.cfg && S.cfg.release;
   kids.push(h('h2', {}, t('settings.about')), h('p', {}, `${t('settings.version')}: ${rel || '?'}`),
@@ -1224,7 +1087,7 @@ async function consentScreen(params) {
   const requested = (p.scope || '').split(' ').filter(Boolean);
   const grantable = requested.filter((x) => d.consentable.includes(x));
   // 9080 (BR-MEM-4): tax.read is granted for chosen taxpayers and tax document classes only; nothing is pre-selected
-  if (grantable.includes('tax.read')) { try { C = await api.query('consent_choices'); } catch (e) { return fail(e); } }
+  if (grantable.includes('tax.read')) { try { C = await read('consent_choices'); } catch (e) { return fail(e); } }
   const pick = (name, items, val, label) => items.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name, value: val(x),
     'data-field': name === 'tp' ? 'cmd_approve_ai_connection.taxpayer_ids' : 'cmd_approve_ai_connection.document_classes' }), h('span', {}, label(x))));
   const taxFs = grantable.includes('tax.read') ? [
@@ -1278,7 +1141,7 @@ async function consentScreen(params) {
 const onbEvents = (st) => (st === 'ONB-PAUSED' ? ['resumed', 'cancelled'] : /^ONB-(CANCELLED|COMPLETED)/.test(st) ? [] : ['collection_closed', 'paused', 'cancelled']);
 async function onboarding(params) {
   let r;
-  try { r = await api.query('onboarding_jobs'); } catch (e) { screen('onboarding.title'); return fail(e); }
+  try { r = await read('onboarding_jobs'); } catch (e) { screen('onboarding.title'); return fail(e); }
   const jid = params && params.get('job');
   const f = h('form', { class: 'task-form', id: 'onb-new', novalidate: true },
     h('div', { class: 'field' }, h('label', { for: 'onb-kind' }, t('onboarding.kind')),
@@ -1294,7 +1157,7 @@ async function onboarding(params) {
     try {
       const c = await api.command('onboarding_create_job', { kind: f.elements.kind.value, title: f.elements.title.value.trim(),
         scope: { start_policy: f.elements.start.value } });
-      status(t('onboarding.created'), 'ok'); go(`onboarding?job=${c.job_id}`);
+      status(t('onboarding.created'), 'ok'); goFrom('onboarding', `onboarding?job=${c.job_id}`);
     } catch (e) { fail(e); }
   });
   const rows = r.jobs.map((j) => h('tr', {},
@@ -1302,7 +1165,7 @@ async function onboarding(params) {
     h('td', { 'data-label': t('onboarding.kind') }, t(`onboarding.${j.kind}`)),
     h('td', { 'data-label': t('field.state') }, h('span', { class: `st st-${j.state}` }, codeNode(j.state))),
     h('td', {}, onbEvents(j.state).filter(() => entry('bnx.cmd_onboarding_job_event')).map((evn) => h('button', { type: 'button', onclick: async () => {
-      try { await api.command('onboarding_job_event', { job_id: j.job_id, event: evn }); status(t('onboarding.event_ok'), 'ok'); onboarding(params); }
+      try { await api.command('onboarding_job_event', { job_id: j.job_id, event: evn }); status(t('onboarding.event_ok'), 'ok'); again('onboarding', onboarding, params); }
       catch (e) { fail(e); } } }, t(`onboarding.ev_${evn}`))))));
   const kids = [h('p', { class: 'hint' }, t('onboarding.explain')),
     rows.length ? h('div', { class: 'table' }, h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': t('onboarding.title') },
@@ -1311,7 +1174,7 @@ async function onboarding(params) {
       : h('p', { class: 'empty' }, t('onboarding.none')),
     h('h2', {}, t('onboarding.new')), f];
   if (jid) {
-    try { kids.push(h('h2', {}, t('onboarding.detail')), renderDetail(await api.query('onboarding_job', { job_id: jid }), { name: 'onboarding_job' })); }
+    try { kids.push(h('h2', {}, t('onboarding.detail')), renderDetail(await read('onboarding_job', { job_id: jid }), { name: 'onboarding_job' })); }
     catch (e) { fail(e); }
   }
   screen('onboarding.title', ...kids);
@@ -1357,9 +1220,9 @@ function upload() {
 // it with the file in the Inbox. No content, value or locator is ever shown (the query returns none).
 async function documents() {
   let r;
-  try { r = await api.query('doc_redaction_queue'); } catch (e) { screen('documents.title'); return fail(e); }   // Owner only: others see the refusal
+  try { r = await read('doc_redaction_queue'); } catch (e) { screen('documents.title'); return fail(e); }   // Owner only: others see the refusal
   const act = (label, cmd, body, ok) => h('button', { type: 'button', onclick: async () => {
-    try { await api.command(cmd, body); status(t(ok), 'ok'); documents(); } catch (e) { fail(e); } } }, t(label));
+    try { await api.command(cmd, body); status(t(ok), 'ok'); again('documents', documents); } catch (e) { fail(e); } } }, t(label));
   const rows = r.items.map((d) => h('tr', {},
     h('td', { 'data-label': t('field.file') }, d.file || t('documents.name_withheld')),
     h('td', { 'data-label': t('field.state') }, h('span', { class: `st st-${d.state}` }, t(`documents.${d.state}`))),
@@ -1392,14 +1255,14 @@ function addAccounts(c, L) {
       if (!ids.length) return status(t('connections.add_none'), 'error');
       try {
         await api.command('grant_ai_connection_accounts', { connection_id: c.connection_id, account_currency_ids: ids }, key);
-        status(t('connections.added_ok', { client: c.client_name, n: ids.length }), 'ok'); connections();
+        status(t('connections.added_ok', { client: c.client_name, n: ids.length }), 'ok'); again('connections', connections);
       } catch (err) { fail(err); }
     } }, t('connections.add_button')));
 }
 
 async function connections() {
   let r, L;
-  try { r = await api.query('ai_connections'); L = await ledger(true); } catch (e) { return fail(e); }   // R21 (ISS-035)
+  try { r = await read('ai_connections'); L = await ledger(true); } catch (e) { return fail(e); }   // R21 (ISS-035)
   const names = new Map(L.accounts.map((a) => [a.account_currency_id, `${a.label} · ${a.currency}`]));
   const rows = r.connections.map((c) => h('tr', {},
     h('td', { 'data-label': t('field.client') }, dat(c.client_name), h('br'), h('span', { class: 'hint' }, t(`host.${c.host_profile || 'unknown'}`))),
@@ -1409,7 +1272,7 @@ async function connections() {
     h('td', { 'data-label': t('field.last_token_at'), title: c.last_token_at || null }, i18n.fmtTime(c.last_token_at)),
     h('td', { 'data-label': t('field.state') }, h('span', { class: `st st-${c.state}` }, t(`connections.${c.state}`))),
     h('td', {}, c.state === 'active' && entry('bnx.cmd_revoke_ai_connection') ? h('button', { type: 'button', 'data-connection': c.connection_id, onclick: async (e) => {
-      try { await api.command('revoke_ai_connection', { connection_id: c.connection_id }); status(t('connections.revoked_ok', { client: c.client_name }), 'ok'); connections(); }
+      try { await api.command('revoke_ai_connection', { connection_id: c.connection_id }); status(t('connections.revoked_ok', { client: c.client_name }), 'ok'); again('connections', connections); }
       catch (err) { fail(err); }
     } }, t('connections.revoke')) : '', addAccounts(c, L))));
   screen('connections.title', h('p', { class: 'hint' }, t('connections.explain')),
@@ -1449,7 +1312,7 @@ async function pending() {
     if (offlineNow()) return status(t('offline.needs_server'), 'error');
     const r = await offline.replay((name, body, key) => api.command(name, body, key), { only });
     status(t('pending.result', r), r.failed || r.conflict ? 'error' : 'ok');
-    pending();
+    again('pending', pending);
   };
   const what = (it) => (it.name === 'set_unresolved_note'
     ? t('pending.note', { account: it.label.account, note: it.body.note || '—' })
@@ -1470,7 +1333,7 @@ async function pending() {
     if (it.state !== 'synced') {
       acts.push(h('button', { type: 'button', class: 'pd-discard', onclick: async () => {
         if (!(await ask('discard', { what: what(it) }))) return status(t('confirm.cancelled'), 'info');
-        await offline.removePending(it.key); status(t('pending.discarded'), 'ok'); pending();
+        await offline.removePending(it.key); status(t('pending.discarded'), 'ok'); again('pending', pending);
       } }, t('pending.discard')));
     }
     const li = h('li', { class: `pending st-${it.state}`, 'data-state': it.state, 'data-key': it.key },
@@ -1505,7 +1368,7 @@ async function pending() {
         label = { ...it.label, amount: amt, date: el.date.value, description: body.description };
       }
       try { await offline.updatePending(it.key, { body, label, state: 'pending', error: null }); } catch { return status(t('offline.not_saved'), 'error'); }
-      status(t('pending.saved'), 'ok'); pending();
+      status(t('pending.saved'), 'ok'); again('pending', pending);
     });
     li.append(f);
     f.querySelector('input, textarea').focus();
@@ -1555,13 +1418,13 @@ async function unresolved() {
       try {
         if (offlineNow()) throw new api.ApiError(0, 'NETWORK');
         const res = await api.command('set_unresolved_note', body, key);
-        key = api.newKey(); status(t('unresolved.saved', { v: res.version }), 'ok'); unresolved();
+        key = api.newKey(); status(t('unresolved.saved', { v: res.version }), 'ok'); again('unresolved', unresolved);
       } catch (e) {
         if (e && e.code === 'NOTE_CONFLICT') { status(t('unresolved.conflict'), 'error'); return unresolved(); }
         if (!e || e.code !== 'NETWORK') return fail(e);
         if (!offline.active()) return status(t('offline.needs_server'), 'error');
         try { await offline.addPending('set_unresolved_note', body, key, label); } catch { return status(t('offline.not_saved'), 'error'); }
-        status(t('offline.queued_note'), 'ok'); unresolved();
+        status(t('offline.queued_note'), 'ok'); again('unresolved', unresolved);
       }
     });
     li.append(f);
@@ -1569,7 +1432,7 @@ async function unresolved() {
   };
   screen('unresolved.title', h('p', { class: 'hint' }, t('unresolved.hint', { date: r.as_of })),
     r.items.length ? h('ul', { class: 'rows uf-list', id: 'uf-list' }, r.items.map(item)) : h('p', { class: 'empty', id: 'uf-none' }, t('unresolved.none')),
-    entry('bnx.q_report') && !offlineNow() ? h('p', {}, h('a', { href: `#/task/bnx.q_report?${new URLSearchParams({ report_code: 'RP-15', as_of: today() })}` }, t('unresolved.report'))) : '');
+    entry('bnx.q_report') && !offlineNow() ? h('p', {}, h('a', { href: `#/report/RP-15?as_of=${today()}` }, t('unresolved.report'))) : '');
 }
 
 // ---------------------------------------------------------------------------------------------------------------- logo
@@ -1593,7 +1456,7 @@ function base64(bytes) {
 async function logoScreen() {
   if (offlineNow()) return screen('logo.title', h('p', { class: 'note' }, t('offline.needs_server')));
   let L;
-  try { L = await api.query('logo_list'); } catch (e) { return fail(e); }
+  try { L = await read('logo_list'); } catch (e) { return fail(e); }
   let picked = null, key = api.newKey();
   const prev = h('img', { id: 'logo-preview', alt: t('logo.preview'), hidden: true });
   const go2 = h('button', { type: 'button', class: 'primary', id: 'logo-upload', disabled: true }, t('logo.upload'));
@@ -1616,7 +1479,7 @@ async function logoScreen() {
     try {
       const r = await api.command('logo_upload', { content_base64: base64(picked), activate: true }, key);
       key = api.newKey(); S.logoV = r.sha256; nav();
-      S.flash = [t(r.already ? 'logo.already' : 'logo.uploaded'), 'ok']; logoScreen();
+      S.flash = [t(r.already ? 'logo.already' : 'logo.uploaded'), 'ok']; again('logo', logoScreen);
     } catch (e) { fail(e); }
   });
   const row = (x) => h('li', { class: 'card logo-item', 'data-logo': x.logo_id, 'data-active': String(x.logo_id === L.active_logo_id) },
@@ -1624,7 +1487,7 @@ async function logoScreen() {
     h('p', {}, `${x.media_type.replace('image/', '').toUpperCase()} · ${Math.ceil(x.size_bytes / 1024)} KB · ${i18n.fmtTime(x.uploaded_at)}`),
     x.logo_id === L.active_logo_id ? h('p', { class: 'st st-active' }, t('logo.in_use'))
       : h('button', { type: 'button', class: 'logo-use', onclick: async () => {
-        try { const r = await api.command('logo_select', { logo_id: x.logo_id }); S.logoV = r.sha256; nav(); S.flash = [t('logo.selected'), 'ok']; logoScreen(); } catch (e) { fail(e); }
+        try { const r = await api.command('logo_select', { logo_id: x.logo_id }); S.logoV = r.sha256; nav(); S.flash = [t('logo.selected'), 'ok']; again('logo', logoScreen); } catch (e) { fail(e); }
       } }, t('logo.use')));
   const fl = S.flash; S.flash = null;
   screen('logo.title', h('p', { class: 'hint' }, t('logo.hint', { n: L.limit })),
@@ -1659,47 +1522,27 @@ function login() {
 }
 
 // -------------------------------------------------------------------------------------------------------------- router
-function go(path) { location.hash = `#/${path}`; }
-
+// the screens of this program; a module may take any route over with shell.register (js/shell.js ROUTES)
+const ROUTE = { home: () => screens.home(), accounts: () => screens.accounts(), account: (a) => screens.account(a), activity: (a, p) => screens.activity(p), bills: (a, p) => screens.bills(p),
+  property: () => screens.property(), invest: () => screens.invest(), files: () => screens.files(), tax: () => screens.tax(reportOn), family: () => screens.family(),
+  add, tx, review, confirm, reports, report: reportScreen, menu, settings, documents, upload, onboarding: (a, p) => onboarding(p), setup, consent: (a, p) => consentScreen(p), connections,
+  batch: (a, p) => batch(p), pending, unresolved, logo: logoScreen, handoff: (a, p) => (a === 'prepare' ? handoffPrepare(p) : a === 'import' ? handoffImport() : handoff()),
+  task: (a, p) => (a === 'bnx.q_report' && RP[p.get('report_code')] ? reportScreen(p.get('report_code'), p) : task(decodeURIComponent(a), p)) };   // a report link of older releases
 async function render() {
+  S.turn += 1;                                       // what the screen before still waits for is not drawn any more (shell.js live)
   S.cachedAt = null;
   nav();
   const fl = S.flash; S.flash = null;                // a result that moved to another screen is shown there (e.g. Edit → Save)
-  status(fl ? fl[0] : '', fl ? fl[1] : 'info');
-  if (!S.me) return login();
+  if (!S.keep) status(fl ? fl[0] : '', fl ? fl[1] : 'info');
+  if (!S.me) return S.booted ? login() : undefined;
   const [path, qs] = (location.hash.slice(2) || 'home').split('?');
-  const params = new URLSearchParams(qs || '');
   const [r, arg] = path.split('/');
-  try {
-    if (r === 'add') return await add();
-    if (r === 'activity') return await activity(params);
-    if (r === 'tx') return await tx(arg);
-    if (r === 'review') return await review();
-    if (r === 'confirm') return await confirm(arg, params);
-    if (r === 'reports') return await reports();
-    if (r === 'accounts') return await accounts();
-    if (r === 'menu') return menu();
-    if (r === 'task') return await task(decodeURIComponent(arg), params);
-    if (r === 'settings') return await settings();
-    if (r === 'documents') return await documents();
-    if (r === 'upload') return upload();
-    if (r === 'onboarding') return await onboarding(params);
-    if (r === 'setup') return await setup();
-    if (r === 'handoff' && arg === 'prepare') return await handoffPrepare(params);
-    if (r === 'handoff' && arg === 'import') return await handoffImport();
-    if (r === 'handoff') return await handoff();
-    if (r === 'consent') return await consentScreen(params);
-    if (r === 'connections') return await connections();
-    if (r === 'batch') return await batch(params);
-    if (r === 'pending') return await pending();
-    if (r === 'unresolved') return await unresolved();
-    if (r === 'logo') return await logoScreen();
-    return await home();
-  } catch (e) { fail(e); }
+  const draw = ROUTES.get(r) || (Object.hasOwn(ROUTE, r) ? ROUTE[r] : ROUTE.home);
+  try { return await draw(arg, new URLSearchParams(qs || '')); } catch (e) { return fail(e); }
 }
 
 async function boot() {
-  S.me = null; S.ledger = null; S.offline = false;
+  S.me = null; S.ledger = null; S.offline = false; S.booted = false; S.up = null; S.count = {}; S.flow.clear();
   try { S.cfg = await api.config(); } catch { S.cfg = null; }
   try {
     S.me = await api.query('whoami');
@@ -1720,8 +1563,12 @@ async function boot() {
       try { S.menu = S.menu || await (await fetch('/app/menu.json')).json(); } catch { S.menu = { items: [] }; }
     } else if (!e || e.code !== 'UNAUTHENTICATED') status(e && e.code === 'NETWORK' ? t('app.offline') : i18n.errorText(e), 'error');
   }
+  S.booted = true;
   render();
+  // the reminder of a payment that is due (shell.js) on whichever screen the app was opened
+  if (S.me && entry('bnx.q_upcoming')) q('upcoming', { lang: lng() }).then((r) => { S.up = r; S.count.bills = r.items.filter((x) => !isQuiet(x)).length; nav(); }, () => {});
 }
+S.boot = boot; S.render = render;
 
 // entries made offline (offline.js) are sent whenever the browser is back online with the Owner signed in
 async function sync() {

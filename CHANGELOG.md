@@ -15,6 +15,13 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **The backup workflow template can drill one named backup (BR-BKP-5, BKP-TPL-01).** A manual run takes the optional input `drill_run_id`, and the drill server lets the roles of a restore log in; before, every drill of a job copied from the template failed. The workflow of an existing ops repository does not change by itself: compare it with the template. No migration. `docs/v2/WP11_Backup_Restore.md`.
 - **The group approved in one decision holds only what can be approved (9101; BR-AI-1, BR-IN-4, CLEAN-GROUP-01).** A transfer that the other account's statement does not show now takes its statement out of the group at once, with the reason, together with the other side of any transfer it shares. Before, such a draft could stay in the group and the approval of the whole group was refused. Scanned statements no longer appear in the app's group; they are approved one by one, as before. `docs/v2/CLEAN_GROUP_01_Unpaired_Transfer.md`.
 - **The decision on a runtime-instructions version is a choice (9102; BR-AI-2, BR-PWA-6, RI-CHOICE-01).** The app offers APPROVE or REJECT to choose from, in Chinese 批准 or 驳回; before, the Owner had to type the word APPROVE. The Gateway refuses any other value. `docs/v2/RI_CHOICE_01_Decision_Field.md`.
+- **New layout and main menu (BR-PWA-1).** Thirteen entries on one level, each with its own screen; a year band with its months; key figures at the top; tables instead of cards. Home is drawn part by part, so a slow report does not hold the others. `docs/v2/PWA_Layout_2026-12.md`.
+- **Four styles, pictures, icons and a new install icon (BR-PWA-1, BR-PWA-7).** Classical gallery (default), temple blue, engraving brown and autumn town. The app installs as Balnexa in both languages. Nothing floats when a page is scrolled. `docs/v2/PWA_Pictures_and_Details.md`.
+- **Work with AI.** A button prepares a request in words and opens the website of Claude or ChatGPT. Balnexa itself calls no AI.
+- **Due reminders.** A payment due within three days is announced on every screen until it is closed or set to "Do not remind again".
+- **No partial figures.** A list cut at 500 rows shows no sum or count, and an account without an opening balance shows a dash.
+- **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
+- **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
 - Migrations 9095, 9096, 9100, 9101, 9102. Worker range core 0109, extension 9101–9102.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
