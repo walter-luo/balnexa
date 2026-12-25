@@ -7,6 +7,6 @@ This product depends on third-party components (npm and Python packages, Postgre
 distributed under its own license, which is not changed by this NOTICE. The pinned set is listed in
 release/manifest.json and in the lock and requirements files of each application.
 
-The background pictures in apps/pwa/public/app/img are crops of paintings in the public domain (Carl Heinrich Bloch, Heinrich
-Hofmann, and two works from the Open Access collection of The Metropolitan Museum of Art, CC0). The list with the source of each is in
-docs/v2/PWA_Pictures_and_Details.md.
+The background pictures in apps/pwa/public/app/img are crops of works in the public domain (paintings by Carl Heinrich Bloch, Heinrich
+Hofmann and C. C. A. Christensen, a photochrom by William Henry Jackson, and two works from the Open Access collection of The
+Metropolitan Museum of Art, CC0) or were drawn for Balnexa. The list with the source of each is in docs/v2/PWA_Pictures_and_Details.md.

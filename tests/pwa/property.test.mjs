@@ -226,7 +226,7 @@ test('AT-BR-S51 PWA screens: every property and loan screen with every form open
     const W = document.documentElement.clientWidth, out = [], pg = document.getElementById('page'), CJK = /[\u3400-\u9fff]/;
     const sw = Math.max(document.documentElement.scrollWidth, pg.scrollWidth); if (sw > W + 1) out.push(`wide ${sw}`);
     for (const e of document.querySelectorAll('main button, main input:not([type=radio]):not([type=checkbox]), main select, main summary')) {
-      if (!e.checkVisibility() || e.id === 'yr-mon') continue;                // the month list belongs to the frame (AT-BR-UI)
+      if (!e.checkVisibility()) continue;
       const r = e.getBoundingClientRect(), n = `${e.tagName}#${e.id}.${e.className}:${(e.textContent || e.name).trim().slice(0, 20)}`;
       if (r.right > W + 1 || r.left < -1) out.push(`outside ${n}`);
       if (r.height < 43.5) out.push(`small ${Math.round(r.height)} ${n}`);

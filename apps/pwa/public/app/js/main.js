@@ -819,7 +819,7 @@ async function reportScreen(code, params) {
   const same = (x) => Object.entries(x).every(([k, w]) => v[k] === w);
   const top = [back, quick.length ? h('div', { class: 'toolbar periods', role: 'group', 'aria-label': t('reports.period') }, quick.map(([k, x]) => h('a', { class: 'tab', href: to(x), 'aria-current': same(x) ? 'page' : null }, t(`reports.q_${k}`)))) : '', f];
   if (kind === 'tax' && !v.taxpayer_party_id) return screen(`report.${code}`, ...top, h('p', { class: 'empty', id: 'rp-none' }, t('reports.no_person')));
-  screen(`report.${code}`, ...top, h('p', { class: 'hint' }, t('app.loading')));
+  screen(`report.${code}`, ...top, h('p', { class: 'hint wait' }, t('app.loading')));
   const here = location.hash, left = () => location.hash !== here;   // a slow answer never replaces the period chosen after it
   let r, L = null;
   try { r = await read('report', { report_code: code, lang: lng(), ...v }); } catch (e) { if (left()) return; screen(`report.${code}`, ...top); return fail(e); }
@@ -861,7 +861,7 @@ async function reportScreen(code, params) {
     let asked = false;
     el.addEventListener('toggle', async () => {
       if (!el.open || asked) return;
-      asked = true; box.replaceChildren(h('p', { class: 'hint' }, t('app.loading')));
+      asked = true; box.replaceChildren(h('p', { class: 'hint wait' }, t('app.loading')));
       try {
         const a = await read('report_drill', { drill: d, lang: lng(), ledger_version: r.ledger_version, ...(v.as_of ? { as_of: v.as_of } : v.date_to ? { date_to: v.date_to } : {}) });
         const js = (a.journals || []).map(asTx).reverse();
