@@ -37,7 +37,7 @@ def post(H, et, d, lines, cur="CAD"):
 
 
 def world(server, db):
-    """cad chequing 1000.00, savings 500.00, investment 0, USD chequing 100.00 USD, card (private) 0, loan receivable / payable
+    """cad chequing 1000.00, savings 500.00, investment 0, USD chequing 100.00 USD, card (not shown to the member) 0, loan receivable / payable
     (FAMILY) 0 - all opened 2026-01-01. January postings:
       J1 01-10 income 3000 to cad | J2 01-12 groceries 200 from cad | J3 01-15 card groceries 150 | J4 01-20 card repayment 100
       J5 01-22 transfer 400 cad->sav | J6 01-25 investment subscription 1000 cad->inv | J7 01-28 intra-household loan 300
@@ -54,6 +54,7 @@ def world(server, db):
     H.lender = H.cmd(H.owner, "create_party", kind="person", display_name="Synthetic Lender")["party_id"]
     H.borrower = H.cmd(H.owner, "create_party", kind="person", display_name="Synthetic Borrower")["party_id"]
     cad, sav, inv, card, rec, pay = (x["ledger_account_id"] for x in (H.cad, H.sav, H.inv, H.card, H.rec, H.pay))
+    H.share_household(H.card_acc)
     H.j = {}
     H.j["J1"] = post(H, "income", "2026-01-10", [(cad, "3000.00"), (H.salary, "-3000.00")])
     H.j["J2"] = post(H, "consumption_expense", "2026-01-12", [(H.groceries, "200.00"), (cad, "-200.00")])

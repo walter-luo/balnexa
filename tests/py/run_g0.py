@@ -518,15 +518,14 @@ def t_cmd_authz(server, ev):
     expect_err(H.expense, "FORBIDDEN_ROLE", H.viewer, "1.00")
     r = H.cmd(H.member, "create_account", kind="e_wallet", **H.inst("Synthetic Pay", kind="payment_wallet"), label="Member private", currencies=["CAD"], visibility="private")
     priv = r["account_currencies"][0]
-    vis_owner = [b["account_currency_id"] for b in H.q(H.owner, "balances")["balances"]]
-    check(priv["account_currency_id"] not in vis_owner, "owner sees member's private account without a grant")
-    expect_err(H.expense, "NOT_POSTABLE", H.owner, "1.00", ac=priv)
-    m1 = expect_err(H.cmd, "NOT_AVAILABLE", H.owner, "set_grant", member_id=H.owner_id, account_id=r["account_id"], can_view=True, can_post=False)
-    m2 = expect_err(H.cmd, "NOT_AVAILABLE", H.owner, "set_grant", member_id=H.owner_id, account_id=str(uuid.uuid4()), can_view=True, can_post=False)
-    check(m1 == m2, "private-account grant refusal is an existence oracle")
-    H.cmd(H.member, "set_grant", member_id=H.owner_id, account_id=r["account_id"], can_view=True, can_post=False)   # creator shares
-    check(priv["account_currency_id"] in [b["account_currency_id"] for b in H.q(H.owner, "balances")["balances"]], "creator share not applied")
-    H.cmd(H.member, "set_grant", member_id=H.owner_id, account_id=r["account_id"], can_view=False, can_post=False)
+    # BR V2.3 (CR-FAM, BR-MEM-2): no account is hidden from the Owner, and nobody but the Owner gives access
+    seen = lambda c: priv["account_currency_id"] in [b["account_currency_id"] for b in H.q(c, "balances")["balances"]]   # noqa: E731
+    check(seen(H.owner) and seen(H.member) and not seen(H.viewer), "a member's own account is seen by its holder and the Owner only")
+    H.expense(H.owner, "1.00", ac=priv)
+    expect_err(H.cmd, "OWNER_ACCESS", H.owner, "set_grant", member_id=H.owner_id, account_id=r["account_id"], can_view=False, can_post=False)
+    m1 = expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "set_grant", member_id=H.viewer_id, account_id=r["account_id"], can_view=True, can_post=False)
+    m2 = expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "set_grant", member_id=H.viewer_id, account_id=str(uuid.uuid4()), can_view=True, can_post=False)
+    check(m1 == m2 and not seen(H.viewer), "the refusal of a member's grant is an existence oracle")
     expect_err(H.cmd, "VALIDATION_FAILED", H.member, "register_evidence", size=-1, sha256_declared="00", name="x.pdf")
     # member loses can_post on the household account
     H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=H.acc, can_view=True, can_post=False)
@@ -546,7 +545,7 @@ def t_cmd_authz(server, ev):
                 raise Fail(f"{role}: {stmt}")
             except psycopg.errors.InsufficientPrivilege:
                 pass
-    return "viewer cannot post; private account invisible, not postable and not self-grantable by owner (uniform NOT_AVAILABLE), shareable only by its creator; revoked can_post enforced; member cannot grant/invite; 10 direct/cross-role calls denied"
+    return "viewer cannot post; a member's own account is seen by its holder and the Owner only, and only the Owner gives access to it (a member is refused, whatever the account); revoked can_post enforced; member cannot grant/invite; 10 direct/cross-role calls denied"
 
 
 @test("AT-CMD-04", "AUD-053")
@@ -799,13 +798,15 @@ def t_snap(server, ev):
     # back-dated posting after the snapshot: digest still verifies at the snapshot version
     H.expense(H.owner, "3.00", date="2026-02-02")
     check(H.q(H.member, "replay_snapshot", snapshot_id=s_member["snapshot_id"])["projection_digest_verified"], "back-dated replay")
-    # private account of the member; owner cannot replay member's snapshot; owner T3 audit replay works and is audited
+    # own account of the member: the Owner reaches the account (BR-MEM-2) but not the member's snapshot; owner T3 audit replay works and is audited
     pr = H.cmd(H.member, "create_account", kind="e_wallet", **H.inst("Synthetic Pay", kind="payment_wallet"), label="Private", currencies=["CAD"], visibility="private")
     s_priv = H.cmd(H.member, "create_report_snapshot", report_code="R-BAL", as_of="2026-12-31",
                    account_currency_ids=[pr["account_currencies"][0]["account_currency_id"]])
     expect_err(H.q, "NOT_AVAILABLE", H.owner, "replay_snapshot", snapshot_id=s_priv["snapshot_id"])
-    expect_err(H.cmd, "NOT_AVAILABLE", H.owner, "create_report_snapshot", report_code="R-BAL",
+    expect_err(H.cmd, "NOT_AVAILABLE", H.viewer, "create_report_snapshot", report_code="R-BAL",
                account_currency_ids=[pr["account_currencies"][0]["account_currency_id"]])
+    check(len(H.cmd(H.owner, "create_report_snapshot", report_code="R-BAL", as_of="2026-12-31",
+                    account_currency_ids=[pr["account_currencies"][0]["account_currency_id"]])["rows"]) == 1, "the Owner reports on every account")
     aud = H.cmd(H.owner, "audit_replay_snapshot", snapshot_id=s_priv["snapshot_id"])
     check(aud["content_digest_verified"] is True, "T3 audit replay")
     expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "audit_replay_snapshot", snapshot_id=s_priv["snapshot_id"])
@@ -1132,8 +1133,8 @@ def t_backup(server, ev):
     os.rename(os.path.join(d, "9001_import_draft02_logical_state.sql"), os.path.join(d, "9001_import_draft02_logical_state.sql"))
     r = h.migrate(server, H.db, check=False, mdir=d)
     check(r.returncode == 4 or r.returncode == 0, r.stdout)
-    if r.returncode == 4:   # 9001 is already applied, so a later number is not a prefix extension; use 9101
-        os.rename(os.path.join(d, "0901_test_future_table.sql"), os.path.join(d, "9101_test_future_table.sql"))
+    if r.returncode == 4:   # 9001 is already applied, so a later number is not a prefix extension; use 9999
+        os.rename(os.path.join(d, "0901_test_future_table.sql"), os.path.join(d, "9999_test_future_table.sql"))
         r = h.migrate(server, H.db, mdir=d, log=os.path.join(ev, "AT-BAK-01_future_migration.log"))
     with psycopg.connect(h.dsn(server, "bnx_auth", H.db), autocommit=True) as cx:
         cx.execute("create table auth.future_identity_link(id serial primary key, provider text not null)")

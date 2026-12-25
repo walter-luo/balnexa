@@ -642,6 +642,36 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "9a3e6a899ff3939bdac5a8065ef3378aa652f461a7445ad40fd1225dc46df3a7",
    "version": "9094"
+  },
+  {
+   "file": "9110_v2_member_filters.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "94e0fff09924df9c6f148981727e6c1783fcc36889167610649edd3049d21bcb",
+   "version": "9110"
+  },
+  {
+   "file": "9111_v2_holder_access.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "8c5829cafb9af91dde2b5bb0c4aeb23cb01e25932b99dd341746621e97c10a40",
+   "version": "9111"
+  },
+  {
+   "file": "9112_v2_members.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "e783c938a54fc3101ab8e24ec654e77b1efd79cf83df030241f8bbafd2ac3dcf",
+   "version": "9112"
+  },
+  {
+   "file": "9113_v2_ai_link_person_view.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "30a0f41d1453c93b22ef1f3484555aa7cd4830b2f886de6ee721d42f6c15d311",
+   "version": "9113"
+  },
+  {
+   "file": "9114_v2_member_own_records.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "cbf36bdbbc4a5edd0db40d0480475e8bc4a8dc25c954d4762c4b87aac683f2e2",
+   "version": "9114"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R03-b88b4d1e853e",
@@ -1172,7 +1202,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "fea59233a508a2fa6c2d062502361db8702a85ac8d1235d5ca30095f6b5e8a19"
+    "sha256": "c03f0a7ae4a74d3c23734c671d2ceb957cd95d3fcd5345531687068f8b7035bd"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1261,7 +1291,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
+  "sha256": "49566f9cf0d9374739f9d3a64828dfcdac1bc5665b5b50e98b2dab7103127954"
  },
  "worker": {
   "supports_schema": {
@@ -1270,8 +1300,8 @@
     "0109"
    ],
    "extension": [
-    "9093",
-    "9094"
+    "9113",
+    "9114"
    ]
   },
   "version": "V2.0-R03",

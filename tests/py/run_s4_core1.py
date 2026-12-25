@@ -132,7 +132,7 @@ def t_b002_and_unregistered(server, ev):
     d = tempfile.mkdtemp()
     for f in os.listdir(MIG):
         shutil.copy(os.path.join(MIG, f), d)
-    open(os.path.join(d, "9101_test_noop.sql"), "w").write("set role bnx_definer;\nselect 1;\n")
+    open(os.path.join(d, "9999_test_noop.sql"), "w").write("set role bnx_definer;\nselect 1;\n")
     r = h.migrate(server, db, check=False, mdir=d, log=os.path.join(ev, "AT-MIG-09_violation_blocks_runner.log"))
     check(r.returncode == 6 and "privilege audit" in r.stdout, r.stdout[-600:])
     with psycopg.connect(h.dsn(server, "postgres", db), autocommit=True) as cx:

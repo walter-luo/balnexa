@@ -101,6 +101,14 @@ class Household:
         cx.execute("set role bnx_definer")
         return cx
 
+    def share_household(self, *but):
+        """The Owner lets the member see every account (view only) but those named by id. Until 9111 creating an account did this by itself;
+        since CR-FAM (BR-MEM-1) a member sees an account they do not hold only when the Owner allows it."""
+        with self.definer() as cx:
+            ids = [str(r[0]) for r in cx.execute("select id from bnx.account order by created_at, id") if str(r[0]) not in map(str, but)]
+        for i in ids:
+            self.cmd(self.owner, "set_grant", member_id=self.member_id, account_id=i, can_view=True, can_post=False)
+
     def bank_rate(self, base, as_of, rate):
         """TEST SEAM, not a production entry point. Since CR-10 decision B (Owner, 2026-12-21) a reference rate comes only from
         the Bank of Canada download (bnx.wrk_record_fx_feed); cmd_record_fx_quote refuses REFERENCE and STALE. Tests that need a

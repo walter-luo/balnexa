@@ -107,7 +107,7 @@ def t_merge_uuid(server, ev):
         raise AssertionError("no test UUID found")
     a = C4.signal(H, period_start="2026-01-01")
     b = C4.signal(H, period_start="2026-02-01", holder_names=["BO SAMPLE"])
-    ps = H.cmd(H.member, "propose_account", signal_ids=[a])["proposals"] + H.cmd(H.member, "propose_account", signal_ids=[b])["proposals"]
+    ps = H.cmd(H.owner, "propose_account", signal_ids=[a])["proposals"] + H.cmd(H.owner, "propose_account", signal_ids=[b])["proposals"]
     C4.sql(H, "update bnx_intake.account_proposal set id = %s where id = %s", (u, ps[1]["proposal_id"]))
     r = H.cmd(H.owner, "resolve_account_proposal", proposal_id=ps[0]["proposal_id"], action="merge", merge_into=u)
     out["merged"] = C4.one(H, "select state, merged_into::text = %s from bnx_intake.account_proposal where id = %s", (u, ps[0]["proposal_id"]))
