@@ -116,6 +116,108 @@
  },
  "note_ui_cards": "AIH-4 (UA V1.2 §12.3; AIH §8): MCP tools whose result the host renders with the one MCP App resource ui://balnexa/cards/v1, by card profile. Display only: the card opens the sealed PWA link and never calls a tool (in-card approval off, OD-40).",
  "schemas": {
+  "cmd_decide_runtime_instructions": {
+   "input": {
+    "type": "object",
+    "required": [
+     "version",
+     "decision"
+    ],
+    "properties": {
+     "version": {
+      "pattern": "^-?[0-9]{1,18}$",
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "The version that waits for approval"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ],
+      "description": "APPROVE activates the version, REJECT ends it"
+     },
+     "note": {
+      "description": "Optional note, kept with the decision"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "version",
+     "decision",
+     "state",
+     "active"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "description": "The state of this version after the decision, for example ACTIVE or REJECTED"
+     },
+     "active": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  },
   "cmd_draft_create_transaction": {
    "description": "Propose one transaction on an account the connection may see. Nothing is posted: the household Owner reviews and approves the draft in Balnexa.",
    "input": {

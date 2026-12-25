@@ -2055,6 +2055,40 @@ test('AT-BR-S39 PWA (BR-TAX-5): the Owner tags a category in Setup and chooses t
   assert.deepEqual([...p.errors, ...off.errors], []);
 });
 
+test('AT-RI-UI-01 runtime instructions (BR-AI-2, 9102): the decision is a choice of two values, named in Chinese in the Chinese app, never typed; the Gateway refuses any other value; the choice decides the waiting version', async () => {
+  const mcp = await aiConnect([ac.account_currency_id]);
+  const record = async (rev, sha) => {
+    const r = await mcp('sys_instructions_record', { drive_file_id: 'syntheticRuntimeFile01', drive_revision_id: rev, export_sha256: sha.repeat(64), kind: 'BASE',
+      change_class: 'OWNER_APPROVAL', reason: 'Clarify the statement step', issue_ref: '#1', tests: 'synthetic check', idempotency_key: `pwa-ri-ui-record-${rev}` });
+    assert.ok(!r.isError, JSON.stringify(r));
+    assert.equal(r.structuredContent.state, 'PENDING_OWNER');
+    return r.structuredContent.version;
+  };
+  const p = await page(owner);
+  for (const [lang, names, pick, rev, sha, state] of [['en', ['—', 'APPROVE', 'REJECT'], 'REJECT', 'syn-one', 'a', 'REJECTED'], ['zh', ['—', '批准', '驳回'], 'APPROVE', 'syn-two', 'b', 'ACTIVE']]) {
+    const v = await record(rev, sha);
+    await setLang(p, lang);
+    await open(p, 'task/bnx.cmd_decide_runtime_instructions');
+    const sel = p.locator('main form.task-form select[name=decision]');
+    assert.equal(await sel.count(), 1, `${lang}: the decision is a select`);
+    assert.deepEqual(await sel.locator('option').allTextContents(), names);
+    assert.deepEqual(await sel.locator('option').evaluateAll((os) => os.map((o) => o.value)), ['', 'APPROVE', 'REJECT']);
+    await p.fill('main form.task-form input[name=version]', String(v));
+    await sel.selectOption(pick);
+    const [res] = await Promise.all([p.waitForResponse((r) => r.url().includes('/commands/decide_runtime_instructions')),
+      p.locator('main form.task-form button[type=submit]').click()]);
+    assert.equal(res.status(), 200, await res.text());
+    assert.equal((await res.json()).state, state);
+  }
+  // negative: the Gateway, not only the form
+  for (const decision of ['approve', 'YES', undefined]) {
+    const r = await S.call('/api/v1/commands/decide_runtime_instructions', { cookie: owner, key: `pwa-ri-ui-bad-${decision}`, body: { version: 1, decision } });
+    assert.equal(r.status, 422, `${decision}: ${r.text}`);
+    assert.match(r.text, /decision/);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {
   const external = contexts.flatMap((c) => c.log.external);
   const ai = contexts.flatMap((c) => c.log.ai);

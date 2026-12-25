@@ -40,7 +40,7 @@ OUT_9035 = ["q_account_proposals", "q_balance_observations", "q_card_fee_progres
 OUT_9043 = ["cmd_draft_statement", "q_statement_chain", "q_ledger_accounts"]
 # WP13 tools (9087, 9088): called by AT-BR-HOST, AT-BR-S33, AT-BR-S34 and AT-BR-S13 (br_cases_wp13b.py, br_cases_wp13c.py), each
 # call validated by the harness output contract (AT-OUT-02); here only their catalog entries are compared with the overrides
-OUT_WP13 = ["cmd_ai_session_end", "cmd_ai_session_start", "cmd_record_owner_authorization", "cmd_record_runtime_instructions",
+OUT_WP13 = ["cmd_ai_session_end", "cmd_ai_session_start", "cmd_decide_runtime_instructions", "cmd_record_owner_authorization", "cmd_record_runtime_instructions",
             "cmd_report_skill_copies", "cmd_rollback_runtime_instructions", "cmd_withdraw_owner_authorization", "q_citation_check",
             "q_oplog_entry_check", "q_runtime_instructions_check"]
 
