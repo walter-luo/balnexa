@@ -104,7 +104,7 @@
    },
    "seed_institutions_kept": 29, "pending_institution_removed": true, "verified_institution_kept": true,
    "categories_kept": true, "hold": "HOLD", "audit_chain_errors": 0, "privilege_violations": 0,
-   "config": {"schema_head": "9150", "active_unchanged": true, "ai_entry_compatible": true, "data_class": "synthetic"},
+   "config": {"schema_head": "9160", "active_unchanged": true, "ai_entry_compatible": true, "data_class": "synthetic"},
    "old_ai_balances": "NOT_AVAILABLE", "used_reset_withdraw": "AUTHORIZATION_NOT_AVAILABLE", "production_deploy": "AVAILABLE"
   },
   "after_reset_backup": {"backup": "VERIFIED", "first_backup_trashed": true, "final_archive_pinned": true, "trash_due": 0,

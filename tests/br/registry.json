@@ -1307,10 +1307,14 @@
     "gmail",
     "holder_access",
     "isolation",
+    "named_person",
     "own_mail",
     "own_tax",
     "owner_only",
     "self_grant",
+    "shared_name",
+    "shared_price",
+    "shared_rate",
     "suspension"
    ]
   },

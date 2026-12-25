@@ -720,6 +720,12 @@
    "min_worker_release": "V2.0-R03",
    "sha256": "f8255d7d07dfe7145d6f75050149f182f9cfc9fa6b94ef205c6cb8cadb875597",
    "version": "9150"
+  },
+  {
+   "file": "9160_v2_member_shared_facts.sql",
+   "min_worker_release": "V2.0-R03",
+   "sha256": "44f176fe7a4c25e6bb2cd1175c37956acb1e0b9940cf33d1bae6a6089a8c8681",
+   "version": "9160"
   }
  ],
  "pwa_shell": "bnx-shell-V2.0-R03-0f21665e755f",
@@ -1362,7 +1368,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "8576ca9828ed0f7b5e2a8fb24b4d223c7f7413360a9a8c5bfbc728398bc109f3"
+    "sha256": "4d527d109dc2dcef533a6db9706593e544c0518de065dd521f158e183efa4b4b"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1451,7 +1457,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "d393c73a91cd8cdc08664ba6f4787cf93b778f7463d1d291ce2633ebbf647651"
+  "sha256": "afd762f845b7e9ad486f6ef292ddc1a6848415417d45f2fe7ac850bb397ede9f"
  },
  "worker": {
   "supports_schema": {
@@ -1460,8 +1466,8 @@
     "0109"
    ],
    "extension": [
-    "9131",
-    "9150"
+    "9150",
+    "9160"
    ]
   },
   "version": "V2.0-R03",
