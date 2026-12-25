@@ -22,7 +22,7 @@ grant bnx_definer to bnx_migrator with inherit false, set true;
 alter role bnx_migrator noinherit;
 
 alter role bnx_app    connection limit 20;
-alter role bnx_worker connection limit 10;
+alter role bnx_worker connection limit 30;   -- 10 until V2.0-R03 (UPG-R03-02; an existing instance: docs/v2/UPG_R03_02_Worker_Connections.md)
 alter role bnx_authn  connection limit 5;
 alter role bnx_auth   connection limit 5;
 alter role bnx_backup connection limit 2;

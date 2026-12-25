@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
-import { evaluate } from '../../apps/worker/src/binding.js';
+import { bindings, evaluate } from '../../apps/worker/src/binding.js';
 import { jwksResolver, verifyGoogleIdToken, verifyGithubJobToken, GITHUB_ISSUER, AuthError } from '../../apps/worker/src/jwt.js';
 import { dispatch, handleItem, KINDS, DEFER, isBackstopTick, fxFeedTick, fxFeedUrl, readLimited, FX_FEED_BASE, FX_FEED_MAX_BYTES } from '../../apps/worker/src/dispatch.js';
 import { RELEASE } from '../../apps/worker/src/release.js';
@@ -85,6 +85,52 @@ test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8
   assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'real' }, { ...facts, data_class: 'real' }), { ok: true, failed: [], error: null });
   assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'synthetic' }, facts), { ok: true, failed: [], error: null });
   for (const [e, f, failed, error] of cases) assert.deepEqual(evaluate(e, f), { ok: false, failed, error }, JSON.stringify(e));
+});
+
+test('UT-BIND-02 a lost connection is not a mismatch (UPG-R03-02): asked again once, never kept, its code reported; a real mismatch and a refused statement are kept 60 s', async () => {
+  const head = RELEASE.supports_schema.extension[1];
+  const good = { identity: { project_id: 'p1', instance_uid: 'u1' }, deployable_sha256: ['d'.repeat(64)], catalog_sha256: 'c1',
+                 schema_head: { core: '0109', extension: head }, active: { flags: { CRA: 'NO' } } };
+  // answers: one entry per facts query: an SQLSTATE or '' (an error without a code) to throw, or the facts to return
+  const world = (answers) => {
+    const w = { facts: 0, waits: [] };
+    w.wait = async (ms) => { w.waits.push(ms); };
+    w.env = { BNX_PROJECT_ID: 'p1', BNX_INSTANCE_UID: 'u1', BNX_CONFIG_DIGEST: 'd'.repeat(64), BNX_MODULES: '{"CRA":"NO"}', db: { one: async (role, sql) => {
+      assert.equal(role, 'bnx_worker');
+      if (sql.includes('wrk_catalog')) return { format: 'bnx-tools/1.0', catalog_sha256: 'c1', entries: [] };
+      const a = answers[Math.min(w.facts++, answers.length - 1)];
+      if (typeof a === 'string') throw Object.assign(new Error('synthetic'), a ? { code: a } : {});
+      return a;
+    } } };
+    w.ask = (now) => bindings(w.env, now, w.wait);
+    return w;
+  };
+  // too many connections, once: the second question is answered, the caller never sees it
+  let w = world(['53300', good]);
+  assert.equal((await w.ask(1000)).ok, true);
+  assert.deepEqual([w.facts, w.waits.length], [2, 1]);
+  // unreachable twice: this request is refused (ISO-4), the next one asks the database again and is served
+  for (const code of ['53300', '08006', '57P01', '57P03', '']) {
+    w = world([code, code, good]);
+    const r = await w.ask(1000);
+    assert.deepEqual([r.ok, r.failed, r.error, r.unreachable], [false, ['B1'], 'BNX_BINDING_MISMATCH', code || 'NO_CODE'], code);
+    assert.equal(w.facts, 2, code);
+    assert.equal((await w.ask(1001)).ok, true, code);
+    assert.equal(w.facts, 3, code);
+  }
+  // not a connection failure: no second question, kept for 60 s as before
+  for (const [first, unreachable] of [[{ ...good, identity: { project_id: 'p2', instance_uid: 'u1' } }, undefined], ['42883', '42883'], ['42501', '42501']]) {
+    w = world([first, good]);
+    const r = await w.ask(1000);
+    assert.deepEqual([r.ok, r.unreachable], [false, unreachable]);
+    assert.equal((await w.ask(60_999)).ok, false);
+    assert.deepEqual([w.facts, w.waits.length], [1, 0]);
+    assert.equal((await w.ask(61_000)).ok, true);
+  }
+  // a good answer is kept for ten minutes
+  w = world([good]);
+  await w.ask(1000); await w.ask(600_999);
+  assert.equal(w.facts, 1);
 });
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
