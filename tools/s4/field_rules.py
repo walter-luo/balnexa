@@ -77,6 +77,12 @@ CLASSES = {
                "the last four characters only; a full account or card number is refused", "Last 4 characters, e.g. 4821",
                "最后 4 位，例如 4821", "Enter exactly 4 letters or digits, never the full number", "请只输入最后 4 位字母或数字，不要输入完整号码",
                kind="re", re="^[0-9A-Z]{4}$", pre="^[0-9A-Z]{0,4}$", upper=True),
+    "ACCOUNT_NUMBER": C("filled by the AI from the statement (never typed)", "digits 0-9, capital letters, single spaces or hyphens between them",
+                        "5 to 34 digits and letters", "a digit or letter",
+                        "the one field for a full number (BR-ACC-13): bank, investment and loan accounts only; a SIN, a card number or a number whose last 4 are not the account's is refused by the database",
+                        "Full account number, as printed on the statement", "完整账号，按对账单所印", "Give the number as printed: digits, capital letters, single spaces or hyphens",
+                        "请按对账单所印填写：数字、大写字母，中间可有单个空格或连字符",
+                        kind="re", re="^[0-9A-Z]([ -]?[0-9A-Z]){4,33}$", pre="^([0-9A-Z]([ -]?[0-9A-Z]){0,33}[ -]?)?$", upper=True),
     "TEXT_SHORT": C("text", "letters (any script), digits, spaces, punctuation; no control characters", "1 to 120 characters",
                     "not a space",
                     "never a full account or card number, SIN or phone number: a run of 9 or more digits is refused",
@@ -156,6 +162,7 @@ RULES = [
     (r"^(currency|original_currency|reporting_currency|base|quote|pool_currency)$", "CURRENCY"),
     (r"^currencies$", "CURRENCY_LIST"),
     (r"^account_last4$", "LAST4"),
+    (r"^account_number$", "ACCOUNT_NUMBER"),                   # 9150: cmd_submit_account_number only
     (r"^(title|label|name|name_en|name_zh|display_name|masked_display|institution|payee|issuer_name|alias|ai_note)$", "TEXT_SHORT"),
     (r"^gmail$", "GMAIL"),                                     # 9112: the Google account of a family member
     (r"^(description|note|reason|text|migration_notes)$", "TEXT_LONG"),

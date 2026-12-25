@@ -402,7 +402,8 @@ test('AT-MENU-01/02 closed menu: items 1-8 + Settings; every PWA catalog entry r
   assert.deepEqual(pwa.filter((f) => !listed.has(f)), [], 'every PWA catalog entry is in the closed menu');
   assert.deepEqual([...listed].filter((f) => !pwa.includes(f)), [], 'no menu task without a catalog entry');
   assert.deepEqual(Object.keys(menu.reached_elsewhere), ['bnx.cmd_approve_ai_connection', 'bnx.q_consent_choices', 'bnx.q_logo_active',
-    'bnx.cmd_ai_session_start', 'bnx.cmd_ai_session_end', 'bnx.cmd_report_skill_copies']);   // 9087: AI host only (MCP)
+    'bnx.cmd_ai_session_start', 'bnx.cmd_ai_session_end', 'bnx.cmd_report_skill_copies',   // 9087: AI host only (MCP)
+    'bnx.q_account_numbers', 'bnx.cmd_reveal_account_number', 'bnx.cmd_decide_account_number', 'bnx.cmd_submit_account_number']);   // 9150: number.js
   assert.ok(!menu.items.some((i) => i.tasks.includes('bnx.cmd_approve_ai_connection')), 'consent is not a generic menu task');
   // a catalog without handoff entries: item 8 disappears instead of becoming a dead end (the R34 correlation view of 9077
   // lines up handoff messages and is listed under item 8, so it goes with them)
@@ -2464,6 +2465,131 @@ test('AT-BR-HOME PWA (BR-PWA-1): Home is drawn part by part; a slow part does no
   assert.equal(await p.textContent('main h1'), title); assert.equal(await p.locator('#home-balances, #home-todo').count(), 0);
   assert.ok((await p.textContent('main')).length >= text.length); assert.equal(await statusText(p), '');
   assert.deepEqual(p.errors.filter((x) => !/500/.test(x)), []);
+});
+
+test('AT-BR-S44 PWA (BR-ACC-13): the AI submits a full account number from a statement; the Owner opens it, compares and stores it; screens show the last 4, one press shows the number for a minute; it is covered when the screen changes; nothing of it stays on the device, in the log or in the answer to the AI', async () => {
+  const FULL = 'QX04 0231 9958 7702 4410 5563 78B2', NEXT = 'QX04-0231-9958-7702-4410-9917-78B2', bare = (x) => x.replace(/[ -]/g, ''), wrote = [];
+  const keep = { log: console.log, warn: console.warn, error: console.error };
+  for (const k of Object.keys(keep)) console[k] = (...a) => { wrote.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); keep[k](...a); };
+  const tells = (x) => [FULL, NEXT, bare(FULL), bare(NEXT), '7702'].filter((n) => String(x).includes(n));
+  try {
+    const acc = await S.cmd(owner, 'create_account', { kind: 'bank_deposit', label: 'Numbered account', currencies: ['CAD'], institution_id: S.info.institution_id, masked_display: '**** 78B2' });
+    const CB = 'https://claude.ai/api/mcp/auth_callback', verifier = crypto.randomBytes(40).toString('base64url');
+    const cid = (await S.call('/oauth/register', { body: { client_name: 'Claude', redirect_uris: [CB] } })).json.client_id;
+    const az = await S.call('/oauth/authorize', { cookie: owner, body: { client_id: cid, redirect_uri: CB, code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256', scopes: ['finance.read', 'finance.draft'], account_currency_ids: [acc.account_currencies[0].account_currency_id], resource: `${S.base}/mcp` } });
+    const tok = await (await fetch(`${S.base}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({
+      grant_type: 'authorization_code', code: new URL(az.json.redirect).searchParams.get('code'), client_id: cid, redirect_uri: CB, code_verifier: verifier }) })).json();
+    const rpc = async (method, params) => (await fetch(`${S.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tok.access_token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).text();
+    const submit = (number, key) => rpc('tools/call', { name: 'fin_account_submit_number', arguments: { account_currency_id: acc.account_currencies[0].account_currency_id, account_number: number, statement_date: '2026-01-31', idempotency_key: key } });
+    // the AI: one tool, which answers with the last 4; no tool to read a number; a refusal does not repeat it
+    const tools = JSON.parse(await rpc('tools/list', {})).result.tools.map((x) => x.name);
+    assert.deepEqual(tools.filter((x) => /number/.test(x)), ['fin_account_submit_number']);
+    const first = await submit(FULL, 'pwa-number-0001');
+    assert.deepEqual(tells(first), []); assert.equal(JSON.parse(first).result.structuredContent.last4, '78B2', first);
+    const wrong = await submit(`${FULL.slice(0, -1)}9`, 'pwa-number-0002');
+    assert.match(wrong, /ACCOUNT_REFERENCE_DIFFERS/); assert.deepEqual(tells(wrong), []);
+    const lower = await submit(FULL.toLowerCase(), 'pwa-number-0003');
+    assert.match(lower, /VALIDATION_FAILED|FIELD/); assert.doesNotMatch(lower, /qx04/i);
+    // the database is lost in the middle of a submission: the Gateway writes the fault to its log, without the number
+    const db = S.env.db; S.env.db = new Proxy({}, { get: () => { throw new Error('synthetic: connection lost'); } });
+    try { assert.deepEqual(tells(await submit(FULL, 'pwa-number-0009')), []); } finally { S.env.db = db; }
+    // the same through the web interface: a member and the AI's own token get no number
+    for (const c of [member, viewer]) assert.equal((await S.call('/api/v1/commands/reveal_account_number', { cookie: c, body: { account_id: acc.account_id } })).status, 403);
+
+    const p = await page(owner, { viewport: { width: 390, height: 844 } }); p.setDefaultTimeout(10000);
+    await p.clock.install();
+    await open(p, 'home');
+    await p.waitForSelector('#home-numbers'); assert.match(await p.textContent('#home-numbers'), /1/);
+    await open(p, 'review');
+    const card = p.locator('.proposal[data-number]'), shown = () => card.locator('.acct-no').textContent();
+    assert.match(await card.textContent(), /Numbered account.*•••• 78B2.*2026-01-31/s);
+    assert.ok(await card.locator('button.primary').isDisabled(), 'stored only after it was opened');
+    assert.deepEqual(tells(await p.content()), [], 'covered: the page does not hold the number');
+    await card.locator('button.reveal').click();
+    await p.waitForFunction((n) => document.querySelector('.proposal .acct-no').textContent === n, FULL);
+    assert.equal(await card.locator('button.reveal').getAttribute('aria-pressed'), 'true');
+    await card.locator('button.reveal').click(); assert.equal(await shown(), '•••• 78B2');
+    await card.locator('button.primary').click();
+    await p.waitForFunction(() => /stored/.test(document.querySelector('#status').textContent) && !document.querySelector('.proposal[data-number]'));
+
+    // the account screen, in both languages, at normal and at double text size: readable, nothing wider than the phone
+    const number = p.locator('main .no .acct-no').first(), show = p.locator('main button.reveal').first(), route = `account/${acc.account_currencies[0].account_currency_id}`;
+    const isOpen = () => p.waitForFunction((n) => document.querySelector('main .no .acct-no').textContent === n, FULL);
+    const axe = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8');
+    for (const lang of ['en', 'zh']) {
+      for (const size of ['1', '2']) {
+        await setLang(p, lang); await p.evaluate((x) => { localStorage.setItem('bnx.ts', x); }, size); await open(p, route);
+        assert.equal(await number.textContent(), '•••• 78B2');
+        await show.click(); await isOpen();
+        const wide = await p.evaluate(() => [document.documentElement.clientWidth, Math.max(document.documentElement.scrollWidth, document.getElementById('page').scrollWidth)]);
+        assert.ok(wide[1] <= wide[0] + 1, `${lang} ${size}: ${wide}`);
+        const box = await show.boundingBox(); assert.ok(box.height >= 44, `button ${box.height}`);
+        assert.deepEqual(await langViolations(p, lang), []);
+        await p.evaluate(axe);
+        assert.deepEqual((await p.evaluate(() => window.axe.run('main', { resultTypes: ['violations'] }))).violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => x.id), []);
+        if (process.env.BNX_SHOTS) await p.screenshot({ path: path.join(process.env.BNX_SHOTS, `number-${lang}-${size}.png`) });
+      }
+    }
+    await setLang(p, 'en'); await p.evaluate(() => { localStorage.setItem('bnx.ts', '1'); }); await open(p, route);
+    // covered: after a minute, when the app goes to the background, when another screen opens
+    await show.click(); await isOpen();
+    await p.clock.fastForward(58000); assert.equal(await number.textContent(), FULL);
+    await p.clock.fastForward(3000); assert.equal(await number.textContent(), '•••• 78B2');
+    await show.click(); await isOpen();
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+    assert.equal(await number.textContent(), '•••• 78B2');
+    await show.click(); await isOpen();
+    await p.evaluate(() => { window.kept = document.querySelector('main .no .acct-no'); location.hash = '#/accounts'; });
+    await p.waitForSelector('#acc-rows'); assert.equal(await p.evaluate(() => window.kept.textContent), '•••• 78B2', 'also in the part that left the page');
+    // an answer that comes after the screen was left is not shown anywhere
+    await open(p, route);
+    let free; const held = new Promise((r) => { free = r; });
+    await p.route('**/commands/reveal_account_number', async (rt) => { await held; await rt.continue(); });
+    await show.click(); await p.evaluate(() => { location.hash = '#/accounts'; }); await p.waitForSelector('#acc-rows');
+    free(); await p.waitForResponse((r) => r.url().includes('reveal_account_number')); await p.waitForLoadState('networkidle');
+    assert.deepEqual(tells(await p.content()), []);
+    await p.unroute('**/commands/reveal_account_number');
+
+    // a new number from a later statement: rejected, it is gone; approved, the first one is among the earlier numbers
+    await submit(NEXT, 'pwa-number-0004'); await open(p, route);
+    await p.click('#acct-number-waits'); await card.waitFor(); assert.match(await card.textContent(), /replaces/);
+    await card.locator('button:not(.reveal):not(.primary)').click();
+    await p.waitForFunction(() => /discarded/.test(document.querySelector('#status').textContent));
+    await submit(NEXT, 'pwa-number-0005'); await open(p, 'review');
+    await card.locator('button.reveal').click(); await p.waitForFunction((n) => document.querySelector('.proposal .acct-no').textContent === n, NEXT);
+    await card.locator('button.primary').click(); await p.waitForFunction(() => /stored/.test(document.querySelector('#status').textContent));
+    await open(p, route); await p.click('#acct-number-old summary');
+    await p.locator('#acct-number-old button.reveal').click(); await p.waitForFunction((n) => document.querySelector('#acct-number-old .acct-no').textContent === n, FULL);
+    await show.click(); await p.waitForFunction((n) => document.querySelector('main .no .acct-no').textContent === n, NEXT);
+    assert.equal(await p.textContent('#acct-number-old .acct-no'), '•••• 78B2', 'one number at a time');
+    // the general task form is no way round: it leads to the screen
+    await p.goto(`${S.base}/app/#/task/bnx.cmd_reveal_account_number`); await p.waitForFunction(() => location.hash === '#/accounts');
+    assert.deepEqual(p.errors, []);
+
+    // the device: with the offline store on, after opening a number, nothing of it is in any store of the browser; offline there is no button
+    const d = await page(owner, { serviceWorkers: 'allow', viewport: { width: 390, height: 844 } }); d.setDefaultTimeout(10000);
+    await open(d, 'home'); await d.evaluate(async () => { await navigator.serviceWorker.ready; }); await d.reload(); await d.waitForSelector('main h1');
+    await go(d, 'accounts'); await go(d, route); await d.waitForLoadState('networkidle');
+    await d.locator('main button.reveal').first().click(); await d.waitForFunction((n) => document.querySelector('main .no .acct-no').textContent === n, NEXT);
+    const device = await d.evaluate(async () => {
+      const out = [JSON.stringify(localStorage), JSON.stringify(sessionStorage), location.href, document.cookie];
+      for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) out.push(r.url, /json|html/.test((await (await caches.open(n)).match(r)).headers.get('content-type') || '') ? await (await (await caches.open(n)).match(r)).text() : '');
+      for (const { name } of await indexedDB.databases()) {
+        const db = await new Promise((ok) => { const q = indexedDB.open(name); q.onsuccess = () => ok(q.result); });
+        for (const s of db.objectStoreNames) out.push(JSON.stringify(await new Promise((ok) => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => ok(q.result); })));
+        db.close();
+      }
+      return out;
+    });
+    assert.ok(device.length > 8, `${device.length} parts read`); assert.deepEqual(device.flatMap(tells), []);
+    await d.context().setOffline(true); await d.reload(); await d.waitForSelector('#sync-banner');
+    await go(d, route); await d.waitForLoadState('networkidle');
+    assert.equal(await d.locator('main button.reveal').count(), 0); assert.deepEqual(tells(await d.content()), []);
+    await d.context().setOffline(false);
+    assert.ok(wrote.some((x) => /connection lost/.test(x)), 'the Gateway wrote its log'); assert.deepEqual(wrote.flatMap(tells), [], 'the log of the Gateway');
+  } finally { Object.assign(console, keep); }
 });
 
 test('AT-NOAI-00 no hidden LLM call: no request left this origin and no AI route was requested in the whole suite', () => {

@@ -68,7 +68,7 @@ You never read or write any folder outside this data folder for Balnexa work, ev
 | B4 | A saved report goes to `40-Reports/<year>/<month>/` with an appendix listing every tool call (name and arguments) and every snapshot id |
 | B5 | Before you state a figure or a tax claim, check its citations with `fin.evidence.check` and cite the ledger version and record ids it accepts. The operating log, an index summary and your own reports are never evidence |
 | SIN | You never store, repeat or send a social insurance number or any other government id. If you see one on a document, say so to the Owner and leave it out |
-| Card and account numbers | Last 4 digits only, everywhere: in drafts, reports, the log, file names and the conversation. No phone numbers or addresses in the log or in free text |
+| Card and account numbers | Last 4 digits only, everywhere: in drafts, reports, the log, file names and the conversation. One exception: the full number of a bank, investment or loan account goes once, from the statement, into `fin.account.submit_number`; you can never read it back. No phone numbers or addresses in the log or in free text |
 | Originals | Originals in `20-Inbox` are read only. Filing copies them; it never moves them |
 | Drafts | AI output in this folder stays `DRAFT` until the Owner confirms it |
 

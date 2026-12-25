@@ -827,6 +827,10 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.member_accept", "bnx.member_invite", "bnx.member_invite_open", "bnx.own_account_or_fail", "bnx.own_person_or_fail",
     "bnx.person_shown", "bnx.q_members", "bnx.q_my_ai", "bnx.q_person_view", "bnx.q_transfer_sides", 
     "bnx.tax_account_own", "bnx.tax_limited",
+    # 9150 BR-ACC-13: the full account number in a table of its own
+    "bnx.account_number", "bnx.account_number_value", "bnx.account_number_blanked", "bnx.account_number_problem", "bnx.account_current_last4",
+    "bnx.account_number_drop", "bnx.account_number_store", "bnx.trg_account_number_proposal", "bnx.cmd_submit_account_number",
+    "bnx.cmd_reveal_account_number", "bnx.cmd_decide_account_number", "bnx.q_account_numbers",
 }
 
 

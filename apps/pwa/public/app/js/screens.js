@@ -10,7 +10,8 @@ import { icon } from './icons.js';
 import { RP } from './reports.js';
 import { S, t, q, read, dat, tn, lng, today, entry, taskLinks, go, fail, screen, setKeys, period, yearFlow, mainCur, monthRange, nav, reminder,
   isQuiet, setQuiet, daysTo, errText, again } from './shell.js';
-import { ledger, addUp, minus, kindName, movesOf, balances, totals, totalsOf, last4, rep, fig, figCur, each, link, sec, part, empty, facts, tag, row, table, bars, line, persons, holderText,
+import { numbers, numberLine } from './number.js';
+import { ledger, addUp, minus, kindName, movesOf, balances, totals, totalsOf, rep, fig, figCur, each, link, sec, part, empty, facts, tag, row, table, bars, line, persons, holderText,
   accountTable, txTable, covers, coverOf, coverGrid, txOf } from './parts.js';
 
 const accs = () => ledger().catch(() => ({ accounts: [], categories: [] }));   // a viewer has no list of accounts to post to
@@ -44,6 +45,7 @@ export function home() {
     slot(entry('bnx.q_review_queue'), () => q('review_queue'), (r) => { const n = r.plans.filter((p) => p.approvable_by_me).length; S.count.review = r.plans.length; nav();
       return n ? row('review', 'review', t('home.review', { n }), t('home.review.about'), String(n), { id: 'home-review' }) : null; }),
     slot(entry('bnx.q_account_proposals') && !S.offline, () => read('account_proposals', { state: 'PROPOSED' }), (r) => (r.proposals.length ? row('review', 'accounts', t('review.accounts'), '', String(r.proposals.length), { id: 'home-proposals' }) : null)),
+    slot(entry('bnx.q_account_numbers') && !S.offline, () => numbers(), (l) => { const n = l.filter((x) => x.state === 'proposed').length; return n ? row('review', 'accounts', t('number.review'), '', String(n), { id: 'home-numbers' }) : null; }),
     slot(entry('bnx.q_report'), () => rep('RP-15', { as_of: today() }), (r) => { const n = (r.rows || []).length;
       return n ? row(entry('bnx.q_unresolved_notes') ? 'unresolved' : rp('RP-15', { as_of: today() }), 'unresolved', t('home.unresolved'), '', String(n), { id: 'tile-unresolved', bad: true }) : null; }),
     slot(entry('bnx.q_notifications'), () => q('notifications'), (r) => { const n = r.notifications.length; return n ? row('task/bnx.q_notifications', 'bell', t('home.notifications', { n }), '', '', { id: 'home-notes' }) : null; }),
@@ -155,9 +157,9 @@ export async function account(ac) {
       draw(); return [x.cut ? h('p', { class: 'note' }, t('activity.cut')) : '', box];
     }, { id: 'acct-tx', more: link(`activity?ac=${ac}`, t('activity.find')) }),
   ], [
-    part(r.account_kind, t('acct.about'), () => Promise.all([persons(), cov, obs]), ([map, c, o]) => {
+    part(r.account_kind, t('acct.about'), () => Promise.all([persons(), cov, obs, numbers()]), ([map, c, o, nos]) => {
       const sts = (c && c.statements) || [], st = sts[sts.length - 1], ob = ((o && o.observations) || []).slice(-1)[0], who = holderText(r, map);
-      return facts([[t('acct.number'), a.reference_display ? h('span', { class: 'data' }, `•••• ${last4(a.reference_display)}`) : t('acct.no_number')], [t('acct.kind'), kindName(r.account_kind)], r.institution ? [t('acct.institution'), dat(r.institution)] : null,
+      return facts([[t('acct.number'), numberLine(a, nos), 'no-line'], [t('acct.kind'), kindName(r.account_kind)], r.institution ? [t('acct.institution'), dat(r.institution)] : null,
         [t('add.currency'), cur], [t('acct.state'), codeNode(r.account_state || 'active', { words: true })], [t('acct.holders'), who ? dat(who) : t('acct.not_recorded')],
         [t('acct.opening'), c && c.anchor_date ? c.anchor_date : t('acct.not_recorded')], [t('acct.last_statement'), st ? `${st.period_start || '?'} – ${st.period_end || '?'}` : t('acct.not_recorded')], [t('acct.statements'), String(sts.length)],
         ob ? [t('acct.last_seen'), `${fig(ob.amount, ob.currency)} ${ob.currency} (${String(ob.observed_at).slice(0, 10)})`] : null,

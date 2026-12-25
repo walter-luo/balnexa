@@ -14,7 +14,8 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
 - **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
 - **Family members and AI links (9110 to 9114; BR V2.4, CR-FAM; BR-MEM-1…4, 7, 8).** The Owner adds family members by name, account type (Standard Canada or International), Gmail address and AI choice. Each member uses the same screens for what is in their own name only; the Owner sees everything. Each Google sign-in links its own AI, or the Owner sets one AI for the instance. A draft an AI prepares for a member's account is confirmed by the member or the Owner, once. New family and individual views; joint accounts count by share. `docs/v2/CR_FAM_Family_Members.md`.
-- Migrations 9110–9114 (the styles add none).
+- **Full account number (9150; BR V2.5, BR-ACC-13).** The Owner's AI submits the full number of a bank, investment or loan account once, from the statement. The Owner opens it in the app, compares it and stores it. Screens go on showing the last four; one press shows the whole number for a minute. Never for a credit card. **Operator action:** the project instructions' product rule 4 changes with the release (BR §15), and the skill `balnexa-statement-intake` 0.8.0 is handed out. `docs/v2/BR_ACC_13_Full_Account_Number.md`.
+- Migrations 9110–9114 and 9150 (the styles add none).
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

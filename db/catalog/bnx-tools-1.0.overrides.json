@@ -83,7 +83,8 @@
   "cmd_withdraw_owner_authorization": "Owner, in the app only: withdraw an available authorization (auth_id) with a reason",
   "cmd_set_category_tax_tag": "Set or remove (null) the tax tag of an expense category; its spending then shows under that tag in the annual tax summary (RP-17) of every year (PWA only)",
   "cmd_set_transaction_taxpayer": "Assign a transaction with spending to the person it counts for in the annual tax summary (RP-17), or go back to the account's owner (null) (PWA only)",
-  "q_transaction_taxpayer": "For whom a transaction counts in the annual tax summary and why (assigned, account owner or unassigned), its tax tags, and the household's persons (PWA only)"
+  "q_transaction_taxpayer": "For whom a transaction counts in the annual tax summary and why (assigned, account owner or unassigned), its tax tags, and the household's persons (PWA only)",
+  "q_account_numbers": "Which accounts have a full number and which submissions wait for the Owner: last 4, dates and state, never the number (BR-ACC-13; PWA only)"
  },
  "names": {
   "q_ai_connections": "sys.ai_connections",
@@ -8416,6 +8417,104 @@
        "string",
        "null"
       ]
+     }
+    }
+   }
+  },
+  "cmd_submit_account_number": {
+   "description": "Submit the full number of a bank, investment or loan account once, as printed on its statement (BR-ACC-13). This is the only tool that takes a full account number, and account_number the only field for it. The number goes to the Owner, who compares it with the statement in the Balnexa app and approves or rejects it there; no tool ever returns it. Never for a credit card, wallet or cash account (last 4 only), never a SIN or a payment card number. Do not repeat the number in your answer, a note or a file.",
+   "input": {
+    "type": "object",
+    "required": [
+     "account_number",
+     "statement_date",
+     "idempotency_key"
+    ],
+    "properties": {
+     "account_currency_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The account, when it exists in Balnexa (from fin.ledger.accounts or fin.account.resolve)"
+     },
+     "proposal_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Instead of account_currency_id: the open account proposal this connection made from the same statement"
+     },
+     "account_number": {
+      "type": "string",
+      "pattern": "^[0-9A-Z]([ -]?[0-9A-Z]){4,33}$",
+      "description": "The whole number as printed: digits and capital letters, single spaces or hyphens between them. Its last 4 must be those the account is registered with"
+     },
+     "statement_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Closing date of the statement the number was read from, so that the Owner finds it"
+     }
+    }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "number_id",
+     "state",
+     "last4"
+    ],
+    "properties": {
+     "number_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "state": {
+      "type": "string",
+      "description": "RECEIVED: nothing is stored as the account's number until the Owner approves it in the app. The answer is the same when Balnexa holds the number already"
+     },
+     "last4": {
+      "type": "string",
+      "description": "The last 4 characters, for your answer"
+     }
+    }
+   }
+  },
+  "cmd_reveal_account_number": {
+   "description": "The Owner opens one full account number in the app (BR-ACC-13): of an account (its current number) or of one submission. Every call is recorded with the account and the time, never with the number (PWA only)",
+   "input": {
+    "type": "object",
+    "properties": {
+     "account_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The account whose current number is opened"
+     },
+     "number_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Instead: one submission, waiting, current or closed"
+     }
+    }
+   }
+  },
+  "cmd_decide_account_number": {
+   "description": "The Owner approves or rejects a submitted full account number after opening it and comparing it with the statement (BR-ACC-13); approval closes the previous number of the account, rejection erases the submitted one (PWA only)",
+   "input": {
+    "type": "object",
+    "required": [
+     "number_id",
+     "action"
+    ],
+    "properties": {
+     "number_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The submission"
+     },
+     "action": {
+      "enum": [
+       "approve",
+       "reject"
+      ],
+      "description": "approve needs the number to have been opened"
      }
     }
    }
