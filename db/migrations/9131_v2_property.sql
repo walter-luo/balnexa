@@ -367,7 +367,7 @@ begin
         cross join lateral (select coalesce(jsonb_object_agg(z.cur, bnx.rpt_m(z.s, z.cur)), '{}') amts
                               from (select jl.currency cur, -sum(jl.amount) s from bnx.journal_line jl join bnx.ledger_account la on la.id = jl.ledger_account_id
                                      where jl.journal_id = je.id and la.kind in ('income','expense') group by 1) z) l
-       where extract(year from je.transaction_date) = y and je.transaction_date <= t.d and bnx.rpt_jvis(je.id, vis, vis)
+       where (l.amts <> '{}' or x.basis = 'ASSIGNED') and extract(year from je.transaction_date) = y and je.transaction_date <= t.d and bnx.rpt_jvis(je.id, vis, vis)
          and je.economic_type <> 'correction_reversal'
          and not exists (select 1 from bnx.journal_correction c where c.original_journal_id = je.id and c.recorded_version <= t.v)), '[]'));
 end $$;

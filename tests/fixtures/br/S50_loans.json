@@ -30,6 +30,11 @@
    "institution": "Synthetic Bank One",
    "kind": "loan_payable"
   },
+  "O": {
+   "currency": "CAD",
+   "institution": "Synthetic Bank One",
+   "kind": "loan_payable"
+  },
   "Z": {
    "currency": "CAD",
    "institution": "Synthetic Bank One",
@@ -872,6 +877,36 @@
     "do": "opening"
    },
    {
+    "account": "O",
+    "amount": "-8000.00",
+    "date": "2026-01-01",
+    "do": "opening"
+   },
+   {
+    "account": "O",
+    "do": "loan",
+    "name": "old line",
+    "principal": "8000.00",
+    "start": "2024-06-30"
+   },
+   {
+    "do": "contract",
+    "loan": "old line",
+    "terms": {
+     "effective_from": "2024-06-30",
+     "frequency": "monthly",
+     "interest_category": "Interest Charges",
+     "method": "interest_only_daily",
+     "principal": "8000.00",
+     "rates": [
+      {
+       "annual_rate": "0.0745",
+       "from": "2024-06-30"
+      }
+     ]
+    }
+   },
+   {
     "account": "H",
     "do": "loan",
     "name": "home",
@@ -1368,6 +1403,14 @@
        {
         "loan": "line",
         "year": 2026
+       },
+       {
+        "loan": "old line",
+        "year": 2026
+       },
+       {
+        "loan": "old line",
+        "year": 2027
        }
       ]
      },

@@ -102,7 +102,7 @@ def schedule(c, mu=2, extra=None, start_n=0, until=None):
         i += 1
         d = due(start, f, i)
         if meth == "interest_only_daily":
-            if (te and d > te) or (not te and i > start_n + k):
+            if (te and d > te) or (not te and not until and i > start_n + k):
                 break
             it, pr = cents(day_interest(lambda _: bal, rates, prev, d), mu), D(0)
             r = rate_at(rates, prev)
@@ -220,12 +220,17 @@ class LoanBook:
         c = [x for x in self.contracts.get(loan, {}).values() if day(x["effective_from"]) <= d]
         return max(c, key=lambda x: x["effective_from"]) if c else None
 
-    def plan(self, loan):
+    def plan(self, loan, d):
+        """an interest-only contract without an end is planned one year on from D (or from its start, when that is later)"""
         cs = sorted(self.contracts.get(loan, {}).values(), key=lambda x: x["effective_from"])
         out = []
         for i, c in enumerate(cs):
             nxt = day(cs[i + 1]["effective_from"]) if i + 1 < len(cs) else None
-            out += [dict(r, contract=c) for r in schedule(c, until=nxt) if not nxt or r["due"] <= nxt]
+            stop = nxt
+            if not nxt and c["method"] == "interest_only_daily" and not c.get("term_end"):
+                x = max(d, day(c["effective_from"]))
+                stop = x.replace(year=x.year + 1, day=28 if (x.month, x.day) == (2, 29) else x.day)
+            out += [dict(r, contract=c) for r in schedule(c, until=stop) if not nxt or r["due"] <= nxt]
         return out
 
     def step(self, s):
@@ -274,7 +279,7 @@ class LoanBook:
         if s.get("principal_only"):
             it, tax, reg, c = D(0), D(0), D(0), None
         else:
-            dues = [r["due"] for r in self.plan(loan)]
+            dues = [r["due"] for r in self.plan(loan, d)]
             du = day(s.get("due")) or min(dues, key=lambda x: (abs((x - d).days), x))
             z = self.split(loan, du, d)
             it, tax, reg, c = z["interest"], z["tax"], z["principal"], z["contract"]
@@ -304,10 +309,10 @@ class LoanBook:
                           sum((v for k, v in t["cats"].items() if k in tc), D(0)))
         return out
 
-    def matched(self, loan):
+    def matched(self, loan, d_):
         """due date -> payment name (the earliest payment nearest to it, at most half a period away); a prepayment, which carries no
         interest although interest is due, is no regular payment"""
-        rows, out = self.plan(loan), {}
+        rows, out = self.plan(loan, d_), {}
         plan, free = [r["due"] for r in rows], {r["due"] for r in rows if r["interest"] == 0}
         gap = {d: (d - plan[i - 1]).days if i else 31 for i, d in enumerate(plan)}
         for n, (d, it, pr, _) in sorted(self.paid(loan).items(), key=lambda x: x[1][0]):
@@ -339,7 +344,7 @@ class LoanBook:
         if not c:
             return None
         acct, te = self.loans[loan]["account"], day(c.get("term_end"))
-        known, plan, got = self.bal(acct, d), [r["due"] for r in self.plan(loan)], self.matched(loan)
+        known, plan, got = self.bal(acct, d), [r["due"] for r in self.plan(loan, d)], self.matched(loan, d)
         op, owed = self.opening[acct][0], -(known or D(0))
         nx = next((x for x in plan if d < x <= d + dt.timedelta(62) and x not in got), None) if owed > 0 else None
         np = None
@@ -377,7 +382,7 @@ class LoanBook:
         return out
 
     def detail(self, loan, d, y):
-        plan, paid, got = self.plan(loan), self.paid(loan), self.matched(loan)
+        plan, paid, got = self.plan(loan, d), self.paid(loan), self.matched(loan, d)
         op, years = self.opening[self.loans[loan]["account"]][0], []
         for z in sorted({r["due"].year for r in plan} | {p[0].year for p in paid.values() if p[0] <= d}):
             r, p = [x for x in plan if x["due"].year == z], [x for x in paid.values() if x[0].year == z and x[0] <= d]

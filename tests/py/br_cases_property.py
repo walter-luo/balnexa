@@ -315,6 +315,7 @@ ASSIGNED, RENTAL, VIEW = "bnx.property_assigned(bigint)", "bnx.property_rental(u
 MUTANTS = [
     ("the last recorded value counts, not the latest day", VALUE, "order by v.valued_on desc, v.seq desc", "order by v.seq desc"),
     ("of two values of one day the first counts", VALUE, "v.seq desc", "v.seq"),
+    ("a payment of principal alone listed without an amount", "bnx.q_property(jsonb,jsonb)", "(l.amts <> '{}' or x.basis = 'ASSIGNED')", "true"),
     ("a sold property keeps its value on the day of the sale", VALUE, "e.sale_date > p_d", "e.sale_date >= p_d"),
     ("a value from after the date of the question", VALUES, "e.valued_on <= p_d", "true"),
     ("a value recorded later changes an earlier version", VALUES, "e.recorded_version <= p_v", "true"),

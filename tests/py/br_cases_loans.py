@@ -146,16 +146,17 @@ def play(W, fx, exp):
             act[f"pay.{s['name']}"] = {k: W.drafts[s["name"]][k] for k in exp["loans"]["payments"][s["name"]]}
         for cp in s.get("checkpoints", []):
             v = W.version()
-            asked.append((cp, v))
-            _ask(W, cp, act, H.owner if len(asked) % 2 else W.ai, "")
-    for cp, v in asked:
-        _ask(W, cp, act, H.owner, ".replayed", ledger_version=v)
+            asked.append((cp, v, set(W.loans)))
+            _ask(W, cp, act, H.owner if len(asked) % 2 else W.ai, "", set(W.loans))
+    for cp, v, known in asked:                                               # a loan declared later is no part of the earlier answer
+        _ask(W, cp, act, H.owner, ".replayed", known, ledger_version=v)
     return act
 
 
-def _ask(W, cp, act, cred, sfx, **q):
+def _ask(W, cp, act, cred, sfx, known, **q):
     for n, x in W.listing(cred, as_of=cp["as_of"], **q).items():
-        act[f"{cp['name']}.{n}{sfx}"] = x
+        if n in known or x["status"] != "TERMS_UNVERIFIED" or x["balance"] is not None:
+            act[f"{cp['name']}.{n}{sfx}"] = x
     for x in cp["schedules"]:
         act[f"{cp['name']}.{x['loan']}.{x['year']}{sfx}"] = W.schedule(cred, x["loan"], as_of=cp["as_of"], detail_year=x["year"], **q)
 
@@ -447,6 +448,7 @@ RATE, DAYS = "bnx.loan_period_rate(numeric,text,integer)", "bnx.loan_day_interes
 MUTANTS = [
     ("half-yearly compounding taken as monthly", RATE, "when 'half_yearly' then 2::", "when 'half_yearly' then 12::"),
     ("a day of interest too many", DAYS, "greatest(a, s.f)", "greatest(a, s.f) + 1"),
+    ("a credit line without an end stops after one year", "bnx.loan_schedule(jsonb,integer,date)", "te is null and p_until is null and i > n0 + k", "te is null and i > n0 + k"),
     ("interest on the balance after the payment day", SPLIT, "bb := bnx.balance_at(ac, p_on - 1, p_v);", "bb := bnx.balance_at(ac, p_on + 40, p_v);"),
     ("the first contract stays in force", SPLIT, "where c.effective_from < p_due order by c.effective_from desc limit 1", "where c.effective_from < p_due order by c.effective_from limit 1"),
     ("borrowing within the period is ignored", SPLIT, "interest := bnx.r28_round(x, p_mu, 'HALF_UP'); principal := 0;",

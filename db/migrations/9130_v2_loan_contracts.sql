@@ -206,7 +206,7 @@ begin
   return null;
 end $$;
 
--- Every payment of a checked contract until the loan is paid off (interest only: until the term ends, or one year without an end).
+-- Every payment of a checked contract until the loan is paid off (interest only: until the term ends; without an end one year, or up to P_UNTIL).
 -- C also takes extra_each, extra_yearly (with every K-th payment), lump_sum and lump_sum_date (with the first payment on or after it).
 -- C.start_n (a projection from the ledger): START_N payments are made, C.principal is what is owed after them, C.payment what is
 -- paid from then on. A payment within one minor unit of the calculated one is the calculated one: the last payment then clears the rest.
@@ -236,7 +236,7 @@ begin
     i := i + 1; w := null; w.n := i; w.due := bnx.loan_due(start, f, i); w.tax := tx; w.extra := 0;
     r := bnx.loan_rate_at(rates, prev); w.annual_rate := r;
     if m = 'interest_only_daily' then
-      exit when (te is not null and w.due > te) or (te is null and i > n0 + k) or i > n0 + 2600;
+      exit when (te is not null and w.due > te) or (te is null and p_until is null and i > n0 + k) or i > n0 + 2600;
       w.interest := bnx.r28_round(bnx.loan_day_interest(bal, rates, prev, w.due), p_mu, 'HALF_UP'); w.principal := 0;
     else
       if r <> cur then                                                        -- a new rate from this period on
@@ -317,15 +317,18 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
     'payment', trim_scale(e.payment)::text, 'tax_per_payment', trim_scale(e.tax_per_payment)::text, 'rates', e.rates,
     'payment_on_rate_change', e.payment_on_rate_change) $$;
 
--- the plan of a loan: each contract's payments up to the day the next contract starts
-create function bnx.loan_plan(p_loan uuid, p_v bigint, p_mu int, p_until date default null) returns setof bnx.loan_schedule_row
+-- the plan of a loan: each contract's payments up to the day the next contract starts; interest only without an end: one year from P_OPEN
+-- (or from its start, when that is later)
+create function bnx.loan_plan(p_loan uuid, p_v bigint, p_mu int, p_until date default null, p_open date default null) returns setof bnx.loan_schedule_row
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare e bnx.loan_contract_event[]; i int; nxt date; r bnx.loan_schedule_row;
 begin
   e := array(select x from bnx.loan_contracts_at(p_loan, p_v) x);
   for i in 1 .. cardinality(e) loop
     nxt := case when i < cardinality(e) then (e[i+1]).effective_from end;
-    for r in select * from bnx.loan_schedule(bnx.loan_contract_json(e[i]), p_mu, least(nxt, p_until)) loop
+    for r in select * from bnx.loan_schedule(bnx.loan_contract_json(e[i]), p_mu, coalesce(least(nxt, p_until),
+                 case when (e[i]).method = 'interest_only_daily' and (e[i]).term_end is null
+                      then (greatest(p_open, (e[i]).effective_from) + interval '1 year')::date end)) loop
       exit when nxt is not null and r.due > nxt;
       return next r;
     end loop;
@@ -587,7 +590,7 @@ begin
   select minor_units into mu from bnx.currency where code = l.currency;
   vis := array(select bnx.actor_visible_acs(a));
   cv := bnx.loan_contract_view(l.id, vis, t.d, t.v, mu);
-  pl := array(select x from bnx.loan_plan(l.id, t.v, mu) x);
+  pl := array(select x from bnx.loan_plan(l.id, t.v, mu, null, t.d) x);
   op := (bnx.balance_at(l.payable_account_currency_id, t.d, t.v)).anchor.anchor_date;
   return jsonb_build_object('loan_id', l.id, 'currency', l.currency, 'as_of', t.d, 'ledger_version', t.v, 'opening_date', op,
     'status', case when cv is null then 'TERMS_UNVERIFIED' else 'CONTRACT' end, 'loan', cv, 'detail_year', y,

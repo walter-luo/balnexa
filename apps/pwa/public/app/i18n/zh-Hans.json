@@ -3107,5 +3107,7 @@
  "field.values": "估值",
  "field.without_extra": "不多还",
  "field.year": "年份",
- "field.years": "年份"
+ "field.years": "年份",
+ "property.flow_title": "{y} 年收入与支出",
+ "property.flow_total": "合计"
 }

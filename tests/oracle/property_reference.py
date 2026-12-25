@@ -141,6 +141,8 @@ class PropertyBook(LoanBook):
         out = []
         for n, ln in self.journals(p).items():
             t = self.tx[n]
+            if not t["cats"] and self.assigned.get(n) != p:                  # only the balance of the loan moves: nothing of the property's result
+                continue
             if t["date"].year == y and t["date"] <= d and set(t["lines"]) <= seen:
                 out.append([t["date"].isoformat(), n, "ASSIGNED" if self.assigned.get(n) == p else "LOAN", m(-sum(t["cats"].values())) if t["cats"] else None])
         return sorted(out)

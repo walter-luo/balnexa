@@ -158,7 +158,7 @@ async function home(id, params) {
   h('div', { class: 'two' },
     h('div', { class: 'stack' },
       sec('investment', t('property.values'), valuesPart(r, id, cur, edit && !sold, redo), { id: 'values' }),
-      sec('income', t('property.rental_title', { y: r.detail_year }), rentalPart(r, cur), { id: 'rental' }),
+      sec('income', t(rented(r) ? 'property.rental_title' : 'property.flow_title', { y: r.detail_year }), rentalPart(r, cur), { id: 'rental' }),
       sec('activity', t('property.transactions', { y: r.detail_year }), txPart(r, id, cur, edit, redo, P), { id: 'home-tx' })),
     h('div', { class: 'stack' },
       sec('home', t('property.about'), [facts([[t('property.place'), dat([placeOf(x), x.country].filter(Boolean).join(', '))], [t('property.building'), word(x.building)], [t('property.use'), x.use ? word(x.use) : '—'],
@@ -216,11 +216,13 @@ function loansPart(x, id, edit, redo) {
   }
   return out;
 }
+// a property that was never rented in the year has income and costs, but no rental result
+const rented = (r) => r.rental.years.some((y) => y.year === r.detail_year && y.days.rental);
 function rentalPart(r, cur) {
   const l = r.rental.years.filter((y) => y.year === r.detail_year), nm = (c) => catName(c, []);
-  const out = l.map((y) => [y.categories.length ? h('table', { class: 'led', id: 'rental-rows' }, h('caption', { class: 'sr' }, t('property.rental_title', { y: y.year })), h('tbody', {},
+  const out = l.map((y) => [y.categories.length ? h('table', { class: 'led', id: 'rental-rows' }, h('caption', { class: 'sr' }, t(rented(r) ? 'property.rental_title' : 'property.flow_title', { y: y.year })), h('tbody', {},
     ['income', 'costs', 'loan_interest'].flatMap((p) => y.categories.filter((c) => c.part === p).map((c) => h('tr', {}, h('td', {}, dat(nm(c)), h('small', {}, word(p))), h('td', { class: 'num' }, p === 'income' ? fig(c.amount, y.currency) : minusFig(c.amount, y.currency))))),
-    h('tr', { class: 'grp' }, h('td', {}, t('property.result')), h('td', { class: 'num', id: 'rental-result' }, figCur(y.result, y.currency))))) : empty(t('property.no_rental')),
+    h('tr', { class: 'grp' }, h('td', {}, t(rented(r) ? 'property.result' : 'property.flow_total')), h('td', { class: 'num', id: 'rental-result' }, figCur(y.result, y.currency))))) : empty(t('property.no_rental')),
   Object.keys(y.days).length ? h('p', { class: 'hint' }, Object.entries(y.days).map(([u, n]) => t('property.days', { use: word(u), n })).join(' · ')) : '']);
   void cur;
   return [out.length ? out : empty(t('property.no_rental')), h('p', { class: 'hint' }, t('property.rental_basis')), r.rental.partial ? h('p', { class: 'note' }, t('property.partial')) : ''];
@@ -257,17 +259,19 @@ function termFields(fn, c, cur, { start, id }) {
   const m = select('method', df('method'), codes(METHODS), v.method || 'level_payment'), comp = select('compounding', df('compounding'), codes(['half_yearly', 'monthly']), v.compounding || 'half_yearly');
   const freq = select('frequency', df('frequency'), codes(FREQ), v.frequency || 'monthly'), months = input('amortization_months', df('amortization_months'), v.amortization_months ?? '300');
   const pay = money('payment', df('payment'), v.payment, cur), onc = select('payment_on_rate_change', df('payment_on_rate_change'), codes(['keep', 'recalculate']), v.payment_on_rate_change || 'keep');
-  // what does not belong to the chosen kind of repayment is switched off and not sent
-  const sync = () => { const daily = m.value === 'interest_only_daily', level = m.value === 'level_payment'; comp.disabled = daily; months.disabled = daily; pay.disabled = !level; onc.disabled = !level;
+  // what does not belong to the chosen kind of repayment is hidden and not sent
+  const sync = () => { const daily = m.value === 'interest_only_daily', level = m.value === 'level_payment'; 
+    for (const [el, off] of [[comp, daily], [months, daily], [pay, !level], [onc, !level]]) { el.disabled = off; el.closest('.field').hidden = off; }
     for (const o of freq.options) o.disabled = !level && o.value.startsWith('accelerated'); if (freq.selectedOptions[0]?.disabled) freq.value = 'monthly'; };
-  m.addEventListener('change', sync); sync();
-  return [field(t('property.effective_from'), input('effective_from', df('effective_from'), v.effective_from || start, { type: 'date', required: true }), t('property.effective_hint')),
+  const out = [field(t('property.effective_from'), input('effective_from', df('effective_from'), v.effective_from || start, { type: 'date', required: true }), t('property.effective_hint')),
     field(t('property.principal'), money('principal', df('principal'), v.principal, cur, { required: true }), t('property.principal_hint')),
     field(t('property.method'), m, t('property.method_hint')), field(t('property.compounding'), comp, t('property.compounding_hint')), field(t('property.frequency'), freq),
     field(t('property.months'), months, t('property.months_hint')), field(t('property.term_end'), input('term_end', df('term_end'), v.term_end, { type: 'date' }), t('property.term_hint')),
     dated(`${id}-rates`, t('property.rates'), v.rates, (r) => [field(t('property.from'), input('rate_from', 'ui.rate_from', r.from, { type: 'date' })),
       field(t('property.rate_pct'), input('annual_rate', 'ui.annual_rate', r.annual_rate === undefined ? '' : shift(r.annual_rate, 2), { required: true }))], { hint: t('property.rates_hint') }),
     field(t('property.on_change'), onc), field(t('property.payment'), pay, t('property.payment_hint')), field(t('property.tax'), money('tax_per_payment', df('tax_per_payment'), v.tax_per_payment, cur), t('property.tax_hint'))];
+  m.addEventListener('change', sync); sync();
+  return out;
 }
 const terms = (f, id) => { const from = val(f, 'effective_from'), o = { effective_from: from, rates: rowsOf(f, `${id}-rates`, 'rate_from', 'annual_rate').map(([d, r], i) => ({ from: d || (i ? '' : from), annual_rate: shift(r, -2) })) };
   for (const k of ['method', 'compounding', 'frequency', 'principal', 'amortization_months', 'term_end', 'payment', 'payment_on_rate_change', 'tax_per_payment']) o[k] = val(f, k); return o; };
@@ -333,8 +337,8 @@ function paymentForm(x, L) {
 function schedulePart(s, x, y) {
   const cur = x.currency, ys = s.by_year, here = (v) => v !== null && v !== undefined, now = Number(today().slice(0, 4)), either = (a, b) => (here(a) ? fig(a, cur) : here(b) ? h('span', { class: 'soft' }, fig(b, cur)) : '—');
   const pts = ys.filter((z) => here(z.planned_balance)).map((z) => [String(z.year), z.planned_balance]);
-  return [pts.length > 1 ? line(pts, cur) : '', h('p', { class: 'hint' }, t('property.schedule_hint')),
-    h('details', { id: 'year-list' }, h('summary', {}, t('property.by_year')), table([{ name: t('property.year'), cls: 'day', cell: (z) => h('a', { class: 'who', href: `#/loan/${loanId(x)}?y=${z.year}` }, String(z.year)) },
+  return [pts.length > 1 && new Set(pts.map((z) => z[1])).size > 1 ? line(pts, cur) : '', h('p', { class: 'hint' }, t('property.schedule_hint')),
+    h('details', { id: 'year-list' }, h('summary', {}, t('property.by_year')), table([{ name: t('property.year'), cls: 'day', cell: (z) => h('a', { href: `#/loan/${loanId(x)}?y=${z.year}` }, String(z.year)) },
       { name: t('property.interest_part'), cls: 'num', cell: (z) => either(z.year <= now ? z.paid_interest : null, z.planned_interest) }, { name: t('property.principal_part'), cls: 'num', cell: (z) => either(z.year <= now ? z.paid_principal : null, z.planned_principal) },
       { name: t('property.at_year_end'), cls: 'num o1', cell: (z) => fig(z.planned_balance, cur) }], ys, { id: 'year-rows', name: t('property.by_year'), open: (z) => `loan/${loanId(x)}?y=${z.year}` })),
     h('h3', {}, t('property.payments_of', { y })),

@@ -3107,5 +3107,7 @@
  "field.values": "values",
  "field.without_extra": "without extra",
  "field.year": "year",
- "field.years": "years"
+ "field.years": "years",
+ "property.flow_title": "Income and costs {y}",
+ "property.flow_total": "Total"
 }

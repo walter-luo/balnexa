@@ -14,8 +14,8 @@ export async function seedProperty(S, owner) {
   await acc('house', 'other_asset', 'Maple house', '2026-01-01', '925800.00');
   await acc('flat', 'other_asset', 'Lakeside flat', '2026-01-01', '562600.00');
   await acc('car', 'other_asset', 'Family car', '2026-01-01', '18000.00');
-  await acc('mort', 'loan_payable', 'Maple mortgage', '2026-01-02', '-471300.00');
-  await acc('flatm', 'loan_payable', 'Lakeside mortgage', '2026-01-02', '-301200.00');
+  await acc('mort', 'loan_payable', 'Maple mortgage', '2026-01-02', '-488112.64');
+  await acc('flatm', 'loan_payable', 'Lakeside mortgage', '2026-01-02', '-312026.98');
   await acc('heloc', 'loan_payable', 'Home credit line', '2026-01-02', '-38000.00');
   await acc('old', 'loan_payable', 'Furniture loan', '2026-01-02', '-2400.00');
   await acc('lent', 'loan_receivable', 'Lent to a relative', '2026-01-02', '30000.00');
@@ -60,6 +60,7 @@ export async function seedProperty(S, owner) {
   ids.next = async (key) => (await q('loans', { as_of: '2026-01-02' })).items.find((x) => x.loan_id === ids[`${key}Loan`]).loan.next_payment;
   const due = { mort: (await ids.next('mort')).total, flatm: (await ids.next('flatm')).total };
   for (const m of ['02', '03']) for (const k of ['mort', 'flatm']) { await pay(k, `2026-${m}-02`, due[k]); for (let i = 0; i < 4; i += 1) await S.tick(); }
-  await cmd('record_observation', { account_currency_id: ids.mort.account_currency_id, source: 'STATEMENT', observed_at: '2026-03-02T12:00:00-05:00', amount: '468000.00', evidence_ref: { doc: 'made-up statement' } });
+  const statement = (key, amount) => cmd('record_observation', { account_currency_id: ids[key].account_currency_id, source: 'STATEMENT', observed_at: '2026-03-02T12:00:00-05:00', amount, evidence_ref: { doc: 'made-up statement' } });
+  await statement('mort', '485352.28'); await statement('flatm', '310699.21');                 // the first agrees, the second is 3.40 higher
   return ids;
 }
