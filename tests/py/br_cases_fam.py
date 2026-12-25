@@ -1,6 +1,6 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""CR-FAM cases (AT-BR-S40, AT-BR-S41; BR V2.3 BR-MEM-1...8): family members who see and change their own part only.
+"""CR-FAM cases (AT-BR-S42, AT-BR-S43; BR V2.4 BR-MEM-1...8): family members who see and change their own part only.
 
 The household: the Owner, two members, and four kinds of account defined by their recorded holders (one of each member's own,
 one joint, one of the Owner). Every person, address and figure is invented.
@@ -44,7 +44,7 @@ def digest(tag):
 
 
 class Fam:
-    """The household of S-40. acc: one | two | joint | owner -> account id; ac: the same -> account-currency (CAD)."""
+    """The household of S-42. acc: one | two | joint | owner -> account id; ac: the same -> account-currency (CAD)."""
 
     def __init__(self, server, db=None):
         db = db or "bnx_br_" + uuid.uuid4().hex[:8]
@@ -352,7 +352,7 @@ def others(W, server, s19):
     return W19
 
 
-@R.case("AT-BR-S40", "classified")
+@R.case("AT-BR-S42", "classified")
 def s40_classified(server, fx, exp):
     W = Fam(server)
     try:
@@ -369,7 +369,7 @@ def s40_classified(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S40", "owner_only")
+@R.case("AT-BR-S42", "owner_only")
 def s40_owner_only(server, fx, exp):
     """an Owner function refuses a member with FORBIDDEN_ROLE whatever the body holds, and an AI of the member with a refusal too"""
     W = Fam(server)
@@ -388,7 +388,7 @@ def s40_owner_only(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S40", "isolation")
+@R.case("AT-BR-S42", "isolation")
 def s40_isolation(server, fx, exp):
     W = Fam(server)
     try:
@@ -476,7 +476,7 @@ def s40_isolation(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S40", "holder_access")
+@R.case("AT-BR-S42", "holder_access")
 def s40_holder_access(server, fx, exp):
     """BR-MEM-2: view, entry and posting follow the recorded holder at the next request; the Owner reaches every account"""
     W = Fam(server)
@@ -531,7 +531,7 @@ def s40_holder_access(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S40", "self_grant")
+@R.case("AT-BR-S42", "self_grant")
 def s40_self_grant(server, fx, exp):
     """nobody but the Owner widens access: not by a grant, not by naming themselves a holder, not on a joint account"""
     W = Fam(server)
@@ -577,7 +577,7 @@ def s40_self_grant(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S40", "draft_both")
+@R.case("AT-BR-S42", "draft_both")
 def s40_draft_both(server, fx, exp):
     """Owner, 2026-12-25 05:47 UTC: a draft the AI prepared for a member's account is with the member and with the Owner; either of
     them confirms or rejects it, once. Nobody else has it, and no second confirmation posts it again."""

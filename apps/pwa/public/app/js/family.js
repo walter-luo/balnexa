@@ -1,6 +1,6 @@
 // Copyright 2026 Walter Luo
 // SPDX-License-Identifier: Apache-2.0
-// Family members and the AI link of each person (BR V2.3 CR-FAM: BR-0.3, BR-MEM-1, 3, 7 and 8). The Owner defines members, sees the
+// Family members and the AI link of each person (BR V2.4 CR-FAM: BR-0.3, BR-MEM-1, 3, 7 and 8). The Owner defines members, sees the
 // family and any one person, and sets one AI for the household or one per Google account; a member has the same screens for what is in
 // their own name. What a person may see is decided in the database; these screens only show what it answered. Nothing here is kept on
 // the device: every reading is live.

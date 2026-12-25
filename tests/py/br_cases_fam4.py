@@ -1,6 +1,6 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""CR-FAM, fourth part (9114): a member records what is in their own name. AT-BR-S40 [own_tax] and [own_mail], AT-BR-S41
+"""CR-FAM, fourth part (9114): a member records what is in their own name. AT-BR-S42 [own_tax] and [own_mail], AT-BR-S43
 [member_transfer]. The expected values are written down here, not taken from the program. Invented people and amounts only."""
 import uuid
 
@@ -15,7 +15,7 @@ def code(W, who, fn, **body):
     return W.attempt(W.cred[who] if isinstance(who, str) else who, "cmd_" + fn, dict(body, **NO))[0]
 
 
-@R.case("AT-BR-S40", "own_tax")
+@R.case("AT-BR-S42", "own_tax")
 def s40_own_tax(server, fx, exp):
     W = Fam(server)
     H, e, a = W.H, {}, {}
@@ -93,7 +93,7 @@ def s40_own_tax(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S40", "own_mail")
+@R.case("AT-BR-S42", "own_mail")
 def s40_own_mail(server, fx, exp):
     """two members read mailboxes under the same label and the same message ids: neither meets the other's messages"""
     W = Fam(server)
@@ -136,7 +136,7 @@ def s40_own_mail(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S41", "member_transfer")
+@R.case("AT-BR-S43", "member_transfer")
 def s41_member_transfer(server, fx, exp):
     """One sends 120.00 to Two. Each enters the own side; the Owner says that the two belong together. Nothing is posted twice, nothing is income"""
     W = Fam(server)

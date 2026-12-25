@@ -391,7 +391,7 @@ def t_flags(server, ev):
     out["widen grant on CN"] = expect_err(H.cmd, "SCOPE_DISABLED", H.owner, "set_grant", member_id=H.member_id, account_id=cn2["account_id"], can_view=True, can_post=True)
     # F-C2-13 (Owner 2026-11-06): reductions are allowed while the region is off. Full revocation is a DELETE in R1
     # cmd_set_grant (never gated); a partial reduction (keep view, drop post) is an upsert and is now allowed too.
-    # V2.3 (9111): the member's grant is the one reduced; the Owner's access to an account cannot be taken away (OWNER_ACCESS).
+    # V2.4 (9111): the member's grant is the one reduced; the Owner's access to an account cannot be taken away (OWNER_ACCESS).
     grants = lambda: dict((str(r[0]), r[1:]) for r in sql(H, "select member_id, can_view, can_post from bnx.account_grant where account_id = %s", (cn["account_id"],)))  # noqa: E731
     H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=cn["account_id"], can_view=True, can_post=False)
     g1 = grants()

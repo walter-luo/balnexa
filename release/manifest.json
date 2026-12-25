@@ -646,35 +646,35 @@
   {
    "file": "9110_v2_member_filters.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "94e0fff09924df9c6f148981727e6c1783fcc36889167610649edd3049d21bcb",
+   "sha256": "7a62a125808252a3a7b8a6709cb362aa4c0060020686530b78c47cfb6a4dbb49",
    "version": "9110"
   },
   {
    "file": "9111_v2_holder_access.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "8c5829cafb9af91dde2b5bb0c4aeb23cb01e25932b99dd341746621e97c10a40",
+   "sha256": "9abec910922f43aea0dbd5f953f0ae388dd6b4adbf242cc4b40e86b5425edee5",
    "version": "9111"
   },
   {
    "file": "9112_v2_members.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "bbce5739f45bf5e36a7648e32f9a72a0ef4e3b760e620d7155df34ea3cced7ff",
+   "sha256": "6ecbf6b61c6f6fe4d67b766b2df3938b3a60ce640385de25db79f13d8c850a54",
    "version": "9112"
   },
   {
    "file": "9113_v2_ai_link_person_view.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "5dacdbd3035fbbc69682c0eef36e26f1f620130017e28b58249a0c917bf2eed1",
+   "sha256": "f75a9d340f419b6f82b48aaf0fe2c769dee032b637512e23cfe483f5918edf69",
    "version": "9113"
   },
   {
    "file": "9114_v2_member_own_records.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "b3714fb5552c4e395dbc087fd641d1f9cb102262026bc7fc22ca85d2b8f8fa45",
+   "sha256": "177b6359125453bb381c0c56ced484ff38e847796de2369d92ecf713977a1d4e",
    "version": "9114"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-04d07986203b",
+ "pwa_shell": "bnx-shell-V2.0-R03-41bb8be1ff84",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1158,7 +1158,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/family.js",
-    "sha256": "77c3c008333716a59d1416e41dc725a7028a43870512a269a061debd5cd8f6d3"
+    "sha256": "a319c8cbd837d3ce0c42c0e7e65817f8076e7cea118bc5573b2ecc9357428723"
    },
    {
     "path": "apps/pwa/public/app/js/field_check.js",
@@ -1230,7 +1230,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "346cef73b2d2f22e3a53de11d9b8c720bbfb6db9b3fe4934f683c48d6ece2d7c"
+    "sha256": "4a4284048c61b456aa400ee916ea0803d1e2b005266ace08ab07b3c51c7c0c12"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1395,7 +1395,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "06563131a25c94de49dda37726bd339df48ba0b057260786e19bef07adc51c27"
+  "sha256": "8782e060d77dde5801053ad2351890216ac0bd5c2b15290fe6b2d5a0a4196721"
  },
  "worker": {
   "supports_schema": {

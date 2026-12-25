@@ -1,6 +1,6 @@
 -- Copyright 2026 Walter Luo
 -- SPDX-License-Identifier: Apache-2.0
--- 9113_v2_ai_link_person_view.sql -- CR-FAM: each person's AI link, one AI for the instance, the individual view (BR V2.3, BR-MEM-7, BR-MEM-8)
+-- 9113_v2_ai_link_person_view.sql -- CR-FAM: each person's AI link, one AI for the instance, the individual view (BR V2.4, BR-MEM-7, BR-MEM-8)
 -- NEW ai_setup (household setting), cmd_set_ai_setup, cmd_set_my_ai, q_my_ai, q_person_view
 -- MODIFY (create or replace; changed lines are marked 9113)
 --   cmd_approve_ai_connection, q_whoami, q_f2_transactions

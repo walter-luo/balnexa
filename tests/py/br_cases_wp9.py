@@ -465,7 +465,7 @@ class World19:
     def report(self, cred, code, **q):
         """BR-MEM-1 (9110): a member reads the tax reports of their own person only. The expected values of the member's runs are those of
         a person whose accounts the member sees in part, so for this one question the member is that person (test seam; the
-        refusal for another person is AT-BR-S40)."""
+        refusal for another person is AT-BR-S42)."""
         tp = q.get("taxpayer_party_id")
         if cred is not self.H.member or tp is None:
             return self.H.q(cred, "report", report_code=code, **q)

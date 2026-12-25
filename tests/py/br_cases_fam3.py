@@ -1,6 +1,6 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""CR-FAM, third part: AT-BR-S41 (BR-MEM-7, BR-MEM-8). The individual view against the independent oracle, the AI link per person
+"""CR-FAM, third part: AT-BR-S43 (BR-MEM-7, BR-MEM-8). The individual view against the independent oracle, the AI link per person
 and the setting "one AI for the instance". Invented people and amounts only."""
 import json, os
 
@@ -11,7 +11,7 @@ import run_s4_core4 as C4
 from br_cases_fam import ALL_SCOPES, Fam
 from br_cases_wp12b import refused
 
-FX = os.path.join(R.FIXTURES, "S41_person_view.json")
+FX = os.path.join(R.FIXTURES, "S43_person_view.json")
 
 
 class World41(Fam):
@@ -20,7 +20,7 @@ class World41(Fam):
     def __init__(self, server, fx):
         super().__init__(server)
         H, self.fx = self.H, fx
-        for n in ("one", "two", "joint", "owner"):                 # the accounts of S-40 stand at zero: left out of what is compared
+        for n in ("one", "two", "joint", "owner"):                 # the accounts of S-42 stand at zero: left out of what is compared
             H.cmd(H.owner, "set_opening", account_currency_id=self.acid(n), anchor_date=fx["opened"], amount="0.00")
         for n, spec in fx["accounts"].items():
             self.account("s41_" + n, None, cur=spec["currency"], kind=spec["kind"])
@@ -46,7 +46,7 @@ class World41(Fam):
                 "totals": r["totals_by_currency"], "total": r.get("total_reporting"), "family": r.get("family")}
 
 
-@R.case("AT-BR-S41", "person_view")
+@R.case("AT-BR-S43", "person_view")
 def s41_person_view(server, fx, exp):
     fx = json.load(open(FX))
     W = World41(server, fx)
@@ -82,7 +82,7 @@ def s41_person_view(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S41", "transfer_sides")
+@R.case("AT-BR-S43", "transfer_sides")
 def s41_transfer_sides(server, fx, exp):
     """a transfer between two members: each sees their own side; the other side says only that it is a family member's"""
     fx = json.load(open(FX))
@@ -103,7 +103,7 @@ def s41_transfer_sides(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S41", "ai_per_person")
+@R.case("AT-BR-S43", "ai_per_person")
 def s41_ai_per_person(server, fx, exp):
     """each person's choice is their own, and each connection knows whose it is"""
     W = Fam(server)
@@ -131,7 +131,7 @@ def s41_ai_per_person(server, fx, exp):
         W.close()
 
 
-@R.case("AT-BR-S41", "one_ai")
+@R.case("AT-BR-S43", "one_ai")
 def s41_one_ai(server, fx, exp):
     """one AI for the instance: the members' connections end, they connect none, and the holder confirms what the Owner's AI prepared"""
     W = Fam(server)

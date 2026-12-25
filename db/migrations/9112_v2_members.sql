@@ -1,6 +1,6 @@
 -- Copyright 2026 Walter Luo
 -- SPDX-License-Identifier: Apache-2.0
--- 9112_v2_members.sql -- CR-FAM: the Owner defines family members by name, account type and Gmail address (BR V2.3, BR-MEM-3)
+-- 9112_v2_members.sql -- CR-FAM: the Owner defines family members by name, account type and Gmail address (BR V2.4, BR-MEM-3)
 -- A defined member waits 14 days for the first sign-in with the verified address; that sign-in binds Google's permanent account
 -- number (sub), which alone identifies the member afterwards. The Owner renews or cancels the entry. Standard (Canada) limits what
 -- a member opens or is recorded to hold; changing the type deletes nothing. The address is kept in bnx.member_invite only: no audit

@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # CR-FAM: family members and AI links, implementation note
 
-BR V2.3 §13 (BR-0.3, BR-MEM-1…4, 7, 8, BR-PWA-4), confirmed by the Owner on 2026-12-25. Plan: `CR_FAM_Family_Members_Plan.md`.
-Status: Implemented, Builder-tested. Not independently verified, not merged, not deployed. No member may be added in production before S-40 and S-41 are accepted there.
+BR V2.4 §14 (BR-0.3, BR-MEM-1…4, 7, 8, BR-PWA-4), confirmed by the Owner on 2026-12-25. Plan: `CR_FAM_Family_Members_Plan.md`.
+Status: Implemented, Builder-tested. Not independently verified, not merged, not deployed. No member may be added in production before S-42 and S-43 are accepted there.
 
 ## What it does
 
@@ -33,7 +33,7 @@ Status: Implemented, Builder-tested. Not independently verified, not merged, not
 
 ## Rules for later changes
 
-1. A function that the app or an AI can call is listed in `tests/br/member_functions.json` as `own_data`, `shared_reference` or `owner_only`. AT-BR-S40 `classified` fails on a function without a class.
+1. A function that the app or an AI can call is listed in `tests/br/member_functions.json` as `own_data`, `shared_reference` or `owner_only`. AT-BR-S42 `classified` fails on a function without a class.
 2. Reading asks `actor_visible_acs(a)`, changing asks `actor_can_post(a, ac)`. What a member may not see answers `NOT_AVAILABLE`, the same as an id that does not exist.
 3. Personal data that hangs on no account asks `actor_limited(a)` and `actor_own_persons(a)`.
 4. A Gmail address is kept in `bnx.member_invite` only: no log, audit subject, receipt or error text carries it.
@@ -65,8 +65,8 @@ The AI instructions (`apps/worker/src/mcp.js`, `skills/BALNEXA-AI-ENTRY.template
 
 | Leaf | Variants |
 |---|---|
-| AT-BR-S40 | `classified`, `owner_only`, `isolation` (every function as each of two members, answers searched for the other's markers, repeated after the other's data changed), `holder_access`, `self_grant`, `draft_both`, `gmail`, `account_type`, `suspension`, `own_tax`, `own_mail`; black-box sign-in through the Gateway |
-| AT-BR-S41 | `person_view` (oracle `br-oracle/1.35`, fixture `S41_person_view.json`), `transfer_sides`, `member_transfer`, `ai_per_person`, `one_ai` |
+| AT-BR-S42 | `classified`, `owner_only`, `isolation` (every function as each of two members, answers searched for the other's markers, repeated after the other's data changed), `holder_access`, `self_grant`, `draft_both`, `gmail`, `account_type`, `suspension`, `own_tax`, `own_mail`; black-box sign-in through the Gateway |
+| AT-BR-S43 | `person_view` (oracle `br-oracle/1.37`, fixture `S43_person_view.json`), `transfer_sides`, `member_transfer`, `ai_per_person`, `one_ai` |
 | AT-BR-FAM PWA | the screens as Owner and as member, 390 px and desktop, both languages, axe, no overflow |
 
 The NULL sweep (`BNX_NULL_SWEEP`) over the new commands accepts only fields that are optional: the AI note and choice, the name and type in a change (unchanged when absent), the address in a renewal (the same address again).
@@ -83,4 +83,4 @@ The NULL sweep (`BNX_NULL_SWEEP`) over the new commands accepts only fields that
 | `run_s4_core4`, `core23`, `core25` | a member proposes accounts from the household's signals and sees its mailboxes without address | the Owner does; a member is refused other people's signals and sees no other mailbox |
 | `run_s4_core12`, `core19` | a new household account is shown to every member | the fixture gives the member the grant first |
 | AT-BR-S10 `two_taxpayers`, S36 | a member files a tax document or saves a package for another person: `FORBIDDEN_ROLE` | `NOT_AVAILABLE`; members do so for their own name |
-| AT-BR-S19 | a member reads any person's tax report | the report test signs the member in as the person asked for; the refusal for others is in S40 |
+| AT-BR-S19 | a member reads any person's tax report | the report test signs the member in as the person asked for; the refusal for others is in S42 |

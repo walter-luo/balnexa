@@ -1,6 +1,6 @@
 # Copyright 2026 Walter Luo
 # SPDX-License-Identifier: Apache-2.0
-"""CR-FAM, second part: AT-BR-S40 [gmail] [account_type] [suspension] (BR-MEM-3). Invented people and addresses only."""
+"""CR-FAM, second part: AT-BR-S42 [gmail] [account_type] [suspension] (BR-MEM-3). Invented people and addresses only."""
 import json, uuid
 
 import harness as h
@@ -53,7 +53,7 @@ def word(x):
     return "signed in" if isinstance(x, dict) else x
 
 
-@R.case("AT-BR-S40", "gmail")
+@R.case("AT-BR-S42", "gmail")
 def s40_gmail(server, fx, exp):
     W = Hh(server)
     H = W.H
@@ -137,7 +137,7 @@ def s40_gmail(server, fx, exp):
         H.close()
 
 
-@R.case("AT-BR-S40", "account_type")
+@R.case("AT-BR-S42", "account_type")
 def s40_account_type(server, fx, exp):
     """Standard: Canada and CAD, for what a member opens, proposes or is recorded to hold; a change deletes nothing"""
     W = Hh(server)
@@ -183,7 +183,7 @@ def s40_account_type(server, fx, exp):
         H.close()
 
 
-@R.case("AT-BR-S40", "suspension")
+@R.case("AT-BR-S42", "suspension")
 def s40_suspension(server, fx, exp):
     """suspension counts at the next request, for the app, the AI and saved reports; the entries stay; the member can come back"""
     W = Fam(server)

@@ -1,5 +1,5 @@
 {
- "_comment": "CR-FAM (BR V2.3, BR-MEM-1): what every function the app or an AI can call gives a family member who is not the Owner. own_data: only the member's own part (accounts they reach, their own person, their own sessions). shared_reference: the same answer for everybody, no household figures or persons. owner_only: refused. AT-BR-S40 [classified] fails for a function that is not on this list, so a new function must be classified when it is added.",
+ "_comment": "CR-FAM (BR V2.4, BR-MEM-1): what every function the app or an AI can call gives a family member who is not the Owner. own_data: only the member's own part (accounts they reach, their own person, their own sessions). shared_reference: the same answer for everybody, no household figures or persons. owner_only: refused. AT-BR-S42 [classified] fails for a function that is not on this list, so a new function must be classified when it is added.",
  "own_data": [
   "cmd_ai_session_end",
   "cmd_ai_session_start",

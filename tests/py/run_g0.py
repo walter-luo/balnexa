@@ -518,7 +518,7 @@ def t_cmd_authz(server, ev):
     expect_err(H.expense, "FORBIDDEN_ROLE", H.viewer, "1.00")
     r = H.cmd(H.member, "create_account", kind="e_wallet", **H.inst("Synthetic Pay", kind="payment_wallet"), label="Member private", currencies=["CAD"], visibility="private")
     priv = r["account_currencies"][0]
-    # BR V2.3 (CR-FAM, BR-MEM-2): no account is hidden from the Owner, and nobody but the Owner gives access
+    # BR V2.4 (CR-FAM, BR-MEM-2): no account is hidden from the Owner, and nobody but the Owner gives access
     seen = lambda c: priv["account_currency_id"] in [b["account_currency_id"] for b in H.q(c, "balances")["balances"]]   # noqa: E731
     check(seen(H.owner) and seen(H.member) and not seen(H.viewer), "a member's own account is seen by its holder and the Owner only")
     H.expense(H.owner, "1.00", ac=priv)

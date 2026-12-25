@@ -1,6 +1,6 @@
 -- Copyright 2026 Walter Luo
 -- SPDX-License-Identifier: Apache-2.0
--- 9114_v2_member_own_records.sql -- CR-FAM: members do their own tax slips, tax documents, mail reading and side of a transfer (BR V2.3, BR-MEM-1)
+-- 9114_v2_member_own_records.sql -- CR-FAM: members do their own tax slips, tax documents, mail reading and side of a transfer (BR V2.4, BR-MEM-1)
 -- NEW actor_can_post_account, own_account_or_fail, own_person_or_fail, mail_box, q_transfer_sides, cmd_match_transfer_sides
 -- MODIFY (create or replace; changed lines are marked 9114)
 --   cmd_record_tax_slip, cmd_file_tax_document, cmd_create_tax_package, cmd_record_party_alias, cmd_record_tax_regime,

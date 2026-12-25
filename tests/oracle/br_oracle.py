@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.35"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.37"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -101,8 +101,8 @@ ORACLE_VERSION = "br-oracle/1.35"            # 1.1: dated item legs, transfer si
                                             # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
                                             #       names only somebody else; several forms of a person that may overlap leave the
                                             #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
-                                            # 1.35: the individual view: each account by the person's share on the day, accounts
-                                            #       without a holder apart, the family once (AT-BR-S41); a tax document of no
+                                            # 1.37: the individual view: each account by the person's share on the day, accounts
+                                            #       without a holder apart, the family once (AT-BR-S43); a tax document of no
                                             #       account is shown to the person it belongs to (AT-BR-S19, BR-MEM-1)
 ZERO = Decimal("0")
 
@@ -2302,7 +2302,7 @@ def _rp17(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
     tp = prm["taxpayer_party_id"]
     juris = flt.get("jurisdiction", "CA")
     # a document of no account belongs to the taxpayer: the Owner sees it, and so does the taxpayer. A member asks for their own
-    # person only (V2.3, BR-MEM-1), so every reader of this report is one of the two
+    # person only (V2.4, BR-MEM-1), so every reader of this report is one of the two
     docs = [f"{d['doc_class']}|{d['issuer_name']}|{_m(D(d['amount']))}" for d in L.fx.get("tax_documents", [])
             if d["taxpayer"] == tp and d["tax_year"] == int(d1[:4]) and d.get("jurisdiction", "CA") == juris
             and (d.get("account") in sc if d.get("account") else True)]
@@ -3737,7 +3737,7 @@ def tax_tags(fixture):
 
 
 
-# ---- BR-MEM-8 the individual view (AT-BR-S41) ----
+# ---- BR-MEM-8 the individual view (AT-BR-S43) ----
 def person_view(fixture, day, reporting, own=False):
     """What each person's own view shows on `day`: an account counts by the person's recorded share (the beneficial share where
     one is recorded, else the legal one), an account with no holder on record stands apart and is not counted, and the family

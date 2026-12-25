@@ -1,6 +1,6 @@
 -- Copyright 2026 Walter Luo
 -- SPDX-License-Identifier: Apache-2.0
--- 9110_v2_member_filters.sql -- CR-FAM: what a member who is not the Owner may read and change (BR V2.3, BR-MEM-1)
+-- 9110_v2_member_filters.sql -- CR-FAM: what a member who is not the Owner may read and change (BR V2.4, BR-MEM-1)
 -- Until now the household had one operator, and several functions answered every member alike. Before a member can be defined, each
 -- function that a member can call is limited: account data by the account grants (unchanged), personal data by the person.
 -- The Owner's answers do not change. Design: docs/v2/CR_FAM_Family_Members_Plan.md, task 1; the list of every function a member can

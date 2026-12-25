@@ -1244,7 +1244,7 @@
    ]
   },
   {
-   "id": "AT-BR-S40",
+   "id": "AT-BR-S42",
    "title": "Family members see and change their own part only; access follows the recorded holder",
    "br": [
     "BR-0.3",
@@ -1273,7 +1273,7 @@
    ]
   },
   {
-   "id": "AT-BR-S41",
+   "id": "AT-BR-S43",
    "title": "Individual view by recorded share; each person's own AI link, or one AI for the instance",
    "br": [
     "BR-MEM-7",

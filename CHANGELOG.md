@@ -13,7 +13,7 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **No partial figures.** A list cut at 500 rows shows no sum or count, and an account without an opening balance shows a dash.
 - **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
 - **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
-- **Family members and AI links (9110 to 9114; BR V2.3, CR-FAM; BR-MEM-1…4, 7, 8).** The Owner adds family members by name, account type (Standard Canada or International), Gmail address and AI choice. Each member uses the same screens for what is in their own name only; the Owner sees everything. Each Google sign-in links its own AI, or the Owner sets one AI for the instance. A draft an AI prepares for a member's account is confirmed by the member or the Owner, once. New family and individual views; joint accounts count by share. `docs/v2/CR_FAM_Family_Members.md`.
+- **Family members and AI links (9110 to 9114; BR V2.4, CR-FAM; BR-MEM-1…4, 7, 8).** The Owner adds family members by name, account type (Standard Canada or International), Gmail address and AI choice. Each member uses the same screens for what is in their own name only; the Owner sees everything. Each Google sign-in links its own AI, or the Owner sets one AI for the instance. A draft an AI prepares for a member's account is confirmed by the member or the Owner, once. New family and individual views; joint accounts count by share. `docs/v2/CR_FAM_Family_Members.md`.
 - Migrations 9110–9114 (the styles add none).
 
 ## V2.0-R03 — release candidate; not tagged, not deployed

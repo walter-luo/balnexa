@@ -1135,8 +1135,8 @@ const balOf = async () => {
 const notesOf = async (kind) => (await call('/api/v1/queries/notifications', { body: {}, cookie: S.owner })).json.notifications
   .filter((x) => x.metadata && x.metadata.kind === kind);
 
-test('AT-BR-S40 sign-in by Gmail address (BR-MEM-3): the verified address of the ID token opens the invitation once; a missing, unverified, foreign or later address opens nothing; the address is in no answer', async () => {
-  const k = (s) => ({ 'idempotency-key': `bb-sforty-${s}` });
+test('AT-BR-S42 sign-in by Gmail address (BR-MEM-3): the verified address of the ID token opens the invitation once; a missing, unverified, foreign or later address opens nothing; the address is in no answer', async () => {
+  const k = (s) => ({ 'idempotency-key': `bb-sfam-${s}` });
   const signIn = (claims) => call('/auth/google/callback', { body: { id_token: idToken(claims) }, headers: { origin: ORIGIN } });
   const cookieOf = (r) => decodeURIComponent(r.headers.get('set-cookie').match(/bnx_session=([^;]+)/)[1]);
   const def = await cmd('define_member', { display_name: 'BB Family', account_type: 'standard', gmail: 'test.bb.family@gmail.com', ai_host: 'claude' }, S.owner, k('fam'));

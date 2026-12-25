@@ -674,7 +674,7 @@ def t_proposals(server, ev):
     s8 = signal(H, institution_id=i2, masked_reference="****1234", period_start="2026-01-01")
     s9 = signal(H, period_start="2026-01-01")
     full = expect_err(signal, "VALIDATION_FAILED", H, institution_id=i1, masked_reference="9999000011112222")
-    # V2.3 (9110): a member proposes from their own files; these signals are the household's, so the Owner does it
+    # V2.4 (9110): a member proposes from their own files; these signals are the household's, so the Owner does it
     foreign = expect_err(H.cmd, "VALIDATION_FAILED", H.member, "propose_account", signal_ids=[s1, s2])
     r = H.cmd(H.owner, "propose_account", signal_ids=[s1, s2, s3, s3b, s4, s5, s6, s7, s8, s9])["proposals"]
     by = {tuple(sorted(p["signal_ids"])): p for p in r}

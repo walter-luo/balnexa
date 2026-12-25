@@ -1,6 +1,6 @@
 -- Copyright 2026 Walter Luo
 -- SPDX-License-Identifier: Apache-2.0
--- 9111_v2_holder_access.sql -- CR-FAM: holding an account gives access to it (BR V2.3, BR-MEM-2)
+-- 9111_v2_holder_access.sql -- CR-FAM: holding an account gives access to it (BR V2.4, BR-MEM-2)
 -- bnx.account_grant stays the only table that readers and writers ask (actor_visible_acs, actor_can_post: unchanged). What changes is
 -- how its rows come about: the Owner reaches every account; a member who is a recorded legal owner today reaches it with entry and
 -- posting; anybody else only by the Owner's word. A new account is no longer shown to every member: visibility 'household' says so.
