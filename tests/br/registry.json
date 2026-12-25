@@ -941,6 +941,39 @@
    ]
   },
   {
+   "id": "AT-BR-PIC",
+   "title": "Pictures with readable text, icons beside labels, fuller account screens without a full number",
+   "br": [
+    "BR-PWA-1",
+    "BR-PWA-7",
+    "BR-ACC-2"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PWA-PIC",
+   "suite": "pwa",
+   "provider_case": null,
+   "variants": [
+    "pwa"
+   ]
+  },
+  {
+   "id": "AT-BR-READ",
+   "title": "Transfers show their amount; reports read as names and figures, identifiers one step away",
+   "br": [
+    "BR-PWA-1",
+    "BR-RPT-7"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PWA-PIC",
+   "suite": "pwa",
+   "provider_case": null,
+   "variants": [
+    "pwa"
+   ]
+  },
+  {
    "id": "AT-BR-QUEUE",
    "title": "Lost dispatch hint, backstop scan, scheduler outage, rollback enqueues nothing",
    "br": [

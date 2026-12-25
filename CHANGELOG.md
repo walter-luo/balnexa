@@ -4,6 +4,13 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
+## Next release (after V2.0-R03) — in development; not reviewed, not tagged, not deployed
+
+- **Pictures, icons, fuller screens and a choice of styles (BR-PWA-1, BR-PWA-7).** Settings has four places for a style: classical paintings (default) and plain dark green now, two more with the next major version. An icon stands beside every label, accounts show type, institution, last four, balance and flows, and nothing floats when a page is scrolled. `docs/v2/PWA_Pictures_and_Details.md`.
+- **Transfers show their amount.** A day with only a transfer read 0.00 in the calendar.
+- **Reports can be read on a phone (BR-RPT-7).** Names and figures instead of a wide table; identifiers one step away; the transactions behind each figure.
+- No migration.
+
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
 Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fresh). Includes the fixes of the independent review (R03-01 to R03-11) and of its closure review (R03-N01 to R03-N04). Issues fixed: none cited; the release names its BR ids. Release note: `docs/v2/V2.0-R03_Release.md`.

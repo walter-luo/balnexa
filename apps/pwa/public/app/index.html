@@ -9,20 +9,30 @@
 <meta name="theme-color" content="#14201a">
 <title>Balnexa</title>
 <link rel="manifest" href="/app/manifest.webmanifest">
+<meta name="application-name" content="Balnexa">
+<meta name="apple-mobile-web-app-title" content="Balnexa">
 <link rel="icon" href="/app/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/img/apple-touch-icon.png">
 <link rel="preload" href="/app/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app/app.css">
 <script type="module" src="/app/js/main.js"></script>
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
+<div id="frame">
+<div id="rail"><a class="brand" href="#/home"><img src="/app/icon.svg" alt="" width="32" height="32"><span>Balnexa</span></a><nav id="side" aria-label="Main"></nav></div>
+<div id="page">
 <header class="top">
-  <span class="brand"><img id="logo" alt="" hidden><span lang="zh-Hans">账知家</span> <span lang="en">Balnexa</span></span>
+  <a class="brand" href="#/home"><img src="/app/icon.svg" alt="" width="32" height="32"><span>Balnexa</span></a>
+  <img id="logo" alt="" hidden>
   <div id="user" class="user"></div>
 </header>
 <p class="offline-banner" role="status">Offline</p>
 <main id="view" tabindex="-1"><p>Loading…</p></main>
 <div id="status" class="status" role="status" aria-live="polite"></div>
+</div>
+</div>
+<div id="note" role="status" hidden></div>
 <nav id="nav" aria-label="Main"></nav>
 <noscript><p>Balnexa needs JavaScript.</p></noscript>
 </body>
