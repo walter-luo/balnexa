@@ -121,8 +121,8 @@ def s41_ai_per_person(server, fx, exp):
             e[who + "'s AI"], a[who + "'s AI"] = [mid, host, bots[who]["connection_id"], "international"], [w["member_id"], w["ai_host"], w["connection_id"], w["account_type"]]
         H.cmd(W.cred["one"], "set_my_ai", ai_host="claude")
         e["change of one"], a["change of one"] = [["claude", "own ChatGPT account"], ["claude", None], ["claude", "family plan"]], [[H.q(W.cred[w], "my_ai")[k] for k in ("ai_host", "ai_note")] for w in ("one", "two", "owner")]
-        for k, c, f, b, want in (("AI changes the choice", bots["one"], "cmd_set_my_ai", {"ai_host": "claude"}, "FORBIDDEN_CHANNEL"), ("AI reads the choice", bots["one"], "q_my_ai", {}, "FORBIDDEN_CHANNEL"),
-                                 ("AI asks for the individual view", bots["one"], "q_person_view", {}, "FORBIDDEN_CHANNEL"), ("unknown AI", W.cred["one"], "cmd_set_my_ai", {"ai_host": "other"}, "VALIDATION_FAILED"),
+        for k, c, f, b, want in (("AI changes the choice", bots["one"], "cmd_set_my_ai", {"ai_host": "claude"}, "FORBIDDEN_CHANNEL"), ("AI reads the choice", bots["one"], "q_my_ai", {}, "SCOPE_NOT_CONSENTED"),
+                                 ("AI asks for the individual view", bots["one"], "q_person_view", {}, "SCOPE_NOT_CONSENTED"), ("unknown AI", W.cred["one"], "cmd_set_my_ai", {"ai_host": "other"}, "VALIDATION_FAILED"),
                                  ("note too long", W.cred["one"], "cmd_set_my_ai", {"ai_host": "claude", "ai_note": "x" * 121}, "VALIDATION_FAILED"),
                                  ("a member sets the setup", W.cred["one"], "cmd_set_ai_setup", {"ai_setup": "one_ai"}, "FORBIDDEN_ROLE"), ("unknown setup", H.owner, "cmd_set_ai_setup", {"ai_setup": "two"}, "VALIDATION_FAILED")):
             e[k], a[k] = want, W.attempt(c, f, dict(b, idempotency_key="tst-abcdefghijkl"))[0]

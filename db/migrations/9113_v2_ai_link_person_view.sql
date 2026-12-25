@@ -142,9 +142,8 @@ end $$;
 
 insert into bnx.function_scope(function_name, scope, legacy_read, legacy_propose, needs_ac_subset, note) values
   ('cmd_set_ai_setup', null, false, false, false, 'app only (Owner)'),
-  ('cmd_set_my_ai', null, false, false, false, 'app only (tier 2)'),
-  ('q_my_ai', null, false, false, false, 'app only'),
-  ('q_person_view', null, false, false, false, 'app only');
+  ('cmd_set_my_ai', null, false, false, false, 'app only (tier 2)');
+-- q_my_ai and q_person_view have no row: no AI connection may call them, and no AI host is offered them as a tool
 
 create or replace function bnx.cmd_approve_ai_connection(cred jsonb, cmd jsonb) returns jsonb language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare a bnx.actor := bnx.resolve_actor(cred); c uuid := gen_random_uuid(); code text := bnx.new_secret();
