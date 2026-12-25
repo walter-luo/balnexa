@@ -2344,7 +2344,7 @@ test('AT-BR-FAM PWA (BR-0.3, BR-MEM-1/3/7/8): the Owner adds a member by Gmail i
   await o.selectOption('#m-type', 'international'); await o.fill('#m-gmail', 'synthetic.may@gmail.com'); await o.selectOption('#m-ai', 'chatgpt'); await o.click('#m-form button[type=submit]');
   await o.waitForSelector('#i-gmail');
   mia = (await S.q(owner, 'members')).members.find((m) => m.display_name === 'Synthetic Mia');
-  await o.fill('#i-gmail', 'synthetic.mia@gmail.com'); await o.click('#m-renew');
+  await o.fill('#i-gmail', 'synthetic.mia@gmail.com'); await Promise.all([o.waitForResponse((r) => r.url().includes('/commands/member_invite')), o.click('#m-renew')]);   // the message is the same as after adding
   await o.waitForFunction(() => /open until/.test(document.querySelector('#status').textContent));
   await assert.rejects(S.login('g-synthetic-may', 'synthetic.may@gmail.com'), 'the first address opens nothing any more');
   // accounts: Mia alone, Mia with the Owner's person (30 : 70), and one of the Owner's person alone
