@@ -3,21 +3,83 @@
 # Balnexa CI (S4 INS-1, partial): secret scan + the full database and API test suites on PostgreSQL 16 and 17 (PGDG builds,
 # with pg_dump/pg_restore of the same major). Synthetic data only; no secrets, no cloud resources, no deployment.
 #
-# Full CI on every pull-request push again since the repository became public on 2026-12-16 (Owner): standard
-# GitHub-hosted runners are free for public repositories. The full-ci label is no longer needed.
+# When which tests run (Owner rule 2026-12-25; docs/s4/Issue_and_Release_Process.md section 5):
+#   every push            the static checks (secret-scan) and quick-tests: only the tests related to that push, in minutes
+#   the full suite        db-tests on the three databases and the Executor image: when a pull request to main is ready for
+#                         review (not a draft), every night on main if main changed, and by hand on any branch
+#   merge-gate            the one check that main requires. It exists only after a full run and passes only if every part
+#                         passed. GitHub counts a skipped job as passed, so without a full run the job carries another name
+#                         ("full tests NOT run") and the required check stays missing: the merge is blocked.
+# Collect fixes on a draft; mark it ready for review when they are complete. Turning it back into a draft stops the full run.
 name: ci
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main]
-  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * *'          # 02:23 or 03:23 in Toronto
+  workflow_dispatch:              # a full run of any branch; it does not count for merge-gate (GitHub: pull_request runs only)
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    # decides between the full suite and the quick tests, and says why
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      full: ${{ steps.mode.outputs.full }}
+      base: ${{ steps.mode.outputs.base }}
+      head: ${{ steps.mode.outputs.head }}
+      quick: ${{ steps.related.outputs.tests == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2          # a pull request is checked out merged with its base: HEAD^1 is the base
+      - name: full suite or quick tests
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          MAIN: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          full=false; base=HEAD^1; head=HEAD
+          case "$EVENT" in
+            workflow_dispatch) full=true; why="started by hand" ;;
+            schedule)
+              n=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=merge-gate&per_page=100" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+              if [ "$n" = 0 ]; then full=true; why="nightly run, this commit has no full run yet"; else why="nightly run, nothing new since the last full run"; base=HEAD; fi ;;
+            push) why="push to $GITHUB_REF_NAME; the nightly run tests it in full" ;;
+            pull_request)
+              if [ "$DRAFT" = true ]; then why="the pull request is a draft"
+              elif [ "$BASE_REF" != "$MAIN" ]; then why="the pull request does not go to $MAIN"
+              else full=true; why="ready for review"; fi
+              if [ "$ACTION" = converted_to_draft ]; then base=HEAD          # nothing new to test
+              elif [ "$ACTION" = synchronize ] && git fetch -q --depth=1 origin "$BEFORE" "$HEAD_SHA"; then
+                base=$BEFORE; head=$HEAD_SHA                                 # what this push changed, not the whole pull request
+              fi ;;
+          esac
+          base=$(git rev-parse --verify "$base^{commit}"); head=$(git rev-parse --verify "$head^{commit}")
+          printf 'full=%s\nbase=%s\nhead=%s\n' "$full" "$base" "$head" >> "$GITHUB_OUTPUT"
+          if [ "$full" = true ]; then m="Full test run: $why."; else m="**The full tests do not run here**: $why. A merge into $MAIN needs a full run."; fi
+          echo "$m" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: related tests
+        id: related
+        if: steps.mode.outputs.full == 'false'
+        run: python3 .github/scripts/related_tests.py --base "${{ steps.mode.outputs.base }}" --head "${{ steps.mode.outputs.head }}" --list
+
   secret-scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -36,6 +98,8 @@ jobs:
         run: python3 tools/s4/pan_repo_scan.py --all-history
       - name: public tracker privacy guard (issue-guard self-test; synthetic values built at run time)
         run: python3 tools/s4/issue_guard.py --self-test
+      - name: selection of the quick tests (self-test)
+        run: python3 .github/scripts/related_tests.py --self-test
       - name: license headers (CR-3; holder from NOTICE)
         run: python3 tools/s4/license_headers.py --check
       - name: skill index (AI-first §5; skills/INDEX.csv matches every SKILL.md, which is well formed and generic)
@@ -52,6 +116,8 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 git /repo --config /repo/.gitleaks.toml --redact --no-banner --verbose --exit-code 1
 
   db-tests:
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120  # the suites take 35 to 75 minutes (runner speed varies); at 75 a PG16 run was cancelled with no test failed
     strategy:
@@ -66,14 +132,16 @@ jobs:
       BNX_SERVER: pg${{ matrix.pg }}
     steps:
       - uses: actions/checkout@v4
-      - name: PostgreSQL 16 and 17 from PGDG
+      - &postgres
+        name: PostgreSQL 16 and 17 from PGDG
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -q postgresql-16 postgresql-17
           sudo systemctl stop postgresql || true
-      - name: Start the test clusters (socket and port expected by tests/py/harness.py)
+      - &clusters
+        name: Start the test clusters (socket and port expected by tests/py/harness.py)
         # Both majors run in every job: the suites use only BNX_SERVER, but AT-BR-S12 (WP11) restores one backup into
         # every major at or above the source's and refuses an older one, so it needs the other major's cluster too.
         run: |
@@ -86,25 +154,32 @@ jobs:
             psql "host=$S port=554$V user=postgres dbname=postgres" -Atc 'select version()'
             psql "host=$S port=554$V user=postgres dbname=postgres" -Atc "select 'default collation: ' || datlocprovider::text || ' ' || datcollate from pg_database where datname = 'template1'"
           done
-      - uses: actions/setup-python@v5
+      - &python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install "psycopg[binary]==3.2.3"
-      - name: release signing dependency (INS-1 AT-SIG-01; tools/s4/release_sign.py)
+      - &psycopg
+        run: pip install "psycopg[binary]==3.2.3"
+      - &signing
+        name: release signing dependency (INS-1 AT-SIG-01; tools/s4/release_sign.py)
         run: |
           pip install --only-binary=:all: "cryptography==50.0.1"
-      - name: Executor validator dependencies (9011c; PyPI with hashes, OCR engine and strace from Ubuntu)
+      - &executor
+        name: Executor validator dependencies (9011c; PyPI with hashes, OCR engine and strace from Ubuntu)
         run: |
           pip install --require-hashes --only-binary=:all: -r apps/executor/requirements.txt
           sudo apt-get install -y -q tesseract-ocr tesseract-ocr-eng strace age
           tesseract --version | head -1
-      - uses: actions/setup-node@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --no-audit --no-fund
+      - &worker
+        run: npm ci --no-audit --no-fund
         working-directory: apps/worker
       # before the BR step: AT-BR-FIELD (pwa) and AT-BR-UI drive the headless PWA from the BR runner (WP12)
-      - name: PWA dependencies (Playwright Chromium, axe-core)
+      - &pwa
+        name: PWA dependencies (Playwright Chromium, axe-core)
         working-directory: tests/pwa
         run: |
           npm ci --no-audit --no-fund
@@ -149,7 +224,34 @@ jobs:
             !ci-evidence/**/*.dump
           retention-days: 30
 
+  quick-tests:
+    needs: plan
+    if: needs.plan.outputs.quick == 'true'
+    name: quick-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        collation: ['c']          # read by the shared step that starts the clusters
+    steps:
+      - uses: actions/checkout@v4
+      - name: the two revisions to compare
+        run: git fetch -q --depth=1 origin "${{ needs.plan.outputs.base }}" "${{ needs.plan.outputs.head }}"
+      - *postgres
+      - *clusters
+      - *python
+      - *psycopg
+      - *signing
+      - *executor
+      - *node
+      - *worker
+      - *pwa
+      - name: tests related to this change
+        run: python .github/scripts/related_tests.py --base "${{ needs.plan.outputs.base }}" --head "${{ needs.plan.outputs.head }}" --run
+
   executor-image:
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     # M0-A preparation: the Executor image builds, and its tools and package are present (nothing is pushed or deployed)
     runs-on: ubuntu-24.04
     steps:
@@ -166,3 +268,18 @@ jobs:
             id -u'
           rc=0; docker run --rm bnx-exec:ci run --kind DOC_PROCESS || rc=$?
           test "$rc" -eq 2                                                     # configuration error: no gateway configured
+
+  merge-gate:
+    # Required on main. Never make this job pass, or keep its name, without a full run.
+    name: ${{ needs.plan.outputs.full == 'true' && 'merge-gate' || 'full tests NOT run' }}
+    needs: [plan, secret-scan, db-tests, executor-image]
+    if: always() && needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: every part of the full run passed
+        env:
+          RESULTS: ${{ needs.plan.result }} ${{ needs.secret-scan.result }} ${{ needs.db-tests.result }} ${{ needs.executor-image.result }}
+        run: |
+          echo "plan, secret-scan, db-tests, executor-image: $RESULTS"
+          test "$RESULTS" = "success success success success"

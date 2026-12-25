@@ -59,15 +59,23 @@ The repository is public, so whatever reporters write can be read by anyone.
    - a false refusal also gets the detector rule it hit.
 2. **Plan:** the Owner puts accepted issues in the next release milestone (`status:planned`).
 3. **Fix:** each fix is a pull request with `Fixes #n` in its description, following the project rules:
-   - a full local regression recorded under `EVIDENCE/regression/`;
+   - tests follow the rule below: related tests for each change, one full run before the merge;
    - gitleaks and the SIN and card-number history scans;
    - committed migrations are never edited;
    - a new migration bumps the release.
 4. **Release** (only on the Owner's explicit request):
-   1. All PRs of the milestone are merged; CI is green on `main`.
+   1. All PRs of the milestone are merged, and a full run is green on the `main` commit to be tagged (the nightly run, or Actions → ci → Run workflow).
    2. `CHANGELOG.md`: the release's section lists each change with its issue number, the migrations, and any action an operator must take.
    3. Tag the `main` commit with the release string itself (for example `V1.0-R02`; OD-REL-1), and publish a GitHub Release with the CHANGELOG section. `release/manifest.json` records the migration digests. The milestone is closed, and its issues get `status:released`.
 5. **Upgrade:** instance operators follow the upgrade procedure in `docs/s4/M0A_Deployment_Runbook.md`. The release notes say which migrations run and whether the Worker must be deployed with them. B3 refuses a Worker whose schema range does not cover the database.
+
+### When which tests run (Owner rule, 2026-12-25)
+
+- **Do not run the full suite for every change.** Collect about ten fixes, then run it once. Fix what it finds together, and run it again.
+- **Each push** runs the static checks and the quick tests: only the tests related to that push, in a few minutes. `.github/scripts/related_tests.py` chooses them and lists what it left for the full run. The same command works locally: `python .github/scripts/related_tests.py --base origin/main --run`.
+- **A draft pull request never runs the full suite.** It runs when a pull request to `main` is marked **Ready for review**. Each further push to a ready pull request starts it again, so turn the pull request back into a draft before fixing findings. That also stops a full run that is still going.
+- **Every night** the full suite runs on `main` if the commit has no full run yet. A full run of any branch can be started by hand (Actions → ci → Run workflow); it is for information and does not open the merge.
+- **The full suite must pass before a merge.** The check `merge-gate` exists only after a full run and passes only if every part of it passed. Without a full run it is missing and the job is shown as "full tests NOT run".
 
 ## 6. What the Owner decides
 
@@ -81,4 +89,5 @@ These are repository settings, not files. Each is done on the Owner's instructio
 
 - **Labels:** `python3 tools/s4/sync_labels.py --apply`.
 - **Private vulnerability reporting:** Settings → Code security → Private vulnerability reporting → Enable.
+- **Require the full tests before a merge:** Settings → Rules → Rulesets → New branch ruleset. Name `main needs the full tests`; enforcement **Active**; bypass list empty; target **Include default branch**; tick **Require status checks to pass** and add the check `merge-gate` (source GitHub Actions). Until this is on, `merge-gate` is only information and GitHub does not block a merge.
 - **Optional:** turn off the wiki, so that issues remain the only public record.
