@@ -126,6 +126,13 @@ CLASSES = {
     "JURISDICTION": C("text, capitals", "2 capital letters (ISO 3166)", "exactly 2", "", "", "Country, e.g. CA", "国家，例如 CA",
                       "Enter 2 capital letters, e.g. CA", "请输入 2 个大写字母，例如 CA",
                       kind="re", re="^[A-Z]{2}$", pre="^[A-Z]{0,2}$", upper=True),
+    "GMAIL": C("text (e-mail keyboard)", "an e-mail address: letters, digits, . _ % + - before the @, a domain name after it",
+               "6 to 254 characters", "a letter or digit",
+               "the address of the Google account the person signs in with; kept lower case, used once to recognise the first sign-in",
+               "Gmail address, e.g. name@gmail.com", "Gmail 邮箱，例如 name@gmail.com",
+               "Enter a complete e-mail address, e.g. name@gmail.com", "请输入完整的邮箱地址，例如 name@gmail.com",
+               kind="re", re="^(?=.{6,254}$)[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,24}$",
+               pre="^([A-Za-z0-9][A-Za-z0-9._%+-]{0,63}(@[A-Za-z0-9.-]{0,189})?)?$"),
     "FILE": C("file picker", "a file of an accepted type", "the size limit of the screen", "",
               "type checked by content on the server", "Choose a file", "选择文件", "Choose a file of an accepted type",
               "请选择可接受类型的文件", kind="file"),
@@ -149,15 +156,16 @@ RULES = [
     (r"^(currency|original_currency|reporting_currency|base|quote|pool_currency)$", "CURRENCY"),
     (r"^currencies$", "CURRENCY_LIST"),
     (r"^account_last4$", "LAST4"),
-    (r"^(title|label|name|name_en|name_zh|display_name|masked_display|institution|payee|issuer_name|alias)$", "TEXT_SHORT"),
+    (r"^(title|label|name|name_en|name_zh|display_name|masked_display|institution|payee|issuer_name|alias|ai_note)$", "TEXT_SHORT"),
+    (r"^gmail$", "GMAIL"),                                     # 9112: the Google account of a family member
     (r"^(description|note|reason|text|migration_notes)$", "TEXT_LONG"),
-    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last|cost_unknown|grant|recompute|activate|withdraw)$", "SWITCH"),
+    (r"^(can_post|can_view|enabled|include_pending|include_superseded|issuer_confirmed|accept_stage1_fail|set_opening|grant_connection|is_last|cost_unknown|grant|recompute|activate|withdraw|new_person|family_transfer)$", "SWITCH"),
     (r"^(first|second)_share$", "PERCENT"),                    # 9094: the shares of a tax-slip split
     (r"^limit$", "LIMIT"),
     (r"^(before_seq|ledger_version|config_version|observation_event_seq|size|page_no|definition_version|interval_days|anchor_day|base_version)$", "COUNT"),
     (r"^(code|institution_code)$", "CODE"),
     (r"^content_base64$", "FILE"),                            # WP12 (9085): logo image bytes; type and size checked by content
-    (r"^(kind|role|action|decision|outcome|status|state|direction|sign_convention|economic_type|classification|certainty|quality|proceeds_quality|phase|verdict|visibility|handling|lang|mime|payment_method|payment_network|evidence_kind|deployment_mode|jurisdiction|region_scope|tz|household_timezone|basis|purpose|period_rule|ownership_scope|credential_state|resolution_action|setting|provider|adapter|scope|policy|source|target|resource|command|event|coverage|coverage_home|schema|modules|scopes|document_classes|folder|folders_absent|report_code|explanation_kind|doc_class|slip_type|tax_tag|tax_character|regime|neon_mode|mode|date_basis|compare|cadence|economic_types|income_component|rule)$", "CHOICE"),
+    (r"^(kind|role|action|decision|outcome|status|state|direction|sign_convention|economic_type|classification|certainty|quality|proceeds_quality|phase|verdict|visibility|handling|lang|mime|payment_method|payment_network|evidence_kind|deployment_mode|jurisdiction|region_scope|tz|household_timezone|basis|purpose|period_rule|ownership_scope|credential_state|resolution_action|setting|provider|adapter|scope|policy|source|target|resource|command|event|coverage|coverage_home|schema|modules|scopes|document_classes|folder|folders_absent|report_code|explanation_kind|doc_class|slip_type|tax_tag|tax_character|regime|neon_mode|mode|date_basis|compare|cadence|economic_types|income_component|rule|account_type|ai_host|ai_setup)$", "CHOICE"),
     (r"^(google_sub|client_id|redirect_uri|code_challenge|recipient|key_id|location_secret_ref|folder_ref|note_ref|source_ref|authorization_ref|evidence_ref|managed_reference|identifiers|taxpayer_ids|address|holder_names|evidence|mailbox_ref|message_ref|message_refs|source_fingerprint|instance_uid|gateway_origin|peer_project|public_key|printed_names)$", "TOKEN"),
     (r".", "STRUCTURED"),
 ]

@@ -824,6 +824,13 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.refresh_statistics",
     # 9101 CLEAN-GROUP-01: the clean group holds only what the set approval accepts
     "bnx.plan_holds_now", "bnx.intake_partner_missing",
+    # 9110-9114 CR-FAM: family members, their own part, the AI link per person, the individual view
+    "bnx.account_type_allows", "bnx.actor_can_post_account", "bnx.actor_limited", "bnx.actor_own_persons", "bnx.actor_persons",
+    "bnx.actor_sole_holder", "bnx.ai_setup", "bnx.cmd_change_member", "bnx.cmd_define_member", "bnx.cmd_match_transfer_sides",
+    "bnx.cmd_member_invite", "bnx.cmd_set_ai_setup", "bnx.cmd_set_my_ai", "bnx.gmail_blanked", "bnx.gmail_key", "bnx.grants_sync", "bnx.mail_box",
+    "bnx.member_accept", "bnx.member_invite", "bnx.member_invite_open", "bnx.own_account_or_fail", "bnx.own_person_or_fail",
+    "bnx.person_shown", "bnx.q_members", "bnx.q_my_ai", "bnx.q_person_view", "bnx.q_transfer_sides", 
+    "bnx.tax_account_own", "bnx.tax_limited",
 }
 
 

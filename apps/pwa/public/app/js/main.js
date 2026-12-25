@@ -13,7 +13,7 @@ import { h, renderForm, renderTable, renderDetail, renderResult, codeNode } from
 import * as fields from './fields.js';
 import { icon, taskIcon, itemIcon } from './icons.js';
 import { RP, isMoney, factKeys, groupOf, ordered, titleKey, TECH } from './reports.js';
-import { S, t, dat, holdStr, holdText, tn, lng, today, main, body, offlineNow, q, read, again, go, goFrom, status, errText, fail, ask, SIZES, TS, textSize, STYLES, styleOf, AI, aiHost,
+import { S, t, dat, holdStr, holdText, tn, lng, today, main, body, offlineNow, q, read, again, go, goFrom, status, errText, fail, ask, SIZES, TS, textSize, STYLES, styleOf, AI, aiHost, mayAi,
   taskLinks, entry, ROUTES, nav, isQuiet, monthRange, screen } from './shell.js';
 import { ledger, catName, catOptions, money, amountText, lineCat, totals, facts, table, txTable, signedFig, figCur, kindName } from './parts.js';
 import * as screens from './screens.js';
@@ -1055,7 +1055,7 @@ async function settings() {
     h('small', {}, t(`settings.style.${v}.about`))))));
   const ais = h('fieldset', { id: 'set-ai' }, h('legend', {}, t('settings.ai')), Object.entries(AI).map(([k, [name]]) => radio('ai', k, k === aiHost(), 'ui.ai', name, () => { aiHost(k); status(t('settings.ai.now', { host: name }), 'ok'); })),
     h('p', { class: 'hint' }, t('settings.ai.about')));
-  const kids = [h('h2', {}, t('settings.display')), styles, sizes, langs, ais,
+  const kids = [h('h2', {}, t('settings.display')), styles, sizes, langs, mayAi() ? ais : '',
     h('section', { id: 'set-icon' }, h('h2', {}, t('settings.icon')), h('div', { class: 'app-icon' }, h('img', { src: '/app/img/icon-192.png', width: 72, height: 72, alt: '' }), h('p', {}, t('settings.icon.about')))),
     h('p', { class: 'hint', id: 'set-who' }, tn('home.hello', { name: dat(S.me.display_name), role: t(`role.${S.me.role}`) })),
     h('button', { type: 'button', id: 'signout', onclick: signOut }, icon('signout'), t('settings.signout'))];

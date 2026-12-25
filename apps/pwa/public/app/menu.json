@@ -17,6 +17,13 @@
     "bnx.q_whoami",
     "bnx.q_notifications",
     "bnx.cmd_notification_read",
+    "bnx.q_members",
+    "bnx.cmd_define_member",
+    "bnx.cmd_change_member",
+    "bnx.cmd_member_invite",
+    "bnx.q_my_ai",
+    "bnx.cmd_set_my_ai",
+    "bnx.cmd_set_ai_setup",
     "bnx.cmd_invite_member",
     "bnx.cmd_set_grant",
     "bnx.cmd_set_member_state",
@@ -30,6 +37,7 @@
     "bnx.q_ledger_accounts",
     "bnx.q_balances",
     "bnx.q_f1_balances",
+    "bnx.q_person_view",
     "bnx.cmd_create_account",
     "bnx.cmd_set_opening",
     "bnx.cmd_create_category",
@@ -162,7 +170,9 @@
     "bnx.cmd_match_clearing",
     "bnx.q_f7_reconciliation",
     "bnx.cmd_fed_confirm_pair",
-    "bnx.cmd_fed_withdraw_pair"
+    "bnx.cmd_fed_withdraw_pair",
+    "bnx.q_transfer_sides",
+    "bnx.cmd_match_transfer_sides"
    ]
   },
   {

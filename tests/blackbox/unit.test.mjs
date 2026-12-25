@@ -408,6 +408,7 @@ test('UT-MCP-01 MCP tool set from the catalog: mcp channel and RC-READ/RC-DRAFT 
   const d = mcp.describe(tools.get('fin_balances_as_of'));
   assert.deepEqual([d.title, d.annotations.destructiveHint, d.annotations.readOnlyHint, d.annotations.idempotentHint], ['fin.balances.as_of', false, true, true]);
   assert.ok(['TR-01', 'TR-02', 'TR-03', 'TR-04', 'TR-05', 'TR-06', 'TR-07', 'TR-08', 'TR-09', 'TR-10', 'TR-11', 'TR-12', 'TR-13', 'TR-14'].every((x) => mcp.INSTRUCTIONS.includes(x)));
+  assert.match(mcp.INSTRUCTIONS, /call sys_whoami first\. When the request names a person and sys_whoami names somebody else, stop/);   // BR-MEM-7
 });
 
 test('UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC 8414, RFC 9728; AIH-1)', () => {

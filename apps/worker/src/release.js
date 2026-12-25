@@ -6,6 +6,6 @@
 // understands a kind is deployed before the migration that can enqueue it; others are deferred, never dropped).
 export const RELEASE = {
   version: 'V2.0-R03',
-  supports_schema: { core: ['0109', '0109'], extension: ['9101', '9102'] },
+  supports_schema: { core: ['0109', '0109'], extension: ['9113', '9114'] },
   work_kinds: ['plan.execute', 'staging.promote'],
 };

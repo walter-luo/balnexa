@@ -28,7 +28,7 @@ export const INSTRUCTIONS = [
   'Never ask for, repeat or store full account numbers, SIN or other government identifiers, passwords or tokens.',
   'Every proposal ends with the Balnexa app: approval and posting happen only there, never in this conversation. If a plan is marked stale, say it will not be posted as approved and ask for a new approval in the app (TR-13).',
   'Report delivery, progress and capacity only as Balnexa states them (TR-08, TR-09, TR-14); never ask the member to keep a device or app running. Never say a chat attachment was stored unless Balnexa shows it stored (TR-03, TR-12).',
-  'One connection is one Balnexa instance; sys_whoami identifies it.',
+  'One connection is one Balnexa instance and one person: call sys_whoami first. When the request names a person and sys_whoami names somebody else, stop: read and draft nothing, and say whose connection this is (BR-MEM-7).',
 ].join('\n');
 
 export const toolName = (e) => e.name.replace(/\./g, '_');

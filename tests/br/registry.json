@@ -1284,6 +1284,55 @@
     "mutation",
     "statistics"
    ]
+  },
+  {
+   "id": "AT-BR-S42",
+   "title": "Family members see and change their own part only; access follows the recorded holder",
+   "br": [
+    "BR-0.3",
+    "BR-MEM-1",
+    "BR-MEM-2",
+    "BR-MEM-3",
+    "BR-MEM-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-FAM",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "account_type",
+    "classified",
+    "draft_both",
+    "gmail",
+    "holder_access",
+    "isolation",
+    "own_mail",
+    "own_tax",
+    "owner_only",
+    "self_grant",
+    "suspension"
+   ]
+  },
+  {
+   "id": "AT-BR-S43",
+   "title": "Individual view by recorded share; each person's own AI link, or one AI for the instance",
+   "br": [
+    "BR-MEM-7",
+    "BR-MEM-8"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-FAM",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "ai_per_person",
+    "member_transfer",
+    "one_ai",
+    "person_view",
+    "transfer_sides"
+   ]
   }
  ]
 }

@@ -7,3 +7,4 @@
 // property and loans: js/property.js, texts property.*
 
 // family members and AI links: js/family.js, texts family.*
+import './family.js';

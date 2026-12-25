@@ -319,7 +319,7 @@ def s10_two_taxpayers(server, fx, exp):
             taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
         neg["filing from an AI host"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "file_tax_document", doc_class="NOA",
             taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
-        neg["filing by a member"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "file_tax_document", doc_class="NOA",
+        neg["filing by a member"] = C1.expect_err(H.cmd, "NOT_AVAILABLE", H.member, "file_tax_document", doc_class="NOA",
             taxpayer_party_id=party["P1"], tax_year=y, evidence_ref={"doc": "synthetic-x"})
         keys = sorted(want)
         R.compare(want, act, keys)
@@ -1002,7 +1002,7 @@ def s36_tax_filing(server, fx, exp):
         neg["package from an AI host"] = C1.expect_err(H.cmd, "FORBIDDEN_CHANNEL", bearer, "create_tax_package",
             taxpayer_party_id=party[pk["taxpayer"]], tax_year=pk["tax_year"])
         neg["package read by an AI host"] = C1.expect_err(H.q, "SCOPE_NOT_CONSENTED", bearer, "tax_package", package_id=c1["package_id"])
-        neg["package by a member"] = C1.expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "create_tax_package",
+        neg["package by a member"] = C1.expect_err(H.cmd, "NOT_AVAILABLE", H.member, "create_tax_package",
             taxpayer_party_id=party[pk["taxpayer"]], tax_year=pk["tax_year"])
         act["negatives.extractions_rejected"] = [neg["tax extraction on a finance document"].get("status"), neg["unknown extraction key"].get("status")]
         want["negatives.extractions_rejected"] = ["REJECTED", "REJECTED"]

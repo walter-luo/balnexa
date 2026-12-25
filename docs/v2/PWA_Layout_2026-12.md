@@ -54,7 +54,7 @@ made first and approved the same day. No migration: every figure comes from quer
 - A running balance is shown only when it meets the ledger's own balance before the first transaction.
 - Shares of an account are shown as recorded and never assumed (BR-ACC-10).
 - Account numbers show the last four characters (BR-0.7, BR-ACC-2).
-- The text for the AI names the screen and the period. It holds no name, account or amount, and the link carries nothing. Balnexa calls no AI (AT-NOAI-00).
+- The text for the AI names the person who asks (an AI connected as somebody else stops, BR-MEM-7), the screen and the period. It holds no account, no amount and no other name, and the link carries nothing. Balnexa calls no AI (AT-NOAI-00).
 - The browser tab and the history show the name of the screen, never that of an account.
 
 ## Reading data

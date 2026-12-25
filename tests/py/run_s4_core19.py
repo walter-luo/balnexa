@@ -126,7 +126,8 @@ def t_output_schemas(server, ev):
         run(who, cred, "cmd_check_statement", account_currency_id=cad, period_from="2026-04-01", period_to="2026-04-30",
             opening_balance="100.00", closing_balance="88.00", sign_convention="asset_positive",
             lines=[{"date": "2026-04-03", "amount": "-12.00", "description": "synthetic", "counter_ledger_account_id": H.groceries}])
-    # a member draft revised by its author (draft_revise is the member path)
+    # a member draft revised by its author (draft_revise is the member path), on an account the Owner lets the member see
+    H.share_household()
     md = run("member/pwa", H.member, "cmd_draft_create_transaction", key=new_key(), account_currency_id=cad, transaction_date="2026-03-05",
              economic_type="consumption_expense", amount="-3.00", counter_ledger_account_id=H.groceries, description="member draft")
     run("member/pwa", H.member, "cmd_draft_revise", key=new_key(), plan_id=md["plan_id"],
