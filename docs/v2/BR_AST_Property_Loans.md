@@ -118,3 +118,13 @@ Expected values come from `tests/oracle/loan_reference.py` and `tests/oracle/pro
 
 ## Results
 
+Local runs on PostgreSQL 16 (C), 2026-12-25, synthetic data only:
+
+- Foundation suites: 40 cases of R1 and all 33 S4 suites pass. Six S4 cases failed at first: AT-MIG-09, AT-MIG-11, AT-INV-01,
+  AT-R28-CONS, AT-FLG-11 and AT-OUT-01. Their lists did not name the new tables, triggers or tools, or their test migration had a
+  number below 9130. The lists were extended; no program file changed. The four suites passed when run again.
+- BR acceptance at 16284db6: 137 of 138 variants pass, among them every variant of AT-BR-S50 and AT-BR-S51. AT-BR-S12
+  `drive_restore` needs a second server with PostgreSQL 17, which the build machine does not have: NOT_TESTED here, run by CI.
+- App suite 35 of 35, simulation passes. Black-box: 54 of 55 at first; AT-CONF-04 did not list the new draft tool and passed after
+  the correction.
+- PostgreSQL 17 (C and ICU): NOT_TESTED locally, run by CI on the pull request.
