@@ -1208,7 +1208,7 @@
    },
    {
     "path": "deploy/backup/backup.yml",
-    "sha256": "02b67546526e1abd706ae196f4f8c19d599d6626c40a1c7942bb35269c334c28"
+    "sha256": "32593ccc2f5ba136ccdd5fd0aecc1fabcfc326f0cf577726c9a1ad4b81dff03a"
    },
    {
     "path": "deploy/clean_start.py",
@@ -1261,7 +1261,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "0ea78b359a8d5c0de99dd0cdbd4805147e99b1b48c8e22f53a14e4b743e4605f"
+  "sha256": "bbb9e1f0e42265281d9abb9d5072aceb9fd8ff4c885962aec2e6672ed16dbf1d"
  },
  "worker": {
   "supports_schema": {
