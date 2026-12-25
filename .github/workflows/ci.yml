@@ -119,6 +119,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: selection of the quick and the chosen tests (self-test, a few seconds)
+        run: python3 .github/scripts/related_tests.py --self-test
       - name: Owner-private sources are never committed
         run: |
           if git log --all --name-only --format= | grep -i 'owner_sources'; then
@@ -130,8 +132,6 @@ jobs:
         run: python3 tools/s4/pan_repo_scan.py --all-history
       - name: public tracker privacy guard (issue-guard self-test; synthetic values built at run time)
         run: python3 tools/s4/issue_guard.py --self-test
-      - name: selection of the quick tests (self-test)
-        run: python3 .github/scripts/related_tests.py --self-test
       - name: license headers (CR-3; holder from NOTICE)
         run: python3 tools/s4/license_headers.py --check
       - name: skill index (AI-first §5; skills/INDEX.csv matches every SKILL.md, which is well formed and generic)

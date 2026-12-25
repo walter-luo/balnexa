@@ -347,8 +347,9 @@ def self_test():
     got = top([f], lambda p: now(p).replace(f"def {fn}(", f"def {fn}_before("))
     assert ("br", *case) in got and len(got) < len(br_cases(now(f))[0]), got
     assert set(top([f], lambda p: "")) == {("br", *k) for k in br_cases(now(f))[0]}, "a new module runs all its cases"
+    # AT-CAT-01 is a test of two suites: both are meant
     got, unknown = named(f"{case[0]}:{case[1]}, AT-CAT-01 run_g0 AT-UI-04 sim tests/py/golive_reset_race.py AT-NONE-99 ../x.py", u)
-    assert [k for _, k, _ in got] == ["br", "suite", "suite", "app", "extra", "file"] and unknown == ["AT-NONE-99", "../x.py"], (got, unknown)
+    assert [k for _, k, _ in got] == ["br", "suite", "suite", "suite", "app", "extra", "file"] and unknown == ["AT-NONE-99", "../x.py"], (got, unknown)
     assert len(named(case[0], u)[0]) == sum(1 for k in u if k[:2] == ("br", case[0])), "a leaf means all its variants"
     st, _ = run([sys.executable, "-c", "print('PASS a'); print('FAIL b', flush=True); import time; time.sleep(60)"], {}, 2)
     assert st == "FAIL", "a failure printed before the time limit stays a failure"
