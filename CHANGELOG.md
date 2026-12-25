@@ -4,7 +4,9 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
-## Next release (after V2.0-R03) — in development; not reviewed, not tagged, not deployed
+## V2.0-R04 — release candidate; not tagged, not deployed
+
+Follows V2.0-R03 (`f6aecd5`, tagged; production since 2026-12-23). Independent review: round 2 CONDITIONAL PASS. Upgrading: `docs/v2/WP14_Production_Upgrade_Runbook.md` section 9; the Worker is deployed with the migrations. `docs/v2/V2.0-R04_Release.md`.
 
 - **One notice for an old backup that cannot be trashed (9095; BR-BKP-4).** The notice came every day. A backup made through an AI host is now found by its name, one that is already gone is recorded as gone, and the notice is raised once per backup. `docs/v2/WP11_Backup_Drive_Account.md`.
 - Backup notices have Chinese names.
@@ -27,9 +29,9 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **Loans and current values on Home (BR-AST-1, BR-AST-2, BR-PWA-1).** Home and Bills list the next loan payment, the due dates without a recorded payment and the end of a term. A loan payment due within three days is announced like a bill. Net worth at the latest confirmed values stands beside the book value. No migration. `docs/v2/PWA_Layout_2026-12.md`.
 - **Full account number (9150; BR V2.5, BR-ACC-13).** The Owner's AI submits the full number of a bank, investment or loan account once, from the statement. The Owner opens it in the app, compares it and stores it. Screens go on showing the last four; one press shows the whole number for a minute. Never for a credit card. **Operator action:** the project instructions' product rule 4 changes with the release (BR §15), and the skill `balnexa-statement-intake` 0.8.0 is handed out. `docs/v2/BR_ACC_13_Full_Account_Number.md`.
 - **What a member records does not change the Owner's figures (9160; BR-MEM-1; review findings F1 to F4).** The rate of a day comes from the Bank of Canada or the Owner. A member's price counts in the accounts they may post to. Only the Owner records another printed name of a person. A member names only themselves as holder, beneficial owner or taxpayer. `docs/v2/CR_FAM_Family_Members.md`.
-- Migrations 9095, 9096, 9100, 9101, 9102, 9110, 9111, 9112, 9113, 9114, 9130, 9131, 9150, 9160. Worker range core 0109, extension 9150–9160.
+- Migrations 9095, 9096, 9100, 9101, 9102, 9110, 9111, 9112, 9113, 9114, 9130, 9131, 9150, 9160. Release string V2.0-R04; Worker range core 0109, extension 9150–9160.
 
-## V2.0-R03 — release candidate; not tagged, not deployed
+## V2.0-R03 — tagged on `f6aecd5`; in production since 2026-12-23
 
 Follows V2.0-R02 (`ad168ce`, tagged; production since 2026-12-21, installed fresh). Includes the fixes of the independent review (R03-01 to R03-11) and of its closure review (R03-N01 to R03-N04). Issues fixed: none cited; the release names its BR ids. Release note: `docs/v2/V2.0-R03_Release.md`.
 

@@ -3,7 +3,7 @@
 # Production upgrade runbook: V1.0-R24 → V2.0-R02, clean start, first real intake (WP14)
 
 Sections 0 to 5 describe the in-place upgrade from V1.0-R24. It was not used: production was installed fresh at V2.0-R02 on
-2026-12-21. **For V2.0-R03 use section 8.**
+2026-12-21. **For V2.0-R03 use section 8, for V2.0-R04 section 9.**
 
 Status: **Proposed** (2026-12-18; for V2.0-R02 since 2026-12-19, PR86-C01…C05). Nothing here has been done. Every step that touches production needs the Owner's explicit
 authorization first (project rule; BR-RST-2: the archive move, the reset, the production deployment and the first real-data
@@ -224,3 +224,19 @@ migration, a copy of the same instance, 9089 → 9094, the recorded facts), `upg
 connection, failures injected after the record, after the migrations and before the commit, what other sessions see during the
 upgrade, a run left open by an older tool) and `rollback` (from V2.0-R02 at 9089: dump, upgrade, restore into a new database at
 9089, both Workers' ranges). Not rehearsed: Cloudflare, Neon and the backup repository themselves.
+
+## 9. Upgrade of an instance that runs V2.0-R03 (to V2.0-R04: 9094 → 9160)
+
+Status: Proposed. The Owner authorizes the window. The steps, the way back and who acts are those of section 8, with V2.0-R04, 9094 and
+9160 in place of V2.0-R03, 9089 and 9094. What differs:
+
+- Step 1: the regression records belong to the tag commit of V2.0-R04.
+- Step 3: the instance now has a completed upgrade run, so the tool follows the rules of a later upgrade. They still need a backup of
+  today's data, VERIFIED, and a PASS drill of exactly that backup. The drill of a backup taken at 9094 needs the workaround of UPG-R03-04
+  only while the backup repository runs V2.0-R03; the restore program of V2.0-R04 loads such a backup without it.
+- Step 6: `BNX_FX_FEED = "on"` stays, with `EXEC_AUDIENCE` and `EXEC_JOBS`.
+- Step 7: the V2.0-R04 Worker serves 9150 to 9160 only, so the quiet window runs from its deployment to the end of step 8.
+- Step 8: fourteen migrations, 9095 to 9160, in one transaction.
+- Step 9: no migration of this release records a ledger version (by reading), so ledger version and fingerprint equal the notes of
+  step 3. Compare also net worth, ownership and the balances of every account with figures noted before the window: they must be equal.
+- Going back after step 8 means the Worker of V2.0-R03 with a database at exactly 9094.

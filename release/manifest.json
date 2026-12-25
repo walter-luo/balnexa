@@ -645,90 +645,90 @@
   },
   {
    "file": "9095_v2_backup_trash_notice.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "5facf128a867eddcb1cace78ad62f13b4f77fea900e90c128f37b83b6098eb9a",
    "version": "9095"
   },
   {
    "file": "9096_v2_balance_performance.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "70b466a3f0dd42c781f142588fda989d23ee4894ca316b1459c7ae5e45c3db5e",
    "version": "9096"
   },
   {
    "file": "9100_v2_restore_account_reference.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "28a93c2ffdca4ddf112674e4c34b124c2d9007c847b359382fce78438b7189bc",
    "version": "9100"
   },
   {
    "file": "9101_v2_clean_group_unpaired_transfer.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "131957408acff8890bd9eb86a76d94461e2ee02ff09dd9cc60e1b1e1ab470d07",
    "version": "9101"
   },
   {
    "file": "9102_v2_decide_instructions_choice.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "e9ee566c3c1d53faf59159b24f343098c76be33eb650d18605aa52f1f3ca5f11",
    "version": "9102"
   },
   {
    "file": "9110_v2_member_filters.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "7a62a125808252a3a7b8a6709cb362aa4c0060020686530b78c47cfb6a4dbb49",
    "version": "9110"
   },
   {
    "file": "9111_v2_holder_access.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "9abec910922f43aea0dbd5f953f0ae388dd6b4adbf242cc4b40e86b5425edee5",
    "version": "9111"
   },
   {
    "file": "9112_v2_members.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "6ecbf6b61c6f6fe4d67b766b2df3938b3a60ce640385de25db79f13d8c850a54",
    "version": "9112"
   },
   {
    "file": "9113_v2_ai_link_person_view.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "f75a9d340f419b6f82b48aaf0fe2c769dee032b637512e23cfe483f5918edf69",
    "version": "9113"
   },
   {
    "file": "9114_v2_member_own_records.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "177b6359125453bb381c0c56ced484ff38e847796de2369d92ecf713977a1d4e",
    "version": "9114"
   },
   {
    "file": "9130_v2_loan_contracts.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "64e1ae203fc5eee6163c09a67409f5f1bcb183489766e99a12331b423bf74aa0",
    "version": "9130"
   },
   {
    "file": "9131_v2_property.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "d32d8343de0bd09dd154622cf34a5b5964ac4016fb194e9f7016c992ec3bcf25",
    "version": "9131"
   },
   {
    "file": "9150_v2_full_account_number.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "f8255d7d07dfe7145d6f75050149f182f9cfc9fa6b94ef205c6cb8cadb875597",
    "version": "9150"
   },
   {
    "file": "9160_v2_member_shared_facts.sql",
-   "min_worker_release": "V2.0-R03",
+   "min_worker_release": "V2.0-R04",
    "sha256": "44f176fe7a4c25e6bb2cd1175c37956acb1e0b9940cf33d1bae6a6089a8c8681",
    "version": "9160"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-0f21665e755f",
+ "pwa_shell": "bnx-shell-V2.0-R04-0f21665e755f",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1292,7 +1292,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "8c5e2d65df7dbe1aebcdbe05daad11ed97bc4a20c29bae2c1228a08116c848ef"
+    "sha256": "7715a3f5e143cf06c581c8f3ee5d68c196cd653d21cfb2f68fb787ee0377fc23"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1368,7 +1368,7 @@
    },
    {
     "path": "apps/worker/src/release.js",
-    "sha256": "4d527d109dc2dcef533a6db9706593e544c0518de065dd521f158e183efa4b4b"
+    "sha256": "34bc826c7ffcbdcbab85b41320759727b048964ac6b4d57cc6325d18d056a79c"
    },
    {
     "path": "apps/worker/src/schema.js",
@@ -1457,7 +1457,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "afd762f845b7e9ad486f6ef292ddc1a6848415417d45f2fe7ac850bb397ede9f"
+  "sha256": "e7c1ef255be1402791aba8e30db0d6e1ff7231ae49a9d0adc3007052646c9c96"
  },
  "worker": {
   "supports_schema": {
@@ -1470,7 +1470,7 @@
     "9160"
    ]
   },
-  "version": "V2.0-R03",
+  "version": "V2.0-R04",
   "work_kinds": [
    "plan.execute",
    "staging.promote"

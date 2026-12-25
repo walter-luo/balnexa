@@ -77,6 +77,10 @@ The AI instructions (`apps/worker/src/mcp.js`, `skills/BALNEXA-AI-ENTRY.template
 6. Members have no offline copy of the ledger (as before, D2a).
 7. `cmd_invite_member` (invitation by Google account number) stays for administrators as built.
 8. Found by the same review and left for the next version: a card number with a letter directly before it is not recognised (F5); whoever may post on an account also revises its opening balance (F6); a member's slip may name the Owner first (F7); an access given by hand is shown as the holder's after the person becomes a holder (F8); six commands answer a foreign id with a refusal of rights (F9); limit 2 above (F10).
+9. Found in round 2 of the review and left for the next version: a member who holds an account or may post to it also records its tax slips
+   and tax regime, so income of the Owner's account can leave the Owner's RP-16 (F11, the Owner decides whether posting should include
+   this; until then give viewing access only); a member can clear a taxpayer the Owner assigned on the member's own payment (F12); a
+   spelling the Owner records for a person a member entered does not count (F13).
 
 ## Tests
 
