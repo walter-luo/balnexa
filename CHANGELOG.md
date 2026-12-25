@@ -8,18 +8,14 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 
 - **One notice for an old backup that cannot be trashed (9095; BR-BKP-4).** The notice came every day. A backup made through an AI host is now found by its name, one that is already gone is recorded as gone, and the notice is raised once per backup. `docs/v2/WP11_Backup_Drive_Account.md`.
 - Backup notices have Chinese names.
-- Migration 9095. Worker range core 0109, extension 9094–9095.
 - **A ledger with account last fours can be restored (9100; BR-BKP-3, RESTORE-REF-01).** A restore stopped with `LOAD_FAILED` when an account had last four characters or a managed reference. Backups taken before this change restore as well. A restored database gets fresh planner statistics. `docs/v2/RESTORE_REF_01_Account_Reference.md`.
-- Migration 9100. Worker range core 0109, extension 9094–9100.
 - **The app answers in time on a growing ledger (9096; BR-RPT-1, BR-RPT-4).** Each balance re-read the whole ledger, and the net worth trend (RP-02) called a function for every ledger line, period and currency. Both now read only the lines they need. Every figure is the same as before. `docs/v2/Balance_Performance.md`.
 - **Planner statistics (9096; BR-OPS-4).** The migration runner and `deploy/upgrade_release.py` refresh the database's statistics after the migrations; small tables are analyzed automatically from then on. A failure there is reported and never undoes an upgrade.
-- Migration 9096. Worker range core 0109, extension 9094–9096.
 - **Parallel calls no longer answer 503 for a minute (UPG-R03-02).** When the Worker could not get a database connection for its start check, it refused every request for 60 seconds. It now asks once more, and never keeps a lost connection as a mismatch; the log names the error code. A new instance gives `bnx_worker` 30 connections instead of 10. No migration. `docs/v2/UPG_R03_02_Worker_Connections.md`.
 - **The backup workflow template can drill one named backup (BR-BKP-5, BKP-TPL-01).** A manual run takes the optional input `drill_run_id`, and the drill server lets the roles of a restore log in; before, every drill of a job copied from the template failed. The workflow of an existing ops repository does not change by itself: compare it with the template. No migration. `docs/v2/WP11_Backup_Restore.md`.
 - **The group approved in one decision holds only what can be approved (9101; BR-AI-1, BR-IN-4, CLEAN-GROUP-01).** A transfer that the other account's statement does not show now takes its statement out of the group at once, with the reason, together with the other side of any transfer it shares. Before, such a draft could stay in the group and the approval of the whole group was refused. Scanned statements no longer appear in the app's group; they are approved one by one, as before. `docs/v2/CLEAN_GROUP_01_Unpaired_Transfer.md`.
-- Migration 9101. Worker range core 0109, extension 9094–9101.
 - **The decision on a runtime-instructions version is a choice (9102; BR-AI-2, BR-PWA-6, RI-CHOICE-01).** The app offers APPROVE or REJECT to choose from, in Chinese 批准 or 驳回; before, the Owner had to type the word APPROVE. The Gateway refuses any other value. `docs/v2/RI_CHOICE_01_Decision_Field.md`.
-- Migration 9102. Worker range core 0109, extension 9094–9102.
+- Migrations 9095, 9096, 9100, 9101, 9102. Worker range core 0109, extension 9101–9102.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 
