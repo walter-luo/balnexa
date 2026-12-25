@@ -144,6 +144,78 @@
       "description": "Optional note, kept with the decision"
      }
     }
+   },
+   "output": {
+    "type": "object",
+    "additionalProperties": true,
+    "required": [
+     "version",
+     "decision",
+     "state",
+     "active"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "description": "The state of this version after the decision, for example ACTIVE or REJECTED"
+     },
+     "active": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": true,
+      "description": "A runtime-instructions version: version, drive_file_id, drive_revision_id, export_sha256, format, export_format, kind, expires_on, ends_at, expired; null when none",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "drive_file_id": {
+        "type": "string"
+       },
+       "drive_revision_id": {
+        "type": "string"
+       },
+       "export_sha256": {
+        "type": "string"
+       },
+       "format": {
+        "type": "string"
+       },
+       "export_format": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "expires_on": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ends_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
    }
   },
   "cmd_draft_create_transaction": {

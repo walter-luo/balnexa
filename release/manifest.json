@@ -646,7 +646,7 @@
   {
    "file": "9102_v2_decide_instructions_choice.sql",
    "min_worker_release": "V2.0-R03",
-   "sha256": "158e894bde19494fd8323ad3e93a9db353db0faadb440b5bb03c4aedae01a2fa",
+   "sha256": "e9ee566c3c1d53faf59159b24f343098c76be33eb650d18605aa52f1f3ca5f11",
    "version": "9102"
   }
  ],
