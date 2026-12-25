@@ -774,7 +774,7 @@ def t_cmd_opening(server, ev):
     H.expense(H.owner, "10.00", date="2026-01-15")
     expect_err(H.cmd, "ANCHOR_WOULD_EXCLUDE_POSTINGS", H.owner, "set_opening", account_currency_id=H.cad["account_currency_id"],
                anchor_date="2026-02-01", amount="900.00")
-    expect_err(H.cmd, "FORBIDDEN_ROLE", H.member, "set_opening", account_currency_id=H.cad["account_currency_id"],
+    expect_err(H.cmd, "FORBIDDEN_ROLE", H.viewer, "set_opening", account_currency_id=H.cad["account_currency_id"],
                anchor_date="2025-12-01", amount="900.00")
     r = H.cmd(H.owner, "set_opening", account_currency_id=H.cad["account_currency_id"], anchor_date="2025-12-01", amount="900.00")
     b = H.balance(H.owner, as_of="2026-01-31")
