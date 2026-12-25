@@ -110,6 +110,10 @@ Tools: `deploy/upgrade_release.py` (9089), `deploy/clean_start.py` (9088), `tool
    (`pwa.record_owner_authorization`, field `release`); it is valid on this instance only and is consumed by
    `bnx.release_upgrade_begin`. The later upgrade is one transaction as well (section 8): a failure leaves nothing behind and
    does not use the authorization.
+5. From migration 9096 on, the result has a field `statistics`: the planner statistics are refreshed after the upgrade is
+   committed. `REFRESHED` is the normal answer. `FAILED: ...` does not undo the upgrade and does not change data; run the same
+   command again (it answers `UP_TO_DATE` and refreshes again). Without the refresh the app can be slow
+   (`Balance_Performance.md`).
 
 ## 4. Post-upgrade checks (all must hold; any failure starts section 5)
 

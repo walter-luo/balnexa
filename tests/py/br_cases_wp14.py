@@ -958,7 +958,7 @@ def life_upgrade_tool(server, fx, exp):
                                                      "to_regclass('bnx.owner_authorization') is null from bnx.schema_migrations").fetchone()
         rc, r = _tool(server, db, *good)
         after = W13.ledger_state(H)
-        act["first_upgrade"] = _r((rc, r), "result", "from", "to", "auth_source", "atomic")
+        act["first_upgrade"] = _r((rc, r), "result", "from", "to", "auth_source", "atomic", "statistics")
         act["ledger_unchanged"] = (before["fingerprint"], before["ledger_version"]) == (after["fingerprint"], after["ledger_version"])
         act["chain"] = W13.verify(server, db)["verdict"]
         with H.definer() as cx:
@@ -1143,7 +1143,7 @@ def life_upgrade_tool(server, fx, exp):
                 "interrupted.after_record": [1, "FAILED", "after_record", True, P],
                 "interrupted.before_commit": [1, "FAILED", "before_commit", True, P],
                 "state_after_refusals": [P, True, True],
-                "first_upgrade": [0, "UPGRADED", P, head, "RELEASE_CANDIDATE", True],
+                "first_upgrade": [0, "UPGRADED", P, head, "RELEASE_CANDIDATE", True, "REFRESHED"],
                 "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
                 "rerun_changed_nothing": True, "first_again": "FIRST_UPGRADE_RECORDED", "unrecorded": "FIRST_UPGRADE_UNRECORDED",
                 "next.unsigned": "SIGNED_AUTHORIZATION_REQUIRED", "next.signed_by_another_key": "SIGNED_AUTHORIZATION_INVALID",
@@ -1322,7 +1322,7 @@ def life_upgrade_fresh_install(server, fx, exp):
             with psycopg.connect(h.dsn(server, "postgres", "postgres"), autocommit=True) as cx:
                 cx.execute(f'drop database if exists "{copy}" with (force)')
         x = _tool(server, H.db, *go)
-        act["upgrade"] = _r(x, "result", "from", "to", "auth_source")
+        act["upgrade"] = _r(x, "result", "from", "to", "auth_source", "statistics")
         act["applied"] = x[1].get("applied") if isinstance(x[1], dict) else x[1]
         after = W13.ledger_state(H)
         act["ledger_unchanged"] = (before["fingerprint"], before["ledger_version"]) == (after["fingerprint"], after["ledger_version"])
@@ -1363,7 +1363,7 @@ def life_upgrade_fresh_install(server, fx, exp):
                 "state_after_refusals": [base, 0], "last_migration_fails": [1, "FAILED", True, base, []], "state_after_failure": [base, 0],
                 "same_instance_copy": [0, "UPGRADED", base, head],
                 "installation": {k: True for k in ("origin", "instance_uid", "schema_head", "inventory_sha256", "created_at", "newest_migration_at")},
-                "upgrade": [0, "UPGRADED", base, head, "APP"],
+                "upgrade": [0, "UPGRADED", base, head, "APP", "REFRESHED"],
                 "applied": [x[:4] for x in W12B.committed_after(base)], "ledger_unchanged": True, "chain": "INTACT", "rerun": "UP_TO_DATE",
                 "runs": [[rel, "APP", "COMPLETED", base, head]], "restored_as_new": "FIRST_UPGRADE_UNRECORDED",
                 "migrated_without_tool": "FIRST_UPGRADE_UNRECORDED"}

@@ -820,6 +820,8 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_transaction_taxpayer", "bnx.rpt_rp16_income_v2",
     # 9094 BR-TAX-2: income by the name on the slip
     "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.ai_tax_all", "bnx.snapshot_reasons_for", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
+    # 9096: planner statistics after migrations and restores
+    "bnx.refresh_statistics",
 }
 
 

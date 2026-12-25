@@ -11,6 +11,9 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - Migration 9095. Worker range core 0109, extension 9094–9095.
 - **A ledger with account last fours can be restored (9100; BR-BKP-3, RESTORE-REF-01).** A restore stopped with `LOAD_FAILED` when an account had last four characters or a managed reference. Backups taken before this change restore as well. A restored database gets fresh planner statistics. `docs/v2/RESTORE_REF_01_Account_Reference.md`.
 - Migration 9100. Worker range core 0109, extension 9094–9100.
+- **The app answers in time on a growing ledger (9096; BR-RPT-1, BR-RPT-4).** Each balance re-read the whole ledger, and the net worth trend (RP-02) called a function for every ledger line, period and currency. Both now read only the lines they need. Every figure is the same as before. `docs/v2/Balance_Performance.md`.
+- **Planner statistics (9096; BR-OPS-4).** The migration runner and `deploy/upgrade_release.py` refresh the database's statistics after the migrations; small tables are analyzed automatically from then on. A failure there is reported and never undoes an upgrade.
+- Migration 9096. Worker range core 0109, extension 9094–9096.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.35"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -101,6 +101,8 @@ ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer si
                                             # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
                                             #       names only somebody else; several forms of a person that may overlap leave the
                                             #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
+                                            # 1.35: balances of every account by date and by step, with confirmed posting
+                                            #       dates, corrections, batches and a revised opening (AT-BR-S41)
 ZERO = Decimal("0")
 
 
@@ -301,6 +303,8 @@ def expected(fixture):
         return {"international": international(fixture)}
     if "tax_tags" in fixture:
         return {"tax_tags": tax_tags(fixture)}
+    if "balance_history" in fixture:
+        return {"balance_history": balance_history(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -3731,6 +3735,53 @@ def tax_tags(fixture):
     saved = {x["name"]: x["reasons"] for x in T["saved_reports"]}
     return {"checkpoints": cps, "saved_reports": saved, "default_tags": T["default_tags"], "tags": T["tags"]}
 
+
+# ------------------------------------------------------------------------------------------ balances by date and version (AT-BR-S41)
+def balance_history(fixture):
+    """{step: {account: {date: amount or status}}}: the balance of every account at every date as it was known after each step.
+    An entry counts from the step that made it visible (a batch: its activation; a voided batch never), on the posting date
+    known at that step: the newest confirmation, else the date it was posted with. A correction adds a reversal on the date the
+    original had then, and the replacement on its own date. A revised opening replaces the one before it. Ledger sign: an amount
+    owed on a card is negative."""
+    T = fixture["balance_history"]
+    entry, seen, dates, anchors, pending = {}, set(), {}, {}, {}
+    out = {}
+
+    def add(name, date, lines):
+        entry[name] = {a: Decimal(x) for a, x in lines.items()}
+        dates[name] = date
+    for s in T["timeline"]:
+        t = s["type"]
+        if t == "opening":
+            anchors[s["account"]] = (s["date"], Decimal(s["amount"]))
+        elif t == "post":
+            add(s["name"], s["date"], s["lines"])
+            seen.add(s["name"])
+        elif t == "confirm":
+            dates[s["name"]] = s["date"]
+        elif t == "correct":
+            add(s["reversal"], dates[s["name"]], {a: -x for a, x in entry[s["name"]].items()})
+            add(s["replacement"], s["date"], s["lines"])
+            seen |= {s["reversal"], s["replacement"]}
+        elif t == "batch":
+            pending[s["batch"]] = [j["name"] for j in s["journals"]]
+            for j in s["journals"]:
+                add(j["name"], j["date"], j["lines"])
+        elif t == "batch_end":
+            if s["event"] == "activated":
+                seen |= set(pending[s["batch"]])
+        else:
+            raise ValueError(t)
+        view = {}
+        for a in fixture["accounts"]:
+            if a not in anchors:
+                view[a] = {d: "NO_OPENING" for d in T["dates"]}
+                continue
+            d0, x0 = anchors[a]
+            view[a] = {d: "BEFORE_OPENING" if d < d0 else
+                       _m(x0 + sum((entry[n].get(a, ZERO) for n in seen if dates[n] <= d), ZERO)) for d in T["dates"]}
+        out[s["id"]] = view
+    return out
 
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
