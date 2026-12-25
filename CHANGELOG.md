@@ -14,6 +14,7 @@ The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16
 - **The app answers in time on a growing ledger (9096; BR-RPT-1, BR-RPT-4).** Each balance re-read the whole ledger, and the net worth trend (RP-02) called a function for every ledger line, period and currency. Both now read only the lines they need. Every figure is the same as before. `docs/v2/Balance_Performance.md`.
 - **Planner statistics (9096; BR-OPS-4).** The migration runner and `deploy/upgrade_release.py` refresh the database's statistics after the migrations; small tables are analyzed automatically from then on. A failure there is reported and never undoes an upgrade.
 - Migration 9096. Worker range core 0109, extension 9094–9096.
+- **Parallel calls no longer answer 503 for a minute (UPG-R03-02).** When the Worker could not get a database connection for its start check, it refused every request for 60 seconds. It now asks once more, and never keeps a lost connection as a mismatch; the log names the error code. A new instance gives `bnx_worker` 30 connections instead of 10. No migration. `docs/v2/UPG_R03_02_Worker_Connections.md`.
 
 ## V2.0-R03 — release candidate; not tagged, not deployed
 

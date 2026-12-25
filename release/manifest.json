@@ -1118,7 +1118,7 @@
    },
    {
     "path": "apps/worker/src/binding.js",
-    "sha256": "4a37d0b6afe3a8606ae3dc286e98358b692be4e79f2b1bc96096b589227025ba"
+    "sha256": "5078a5693e4b007d6fe0492520bedbdef0e07c1a2e15cf752f1707efc9d6d2ef"
    },
    {
     "path": "apps/worker/src/card.js",
@@ -1154,7 +1154,7 @@
    },
    {
     "path": "apps/worker/src/index.js",
-    "sha256": "5f7ee45d22522704833a301bc19dd1f7dca42993a4d6a72c7cd65fe5c3fc33b9"
+    "sha256": "7713bea5a1c8c8aa85b736aea6cc3c9fac429a90bde3549056f483488889d4d1"
    },
    {
     "path": "apps/worker/src/jwt.js",
@@ -1194,7 +1194,7 @@
    },
    {
     "path": "db/bootstrap/B001_bootstrap.sql",
-    "sha256": "9d3654378cc92a96719e91b0a704bc55459c49857a014a8e67aab2e8ac70c7dd"
+    "sha256": "a10e43635b080d888985ee17a5319ac99578badec5790442f8f0f8af3d45bc5c"
    },
    {
     "path": "db/bootstrap/B002_bootstrap_s4.sql",
