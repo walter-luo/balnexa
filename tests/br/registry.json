@@ -1194,6 +1194,24 @@
     "tagged_spending",
     "upgrade_9089"
    ]
+  },
+  {
+   "id": "AT-BR-S40",
+   "title": "An old backup that is gone or cannot be moved to the trash: found by file id or name, one notice per backup (CR-11)",
+   "br": [
+    "BR-BKP-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-11",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "mutation",
+    "trash_lookup",
+    "trash_notice",
+    "upgrade_9094"
+   ]
   }
  ]
 }

@@ -5,6 +5,9 @@ fixtures with a local Drive and Neon double. Plan rows: "WP11 | Backup and resto
 is activated: no workflow runs, no Drive, Neon or GitHub credential exists, and no paid service is used. The system is
 single-user (D2, D2a): no member feature is added.
 
+The Google account of the vault, and the correction of the repeated `BACKUP_TRASH_FAILED` notice (9095):
+`WP11_Backup_Drive_Account.md`.
+
 | Part | Requirement | Acceptance |
 |---|---|---|
 | latest-only regime, Neon modes | BR-BKP-1 | AT-BR-S30 `native_only`, `managed` |

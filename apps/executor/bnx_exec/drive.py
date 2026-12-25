@@ -17,6 +17,7 @@ Base URLs come from the configuration so that tests run against a local double (
 """
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -31,6 +32,7 @@ GOOGLE_EXPORTS = {"application/vnd.google-apps.document": ("text/plain", ".txt")
                   "application/vnd.google-apps.spreadsheet": ("text/csv", ".csv"),
                   "application/vnd.google-apps.presentation": ("text/plain", ".txt")}
 FOLDER = "application/vnd.google-apps.folder"
+UPLOAD_TIME = re.compile(r"[0-9]{10,20}")
 
 
 class DriveError(Exception):
@@ -248,11 +250,32 @@ class DriveStore:
         ok = not link and not others and len(owners) == 1
         return {"ok": ok, "owner_only": not others and len(owners) == 1, "link_sharing": link, "permissions": len({p.get("id") for p in perms})}
 
+    def _gone(self, name):
+        """ObjectMissing only when the vault folder itself is visible: a folder this account cannot see proves nothing"""
+        from .store import ObjectMissing
+        if self.c.get(self.folder).get("trashed"):
+            raise DriveError(404, "VAULT_FOLDER_TRASHED")
+        raise ObjectMissing(name)
+
     def trash(self, name, generation=None):
-        f = self.c.get(generation) if generation else self._find(name)
-        if not f or f.get("name") != name:
-            from .store import ObjectMissing
-            raise ObjectMissing(name)
+        """the object to the Drive trash. A generation is a Drive file id, or the upload time an AI-run backup recorded
+        (airun; digits only), which Drive does not know: that object is found by its name. ObjectMissing: the vault folder is
+        visible and holds no such object. Everything else that prevents the move raises DriveError."""
+        f, by_id = None, bool(generation) and not UPLOAD_TIME.fullmatch(str(generation))
+        if by_id:
+            try:
+                f = self.c.get(generation)
+            except DriveError as e:
+                if e.status != 404:
+                    raise
+        if f is None:
+            f = self._find(name)
+            if f is None:
+                self._gone(name)
+            if by_id:                                       # another file under the same name is not the recorded object
+                raise DriveError(409, "GENERATION_CHANGED")
+        if f.get("name") != name:
+            self._gone(name)
         if f.get("trashed"):
             return {"trashed": True, "generation": f["id"], "already": True}
         self.c.trash(f["id"])
