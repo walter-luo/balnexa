@@ -259,17 +259,28 @@ function aiSheet() {
 // a recurring payment that is due within three days, as a row of the page above the bottom bar (nothing lies over the text). "Do not
 // remind again" is kept on this device; it changes nothing in the ledger and does not say that something was paid
 const quiet = () => { try { return JSON.parse(keep('quiet') || '[]'); } catch { return []; } };
-export const billKey = (x) => `${x.series_id}|${x.due_date}`;
+export const billKey = (x) => `${x.series_id || x.loan_id}|${x.due_date}`;
 export const isQuiet = (x) => quiet().includes(billKey(x));
 export function setQuiet(x, on) { keep('quiet', JSON.stringify([...quiet().filter((k) => k !== billKey(x)), ...(on ? [billKey(x)] : [])].slice(-200))); reminder(); }
+// what the loans add to the list (q_upcoming.loan_items; an answer kept from an older release has none): the next payment, the end of a
+// term, and one line for each loan with due dates that have no recorded payment, however many there are
+export function loanDues(r) {
+  const l = (r && r.loan_items) || [], open = {};
+  for (const x of l) if (x.kind === 'PAYMENT_NOT_RECORDED') (open[x.loan_id] = open[x.loan_id] || []).push(x);
+  return [...Object.values(open).map((o) => ({ ...o[0], n: o.length, expected_amount: o.length === 1 ? o[0].expected_amount : null })), ...l.filter((x) => x.kind !== 'PAYMENT_NOT_RECORDED')];
+}
+// the number at "Bills": what asks for something; the end of a term is information
+export const countDues = (r) => { S.up = r; S.count.bills = [...r.items, ...loanDues(r).filter((x) => x.kind !== 'TERM_END')].filter((x) => !isQuiet(x)).length; nav(); };
 export const daysTo = (d) => Math.round((Date.parse(d) - Date.parse(today())) / 864e5);
 export function reminder() {
-  const el = document.getElementById('note'), x = S.me && S.up && S.up.items.find((y) => daysTo(y.due_date) <= 3 && !isQuiet(y) && !(S.later || []).includes(billKey(y)));
+  // a loan payment is announced before its day; a past one without a record may well be paid, so it waits on Home and Bills instead
+  const all = S.me && S.up ? [...S.up.items, ...loanDues(S.up).filter((y) => y.kind === 'PAYMENT_DUE')].sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0)) : [];
+  const el = document.getElementById('note'), x = all.find((y) => daysTo(y.due_date) <= 3 && !isQuiet(y) && !(S.later || []).includes(billKey(y)));
   el.hidden = !x;
   if (!x) return el.replaceChildren();
   const n = daysTo(x.due_date);
   return el.replaceChildren(icon('bell'), h('span', {}, h('b', {}, t(n < 0 ? 'bills.overdue' : n === 0 ? 'bills.today' : 'bills.in_days', { n: Math.abs(n) })),
-    h('small', {}, dat(x.payee), ` ${x.due_date} `, `${x.expected_amount} ${x.currency}`)),
+    h('small', {}, dat(x.payee || x.account_label), ` ${x.due_date} `, `${x.expected_amount} ${x.currency}`)),
     h('button', { type: 'button', id: 'note-quiet', onclick: () => { setQuiet(x, true); if (routeName() === 'bills') S.render(); } }, t('bills.quiet')),
     h('button', { type: 'button', class: 'x', 'aria-label': t('bills.later'), onclick: () => { S.later = [...(S.later || []), billKey(x)]; reminder(); } }, '×'));
 }

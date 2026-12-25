@@ -124,6 +124,53 @@ test('AT-BR-S51 PWA property: a value, a cost, a transaction and a new property 
   assert.deepEqual(p.errors, []);
 });
 
+test('AT-BR-S50 PWA home: Home and Bills name the next loan payment, the due dates without a record and the end of a term, and the net worth at current values', async () => {
+  // a loan whose next payment is in two days and whose term ends in sixty, whatever the day of the test is
+  const day = (n) => new Date(Date.parse(H0) + n * 864e5).toISOString().slice(0, 10), H0 = (await S.q(owner, 'upcoming', { lang: 'en' })).household_today;
+  const a = await S.cmd(owner, 'create_account', { kind: 'loan_payable', label: 'Van loan', currencies: ['CAD'], ...(S.info.institution_id ? { institution_id: S.info.institution_id } : {}) }), ac = a.account_currencies[0].account_currency_id;
+  await S.cmd(owner, 'set_opening', { account_currency_id: ac, anchor_date: day(-12), amount: '-9000.00' });
+  const lender = (await S.cmd(owner, 'create_party', { kind: 'organization', display_name: 'Synthetic Motors' })).party_id;
+  const id = (await S.cmd(owner, 'declare_loan', { currency: 'CAD', principal: '9000.00', start: day(-12), lender_party_id: lender, borrower_party_id: I.me, payable_account_currency_id: ac, evidence_ref: { note: 'made-up contract' } })).loan_id;
+  await S.cmd(owner, 'record_loan_contract', { loan_id: id, interest_category_id: I.interest, effective_from: day(-12), method: 'level_payment', compounding: 'monthly', frequency: 'biweekly', principal: '9000.00',
+    amortization_months: 36, term_end: day(60), rates: [{ from: day(-12), annual_rate: '0.069' }] });
+  const li = (await S.q(owner, 'upcoming', { lang: 'en' })).loan_items, of = (l, k) => li.filter((x) => x.loan_id === l && x.kind === k), next = of(id, 'PAYMENT_DUE')[0], miss = of(I.flatmLoan, 'PAYMENT_NOT_RECORDED');
+  assert.deepEqual([next.due_date, of(id, 'TERM_END').length], [day(2), 1]); assert.ok(miss.length > 1, 'several due dates of one loan have no record');
+  const p = await page(owner), at = (l, k) => `#home-upcoming li[data-loan="${l}"][data-kind="${k}"]`;
+  await open(p, 'home'); await p.waitForSelector('#home-upcoming'); await p.waitForSelector('#home-valued');
+  assert.match(await text(p, at(id, 'PAYMENT_DUE')), new RegExp(`^Van loan ${next.due_date} Loan payment Due in 2 day.* ${group(next.expected_amount).replace('.', '\\.')} CAD$`));
+  assert.match(await text(p, at(id, 'TERM_END')), /Loan contract ends Due in 60 day/);
+  // one line for all of them, without an amount: they may be paid, so nothing calls them overdue
+  assert.equal(await p.locator(at(I.flatmLoan, 'PAYMENT_NOT_RECORDED')).count(), 1);
+  assert.equal(await text(p, at(I.flatmLoan, 'PAYMENT_NOT_RECORDED')), `Lakeside mortgage ${miss[0].due_date} ${miss.length} payment(s) not recorded`);
+  // the reminder: the payment in two days, with its loan
+  assert.match(await text(p, '#note'), /Due in 2 day.*Van loan/);
+  // the figures of RP-01: book value first, the current values beside it
+  const T = (await S.q(owner, 'report', { report_code: 'RP-01', as_of: H0, lang: 'en' })).totals.CAD;
+  assert.notEqual(T.net_at_valuation, T.known_net);
+  assert.equal(await text(p, '#home-networth b'), `${group(T.known_net)} CAD`); assert.equal(await text(p, '#home-valued'), `Net worth at current values ${group(T.net_at_valuation)} CAD`);
+  // Bills: the same loans in a table of their own; "do not remind again" and back; the row leads to the loan
+  await open(p, 'bills'); await p.waitForSelector('#bills-loans');
+  const all = new Set(li.filter((x) => x.kind === 'PAYMENT_NOT_RECORDED').map((x) => x.loan_id)).size + li.filter((x) => x.kind !== 'PAYMENT_NOT_RECORDED').length;
+  assert.equal(await p.locator('#bills-loans tbody tr').count(), all);
+  assert.equal(await text(p, '#bills-missing b'), String(li.filter((x) => x.kind === 'PAYMENT_NOT_RECORDED').length));
+  const open_ = new Set(li.filter((x) => x.kind === 'PAYMENT_NOT_RECORDED').map((x) => x.loan_id)).size + li.filter((x) => x.kind === 'PAYMENT_DUE').length;
+  assert.equal(await text(p, '#bills-count b'), String(open_)); assert.equal(await text(p, '#side a[href="#/bills"] .n'), String(open_), 'the menu shows the same number');
+  const van = () => p.locator('#bills-loans tbody tr', { hasText: 'Loan payment' }).filter({ hasText: 'Van loan' });
+  await van().locator('td:last-child button', { hasText: 'Do not remind again' }).click(); await p.waitForFunction(() => document.querySelector('#note').hidden);
+  await van().locator('td:last-child button', { hasText: /^Remind again$/ }).click(); await p.waitForFunction(() => !document.querySelector('#note').hidden);
+  await van().locator('a').click(); await p.waitForFunction((x) => location.hash === `#/loan/${x}`, id);
+  await p.waitForSelector('#next-total');
+  // an answer kept from an older release has no loans; a value that is missing leaves the second figure out; both are no error
+  await p.route('**/queries/upcoming*', async (rt) => { const r = await rt.fetch(), b = await r.json(); delete (b.result || b).loan_items; await rt.fulfill({ response: r, json: b }); });
+  await p.route('**/queries/report*', async (rt) => { const r = await rt.fetch(), b = await r.json(), c = (b.result || b).totals?.CAD; if (c && 'net_at_valuation' in c) c.net_at_valuation = c.market_adjustment = null; await rt.fulfill({ response: r, json: b }); });
+  await open(p, 'home'); await p.waitForSelector('#home-networth'); await p.waitForSelector('#home-upcoming-none');
+  assert.equal(await p.locator('#home-valued, #home-upcoming').count(), 0);
+  assert.deepEqual(p.errors, []);
+  const v = await page(viewer); await open(v, 'home');
+  assert.equal(await v.locator('#home-valued, #home-upcoming').count(), 0, 'without a grant there is no loan and no figure');
+  assert.deepEqual(v.errors, []);
+});
+
 test('AT-BR-S50 PWA payment: the next payment is prepared, waits for approval on the confirmation page, and is recorded only then', async () => {
   const p = await page(owner), x = (await loans())['Lakeside mortgage'], due = x.loan.not_recorded[0];
   await open(p, `loan/${I.flatmLoan}`);
@@ -220,7 +267,7 @@ test('AT-BR-S51 PWA rights: a member without a grant sees no property, no loan a
 
 test('AT-BR-S51 PWA screens: every property and loan screen with every form open, in both languages at 360, 390 and 1360 px and 200 % text: one language, no overflow, 44 px targets, axe clean', async () => {
   const axe = fs.readFileSync(path.join(ROOT, 'tests/pwa/node_modules/axe-core/axe.min.js'), 'utf8'), found = {};
-  const routes = { overview: 'property', house: `property/${I.houseId}`, flat: `property/${I.flatId}`, 'new': `property/new?ac=${I.chq.account_currency_id}`, mortgage: `loan/${I.mortLoan}`, line: `loan/${I.helocLoan}`,
+  const routes = { home: 'home', bills: 'bills', overview: 'property', house: `property/${I.houseId}`, flat: `property/${I.flatId}`, 'new': `property/new?ac=${I.chq.account_currency_id}`, mortgage: `loan/${I.mortLoan}`, line: `loan/${I.helocLoan}`,
     old: `loan/${I.old.account_currency_id}`, lent: `loan/${I.lent.account_currency_id}`, calculator: `calculator?loan=${I.mortLoan}` };
   const check = (l) => {
     const W = document.documentElement.clientWidth, out = [], pg = document.getElementById('page'), CJK = /[\u3400-\u9fff]/;

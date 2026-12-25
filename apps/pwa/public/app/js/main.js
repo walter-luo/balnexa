@@ -14,7 +14,7 @@ import * as fields from './fields.js';
 import { icon, taskIcon, itemIcon } from './icons.js';
 import { RP, isMoney, factKeys, groupOf, ordered, titleKey, TECH } from './reports.js';
 import { S, t, dat, holdStr, holdText, tn, lng, today, main, body, offlineNow, q, read, again, go, goFrom, status, errText, fail, ask, SIZES, TS, textSize, STYLES, styleOf, AI, aiHost, mayAi,
-  taskLinks, entry, ROUTES, DEDICATED, nav, isQuiet, monthRange, screen } from './shell.js';
+  taskLinks, entry, ROUTES, DEDICATED, nav, countDues, monthRange, screen } from './shell.js';
 import { ledger, catName, catOptions, money, amountText, lineCat, totals, facts, table, txTable, signedFig, figCur, kindName } from './parts.js';
 import * as screens from './screens.js';
 import { numberReview } from './number.js';
@@ -1568,7 +1568,7 @@ async function boot() {
   S.booted = true;
   render();
   // the reminder of a payment that is due (shell.js) on whichever screen the app was opened
-  if (S.me && entry('bnx.q_upcoming')) q('upcoming', { lang: lng() }).then((r) => { S.up = r; S.count.bills = r.items.filter((x) => !isQuiet(x)).length; nav(); }, () => {});
+  if (S.me && entry('bnx.q_upcoming')) q('upcoming', { lang: lng() }).then(countDues, () => {});
 }
 S.boot = boot; S.render = render;
 

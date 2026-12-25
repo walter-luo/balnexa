@@ -32,7 +32,7 @@ made first and approved the same day. No migration: every figure comes from quer
 
 | Entry | Holds |
 |---|---|
-| Home | net worth, assets, liabilities, income and spending; what waits; accounts; latest transactions; what is due; spending by category; credit cards; statement coverage |
+| Home | net worth, net worth at current values, assets, liabilities, income and spending; what waits; accounts; latest transactions; what is due; spending by category; credit cards; statement coverage |
 | Accounts | every account by kind with holders, latest transaction, number of transactions, state of the statements and balance. One account: identity, statements with their checks, balances seen, transactions with the running balance |
 | Transactions | the period by day, with filters by kind, account and words; a calendar |
 | New entry, Review | as before |
@@ -62,6 +62,14 @@ made first and approved the same day. No migration: every figure comes from quer
 Home is drawn part by part. A slow part says that it is loading and does not hold the others; a part that failed says so and can be read again
 alone. A screen sends at most four readings at a time. An answer for a screen that was left is dropped, and readings of a screen that was left do not
 hold back the screen that is open (`live` in `js/shell.js`).
+
+## Loans and current values on Home
+
+- `q_upcoming.loan_items` adds three kinds of line to "Coming due" on Home and a table of its own on Bills: the next payment, due dates without a recorded payment, and the end of a term. Each leads to the loan.
+- The due dates of one loan without a record are one line with their number and no amount. They may be paid, so the app never calls them overdue and the reminder bar does not announce them.
+- The reminder bar announces a loan payment three days before its day. "Do not remind again" works as for a bill, on this device only.
+- "Recurring charges due in 30 days" on Bills adds up recurring charges only. A mortgage payment can also be a recurring charge of the paying account, and the two must not be added.
+- "Net worth at current values" is `net_at_valuation` of RP-01: book value plus the difference of investments and confirmed property values. It is shown for a currency only when it differs from the book value and no value is missing.
 
 ## Code
 

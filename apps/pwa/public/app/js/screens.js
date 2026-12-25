@@ -9,7 +9,7 @@ import { h, codeNode, renderTable } from './render.js';
 import { icon } from './icons.js';
 import { RP } from './reports.js';
 import { S, t, q, read, dat, tn, lng, today, entry, taskLinks, go, fail, screen, setKeys, period, yearFlow, mainCur, monthRange, nav, reminder,
-  isQuiet, setQuiet, daysTo, errText, again } from './shell.js';
+  isQuiet, setQuiet, loanDues, countDues, daysTo, errText, again } from './shell.js';
 import { numbers, numberLine } from './number.js';
 import { ledger, addUp, minus, kindName, movesOf, balances, totals, totalsOf, rep, fig, figCur, each, link, sec, part, empty, facts, tag, row, table, bars, line, persons, holderText,
   accountTable, txTable, covers, coverOf, coverGrid, txOf } from './parts.js';
@@ -32,6 +32,8 @@ const spendBars = (r, n, id) => {
   const all = rows.reduce((s, x) => s + Number(x.total), 0);
   return rows.length ? bars(rows.slice(0, n).map((x) => [dat(x.category), x.total, cur, n > 8 ? pct(x.total, all) : undefined]), id) : empty(t('home.nothing'));
 };
+
+const valued = (x) => x.net_at_valuation !== null && x.net_at_valuation !== undefined && Number(x.market_adjustment) !== 0;
 
 // ------------------------------------------------------------------------------------------------------------------- Home
 export function home() {
@@ -61,8 +63,9 @@ export function home() {
       return rows.length ? txTable([...rows].reverse().slice(0, 8), L, { id: 'home-latest' }) : empty(t('activity.none'));
     }, { more: link('activity', t('home.all_activity')) }) : '',
   ], [
-    entry('bnx.q_upcoming') ? part('bell', t('home.upcoming'), () => q('upcoming', { lang: lng() }), (r) => { S.up = r; S.count.bills = r.items.filter((x) => !isQuiet(x)).length; nav();
-      return [r.items.length ? h('ul', { id: 'home-upcoming' }, r.items.slice(0, 6).map((x) => h('li', { 'data-series': x.series_id, 'data-due': x.due_date }, billRow(x))))
+    entry('bnx.q_upcoming') ? part('bell', t('home.upcoming'), () => q('upcoming', { lang: lng() }), (r) => { countDues(r);
+      const l = [...r.items.slice(0, 6), ...loanDues(r)].sort((x, y) => (x.due_date < y.due_date ? -1 : x.due_date > y.due_date ? 1 : 0));
+      return [l.length ? h('ul', { id: 'home-upcoming' }, l.map((x) => (x.loan_id ? h('li', { 'data-loan': x.loan_id, 'data-kind': x.kind, 'data-due': x.due_date }, loanRow(x)) : h('li', { 'data-series': x.series_id, 'data-due': x.due_date }, billRow(x)))))
         : h('p', { class: 'empty', id: 'home-upcoming-none' }, t('home.upcoming.none')), h('p', { class: 'hint' }, t('home.upcoming.note'))]; }, { more: link('bills', t('shell.more')) }) : '',
     entry('bnx.q_report') ? part('expense', t('home.top_spend'), () => rep('RP-07', { date_from: P.from, date_to: P.to }), (r) => spendBars(r, 6, 'home-top'), { id: 'tile-spend', more: link(rp('RP-07', { date_from: P.from, date_to: P.to }), t('shell.more')) }) : '',
     entry('bnx.q_report') ? part('credit_card', t('home.cards'), () => rep('RP-09', { date_from: P.from, date_to: P.to, as_of: P.to }), (r) => (r.rows.length ? r.rows.map((x) => row(`account/${x.account_currency_id}`, 'credit_card', dat(x.account_label),
@@ -75,6 +78,8 @@ export function home() {
   // the key figures: net worth on the last day of the period, income and spending in it; each currency for itself
   const got = {}, put = () => setKeys([
     got.nw && [t('home.networth', { date: P.to }), perCur(each(got.nw, 'known_net')), '', 'home-networth'],
+    // investments and property at their latest confirmed value (RP-01): only where that changes the figure, never when a value is missing
+    got.nw && Object.values(got.nw).some(valued) && [t('home.networth.valued'), perCur(each(got.nw, 'net_at_valuation').filter(([c]) => valued(got.nw[c]))), '', 'home-valued'],
     got.nw && [t('home.assets'), perCur(each(got.nw, 'assets'))], got.nw && [t('home.liabilities'), perCur(each(got.nw, 'liabilities')), 'neg'],
     got.fl && [t('add.income'), perCur(each(got.fl, 'income')), 'pos'], got.fl && [t('home.spending'), perCur(each(got.fl, 'expense'))]]);
   rep('RP-01', { as_of: P.to }).then((r) => {
@@ -238,15 +243,21 @@ export async function activity(params) {
 // ------------------------------------------------------------------------------------------------------ Bills and due dates
 const dueText = (x) => { const n = daysTo(x.due_date); return tag(n < 0 ? 'bad' : n <= 3 ? 'gold' : 'off', t(n < 0 ? 'bills.overdue' : n === 0 ? 'bills.today' : 'bills.in_days', { n: Math.abs(n) })); };
 const billRow = (x) => row('bills', 'calendar', dat(x.payee), [`${x.due_date} `, dat(x.account_label), ' ', dueText(x)], figCur(x.expected_amount, x.currency));
+// a loan in the list: what is due, the due dates nobody recorded (they may be paid, so never "overdue"), or the end of its term
+const loanWhat = (x) => (x.kind === 'PAYMENT_NOT_RECORDED' ? tag('bad', t('property.missing', { n: x.n })) : x.kind === 'TERM_END' ? [t('home.loan.term_end'), ' ', dueText(x)] : [t('home.loan.payment'), ' ', dueText(x)]);
+const loanHref = (x) => (entry('bnx.q_loans') ? `loan/${x.loan_id}` : null);
+const loanSum = (x) => (x.expected_amount === null ? '' : figCur(x.expected_amount, x.currency));
+const loanRow = (x) => row(loanHref(x), 'loan', dat(x.account_label), [`${x.due_date} `, loanWhat(x)], loanSum(x));
 export async function bills(params) {
   let r;
   try { r = await q('upcoming', { lang: lng() }); } catch (e) { screen('bills.title'); return fail(e); }
-  S.up = r; S.count.bills = r.items.filter((x) => !isQuiet(x)).length; nav();
+  countDues(r);
   const tab = params.get('show') === 'quiet' ? 'quiet' : 'open', L = r.items.filter((x) => isQuiet(x) === (tab === 'quiet'));
+  const loans = loanDues(r), miss = loans.filter((x) => x.kind === 'PAYMENT_NOT_RECORDED').reduce((s, x) => s + x.n, 0);
   const soon = r.items.filter((x) => daysTo(x.due_date) >= 0 && daysTo(x.due_date) <= 30), late = r.items.filter((x) => daysTo(x.due_date) < 0);
   const sums = [...new Set(soon.map((x) => x.currency))].map((c) => [c, addUp(soon.filter((x) => x.currency === c).map((x) => x.expected_amount), c)]);
-  const quiet = (x) => h('button', { type: 'button', class: 'btn', onclick: () => { setQuiet(x, tab === 'open'); again('bills', bills, params); } }, t(tab === 'open' ? 'bills.quiet' : 'bills.again'));
-  screen({ title: 'bills.title', keys: [[t('bills.key.open'), String(r.items.length)], late.length ? [t('bills.key.late'), String(late.length), 'neg'] : null, sums.length ? [t('bills.key.sum'), perCur(sums)] : null] },
+  const quiet = (x) => { const on = !isQuiet(x); return h('button', { type: 'button', class: 'btn', onclick: () => { setQuiet(x, on); again('bills', bills, params); } }, t(on ? 'bills.quiet' : 'bills.again')); };
+  screen({ title: 'bills.title', keys: [[t('bills.key.open'), String(r.items.length + loans.filter((x) => x.kind !== 'TERM_END').length), '', 'bills-count'], late.length ? [t('bills.key.late'), String(late.length), 'neg'] : null, miss ? [t('bills.key.missing'), String(miss), 'neg', 'bills-missing'] : null, sums.length ? [t('bills.key.sum'), perCur(sums)] : null] },
     h('p', { class: 'hint' }, t('home.upcoming.note')),
     h('div', { class: 'tools' }, h('div', { class: 'tabs', role: 'group', 'aria-label': t('bills.title') }, ['open', 'quiet'].map((k) => h('a', { class: 'tab', href: `#/bills?show=${k}`, 'aria-current': tab === k ? 'page' : null }, t(`bills.tab.${k}`))))),
     L.length ? table([
@@ -255,7 +266,12 @@ export async function bills(params) {
       { name: t('add.category'), cls: 'o2', cell: (x) => (x.category ? dat(x.category) : '') }, { name: t('add.account'), cls: 'o1', cell: (x) => dat(x.account_label) },
       { name: t('bills.amount'), cls: 'num', cell: (x) => figCur(x.expected_amount, x.currency) },
       { name: t('bills.reminder'), cls: 'num o1', cell: quiet },
-    ], L, { id: 'bills-open', name: t('bills.title') }) : empty(t(tab === 'open' ? 'home.upcoming.none' : 'bills.quiet.none')),
+    ], L, { id: 'bills-open', name: t('bills.title') }) : empty(t(tab === 'open' ? 'bills.none' : 'bills.quiet.none')),
+    loans.length ? sec('loan', t('bills.loans'), [table([
+      { name: t('bills.due'), cls: 'day', cell: (x) => h('b', {}, x.due_date) },
+      { name: t('bills.loan'), cell: (x) => [loanHref(x) ? link(loanHref(x), dat(x.account_label)) : dat(x.account_label), h('small', {}, loanWhat(x)), x.kind === 'PAYMENT_DUE' ? h('span', { class: 'm1' }, quiet(x)) : ''] },
+      { name: t('bills.amount'), cls: 'num', cell: loanSum }, { name: t('bills.reminder'), cls: 'num o1', cell: (x) => (x.kind === 'PAYMENT_DUE' ? quiet(x) : '') },
+    ], loans, { id: 'bills-loans', name: t('bills.loans') }), h('p', { class: 'hint' }, t('bills.loans.about'))]) : '',
     h('p', { class: 'hint' }, t('bills.quiet.about')),
     entry('bnx.q_recurring_series') && !S.offline ? part('calendar', t('bills.series'), () => read('recurring_series', { status: 'active', lang: lng() }), (x) => (x.series.length ? table([
       { name: t('bills.payee'), cell: (y) => [dat(y.payee), h('small', { class: 'm1' }, dat(y.account_label))] }, { name: t('add.account'), cls: 'o1', cell: (y) => dat(y.account_label) },

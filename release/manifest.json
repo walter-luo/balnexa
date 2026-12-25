@@ -722,7 +722,7 @@
    "version": "9150"
   }
  ],
- "pwa_shell": "bnx-shell-V2.0-R03-45335d0d7c1c",
+ "pwa_shell": "bnx-shell-V2.0-R03-0f21665e755f",
  "sbom": [
   {
    "ecosystem": "npm",
@@ -1110,11 +1110,11 @@
    },
    {
     "path": "apps/pwa/public/app/i18n/en.json",
-    "sha256": "e01790d814ca30b51710473ead93647fbc9eb52df649c41c0de4a007cd1112be"
+    "sha256": "0a07588e4963a16f2fbfa8e997eb71521ebb335edf13db1f5916de01dcc78a48"
    },
    {
     "path": "apps/pwa/public/app/i18n/zh-Hans.json",
-    "sha256": "9c351c0d777dc6b0f9658e749035edd9d0c87eeaa88e9b60fab25f4de56bb998"
+    "sha256": "729f6062acc89c6c43f0bc497f7b84b28fcd9f9d0449e5ec462a5e17cbf313c3"
    },
    {
     "path": "apps/pwa/public/app/icon.svg",
@@ -1230,7 +1230,7 @@
    },
    {
     "path": "apps/pwa/public/app/js/main.js",
-    "sha256": "67765ab4db6a0b2763df9860399bc37fe411beb3d8058f591bc356950227e797"
+    "sha256": "7114051612038fa2e54d3a3e3c4a334bb7fff238ea5e5371bccc959b46a9b496"
    },
    {
     "path": "apps/pwa/public/app/js/modules.js",
@@ -1266,11 +1266,11 @@
    },
    {
     "path": "apps/pwa/public/app/js/screens.js",
-    "sha256": "43f909c1840345ad17d5ac53e6774eada1c514ef76540aa1875b1c8272eb439a"
+    "sha256": "de55a656528e0434cf360e2a091d8ac8a211e57f9bff5af0e02cd7df80dd3887"
    },
    {
     "path": "apps/pwa/public/app/js/shell.js",
-    "sha256": "11a812a2fc0d5044f9816c07f9c6e3019b6b70bdd53ec2455783864007eef0e7"
+    "sha256": "ea583ac12f946d671c1b3d59b82779a743da0af6f1e06052667a281c9f2134f8"
    },
    {
     "path": "apps/pwa/public/app/manifest.webmanifest",
@@ -1286,7 +1286,7 @@
    },
    {
     "path": "apps/pwa/public/app/sw.js",
-    "sha256": "f391e9827bb61de5d6de07647d085e77a522c44bec733f1b5ed2bf42649a794b"
+    "sha256": "8c5e2d65df7dbe1aebcdbe05daad11ed97bc4a20c29bae2c1228a08116c848ef"
    },
    {
     "path": "apps/worker/node/adapter.mjs",
@@ -1451,7 +1451,7 @@
    "spec/sin-detector",
    "tools/s4/release_sign.py"
   ],
-  "sha256": "4c292515628d35395c00cacb981427a70f0dac6d8f907178fffe9854c8bcbf45"
+  "sha256": "d393c73a91cd8cdc08664ba6f4787cf93b778f7463d1d291ce2633ebbf647651"
  },
  "worker": {
   "supports_schema": {
