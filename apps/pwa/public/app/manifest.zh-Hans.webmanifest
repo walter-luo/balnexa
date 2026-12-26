@@ -1,17 +1,43 @@
 {
- "name": "账知家",
- "short_name": "账知家",
+ "name": "Balnexa",
+ "short_name": "Balnexa",
+ "id": "/app/",
  "start_url": "/app/",
  "scope": "/app/",
  "display": "standalone",
  "background_color": "#14201a",
- "theme_color": "#14201a",
+ "theme_color": "#0e1712",
  "icons": [
   {
    "src": "/app/icon.svg",
    "sizes": "any",
    "type": "image/svg+xml",
    "purpose": "any"
+  },
+  {
+   "src": "/app/img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/app/img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/app/img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/app/img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
   }
- ]
+ ],
+ "lang": "zh-Hans"
 }

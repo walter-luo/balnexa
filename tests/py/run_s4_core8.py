@@ -303,9 +303,10 @@ def t_cons(server, ev):
     json.dump(out, open(os.path.join(ev, "AT-R28-CONS.json"), "w"), indent=1)
     check(out["both sides, verified owners"] is True and out["external borrower (one side)"] is False
           and out["payable owned by someone else"] is False, f"{out}")
-    check(trig == ["t_scope_flag_loan", "t_scope_flag_loan_payment_link", "t_scope_flag_loan_term_event"], f"{trig}")
+    check(trig == ["t_scope_flag_loan", "t_scope_flag_loan_contract_event", "t_scope_flag_loan_payment_link", "t_scope_flag_loan_payment_plan",   # 9130: two more
+                   "t_scope_flag_loan_term_event"], f"{trig}")
     return ("household_internal is true only when both sides are household accounts whose recorded ownership names the lender "
-            "and the borrower; false for an external borrower and for a payable account owned by another party; the three "
+            "and the borrower; false for an external borrower and for a payable account owned by another party; the five "
             "loan tables carry their t_scope_flag triggers")
 
 

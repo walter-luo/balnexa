@@ -18,6 +18,11 @@ def world(server, fx):
     db = "bnx_br_" + uuid.uuid4().hex[:8]
     H = C2.active_household(server, db)
     H.br_db = db
+    return populate(H, fx)
+
+
+def populate(H, fx):
+    """the fixture's accounts in an existing household"""
     H.acs, H.cats = {}, {}
     for name, spec in sorted(fx["accounts"].items()):
         r = H.cmd(H.owner, "create_account", kind=spec["kind"], **H.inst(spec["institution"]), label=f"Synthetic {name}",

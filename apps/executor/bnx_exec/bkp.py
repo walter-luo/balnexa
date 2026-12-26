@@ -29,6 +29,7 @@ import shutil
 import tarfile
 
 from . import agecli
+from .drive import DriveError
 from .hashing import file_digests, sha256_file
 
 MANIFEST_FORMAT = "bnx-backup-manifest/1"
@@ -212,8 +213,9 @@ def maint(ctx, order):
             trash.append({"run_id": t["run_id"], "result": "TRASHED"})
         except ObjectMissing:
             trash.append({"run_id": t["run_id"], "result": "TRASHED", "reason": "ABSENT"})     # already gone from the vault
-        except Exception as e:                  # noqa: BLE001 - reported per object; only the type
-            trash.append({"run_id": t["run_id"], "result": "TRASH_FAILED", "reason": type(e).__name__[:60]})
+        except Exception as e:                  # noqa: BLE001 - reported per object: Drive's status and reason, or the type
+            why = f"DRIVE_{e.status}_{e.reason}" if isinstance(e, DriveError) else type(e).__name__
+            trash.append({"run_id": t["run_id"], "result": "TRASH_FAILED", "reason": why[:60]})
     nn, client = order.get("neon") or {}, getattr(ctx, "neon", None)
     ref, keep = nn.get("reference") or {}, nn.get("keep")
     if client is None:

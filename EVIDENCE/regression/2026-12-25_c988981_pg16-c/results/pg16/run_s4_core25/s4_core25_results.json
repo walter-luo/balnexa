@@ -1,0 +1,51 @@
+{
+ "server": "pg16",
+ "seconds": 51.1,
+ "pass": 6,
+ "fail": 0,
+ "skip": 0,
+ "results": [
+  {
+   "id": "AT-STREC-01",
+   "ref": "ISS-016; G1; 9049 (an activated statement plan leaves its statement, a confirmed event, one source row per line and each line's link to its journal; F6 reads the latest statement; idempotent)",
+   "status": "PASS",
+   "detail": "statement 72201d56-b7b6-4b97-9be8-4bd79e166629 with 2 source rows linked to their journals; F6 latest statement 2026-01-31",
+   "seconds": 8.6
+  },
+  {
+   "id": "AT-MATCH-01",
+   "ref": "ISS-014; 9049 V-13 (a statement line names a posted hand entry: the line posts nothing, the hand entry becomes its journal, the balance counts it once)",
+   "status": "PASS",
+   "detail": "matched line posted nothing; the hand entry is its journal; balance 950.00 (counted once)",
+   "seconds": 8.31
+  },
+  {
+   "id": "AT-MATCH-02",
+   "ref": "ISS-014; 9049 (refusals and holds: a matched line with a category, a wrong amount, a date 8 days away, an entry already a statement line's, the same entry on two lines; worker re-check after a correction)",
+   "status": "PASS",
+   "detail": "category refused; amount, date, two lines, already linked held (HOLD:MATCH); corrected entry -> stale at posting",
+   "seconds": 8.72
+  },
+  {
+   "id": "AT-GRANT-01",
+   "ref": "ISS-015; 9049 (a member adds accounts they can see to their own AI connection; the AI then sees them; invisible accounts, revoked connections and AI callers refused)",
+   "status": "PASS",
+   "detail": "cash wallet added (cad already there); AI sees it; invisible, AI caller and revoked refused",
+   "seconds": 7.97
+  },
+  {
+   "id": "AT-GRANT-02",
+   "ref": "9092 (an account-currency whose UUID holds a Luhn-valid 9-digit run can be added to an AI connection: the audit subject names the added accounts under an id key, where the SIN guard's UUID exemption applies)",
+   "status": "PASS",
+   "detail": "account added and seen by the AI; audit subject keys ['added_account_currency_ids', 'connection_id']; a SIN-shaped free value still refused (SIN_CANDIDATE)",
+   "seconds": 8.84
+  },
+  {
+   "id": "AT-ACP-SIN-01",
+   "ref": "F-SIN-3; 9049 (an account proposal whose UUID holds a Luhn-valid 9-digit run is approved: the keys of the account and opening commands it runs carry no digits of the proposal id)",
+   "status": "PASS",
+   "detail": "proposal ffbfbb53-49fc-42df-ade7-b3a186300133 (a SIN candidate under the old key) approved with its opening; both command keys digit-free",
+   "seconds": 8.63
+  }
+ ]
+}

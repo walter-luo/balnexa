@@ -1,6 +1,6 @@
 {
  "format": "bnx-release-signature/1.0",
  "key_id": "a89114cfe751c506",
- "manifest_sha256": "1cf508cff445973b7cbbc5f93abbadff56d05d36a5b89936c265cd4cfabda859",
- "signature": "u1ivu9wuhAk6pDxzu/S7qJIjB6rn1h2tuULP9TQzkgFbb/nZALaceD9LtBA/3LV9l+3oCOR9EXDRKfzcoKdWBA=="
+ "manifest_sha256": "70cdedbce8267c73b99671d10e51fee82da68ccc69f299b482b347c2a4c3c667",
+ "signature": "cR227j/JCaxP34G3S7Mtq8zjbOT8raxcewcReVOiZhVwPMcxNng9Gqqt2vfecBgZ5SL8+279dgGwcvNKCnifDQ=="
 }

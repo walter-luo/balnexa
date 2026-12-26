@@ -305,11 +305,11 @@ class World19:
     categories in both languages, the fixture's events (each journal named), an investment with two prices, a reference
     FX quote, one final statement and one filed tax document."""
 
-    def __init__(self, server, fx):
+    def __init__(self, server, fx, H=None):
         import run_s4_core2 as C2
         self.fx = fx
-        db = "bnx_br_" + __import__("uuid").uuid4().hex[:8]
-        H = self.H = C2.active_household(server, db, C2.ALL_YES)      # a US institution: the International module
+        db = H.db if H else "bnx_br_" + __import__("uuid").uuid4().hex[:8]
+        H = self.H = H or C2.active_household(server, db, C2.ALL_YES)      # a US institution: the International module
         H.br_db, H.acs, H.cats, H.items, H.item_cur, H.resolutions = db, {}, {}, {}, {}, {}
         for name, spec in sorted(fx["institutions"].items()):
             H.inst(name, jurisdiction=spec["jurisdiction"], kind=spec["kind"])
@@ -463,7 +463,23 @@ class World19:
             self.H.cmd(self.H.owner, "set_grant", member_id=self.H.member_id, account_id=acc, can_view=n in names, can_post=False)
 
     def report(self, cred, code, **q):
-        return self.H.q(cred, "report", report_code=code, **q)
+        """BR-MEM-1 (9110): a member reads the tax reports of their own person only. The expected values of the member's runs are those of
+        a person whose accounts the member sees in part, so for this one question the member is that person (test seam; the
+        refusal for another person is AT-BR-S42)."""
+        tp = q.get("taxpayer_party_id")
+        if cred is not self.H.member or tp is None:
+            return self.H.q(cred, "report", report_code=code, **q)
+        with self.H.definer() as cx:
+            own = cx.execute("select id from bnx.party where member_id = %s and kind = 'person'", (self.H.member_id,)).fetchone()[0]
+            cx.execute("update bnx.party set member_id = null where id = %s", (own,))
+            cx.execute("update bnx.party set member_id = %s where id = %s", (self.H.member_id, tp))
+            cx.commit()
+            try:
+                return self.H.q(cred, "report", report_code=code, **q)
+            finally:
+                cx.execute("update bnx.party set member_id = null where id = %s", (tp,))
+                cx.execute("update bnx.party set member_id = %s where id = %s", (self.H.member_id, own))
+                cx.commit()
 
     def drill(self, cred, sel, **q):
         return self.H.q(cred, "report_drill", drill=sel, **q)

@@ -26,7 +26,7 @@ class TagWorld(W9.World19):
 
     def __init__(self, server, fx, db=None, H=None):
         self.fx, self.T = fx, fx["tax_tags"]
-        db = db or "bnx_br_" + uuid.uuid4().hex[:8]
+        db = db or (H.db if H else None) or "bnx_br_" + uuid.uuid4().hex[:8]
         H = self.H = H or C2.active_household(server, db, C2.ALL_YES)
         H.br_db, H.acs, H.cats = db, {}, {}
         for name, spec in sorted(fx["institutions"].items()):

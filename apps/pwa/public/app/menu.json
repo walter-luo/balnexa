@@ -7,7 +7,11 @@
   "bnx.q_logo_active": "The header logo: GET /app/logo serves the active logo image (BR-PWA-7, 9085); the generic renderer would only print its base64",
   "bnx.cmd_ai_session_start": "AI host only (MCP sys.session.start, 9087): an AI work session starts after the host reads the month's operating log; the Owner sees sessions in Settings (bnx.q_ai_sessions)",
   "bnx.cmd_ai_session_end": "AI host only (MCP sys.session.end, 9087): the host ends its session after appending its entry to the log",
-  "bnx.cmd_report_skill_copies": "AI host only (MCP sys.skills.report_copies, 9087): the host reports the skill copies it holds; the Owner sees the result in Settings (bnx.q_skill_copies)"
+  "bnx.cmd_report_skill_copies": "AI host only (MCP sys.skills.report_copies, 9087): the host reports the skill copies it holds; the Owner sees the result in Settings (bnx.q_skill_copies)",
+  "bnx.q_account_numbers": "Accounts and Review (number.js, BR-ACC-13): which accounts have a full number, last 4 only",
+  "bnx.cmd_reveal_account_number": "The button beside the last 4 on the account screen and in Review (number.js); the general form would print the number and leave it standing",
+  "bnx.cmd_decide_account_number": "Review: approve or reject a number the AI read from a statement, after opening it (number.js)",
+  "bnx.cmd_submit_account_number": "AI host only (MCP fin.account.submit_number): the AI submits a number once, from the statement"
  },
  "items": [
   {
@@ -17,6 +21,13 @@
     "bnx.q_whoami",
     "bnx.q_notifications",
     "bnx.cmd_notification_read",
+    "bnx.q_members",
+    "bnx.cmd_define_member",
+    "bnx.cmd_change_member",
+    "bnx.cmd_member_invite",
+    "bnx.q_my_ai",
+    "bnx.cmd_set_my_ai",
+    "bnx.cmd_set_ai_setup",
     "bnx.cmd_invite_member",
     "bnx.cmd_set_grant",
     "bnx.cmd_set_member_state",
@@ -30,6 +41,7 @@
     "bnx.q_ledger_accounts",
     "bnx.q_balances",
     "bnx.q_f1_balances",
+    "bnx.q_person_view",
     "bnx.cmd_create_account",
     "bnx.cmd_set_opening",
     "bnx.cmd_create_category",
@@ -51,7 +63,17 @@
     "bnx.cmd_create_party",
     "bnx.cmd_record_party_alias",
     "bnx.cmd_record_account_reference",
-    "bnx.q_account_resolve"
+    "bnx.q_account_resolve",
+    "bnx.q_loans",
+    "bnx.q_loan_schedule",
+    "bnx.q_loan_calculate",
+    "bnx.cmd_record_loan_contract",
+    "bnx.q_properties",
+    "bnx.q_property",
+    "bnx.cmd_record_property",
+    "bnx.cmd_record_property_value",
+    "bnx.cmd_record_property_cost",
+    "bnx.cmd_link_property_loan"
    ]
   },
   {
@@ -101,7 +123,9 @@
     "bnx.cmd_link_allocation",
     "bnx.cmd_release_allocation",
     "bnx.q_unresolved_notes",
-    "bnx.cmd_set_unresolved_note"
+    "bnx.cmd_set_unresolved_note",
+    "bnx.cmd_draft_loan_payment",
+    "bnx.cmd_set_transaction_property"
    ]
   },
   {
@@ -162,7 +186,9 @@
     "bnx.cmd_match_clearing",
     "bnx.q_f7_reconciliation",
     "bnx.cmd_fed_confirm_pair",
-    "bnx.cmd_fed_withdraw_pair"
+    "bnx.cmd_fed_withdraw_pair",
+    "bnx.q_transfer_sides",
+    "bnx.cmd_match_transfer_sides"
    ]
   },
   {

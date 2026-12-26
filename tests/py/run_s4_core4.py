@@ -577,11 +577,11 @@ def t_mail(server, ev):
     check(fetch_lease == "JOB_RETIRED" and move_lease == "JOB_RETIRED" and leases1 == leases0
           and staged_res == {"status": "REJECTED", "reason": "MAIL_FETCH_RETIRED"} and old_fetch == "LEASE_KIND_MISMATCH"
           and old_move == "LEASE_KIND_MISMATCH" and [tuple(r) for r in items] == [(k("m1"), "FETCHED")] and gone == 0
-          and not ({"subject", "body"} & set(cols)) and "address" not in cov_m[0] and cov_o[0]["address"] == "owner@example.test",
+          and not ({"subject", "body"} & set(cols)) and cov_m == [] and cov_o[0]["address"] == "owner@example.test",
           f"{fetch_lease} {move_lease} {leases0}/{leases1} {staged_res} {old_fetch} {old_move} {items} {gone} {cov_m}")
     return (f"mail access is retired (9083, 9086): fetch and move leases {fetch_lease} (no lease row), a fetch result staged before "
             f"9086 {staged_res['reason']}, old fetch and move leases stage nothing ({old_fetch}); the mailbox registry command is "
-            f"dropped; mail_item keeps its record unchanged and has no subject/body column; the mailbox address stays Owner-only")
+            f"dropped; mail_item keeps its record unchanged and has no subject/body column; the household's mailboxes are the Owner's to see (9110)")
 
 
 # ------------------------------------------------------------------------------------------------ handoff
@@ -674,10 +674,12 @@ def t_proposals(server, ev):
     s8 = signal(H, institution_id=i2, masked_reference="****1234", period_start="2026-01-01")
     s9 = signal(H, period_start="2026-01-01")
     full = expect_err(signal, "VALIDATION_FAILED", H, institution_id=i1, masked_reference="9999000011112222")
-    r = H.cmd(H.member, "propose_account", signal_ids=[s1, s2, s3, s3b, s4, s5, s6, s7, s8, s9])["proposals"]
+    # V2.4 (9110): a member proposes from their own files; these signals are the household's, so the Owner does it
+    foreign = expect_err(H.cmd, "VALIDATION_FAILED", H.member, "propose_account", signal_ids=[s1, s2])
+    r = H.cmd(H.owner, "propose_account", signal_ids=[s1, s2, s3, s3b, s4, s5, s6, s7, s8, s9])["proposals"]
     by = {tuple(sorted(p["signal_ids"])): p for p in r}
     g = lambda *s: by[tuple(sorted(s))]
-    again = expect_err(H.cmd, "VALIDATION_FAILED", H.member, "propose_account", signal_ids=[s1])
+    again = expect_err(H.cmd, "VALIDATION_FAILED", H.owner, "propose_account", signal_ids=[s1])
     q = H.q(H.owner, "account_proposals", state="PROPOSED")["proposals"]
     # AI may propose (finance.draft) but never resolve; approval is a PWA T2 decision and creates the account
     B = bearer(H, ["finance.read", "finance.draft"], acs=[H.cad["account_currency_id"]])
@@ -697,7 +699,7 @@ def t_proposals(server, ev):
           and len(r) == 6 and acc == ("****1234", i1) and nacc_auto == 0 and q[0]["confidence"] == "high", f"{r} {acc} {states}")
     return (f"10 signals -> 6 proposals: ID-1 high (two uploaders, ID-8), ID-2 identity conflict (different holders), ID-3 high (chain link) "
             f"with ID-5 (same last four at another institution not grouped), ID-4 medium (no chain link), ID-7 low (no reference); full number "
-            f"refused ({full}); signal reuse refused ({again}); AI proposes but cannot resolve ({ai_res}); approval created the account "
+            f"refused ({full}); signal reuse refused ({again}); signals of others refused to a member ({foreign}); AI proposes but cannot resolve ({ai_res}); approval created the account "
             f"via cmd_create_account {acc}; merge and reject recorded; no automatic approval")
 
 

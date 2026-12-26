@@ -862,7 +862,7 @@ test('AT-CONF-04 AIH-4 card: one display-only MCP App resource; draft tools name
   // the catalog binds the card to the draft tools only
   const tools = (await rpcAt(S.bearer, 'tools/list')).json.result.tools;
   const withCard = tools.filter((t) => t._meta && t._meta.ui).map((t) => t.name).sort();
-  assert.deepEqual(withCard, ['fin_draft_create_statement', 'fin_draft_create_transaction', 'fin_draft_create_transfer', 'fin_draft_get_for_confirmation', 'fin_draft_revise',
+  assert.deepEqual(withCard, ['fin_draft_create_loan_payment', 'fin_draft_create_statement', 'fin_draft_create_transaction', 'fin_draft_create_transfer', 'fin_draft_get_for_confirmation', 'fin_draft_revise',
     'fin_draft_validate', 'fin_draft_withdraw'].filter((n) => tools.some((t) => t.name === n)));
   const dt = tools.find((t) => t.name === 'fin_draft_create_transaction');
   assert.deepEqual(dt._meta, { ui: { resourceUri: 'ui://balnexa/cards/v1' }, 'openai/outputTemplate': 'ui://balnexa/cards/v1', 'openai/widgetAccessible': false });
@@ -1134,6 +1134,31 @@ const balOf = async () => {
 };
 const notesOf = async (kind) => (await call('/api/v1/queries/notifications', { body: {}, cookie: S.owner })).json.notifications
   .filter((x) => x.metadata && x.metadata.kind === kind);
+
+test('AT-BR-S42 sign-in by Gmail address (BR-MEM-3): the verified address of the ID token opens the invitation once; a missing, unverified, foreign or later address opens nothing; the address is in no answer', async () => {
+  const k = (s) => ({ 'idempotency-key': `bb-sfam-${s}` });
+  const signIn = (claims) => call('/auth/google/callback', { body: { id_token: idToken(claims) }, headers: { origin: ORIGIN } });
+  const cookieOf = (r) => decodeURIComponent(r.headers.get('set-cookie').match(/bnx_session=([^;]+)/)[1]);
+  const def = await cmd('define_member', { display_name: 'BB Family', account_type: 'standard', gmail: 'test.bb.family@gmail.com', ai_host: 'claude' }, S.owner, k('fam'));
+  assert.equal(def.status, 200, def.text);
+  assert.ok(!def.text.includes('test.bb.family@'), 'the answer does not repeat the address');
+  const twice = await cmd('define_member', { display_name: 'BB Family Two', account_type: 'standard', gmail: 'Test.BB.Family@gmail.com', ai_host: 'claude' }, S.owner, k('fam2'));
+  assert.deepEqual([twice.status, twice.json.error], [409, 'GMAIL_IN_USE']);
+  const refused = [await signIn({ sub: 'g-bb-fam' }), await signIn({ sub: 'g-bb-fam', email: 'test.bb.other@gmail.com' }), await signIn({ sub: 'g-bb-fam', email: 'test.bb.family@gmail.com', email_verified: false }),
+    await signIn({ sub: 'g-bb-fam', email: 'test.bb.family@example.com' }), await signIn({ sub: 'g-bb-fam', email: ['test.bb.family@gmail.com'] })];
+  for (const [i, r] of refused.entries()) { assert.equal(r.status, 401, `case ${i}: ${r.text}`); assert.equal(r.headers.get('set-cookie'), null); }
+  const ok = await signIn({ sub: 'g-bb-fam', email: 'test.bb.family@gmail.com' });
+  assert.equal(ok.status, 200, ok.text);
+  const me = await call('/api/v1/queries/whoami', { body: {}, cookie: cookieOf(ok) });
+  assert.deepEqual([me.json.display_name, me.json.role, me.json.account_type, me.json.ai_setup], ['BB Family', 'member', 'standard', 'per_person']);
+  assert.ok(!me.text.includes('test.bb.family@'));
+  // from now on the Google account number identifies the member: another account with the same address opens nothing, the first one
+  // signs in whatever address it has
+  assert.equal((await signIn({ sub: 'g-bb-fam-2', email: 'test.bb.family@gmail.com' })).status, 401);
+  assert.equal((await signIn({ sub: 'g-bb-fam', email: 'test.bb.renamed@gmail.com' })).status, 200);
+  const list = await call('/api/v1/queries/members', { body: {}, cookie: cookieOf(ok) });
+  assert.deepEqual([list.status, list.json.error], [403, 'FORBIDDEN_ROLE']);
+});
 
 test('AT-BR-INT-3 gateway (BR-INT-3): unknown command, query and tool refused; malformed bodies refused without effect, never 500; concurrent exact retries post once; a changed body conflicts', async () => {
   const b0 = await balOf();

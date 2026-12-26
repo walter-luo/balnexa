@@ -1,0 +1,194 @@
+{
+ "_comment": "AT-BR-S43 (BR-MEM-8). Synthetic household of three invented people. balances in ledger sign: money owed is negative.",
+ "opened": "2025-01-02",
+ "days": [
+  "2025-02-03",
+  "2025-08-05"
+ ],
+ "usd_cad": {
+  "2025-02-03": "1.4603",
+  "2025-08-05": "1.3776"
+ },
+ "accounts": {
+  "one": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "1000.00",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "one": "100"
+     }
+    }
+   ]
+  },
+  "two": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "2000.55",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "two": "100"
+     }
+    }
+   ]
+  },
+  "joint": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "333.33",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "one": "60",
+      "two": "40"
+     }
+    },
+    {
+     "kind": "legal_owner",
+     "from": "2025-07-01",
+     "shares": {
+      "one": "50",
+      "two": "50"
+     }
+    }
+   ]
+  },
+  "usd": {
+   "kind": "bank_deposit",
+   "currency": "USD",
+   "opening": "500.10",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "one": "100"
+     }
+    }
+   ]
+  },
+  "usd_joint": {
+   "kind": "bank_deposit",
+   "currency": "USD",
+   "opening": "81.45",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "two": "33.5",
+      "owner": "66.5"
+     }
+    }
+   ]
+  },
+  "card": {
+   "kind": "credit_card",
+   "currency": "CAD",
+   "opening": "-150.25",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "two": "100"
+     }
+    }
+   ]
+  },
+  "for_others": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "100.01",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "owner": "100"
+     }
+    },
+    {
+     "kind": "beneficial_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "one": "30",
+      "two": "70"
+     }
+    }
+   ]
+  },
+  "half_known": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "77.77",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "one": "50"
+     }
+    }
+   ]
+  },
+  "nobody": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "12.34"
+  },
+  "owner": {
+   "kind": "bank_deposit",
+   "currency": "CAD",
+   "opening": "5000.00",
+   "holders": [
+    {
+     "kind": "legal_owner",
+     "from": "2025-01-01",
+     "shares": {
+      "owner": "100"
+     }
+    }
+   ]
+  }
+ },
+ "transfers": [
+  {
+   "date": "2025-03-10",
+   "from": "one",
+   "to": "two",
+   "amount": "125.50",
+   "text": "Synthetic transfer to Two"
+  },
+  {
+   "date": "2025-03-11",
+   "from": "joint",
+   "to": "one",
+   "amount": "10.01",
+   "text": "Synthetic transfer from joint"
+  },
+  {
+   "date": "2025-07-15",
+   "from": "owner",
+   "to": "joint",
+   "amount": "250.00",
+   "text": "Synthetic transfer to joint"
+  }
+ ],
+ "literal": {
+  "2025-02-03 CAD one": {
+   "joint": "200.00",
+   "half_known": "38.88",
+   "for_others": "30.00",
+   "CAD": "1268.89"
+  }
+ }
+}

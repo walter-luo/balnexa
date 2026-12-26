@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
+ORACLE_VERSION = "br-oracle/1.39"            # 1.1: dated item legs, transfer sides in any order, reversal of a resolution; 1.2: observations;
                                             # 1.3: currency conversion at the settlement rate, reference valuation;
                                             # 1.4: loan principal collected and repaid with an outside party;
                                             # 1.5: source-row identity of statement files (AT-BR-S21);
@@ -101,6 +101,18 @@ ORACLE_VERSION = "br-oracle/1.34"            # 1.1: dated item legs, transfer si
                                             # 1.34: closure review of PR #105: what an AI host reads does not depend on a slip that
                                             #       names only somebody else; several forms of a person that may overlap leave the
                                             #       income open instead of counting as a difference (AT-BR-S10 slip_scope, slip_consent)
+                                            # 1.35: balances of every account by date and by step, with confirmed posting
+                                            #       dates, corrections, batches and a revised opening (AT-BR-S41)
+                                            # 1.36: the drafts that may be approved together: a transfer line the other account's
+                                            #       statement does not show holds its statement, and a statement leaves the group
+                                            #       with the other side of its transfer (AT-BR-S08 clean_group)
+                                            # 1.37: the individual view: each account by the person's share on the day, accounts
+                                            #       without a holder apart, the family once (AT-BR-S43); a tax document of no
+                                            #       account is shown to the person it belongs to (AT-BR-S19, BR-MEM-1)
+                                            # 1.38: loan contracts, repayment schedules, split of payments, statement comparison
+                                            #       and calculator, in loan_reference.py (AT-BR-S50); properties in property_reference.py (AT-BR-S51)
+                                            # 1.39: the full account number: what is stored, what waits and what the Owner may
+                                            #       open after each step (AT-BR-S44, BR-ACC-13); 1.38 belongs to another branch
 ZERO = Decimal("0")
 
 
@@ -301,6 +313,14 @@ def expected(fixture):
         return {"international": international(fixture)}
     if "tax_tags" in fixture:
         return {"tax_tags": tax_tags(fixture)}
+    if "balance_history" in fixture:
+        return {"balance_history": balance_history(fixture)}
+    if "loans" in fixture:
+        import loan_reference
+        return {"loans": loan_reference.expected(fixture)}
+    if "property" in fixture:
+        import property_reference
+        return {"property": property_reference.expected(fixture)}
     b = Book(fixture)
     steps = {}
     cut = fixture.get("cutoffs", [])
@@ -330,6 +350,8 @@ def expected(fixture):
         out["fx"] = fx_contexts(fixture)
     if "intake" in fixture:
         out["intake"] = bulk_intake(fixture, fixture["intake"])
+    if "clean_group" in fixture:
+        out["clean_group"] = clean_group(fixture)
     if "mail" in fixture:
         out["mail"] = mail_intake(fixture)
     if "tax_pool" in fixture:
@@ -566,8 +588,13 @@ def ownership_history(fixture):
 
 
 def oracle_sha256():
-    with open(os.path.abspath(__file__), "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
+    """the oracle as a whole: this file and the loan reference it dispatches to"""
+    d = hashlib.sha256()
+    for p in (os.path.abspath(__file__), os.path.join(os.path.dirname(os.path.abspath(__file__)), "loan_reference.py"),
+              os.path.join(os.path.dirname(os.path.abspath(__file__)), "property_reference.py")):
+        with open(p, "rb") as f:
+            d.update(f.read())
+    return d.hexdigest()
 
 
 # ---- BR-ACC-2 / BR-ACC-3 account identity (AT-BR-S07a…d) ----
@@ -1708,6 +1735,61 @@ def bulk_intake(fixture, ik, confirm=True):
     return res
 
 
+def clean_group(fixture):
+    """BR-AI-1, BR-IN-4 (AT-BR-S08 clean_group). Batches of whole statements, read one after another; nothing is approved until
+    all are read. After each batch, over every statement read so far:
+    - a transfer line and the line of the other account's statement in the same batch (opposite amount, at most 7 days apart)
+      are one transfer;
+    - a transfer line without such a partner, on a day that a statement of the other account covers, is held (COVERED): that
+      statement holds every movement of its period and does not show this one;
+    - a scanned statement is approved on its own, never in the group (OCR);
+    - a statement whose transfer partner is not in the group is not in it either (TRANSFER_PARTNER).
+    The rest is the group. At the end the group and each scanned statement without a hold are posted."""
+    stm, partner, res = {}, {}, {}
+    for n, b in enumerate(fixture["clean_group"]["batches"], 1):
+        new = {f["name"]: f["extracts"][0] for f in b["files"]}
+        stm.update(new)
+        free = {(s, i) for s, e in new.items() if e["amount_source"] != "ocr" for i, x in enumerate(e["lines"])
+                if x["counter"].startswith("acct:")}
+        for s, i in sorted(free, key=lambda k: (new[k[0]]["lines"][k[1]]["date"], k)):
+            x = new[s]["lines"][i]
+            if D(x["amount"]) >= 0 or (s, i) in partner:
+                continue
+            fits = [(abs((_date(y["date"]) - _date(x["date"])).days), t, j) for t, j in free if (t, j) not in partner
+                    for y in [new[t]["lines"][j]]
+                    if x["counter"] == "acct:" + new[t]["account"] and y["counter"] == "acct:" + new[s]["account"]
+                    and D(y["amount"]) == -D(x["amount"]) and abs((_date(y["date"]) - _date(x["date"])).days) <= 7]
+            if fits:
+                _, t, j = min(fits)
+                partner[(s, i)], partner[(t, j)] = (t, j), (s, i)
+        held = {}
+        for s, e in stm.items():
+            for i, x in enumerate(e["lines"]):
+                if x["counter"].startswith("acct:") and (s, i) not in partner and any(
+                        o["account"] == x["counter"][5:] and o["period_from"] <= x["date"] <= o["period_to"] for o in stm.values()):
+                    held[s] = "COVERED"
+        ocr = sorted(s for s, e in stm.items() if e["amount_source"] == "ocr" and s not in held)
+        group = {s for s in stm if s not in held and s not in ocr}
+        while True:
+            alone = {s for s in group for (a, _), (t, _) in partner.items() if a == s and t not in group}
+            if not alone:
+                break
+            group -= alone
+            held.update({s: "TRANSFER_PARTNER" for s in alone})
+        res[f"after_{n}"] = {"clean": sorted(group), "held": dict(sorted(held.items())), "ocr": ocr}
+    bal = {a: D(b["amount"]) for a, b in fixture["baselines"].items()}
+    moves, posted = 0, group | set(ocr)
+    for s in sorted(posted):
+        for i, x in enumerate(stm[s]["lines"]):
+            bal[stm[s]["account"]] += D(x["amount"])
+            if x["counter"].startswith("acct:") and (s, i) not in partner:
+                bal[x["counter"][5:]] -= D(x["amount"])            # the only record of this transfer moves both accounts
+            if (s, i) not in partner or (s, i) < partner[(s, i)]:
+                moves += 1                                         # a transfer shown by both statements is one movement
+    res["final"] = {"balances": {a: f"{v:.2f}" for a, v in sorted(bal.items())}, "movement_count": moves}
+    return res
+
+
 # ---- BR-RPT-4, BR-INT-5: saved reports (AT-BR-S28, AT-BR-INT-5) ----
 # BR-RPT-4 names what a saved report depends on; each dependency gives its own reason (§4.1 Report run <-> Dependency)
 STALE_REASON = {"ledger": "LEDGER_CHANGED_IN_SCOPE", "correction": "BACKDATED_CORRECTION", "opening": "OPENING_REVISED",
@@ -2298,10 +2380,11 @@ def _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
 def _rp17(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab):
     tp = prm["taxpayer_party_id"]
     juris = flt.get("jurisdiction", "CA")
-    # a document of no account belongs to the taxpayer, not to an account a grant can cover: a partial view does not show it
+    # a document of no account belongs to the taxpayer: the Owner sees it, and so does the taxpayer. A member asks for their own
+    # person only (V2.4, BR-MEM-1), so every reader of this report is one of the two
     docs = [f"{d['doc_class']}|{d['issuer_name']}|{_m(D(d['amount']))}" for d in L.fx.get("tax_documents", [])
             if d["taxpayer"] == tp and d["tax_year"] == int(d1[:4]) and d.get("jurisdiction", "CA") == juris
-            and (d.get("account") in sc if d.get("account") else not prm["partial_view"])]
+            and (d.get("account") in sc if d.get("account") else True)]
     missing = sorted(f"LEDGER_INCOME|{L.fx['accounts'][a]['institution']}|Synthetic {a}"
                      for a in _rp16(L, prm, flt, sc, vis, d0, d1, cmp, cat, lab)["slips"]) if juris == "CA" else []
     # BR-TAX-5 (1.30): tagged spending reads every account of the filters, whatever its tax allocation, so the completeness
@@ -3732,6 +3815,100 @@ def tax_tags(fixture):
     return {"checkpoints": cps, "saved_reports": saved, "default_tags": T["default_tags"], "tags": T["tags"]}
 
 
+# ------------------------------------------------------------------------------------------ balances by date and version (AT-BR-S41)
+def balance_history(fixture):
+    """{step: {account: {date: amount or status}}}: the balance of every account at every date as it was known after each step.
+    An entry counts from the step that made it visible (a batch: its activation; a voided batch never), on the posting date
+    known at that step: the newest confirmation, else the date it was posted with. A correction adds a reversal on the date the
+    original had then, and the replacement on its own date. A revised opening replaces the one before it. Ledger sign: an amount
+    owed on a card is negative."""
+    T = fixture["balance_history"]
+    entry, seen, dates, anchors, pending = {}, set(), {}, {}, {}
+    out = {}
+
+    def add(name, date, lines):
+        entry[name] = {a: Decimal(x) for a, x in lines.items()}
+        dates[name] = date
+    for s in T["timeline"]:
+        t = s["type"]
+        if t == "opening":
+            anchors[s["account"]] = (s["date"], Decimal(s["amount"]))
+        elif t == "post":
+            add(s["name"], s["date"], s["lines"])
+            seen.add(s["name"])
+        elif t == "confirm":
+            dates[s["name"]] = s["date"]
+        elif t == "correct":
+            add(s["reversal"], dates[s["name"]], {a: -x for a, x in entry[s["name"]].items()})
+            add(s["replacement"], s["date"], s["lines"])
+            seen |= {s["reversal"], s["replacement"]}
+        elif t == "batch":
+            pending[s["batch"]] = [j["name"] for j in s["journals"]]
+            for j in s["journals"]:
+                add(j["name"], j["date"], j["lines"])
+        elif t == "batch_end":
+            if s["event"] == "activated":
+                seen |= set(pending[s["batch"]])
+        else:
+            raise ValueError(t)
+        view = {}
+        for a in fixture["accounts"]:
+            if a not in anchors:
+                view[a] = {d: "NO_OPENING" for d in T["dates"]}
+                continue
+            d0, x0 = anchors[a]
+            view[a] = {d: "BEFORE_OPENING" if d < d0 else
+                       _m(x0 + sum((entry[n].get(a, ZERO) for n in seen if dates[n] <= d), ZERO)) for d in T["dates"]}
+        out[s["id"]] = view
+    return out
+
+
+# ---- BR-MEM-8 the individual view (AT-BR-S43) ----
+def person_view(fixture, day, reporting, own=False):
+    """What each person's own view shows on `day`: an account counts by the person's recorded share (the beneficial share where
+    one is recorded, else the legal one), an account with no holder on record stands apart and is not counted, and the family
+    counts every account once. own: as that person sees it, only accounts they are the recorded (legal) holder of, and nothing
+    about the family. Rounding (half even) happens on what is shown, never before adding up."""
+    from decimal import ROUND_HALF_EVEN
+    m = lambda x: f"{x.quantize(D('0.01'), ROUND_HALF_EVEN)}"  # noqa: E731
+    usd_cad = D(fixture["usd_cad"][day])
+    rate = {(c, c): D(1) for c in ("CAD", "USD")}
+    rate["USD", "CAD"], rate["CAD", "USD"] = usd_cad, (D(1) / usd_cad).quantize(Decimal(1).scaleb(-10), ROUND_HALF_EVEN)
+    bal = {n: D(x["opening"]) for n, x in fixture["accounts"].items()}
+    for t in fixture["transfers"]:
+        if t["date"] <= day:
+            bal[t["from"]] -= D(t["amount"])
+            bal[t["to"]] += D(t["amount"])
+
+    def shares(x):
+        last = {}
+        for h in x.get("holders", []):                         # a later record replaces the shares of the same kind
+            if h["from"] <= day:
+                last[h["kind"]] = h["shares"]
+        kind = "beneficial_owner" if "beneficial_owner" in last else "legal_owner"
+        return kind, {p: D(s) for p, s in last.get(kind, {}).items()}
+
+    fam, fam_rc, out = {}, ZERO, {}
+    for n, x in fixture["accounts"].items():
+        fam[x["currency"]] = fam.get(x["currency"], ZERO) + bal[n]
+        fam_rc += bal[n] * rate[x["currency"], reporting]
+    apart = sorted(n for n, x in fixture["accounts"].items() if not shares(x)[1])
+    for who in ("one", "two", "owner"):
+        acc, tot, tot_rc = {}, {}, ZERO
+        for n, x in fixture["accounts"].items():
+            kind, sh = shares(x)
+            if who not in sh or own and not any(who in h["shares"] for h in x["holders"] if h["kind"] == "legal_owner"):
+                continue
+            part = bal[n] * sh[who] / 100
+            conv = part * rate[x["currency"], reporting]
+            tot[x["currency"]] = tot.get(x["currency"], ZERO) + part
+            tot_rc += conv
+            acc[n] = [format(sh[who].normalize(), "f"), kind, len(sh) > 1, m(bal[n]), m(part), m(conv)]
+        out[who] = {"accounts": acc, "apart": [] if own else apart, "totals": {c: m(v) for c, v in tot.items()}, "total": m(tot_rc),
+                    "family": None if own else {"totals_by_currency": {c: m(v) for c, v in fam.items()}, "total_reporting": m(fam_rc)}}
+    return out
+
+
 
 if __name__ == "__main__":                                    # self-check: every fixture's literals hold
     import glob, sys
@@ -3745,3 +3922,53 @@ if __name__ == "__main__":                                    # self-check: ever
         print(("FAIL " if fails else "OK   ") + os.path.basename(p), "; ".join(fails))
         rc |= bool(fails)
     sys.exit(rc)
+
+
+# ---- BR-ACC-13 the full account number (AT-BR-S44) ----
+def account_numbers(fixture):
+    """After each step: the answer, and per account the number the Owner can open, the submission that waits and the closed
+    numbers in the order they were closed. One current number per account; a new submission takes the place of the one that
+    waits; a number equal to the stored one (spaces and hyphens apart) is received and leaves nothing to decide; approval needs
+    the number to have been opened; a rejected number is gone. opened counts the recorded openings of each account."""
+    import re
+    bare = lambda x: re.sub("[ -]", "", x)  # noqa: E731
+    now, waits, closed, opened, out = {}, {}, {}, {}, []
+    for st in fixture["steps"]:
+        k, x, do = st["account"], fixture["accounts"][st["account"]], st["do"]
+        if do == "submit":
+            n = fixture["numbers"][st["number"]]
+            if x["kind"] not in ("bank_deposit", "investment", "loan_payable", "loan_receivable"):
+                r = "ACCOUNT_KIND_LAST4_ONLY"
+            elif len(bare(n)) < 5 or not re.fullmatch("[0-9A-Z]+([ -][0-9A-Z]+)*", n):
+                r = "VALIDATION_FAILED"
+            elif x["last4"] is None:
+                r = "ACCOUNT_REFERENCE_MISSING"
+            elif bare(n)[-4:] != x["last4"]:
+                r = "ACCOUNT_REFERENCE_DIFFERS"
+            else:
+                r = f"RECEIVED {x['last4']}"
+                waits.pop(k, None)
+                if bare(now.get(k, "")) != bare(n):
+                    waits[k] = {"number": n, "seen": False}
+        elif do in ("open_account", "open_waiting"):
+            r = now.get(k) if do == "open_account" else waits.get(k, {}).get("number")
+            if r is None:
+                r = "NOT_AVAILABLE"
+            else:
+                opened[k] = opened.get(k, 0) + 1
+                if do == "open_waiting":
+                    waits[k]["seen"] = True
+        elif k not in waits:
+            r = "PROPOSAL_NOT_OPEN"
+        elif do == "approve":
+            r = "approve" if waits[k]["seen"] else "NUMBER_NOT_OPENED"
+            if waits[k]["seen"]:
+                if k in now:
+                    closed.setdefault(k, []).append(now[k])
+                now[k] = waits.pop(k)["number"]
+        else:
+            r = "reject"
+            waits.pop(k)
+        out.append({"answer": r, "current": dict(now), "waiting": {a: w["number"] for a, w in waits.items()}, "closed": {a: list(c) for a, c in closed.items()},
+                    "opened": dict(opened)})
+    return out

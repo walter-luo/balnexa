@@ -229,6 +229,7 @@
     "order",
     "resume",
     "approval",
+    "clean_group",
     "storage",
     "reports19",
     "drive"
@@ -325,6 +326,9 @@
    "suite": "py",
    "provider_case": null,
    "variants": [
+    "account_reference_9094",
+    "account_reference_head",
+    "account_reference_mutant",
     "drive_restore"
    ]
   },
@@ -941,6 +945,54 @@
    ]
   },
   {
+   "id": "AT-BR-PIC",
+   "title": "Pictures with readable text, icons beside labels, fuller account screens without a full number",
+   "br": [
+    "BR-PWA-1",
+    "BR-PWA-7",
+    "BR-ACC-2"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PWA-PIC",
+   "suite": "pwa",
+   "provider_case": null,
+   "variants": [
+    "pwa"
+   ]
+  },
+  {
+   "id": "AT-BR-READ",
+   "title": "Transfers show their amount; reports read as names and figures, identifiers one step away",
+   "br": [
+    "BR-PWA-1",
+    "BR-RPT-7"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PWA-PIC",
+   "suite": "pwa",
+   "provider_case": null,
+   "variants": [
+    "pwa"
+   ]
+  },
+  {
+   "id": "AT-BR-HOME",
+   "title": "Home drawn part by part: slow, failed and late answers",
+   "br": [
+    "BR-PWA-1"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PWA-PIC",
+   "suite": "pwa",
+   "provider_case": null,
+   "variants": [
+    "pwa"
+   ]
+  },
+  {
    "id": "AT-BR-QUEUE",
    "title": "Lost dispatch hint, backstop scan, scheduler outage, rollback enqueues nothing",
    "br": [
@@ -1193,6 +1245,162 @@
     "mutation",
     "tagged_spending",
     "upgrade_9089"
+   ]
+  },
+  {
+   "id": "AT-BR-S40",
+   "title": "An old backup that is gone or cannot be moved to the trash: found by file id or name, one notice per backup (CR-11)",
+   "br": [
+    "BR-BKP-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-11",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "mutation",
+    "trash_lookup",
+    "trash_notice",
+    "upgrade_9094"
+   ]
+  },
+  {
+   "id": "AT-BR-S41",
+   "title": "Balances by date and version and the net worth trend on a growing ledger; planner statistics after an upgrade",
+   "br": [
+    "BR-RPT-1",
+    "BR-RPT-4",
+    "BR-OPS-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "PERF-01",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "balances",
+    "cost",
+    "mutation",
+    "statistics"
+   ]
+  },
+  {
+   "id": "AT-BR-S42",
+   "title": "Family members see and change their own part only; access follows the recorded holder",
+   "br": [
+    "BR-0.3",
+    "BR-MEM-1",
+    "BR-MEM-2",
+    "BR-MEM-3",
+    "BR-MEM-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-FAM",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "account_type",
+    "classified",
+    "draft_both",
+    "gmail",
+    "holder_access",
+    "isolation",
+    "named_person",
+    "own_mail",
+    "own_tax",
+    "owner_only",
+    "self_grant",
+    "shared_name",
+    "shared_price",
+    "shared_rate",
+    "suspension"
+   ]
+  },
+  {
+   "id": "AT-BR-S43",
+   "title": "Individual view by recorded share; each person's own AI link, or one AI for the instance",
+   "br": [
+    "BR-MEM-7",
+    "BR-MEM-8"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "CR-FAM",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "ai_per_person",
+    "member_transfer",
+    "one_ai",
+    "person_view",
+    "transfer_sides"
+   ]
+  },
+  {
+   "id": "AT-BR-S50",
+   "title": "Loan contracts: repayment schedule, interest, split of payments, lender's statement and calculator",
+   "br": [
+    "BR-INV-4"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-AST",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "calculator",
+    "household",
+    "mutation",
+    "pwa",
+    "rules",
+    "upcoming",
+    "upgrade_9094"
+   ]
+  },
+  {
+   "id": "AT-BR-S51",
+   "title": "Property: record, value over time, linked loans, owned part, rental result and net worth",
+   "br": [
+    "BR-AST-1",
+    "BR-AST-2",
+    "BR-AST-3"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-AST",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "mutation",
+    "pwa",
+    "rules",
+    "timeline",
+    "upgrade_9094"
+   ]
+  },
+  {
+   "id": "AT-BR-S44",
+   "title": "The full account number: submitted by the Owner's AI, approved and opened by the Owner only, found nowhere else",
+   "br": [
+    "BR-0.7",
+    "BR-ACC-2",
+    "BR-ACC-13"
+   ],
+   "findings": [],
+   "audits": [],
+   "work_package": "BR-ACC-13",
+   "suite": "py",
+   "provider_case": null,
+   "variants": [
+    "backup",
+    "closed",
+    "lifecycle",
+    "mutation",
+    "new_account",
+    "nowhere_else",
+    "refused"
    ]
   }
  ]

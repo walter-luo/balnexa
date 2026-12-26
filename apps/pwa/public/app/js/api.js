@@ -29,7 +29,9 @@ const KEY_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEF';
 export const newKey = () => `pwa-${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => KEY_ALPHABET[b & 31]).join('')}`;
 export const query = (name, body = {}) => send(`/api/v1/queries/${name}`, { body });
 // one idempotency key per user intent: the caller keeps it across retries and replaces it after a success
-export const command = (name, body = {}, key = newKey()) => send(`/api/v1/commands/${name}`, { body, headers: { 'idempotency-key': key } });
+// sent.commands counts them, so that a figure kept in memory (shell.js yearFlow) is asked again after any change
+export const sent = { commands: 0 };
+export const command = (name, body = {}, key = newKey()) => send(`/api/v1/commands/${name}`, { body, headers: { 'idempotency-key': key } }).finally(() => { sent.commands += 1; });
 export const catalog = () => send('/api/v1/catalog', { method: 'GET' });
 export const config = () => send('/app/config.json', { method: 'GET' });
 // CORE-9 upload widget: a presigned direct-to-R2 PUT for an evidence file registered first (UA §8.1)

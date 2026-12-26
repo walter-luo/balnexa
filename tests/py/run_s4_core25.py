@@ -214,7 +214,7 @@ def t_proposal_sin(server, ev):
                    closing_balance="500.00")
     s2 = C4.signal(H, institution_id=i1, masked_reference="****4321", period_start="2026-02-01", period_end="2026-02-28",
                    opening_balance="500.00")
-    pid = H.cmd(H.member, "propose_account", signal_ids=[s1, s2])["proposals"][0]["proposal_id"]
+    pid = H.cmd(H.owner, "propose_account", signal_ids=[s1, s2])["proposals"][0]["proposal_id"]
     # a UUID whose digits the SIN guard would read as a candidate if they reached an audited free-text value
     bad = C4.one(H, "select u::text from (select gen_random_uuid() u from generate_series(1, 50000)) s "
                     "where bnx.sin_json_has(jsonb_build_object('idempotency_key', 'acct-proposal-' || u)) limit 1")[0]

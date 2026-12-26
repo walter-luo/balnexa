@@ -6,9 +6,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { presign, presignR2Put } from '../../apps/worker/src/r2presign.js';
 import { validate, checkSchema, SchemaError } from '../../apps/worker/src/schema.js';
-import { evaluate } from '../../apps/worker/src/binding.js';
+import { bindings, evaluate } from '../../apps/worker/src/binding.js';
 import { jwksResolver, verifyGoogleIdToken, verifyGithubJobToken, GITHUB_ISSUER, AuthError } from '../../apps/worker/src/jwt.js';
 import { dispatch, handleItem, KINDS, DEFER, isBackstopTick, fxFeedTick, fxFeedUrl, readLimited, FX_FEED_BASE, FX_FEED_MAX_BYTES } from '../../apps/worker/src/dispatch.js';
 import { RELEASE } from '../../apps/worker/src/release.js';
@@ -85,6 +88,52 @@ test('UT-BIND-01 binding evaluation: B1 identity, B2 digest, B3 schema range, B8
   assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'real' }, { ...facts, data_class: 'real' }), { ok: true, failed: [], error: null });
   assert.deepEqual(evaluate({ ...env, BNX_DATA_CLASS: 'synthetic' }, facts), { ok: true, failed: [], error: null });
   for (const [e, f, failed, error] of cases) assert.deepEqual(evaluate(e, f), { ok: false, failed, error }, JSON.stringify(e));
+});
+
+test('UT-BIND-02 a lost connection is not a mismatch (UPG-R03-02): asked again once, never kept, its code reported; a real mismatch and a refused statement are kept 60 s', async () => {
+  const head = RELEASE.supports_schema.extension[1];
+  const good = { identity: { project_id: 'p1', instance_uid: 'u1' }, deployable_sha256: ['d'.repeat(64)], catalog_sha256: 'c1',
+                 schema_head: { core: '0109', extension: head }, active: { flags: { CRA: 'NO' } } };
+  // answers: one entry per facts query: an SQLSTATE or '' (an error without a code) to throw, or the facts to return
+  const world = (answers) => {
+    const w = { facts: 0, waits: [] };
+    w.wait = async (ms) => { w.waits.push(ms); };
+    w.env = { BNX_PROJECT_ID: 'p1', BNX_INSTANCE_UID: 'u1', BNX_CONFIG_DIGEST: 'd'.repeat(64), BNX_MODULES: '{"CRA":"NO"}', db: { one: async (role, sql) => {
+      assert.equal(role, 'bnx_worker');
+      if (sql.includes('wrk_catalog')) return { format: 'bnx-tools/1.0', catalog_sha256: 'c1', entries: [] };
+      const a = answers[Math.min(w.facts++, answers.length - 1)];
+      if (typeof a === 'string') throw Object.assign(new Error('synthetic'), a ? { code: a } : {});
+      return a;
+    } } };
+    w.ask = (now) => bindings(w.env, now, w.wait);
+    return w;
+  };
+  // too many connections, once: the second question is answered, the caller never sees it
+  let w = world(['53300', good]);
+  assert.equal((await w.ask(1000)).ok, true);
+  assert.deepEqual([w.facts, w.waits.length], [2, 1]);
+  // unreachable twice: this request is refused (ISO-4), the next one asks the database again and is served
+  for (const code of ['53300', '08006', '57P01', '57P03', '']) {
+    w = world([code, code, good]);
+    const r = await w.ask(1000);
+    assert.deepEqual([r.ok, r.failed, r.error, r.unreachable], [false, ['B1'], 'BNX_BINDING_MISMATCH', code || 'NO_CODE'], code);
+    assert.equal(w.facts, 2, code);
+    assert.equal((await w.ask(1001)).ok, true, code);
+    assert.equal(w.facts, 3, code);
+  }
+  // not a connection failure: no second question, kept for 60 s as before
+  for (const [first, unreachable] of [[{ ...good, identity: { project_id: 'p2', instance_uid: 'u1' } }, undefined], ['42883', '42883'], ['42501', '42501']]) {
+    w = world([first, good]);
+    const r = await w.ask(1000);
+    assert.deepEqual([r.ok, r.unreachable], [false, unreachable]);
+    assert.equal((await w.ask(60_999)).ok, false);
+    assert.deepEqual([w.facts, w.waits.length], [1, 0]);
+    assert.equal((await w.ask(61_000)).ok, true);
+  }
+  // a good answer is kept for ten minutes
+  w = world([good]);
+  await w.ask(1000); await w.ask(600_999);
+  assert.equal(w.facts, 1);
 });
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
@@ -359,6 +408,7 @@ test('UT-MCP-01 MCP tool set from the catalog: mcp channel and RC-READ/RC-DRAFT 
   const d = mcp.describe(tools.get('fin_balances_as_of'));
   assert.deepEqual([d.title, d.annotations.destructiveHint, d.annotations.readOnlyHint, d.annotations.idempotentHint], ['fin.balances.as_of', false, true, true]);
   assert.ok(['TR-01', 'TR-02', 'TR-03', 'TR-04', 'TR-05', 'TR-06', 'TR-07', 'TR-08', 'TR-09', 'TR-10', 'TR-11', 'TR-12', 'TR-13', 'TR-14'].every((x) => mcp.INSTRUCTIONS.includes(x)));
+  assert.match(mcp.INSTRUCTIONS, /call sys_whoami first\. When the request names a person and sys_whoami names somebody else, stop/);   // BR-MEM-7
 });
 
 test('UT-OAUTH-01 metadata documents derive every URL from the instance URL (RFC 8414, RFC 9728; AIH-1)', () => {
@@ -536,6 +586,35 @@ test('UT-GH-OIDC-01 WP11: a GitHub Actions OIDC token leases only for the pinned
   await assert.rejects(verifyGithubJobToken(tok({}, 'unknown'), opt), AuthError);
   await assert.rejects(verifyGithubJobToken(tok(), { ...opt, pin: { ...pin, issuer: undefined } }), AuthError, 'a Google pin never accepts a GitHub token');
   await assert.rejects(verifyGithubJobToken(tok({ event_name: 'push' }), { ...opt, pin: { ...pin, event_names: ['schedule', 'workflow_dispatch'] } }), AuthError);
+});
+
+test('UT-BKP-TPL-01 the backup workflow template drills one named backup on request, and its drill server lets the roles of a restore log in (BR-BKP-5, BKP-TPL-01)', () => {
+  const yml = fs.readFileSync(new URL('../../deploy/backup/backup.yml', import.meta.url), 'utf8');
+  assert.match(yml, /\n {2}workflow_dispatch:[^\n]*\n {4}inputs:\n {6}drill_run_id:\n/, 'a manual run takes drill_run_id');
+  // the drill logs in as bnx_migrator, bnx_backup and bnx_auth, which have no password; so the port is open to the runner only
+  assert.match(yml, /\n {10}POSTGRES_HOST_AUTH_METHOD: trust\b/);
+  assert.match(yml, /\n {8}ports: \['127\.0\.0\.1:5432:5432'\]/);
+  // the value of the input reaches the script through the environment only, never as text of the script
+  const step = yml.slice(yml.indexOf('- name: Scheduled backup run'), yml.indexOf('- name: Remove the drill identity'));
+  assert.match(step, /\n {10}DRILL_RUN_ID: \$\{\{ inputs\.drill_run_id \}\}/);
+  const script = step.slice(step.indexOf('run: |\n') + 7).split('\n').map((l) => l.slice(10)).join('\n');
+  assert.ok(!script.includes('${{'), script);
+  // the step itself, with a python that only prints how it was called
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bkp-tpl-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'python'), '#!/bin/sh\necho "PYTHONPATH=$PYTHONPATH $*"\n', { mode: 0o755 });
+    const run = (id) => spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, BNX_SCRATCH: path.join(dir, 'scratch'), DRILL_RUN_ID: id } });
+    const id = '7f0c2a52-9b1e-4c56-8a51-3b2d9c0e1f10';
+    const normal = run(''), drill = run(id);
+    assert.deepEqual([normal.status, normal.stdout.trim()], [0, 'PYTHONPATH= tools/s4/scheduled_backup.py'], normal.stderr);
+    assert.deepEqual([drill.status, drill.stdout.trim()], [0, `PYTHONPATH=apps/executor -m bnx_exec run --kind RESTORE_DRILL --item ${id}`], drill.stderr);
+    for (const bad of ['latest', `${id} --kind BACKUP`, `${id}\n${id}`, id.toUpperCase(), '$(id)']) {
+      const r = run(bad);
+      assert.deepEqual([r.status, r.stdout.trim()], [2, 'drill_run_id is not a uuid'], bad);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('UT-WP11-01 WP11: LATEST backup result and BACKUP_MAINT result schemas; the backup watch runs on backstop ticks only; release range', async () => {

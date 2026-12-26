@@ -26,6 +26,9 @@ Fail-closed rules
   * the directory holds only migration files named <4 digits>_<lower-case name>.sql, no version twice (PR86-C02); with
     --manifest it must hold exactly the manifest's files with their SHA-256, checked on the bytes that are applied.
 
+After the last migration (9096 or later applied) the planner statistics are refreshed in a transaction of their own; a failure
+there is a WARN line and never undoes or fails the migrations.
+
 Usage: run_migrations.py --dsn "host=... port=... user=bnx_migrator dbname=..." [--dir DIR] [--upto NNNN]
                          [--inject-failure NNNN] [--log FILE] [--manifest FILE]
 """
@@ -169,6 +172,23 @@ def apply_one(cur, v, body, sha, inject=None):
     return cur.fetchone()
 
 
+def refresh_statistics(cx):
+    """Planner statistics after the migrations are committed (bnx.refresh_statistics(), 9096), in a transaction of its own.
+    -> 'REFRESHED', 'NOT_AVAILABLE' (a schema before 9096) or 'FAILED: ...'. Statistics decide how fast a report is, never what
+    it says, so a failure is returned for the operator and raises nothing."""
+    import psycopg
+    try:
+        with cx.transaction():
+            cx.execute("set local role bnx_definer")
+            cx.execute("set local lock_timeout = '15s'")
+            if not cx.execute("select to_regprocedure('bnx.refresh_statistics()') is not null").fetchone()[0]:
+                return "NOT_AVAILABLE"
+            cx.execute("select bnx.refresh_statistics()")
+        return "REFRESHED"
+    except psycopg.Error as e:
+        return f"FAILED: {type(e).__name__}: {str(e).strip().splitlines()[0][:200]}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dsn", required=True)
@@ -231,6 +251,9 @@ def run(a, fh):
         cx.rollback()
         if audit and audit["violations"]:
             raise Stop(7, "FAIL privilege audit: " + json.dumps(audit["violations"])[:2000])
+        st = refresh_statistics(cx)
+        if st != "NOT_AVAILABLE":
+            log(fh, f"statistics {st}" if st == "REFRESHED" else f"WARN statistics {st}")
         log(fh, f"OK migrations={n} head={mx} privilege_violations={len(audit['violations']) if audit else 'n/a'}")
 
 

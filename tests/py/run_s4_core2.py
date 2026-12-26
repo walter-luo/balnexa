@@ -380,18 +380,24 @@ def t_flags(server, ev):
     for a, cat, amt in ((ca, eq_ca, "10.00"), (cn, eq_cn, "20.00")):
         H.expense(H.owner, amt, ac=acs(a), cat=cat)
     snap = H.cmd(H.owner, "create_report_snapshot", report_code="R-BAL", as_of="2026-12-31")
+    cn2 = H.cmd(H.owner, "create_account", kind="bank_deposit", institution_code="ICBC", label="CN view only", currencies=["CNY"])
+    H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=cn["account_id"], can_view=True, can_post=True)
+    H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=cn2["account_id"], can_view=True, can_post=False)
     n_rows = one(H, "select count(*) from bnx.journal_line")[0]
     set_modules(H, {"Canada": "YES", "International": "NO", "CRA": "YES"}, "1" * 64)
     out = {}
     out["create CN account"] = expect_err(H.cmd, "SCOPE_DISABLED", H.owner, "create_account", kind="bank_deposit", institution_code="BOC", label="x", currencies=["CNY"])
     out["post on CN"] = expect_err(H.expense, "SCOPE_DISABLED", H.owner, "1.00", ac=acs(cn), cat=eq_cn)
-    out["widen grant on CN"] = expect_err(H.cmd, "SCOPE_DISABLED", H.owner, "set_grant", member_id=H.member_id, account_id=cn["account_id"], can_view=True, can_post=True)
+    out["widen grant on CN"] = expect_err(H.cmd, "SCOPE_DISABLED", H.owner, "set_grant", member_id=H.member_id, account_id=cn2["account_id"], can_view=True, can_post=True)
     # F-C2-13 (Owner 2026-11-06): reductions are allowed while the region is off. Full revocation is a DELETE in R1
     # cmd_set_grant (never gated); a partial reduction (keep view, drop post) is an upsert and is now allowed too.
-    H.cmd(H.owner, "set_grant", member_id=H.owner_id, account_id=cn["account_id"], can_view=True, can_post=False)
+    # V2.4 (9111): the member's grant is the one reduced; the Owner's access to an account cannot be taken away (OWNER_ACCESS).
+    grants = lambda: dict((str(r[0]), r[1:]) for r in sql(H, "select member_id, can_view, can_post from bnx.account_grant where account_id = %s", (cn["account_id"],)))  # noqa: E731
+    H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=cn["account_id"], can_view=True, can_post=False)
+    g1 = grants()
     H.cmd(H.owner, "set_grant", member_id=H.member_id, account_id=cn["account_id"], can_view=False, can_post=False)
-    g = dict((str(r[0]), r[1:]) for r in sql(H, "select member_id, can_view, can_post from bnx.account_grant where account_id = %s", (cn["account_id"],)))
-    revoked = g.get(str(H.owner_id)) == (True, False) and str(H.member_id) not in g
+    g = [g1, grants()]
+    revoked = g1.get(str(H.member_id)) == (True, False) and str(H.member_id) not in g[1]
     H.expense(H.owner, "1.00", ac=acs(ca), cat=eq_ca)                # CA still works
     H.expense(H.owner, "2.00", ac=acs(cash), cat=eq_ca)              # NONE is never gated
     b = H.q(H.owner, "balances")
@@ -418,7 +424,7 @@ def t_flags(server, ev):
     check(n_rows2 == n_rows + 4 and acs(cn)["account_currency_id"] in {x["account_currency_id"] for x in b2["balances"]} and b2["scope_warnings"] == []
           and rep2 == "ok" and b3["scope_warnings"] == ["EXCLUDED_SCOPE:Canada", "EXCLUDED_SCOPE:International"]
           and {x["account_currency_id"] for x in b3["balances"]} == {acs(cash)["account_currency_id"]}, f"{n_rows} {n_rows2} {b2} {rep2} {b3}")
-    return (f"International=NO: refused {list(out)} -> SCOPE_DISABLED; partial reduction (owner post removed) and full revocation (member) allowed (F-C2-13); CA and cash (NONE) post; balances exclude CN with "
+    return (f"International=NO: refused {list(out)} -> SCOPE_DISABLED; partial reduction (post removed) and full revocation of a member allowed (F-C2-13); CA and cash (NONE) post; balances exclude CN with "
             f"scope_warnings {b['scope_warnings']}; snapshot made under YES replays ACCESS_REVOKED, verifies again after re-enabling (digest "
             f"untouched); nothing deleted; NO/NO/NO: only the NONE cash account is reachable ({b3['scope_warnings']}); restore mode bypasses")
 
@@ -467,7 +473,9 @@ def t_matrix(server, ev):
              "account_history_state",                 # 9012d: onboarding history of one account-currency
              "account_tax_regime_event",              # 9070: tax regime of an investment account (WP7, AT-BR-S11)
              "investment_distribution", "tax_slip",   # 9072: distributions and tax slips (WP6, AT-BR-S27)
-             "tax_document"}                          # 9073: tax document index (WP6, AT-BR-S10)
+             "tax_document",                          # 9073: tax document index (WP6, AT-BR-S10)
+             "loan_contract_event", "loan_payment_plan",   # 9130: account-scoped through the loan (AT-BR-S50)
+             "property", "property_loan_event"}       # 9131: account-scoped through the property's account / the loan (AT-BR-S51)
     check(set(present) <= set(got) and set(extra) - later == {"account_holder_event", "ai_connection", "card_link_event", "posting_plan"},
           f"{got} vs {present}; extra {extra}")
     return (f"generated matrix covers all {len(present)} §4.4.1 tables that exist; not yet created (trigger due in their migration): {absent}; "

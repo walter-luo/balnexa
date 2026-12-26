@@ -156,3 +156,6 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-22 20:23 | `f6aecd5` | `main` (pg16-c) | 390 | 0 | 0 | [2026-12-22_f6aecd5_pg16-c](2026-12-22_f6aecd5_pg16-c/INDEX.md) |
 | 2026-12-22 20:23 | `f6aecd5` | `main` (pg17-c) | 389 | 0 | 0 | [2026-12-22_f6aecd5_pg17-c](2026-12-22_f6aecd5_pg17-c/INDEX.md) |
 | 2026-12-22 20:23 | `f6aecd5` | `main` (pg17-icu-en-US) | 389 | 0 | 0 | [2026-12-22_f6aecd5_pg17-icu-en-US](2026-12-22_f6aecd5_pg17-icu-en-US/INDEX.md) |
+| 2026-12-25 07:03 | `c988981` | `v2/perf-balance-statistics` (pg17-c) | 396 | 0 | 0 | [2026-12-25_c988981_pg17-c](2026-12-25_c988981_pg17-c/INDEX.md) |
+| 2026-12-25 07:03 | `c988981` | `v2/perf-balance-statistics` (pg17-icu-en-US) | 396 | 0 | 0 | [2026-12-25_c988981_pg17-icu-en-US](2026-12-25_c988981_pg17-icu-en-US/INDEX.md) |
+| 2026-12-25 07:06 | `c988981` | `v2/perf-balance-statistics` (pg16-c) | 397 | 0 | 0 | [2026-12-25_c988981_pg16-c](2026-12-25_c988981_pg16-c/INDEX.md) |

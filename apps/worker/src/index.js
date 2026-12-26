@@ -197,7 +197,7 @@ export default {
         return json(b.ok ? 200 : 503, { ...h, release: RELEASE.version, bindings: { ok: b.ok, failed: b.failed } });
       }
       const b = await bindings(env);
-      if (!b.ok) return json(503, { error: b.error });                // ISO-4: fail closed
+      if (!b.ok) { log('binding_refused', b.error, b.failed, b.unreachable || ''); return json(503, { error: b.error }); }   // ISO-4: fail closed
       let m;
       if (req.method === 'POST' && p === '/auth/google/callback') {
         if (!sameOrigin(req, env)) return json(403, { error: 'ORIGIN' });
@@ -209,7 +209,9 @@ export default {
         let r;
         try {
           r = await env.db.one('bnx_authn', 'select bnx.authn_begin_session($1::jsonb) r',
-            [JSON.stringify({ iss: claims.iss, sub: claims.sub, email_verified: claims.email_verified, aud: claims.aud })]);
+            [JSON.stringify({ iss: claims.iss, sub: claims.sub, email_verified: claims.email_verified, aud: claims.aud,
+              // CR-FAM (BR-MEM-3): matched once with the address the Owner entered for a member; hd says Google is authoritative for a domain
+              email: typeof claims.email === 'string' ? claims.email : undefined, hd: typeof claims.hd === 'string' ? claims.hd : undefined })]);
         } catch (e) {
           // M0-A installer probe (runbook step 6): while BNX_INSTALL_PROBE is set, a verified Google identity that is not a member
           // is logged with its subject so that the installer can bind the Owner; off in every other deployment
@@ -397,7 +399,7 @@ export default {
     if (!decision.run) return { ...decision, neon: false, processed: 0 };
     // ISO-4: a Worker whose bindings fail never dispatches against the database it is connected to
     const b = await bindings(env, now);
-    if (!b.ok) { log('dispatch_refused', b.error, b.failed); return { neon: false, processed: 0, binding: b.error }; }
+    if (!b.ok) { log('dispatch_refused', b.error, b.failed, b.unreachable || ''); return { neon: false, processed: 0, binding: b.error }; }
     const work = dispatch(env, now);
     if (ctx && ctx.waitUntil) ctx.waitUntil(work);
     return work;

@@ -132,7 +132,7 @@ def t_b002_and_unregistered(server, ev):
     d = tempfile.mkdtemp()
     for f in os.listdir(MIG):
         shutil.copy(os.path.join(MIG, f), d)
-    open(os.path.join(d, "9101_test_noop.sql"), "w").write("set role bnx_definer;\nselect 1;\n")
+    open(os.path.join(d, "9990_test_noop.sql"), "w").write("set role bnx_definer;\nselect 1;\n")
     r = h.migrate(server, db, check=False, mdir=d, log=os.path.join(ev, "AT-MIG-09_violation_blocks_runner.log"))
     check(r.returncode == 6 and "privilege audit" in r.stdout, r.stdout[-600:])
     with psycopg.connect(h.dsn(server, "postgres", db), autocommit=True) as cx:
@@ -820,6 +820,35 @@ HELPERS_NOT_IN_DISPOSITION = {
     "bnx.q_transaction_taxpayer", "bnx.rpt_rp16_income_v2",
     # 9094 BR-TAX-2: income by the name on the slip
     "bnx.tax_slips_at", "bnx.tax_slip_owners", "bnx.ai_tax_all", "bnx.snapshot_reasons_for", "bnx.cmd_instruct_tax_slip_split", "bnx.rpt_tax_scope", "bnx.rpt_b16_v2",
+    # 9096: planner statistics after migrations and restores
+    "bnx.refresh_statistics",
+    # 9101 CLEAN-GROUP-01: the clean group holds only what the set approval accepts
+    "bnx.plan_holds_now", "bnx.intake_partner_missing",
+    # 9110-9114 CR-FAM: family members, their own part, the AI link per person, the individual view
+    "bnx.account_type_allows", "bnx.actor_can_post_account", "bnx.actor_limited", "bnx.actor_own_persons", "bnx.actor_persons",
+    "bnx.actor_sole_holder", "bnx.ai_setup", "bnx.cmd_change_member", "bnx.cmd_define_member", "bnx.cmd_match_transfer_sides",
+    "bnx.cmd_member_invite", "bnx.cmd_set_ai_setup", "bnx.cmd_set_my_ai", "bnx.gmail_blanked", "bnx.gmail_key", "bnx.grants_sync", "bnx.mail_box",
+    "bnx.member_accept", "bnx.member_invite", "bnx.member_invite_open", "bnx.own_account_or_fail", "bnx.own_person_or_fail",
+    "bnx.person_shown", "bnx.q_members", "bnx.q_my_ai", "bnx.q_person_view", "bnx.q_transfer_sides", 
+    "bnx.tax_account_own", "bnx.tax_limited",
+    # 9130 BR-INV-4 loan contracts, schedules, payment proposals and the calculator
+    "bnx.loan_contract_event", "bnx.loan_payment_plan", "bnx.loan_per_year", "bnx.loan_due", "bnx.loan_period_rate", "bnx.loan_level_payment",
+    "bnx.loan_rate_at", "bnx.loan_day_interest", "bnx.loan_contract_problem", "bnx.loan_schedule",
+    "bnx.loan_schedule_summary", "bnx.loan_schedule_years", "bnx.loan_schedule_detail", "bnx.loan_months_between", "bnx.loan_contracts_at",
+    "bnx.loan_contract_json", "bnx.loan_plan", "bnx.loan_journals", "bnx.loan_paid", "bnx.loan_dues", "bnx.loan_due_split", "bnx.loan_for",
+    "bnx.loan_asof", "bnx.loan_projection", "bnx.loan_open_dues", "bnx.loan_contract_view", "bnx.loan_statement", "bnx.q_loans",
+    "bnx.q_loan_schedule", "bnx.q_loan_calculate", "bnx.cmd_record_loan_contract", "bnx.cmd_draft_loan_payment", "bnx.loan_report_part",
+    # 9131 BR-AST properties: records, values, costs, linked loans, rental result
+    "bnx.property", "bnx.property_event", "bnx.property_value_event", "bnx.property_cost_event", "bnx.property_loan_event",
+    "bnx.journal_property_event", "bnx.property_text_ok", "bnx.property_problem", "bnx.property_at", "bnx.property_values_at",
+    "bnx.property_costs_at", "bnx.property_loans_at", "bnx.property_value_at", "bnx.property_assigned", "bnx.property_journals",
+    "bnx.journal_property_at", "bnx.property_uses", "bnx.property_rental", "bnx.property_view", "bnx.property_owners", "bnx.property_for",
+    "bnx.q_properties", "bnx.q_property", "bnx.cmd_record_property", "bnx.cmd_record_property_value", "bnx.cmd_record_property_cost",
+    "bnx.cmd_link_property_loan", "bnx.cmd_set_transaction_property",
+    # 9150 BR-ACC-13: the full account number in a table of its own
+    "bnx.account_number", "bnx.account_number_value", "bnx.account_number_blanked", "bnx.account_number_problem", "bnx.account_current_last4",
+    "bnx.account_number_drop", "bnx.account_number_store", "bnx.trg_account_number_proposal", "bnx.cmd_submit_account_number",
+    "bnx.cmd_reveal_account_number", "bnx.cmd_decide_account_number", "bnx.q_account_numbers",
 }
 
 

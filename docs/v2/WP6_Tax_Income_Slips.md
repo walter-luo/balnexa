@@ -133,7 +133,7 @@ decision 8's account rule. The legacy 9011 redaction declaration still applies t
 | Object | Kind | Notes |
 |---|---|---|
 | `bnx.name_key(text)` | helper | the comparison form of a printed name |
-| `bnx.party_alias`, `cmd_record_party_alias` | table (append-only, class E); command, tier 3, app only | another name a person's documents are printed with; `ended` withdraws it; persons only |
+| `bnx.party_alias`, `cmd_record_party_alias` | table (append-only, class E); command, tier 3, app only, the Owner only (9160) | another name a person's documents are printed with; `ended` withdraws it; persons only. Only names the Owner recorded, members and persons the Owner entered answer a printed name (9160) |
 | `bnx.tax_names_resolve(names)` | helper | every printed name must match exactly one person |
 | `bnx.tax_document` | modified (9073) | `issuer_name`, `printed_names`, `hold_reason`, `recorded_via` (`app` or `executor`) |
 | `bnx.tax_file(...)` | helper | validation, resolution and the filings, shared by the app and the Executor |
