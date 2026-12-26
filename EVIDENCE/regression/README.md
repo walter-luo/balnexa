@@ -1,6 +1,6 @@
 # Regression records
 
-One row per full local regression run kept in the repository (Owner instruction 2026-11-12).
+One row per full regression run kept in the repository (Owner instruction 2026-11-12).
 
 | Finished (UTC) | Commit | Branch | Pass | Fail | Skip | Record |
 |---|---|---|---|---|---|---|
@@ -159,3 +159,6 @@ One row per full local regression run kept in the repository (Owner instruction 
 | 2026-12-25 07:03 | `c988981` | `v2/perf-balance-statistics` (pg17-c) | 396 | 0 | 0 | [2026-12-25_c988981_pg17-c](2026-12-25_c988981_pg17-c/INDEX.md) |
 | 2026-12-25 07:03 | `c988981` | `v2/perf-balance-statistics` (pg17-icu-en-US) | 396 | 0 | 0 | [2026-12-25_c988981_pg17-icu-en-US](2026-12-25_c988981_pg17-icu-en-US/INDEX.md) |
 | 2026-12-25 07:06 | `c988981` | `v2/perf-balance-statistics` (pg16-c) | 397 | 0 | 0 | [2026-12-25_c988981_pg16-c](2026-12-25_c988981_pg16-c/INDEX.md) |
+| 2026-12-26 05:45 | `7cdea84` | `main` (pg16-c) | 406 | 0 | 0 | [2026-12-26_7cdea84_pg16-c](2026-12-26_7cdea84_pg16-c/INDEX.md) |
+| 2026-12-26 05:45 | `7cdea84` | `main` (pg17-c) | 405 | 0 | 0 | [2026-12-26_7cdea84_pg17-c](2026-12-26_7cdea84_pg17-c/INDEX.md) |
+| 2026-12-26 05:45 | `7cdea84` | `main` (pg17-icu-en-US) | 405 | 0 | 0 | [2026-12-26_7cdea84_pg17-icu-en-US](2026-12-26_7cdea84_pg17-icu-en-US/INDEX.md) |

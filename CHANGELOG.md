@@ -4,7 +4,7 @@ Each release lists its changes with the issue numbers they fix (`#n`), the migra
 
 The release string is `V<major>.<minor>-R<nn>` since V1.0-R02 (Owner, 2026-11-16); before that it was `0.<minor>.<patch>-p2` (S4 phase 2). A release supports the schema range in `apps/worker/src/release.js` and has the migration digests in `release/manifest.json`.
 
-## V2.0-R04 — release candidate; not tagged, not deployed
+## V2.0-R04 — merged as `7cdea84` on 2026-12-26; not deployed
 
 Follows V2.0-R03 (`f6aecd5`, tagged; production since 2026-12-23). Independent review: round 2 CONDITIONAL PASS. Upgrading: `docs/v2/WP14_Production_Upgrade_Runbook.md` section 9; the Worker is deployed with the migrations. `docs/v2/V2.0-R04_Release.md`.
 
